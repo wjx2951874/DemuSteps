@@ -1,14 +1,21 @@
 // DemuAccount (Demu 账户) Worker - 安全模块：PBKDF2 密码哈希 / JWT / 脱敏
-// 与 demu-auth (Python, demu_auth/security.py) 逐字兼容：
-//   - password_hash 格式 pbkdf2$120000$<b64 salt>$<b64 digest>（旧库数据可直接迁移）
+// 与 demu-auth (Python, demu_auth/security.py) 算法兼容：
+//   - PBKDF2-HMAC-SHA256，存储格式 pbkdf2$<iterations>$<b64 salt>$<b64 digest>
 //   - JWT HS256, payload {"iss":"demu-auth","sub":"<user_id>","name":...,"iat":...,"exp":now+7d}
-// 纯 Web Crypto 实现，无任何第三方依赖。
+//
+// 平台说明：Cloudflare Workers WebCrypto 将 PBKDF2 迭代数上限限制在 100000
+// （>100000 会抛 NotSupportedError）。因此：
+//   - 新哈希：WebCrypto PBKDF2，100000 迭代（格式串如实记录 100000）；
+//   - 验证：按哈希串里的迭代数分发；≤100000 走 WebCrypto 快速路径，
+//     >100000（Python 侧 120000 旧哈希）走手工 HMAC-SHA256 回退，旧库可直接迁移、无需重设密码。
+// 纯 Web Crypto + 手写 PBKDF2，无第三方运行时依赖。
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-export const PBKDF2_ITERATIONS = 120000;
 export const JWT_EXPIRE_MINUTES = 10080; // 7 天
+export const WORKER_PBKDF2_ITERATIONS = 100000; // Workers WebCrypto 允许上限
+const MAX_WEBCRYPTO_ITERATIONS = 100000;
 
 const b64encode = (bytes) => {
   let bin = "";
@@ -27,10 +34,49 @@ const b64urlDecode = (s) => {
   return b64decode(padded);
 };
 
-async function pbkdf2Sha256(password, salt, iterations) {
+const concat = (...arrs) => {
+  const total = arrs.reduce((a, x) => a + x.length, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const a of arrs) {
+    out.set(a, offset);
+    offset += a.length;
+  }
+  return out;
+};
+
+// ---------- PBKDF2 快速路径（WebCrypto，迭代数受平台限制） ----------
+async function pbkdf2WebCrypto(password, salt, iterations) {
   const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, keyMaterial, 256);
   return new Uint8Array(bits);
+}
+
+// ---------- PBKDF2 手工回退（>100000 旧哈希兼容；仅 32 字节输出 = 单块 F） ----------
+async function hmacSha256(keyBytes, msgBytes) {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, msgBytes);
+  return new Uint8Array(sig);
+}
+
+async function pbkdf2Manual(password, salt, iterations) {
+  const P = enc.encode(password);
+  const hLen = 32;
+  const blockIndex = new Uint8Array([0, 0, 0, 1]); // dkLen=32 → 仅第 1 块
+  let U = await hmacSha256(P, concat(salt, blockIndex));
+  const T = U.slice();
+  for (let j = 1; j < iterations; j++) {
+    U = await hmacSha256(P, U);
+    for (let k = 0; k < hLen; k++) T[k] ^= U[k];
+  }
+  return T;
+}
+
+// ---------- 密码哈希 / 校验 ----------
+export async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const digest = await pbkdf2WebCrypto(password, salt, WORKER_PBKDF2_ITERATIONS);
+  return `pbkdf2$${WORKER_PBKDF2_ITERATIONS}$${b64encode(salt)}$${b64encode(digest)}`;
 }
 
 function timingSafeEqual(a, b) {
@@ -40,26 +86,25 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-export async function hashPassword(password) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const digest = await pbkdf2Sha256(password, salt, PBKDF2_ITERATIONS);
-  return `pbkdf2$${PBKDF2_ITERATIONS}$${b64encode(salt)}$${b64encode(digest)}`;
-}
-
 export async function verifyPassword(password, stored) {
   try {
     const parts = stored.split("$");
     if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
     const iterations = parseInt(parts[1], 10);
     if (!Number.isInteger(iterations) || iterations <= 0) return false;
-    const digest = await pbkdf2Sha256(password, b64decode(parts[2]), iterations);
+    const salt = b64decode(parts[2]);
+    const digest =
+      iterations <= MAX_WEBCRYPTO_ITERATIONS
+        ? await pbkdf2WebCrypto(password, salt, iterations)
+        : await pbkdf2Manual(password, salt, iterations);
     return timingSafeEqual(b64encode(digest), parts[3]);
   } catch {
     return false;
   }
 }
 
-async function hmacSha256(secret, data) {
+// ---------- JWT（跨项目可信：所有 Demu 服务共享 DEMU_JWT_SECRET） ----------
+async function hmacSha256Token(secret, data) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(data));
   return new Uint8Array(sig);
@@ -76,7 +121,7 @@ export async function createToken(userId, nickname, secret, expireMinutes = JWT_
   };
   const header = { alg: "HS256", typ: "JWT" };
   const data = `${b64url(enc.encode(JSON.stringify(header)))}.${b64url(enc.encode(JSON.stringify(payload)))}`;
-  const sig = b64url(await hmacSha256(secret, data));
+  const sig = b64url(await hmacSha256Token(secret, data));
   return `${data}.${sig}`;
 }
 
@@ -86,7 +131,7 @@ export async function decodeToken(token, secret) {
     if (parts.length !== 3) return null;
     const data = `${parts[0]}.${parts[1]}`;
     const sig = b64urlDecode(parts[2]);
-    const expected = await hmacSha256(secret, data);
+    const expected = await hmacSha256Token(secret, data);
     if (!timingSafeEqual(String.fromCharCode(...sig), String.fromCharCode(...expected))) return null;
     const payload = JSON.parse(dec.decode(b64urlDecode(parts[1])));
     const now = Math.floor(Date.now() / 1000);

@@ -1,6 +1,8 @@
 // DemuAccount (Demu 账户) Worker - 阿里云企业邮箱 SMTP 发信
-// 使用 Workers connect() TCP 能力手写 SMTP 客户端（无第三方运行时依赖）。
-// 已知坑：阿里云企业邮箱登录必须用「客户端授权码」，用登录密码会报 526 被拒。
+// 使用 Workers connect() TCP 能力手写 SMTPS 客户端（无第三方运行时依赖）。
+// 实测（2026-10）：企业版主机 smtp.qiye.aliyun.com:465（SSL，tls:true 隐式 TLS）；
+// 账号即邮箱地址、密码为登录密码，直接 AUTH LOGIN 即可（后台已允许第三方客户端、关闭强制保安密码）；
+// 旧文档所写 smtp.aliyun.com 为消费版主机名，企业账号在此会返回 526。
 //
 // 邮件：主题 【DemuAccount】验证码；落款 DemuAccount · handemu.com；
 //       MIME multipart/alternative，同时带 text/plain（兜底）与 text/html（模板），UTF-8。
@@ -163,11 +165,11 @@ class SmtpConnection {
   }
 
   async _expect(code, label) {
-    const line = await this._readLine();
-    if (!line.startsWith(code)) {
-      throw new MailError(`${label}失败（${line.slice(0, 120)}）`);
+    const r = await this._reply();
+    if (!r.code.startsWith(code)) {
+      throw new MailError(`${label}失败（${r.full.slice(0, 120)}）`);
     }
-    return line;
+    return r.full;
   }
 
   async write(str) {

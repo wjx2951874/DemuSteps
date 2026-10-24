@@ -56,7 +56,6 @@ export default {
     if (path === "/api/auth/register" && request.method === "POST") return register(request, env);
     if (path === "/api/auth/login" && request.method === "POST") return login(request, env);
     if (path === "/api/auth/me" && request.method === "GET") return me(request, env);
-    if (path === "/api/debug" && request.method === "GET") return debug(request, env);
 
     return json(404, { detail: "Not Found" });
   },
@@ -183,28 +182,4 @@ async function me(request, env) {
     is_admin: user.is_admin,
     created_at: user.created_at,
   });
-}
-
-// TEMP DEBUG ROUTE — removed after diagnosis
-async function debug(request, env) {
-  const email = new URL(request.url).searchParams.get("email") || "test@handemu.com";
-  const password = new URL(request.url).searchParams.get("password") || "secret123";
-  const out = { email, steps: {} };
-  try {
-    const user = await getUserByEmail(env, email);
-    out.steps.userFound = !!user;
-    if (!user) return json(200, out);
-    out.steps.hashLen = (user.password_hash || "").length;
-    out.steps.parts = (user.password_hash || "").split("$").map((p, i) => (i === 0 || i === 1 ? p : `len=${p.length}`));
-    try {
-      out.steps.verify = await verifyPassword(password, user.password_hash);
-    } catch (e) {
-      out.steps.verifyError = `${e.name}: ${e.message}`;
-    }
-    out.steps.status = user.status;
-    return json(200, out);
-  } catch (e) {
-    out.fatal = `${e.name}: ${e.message}`;
-    return json(500, out);
-  }
 }

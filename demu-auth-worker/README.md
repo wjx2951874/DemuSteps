@@ -19,7 +19,7 @@
 ### 关键约定（与原实现逐字一致）
 
 - **邮箱**：`strip().lower()`；格式 `^[^@\s]+@[^@\s]+\.[^@\s]+$`
-- **密码**：6–64 位；PBKDF2-SHA256，120000 迭代，存储格式 `pbkdf2$120000$<b64 salt>$<b64 digest>`（旧库数据可直接迁移）
+- **密码**：6–64 位；PBKDF2-SHA256；新哈希 **100000 迭代**（Cloudflare Workers WebCrypto 的 PBKDF2 迭代上限），存储格式 `pbkdf2$100000$<b64 salt>$<b64 digest>`；验证按哈希串内的迭代数分发，≤100000 走 WebCrypto 快速路径，>100000（旧 Python 侧 120000 哈希）走手工 HMAC-SHA256 回退，旧库数据可直接迁移、无需重设密码
 - **JWT**：HS256；payload `{"iss":"demu-auth","sub":"<user_id>","name":nickname,"iat":...,"exp":now+7天}`；密钥 `DEMU_JWT_SECRET`（**所有 Demu 服务必须同一个值**，token 才互信；业务端只认 `sub` 里的 user_id）
 - **验证码**：6 位数字；10 分钟有效；最多错 5 次作废；同邮箱 60 秒内不可重发；每日上限 10 封（当前为 Worker 单实例内存存储，多实例需换共享存储）
 - **昵称**：默认取邮箱 @ 前缀，最长 32 字符；注册即 `email_verified=true`
@@ -50,7 +50,7 @@ npx wrangler secret put DEMU_JWT_SECRET          # 与 demu-steps/.env 同值
 npx wrangler secret put DEMU_SMTP_HOST
 npx wrangler secret put DEMU_SMTP_PORT
 npx wrangler secret put DEMU_SMTP_USER
-npx wrangler secret put DEMU_SMTP_PASSWORD       # 阿里云企业邮箱「客户端授权码」
+npx wrangler secret put DEMU_SMTP_PASSWORD       # 阿里云企业邮箱登录密码（实测 smtp.qiye.aliyun.com:465 无需客户端授权码）
 npx wrangler secret put DEMU_SMTP_FROM
 npx wrangler deploy
 # 自定义域名 account.handemu.com 已在 wrangler.toml routes 声明，deploy 时自动绑定
