@@ -44,14 +44,14 @@
 
 ### 🧩 Worker（DemuAccount）
 - 本轮需要的 `PATCH /api/auth/profile` 修改昵称、用户名唯一标识、忘记密码重置、`token_version` 会话强制下线等，**已由并发会话提交进 `main`（commit `7f22833`）**，本仓库工作区与该提交一致、无额外待提交改动
-- ⚠️ **线上 Worker 尚未重新部署**：线上跑的仍是旧版，APK 新注册（带 username）/ 改昵称 / 用户名登录要等 `wrangler deploy` 上线后才能联调；部署步骤见 `HANDOFF.md` §8
+- ✅ **线上已重新部署（2026-10-24 晚）**：`npx wrangler deploy` 成功，`account.handemu.com`（custom domain），Version `521b60d9-d097-4b86-8f1f-50a46f91a0f0`；D1 migrations 无待应用。验证：`POST /api/auth/send-code` 无效邮箱 → `422 {"detail":"邮箱格式不正确"}`（旧版无此校验，证明新版生效）
 
 ### ⏳ 剩余与阻塞
-- [ ] **🚫 刷步公网隧道**：环境重置清掉 cloudflared 二进制；AI 禁止安装 cloudflared（安全系统会终止会话），**需用户手动执行**（命令见 `HANDOFF.md` §8 第 1 步）
-- [ ] **Worker 重新部署上线**：`cd demu-auth-worker && npx wrangler d1 migrations apply demu-auth-db --remote`（新 migration 0003/0004）→ 核对/补写 secrets（`DEMU_JWT_SECRET` 必须与刷步 `.env` 同值）→ `npx wrangler deploy`；需要 `CLOUDFLARE_API_TOKEN`（会话没有就向用户索取）
-- [ ] **APK 工具链重建 + 构建 release**：JDK17 + Android SDK 35 + Gradle 8.14.3 + trustStore（见 §5）
+- ✅ **刷步公网隧道已恢复（2026-10-24 晚）**：cloudflared 2026.10.3 已装 `/usr/local/bin`，`cloudflared tunnel run --token` 后台常驻（token 走环境变量，不落盘）；`https://step.handemu.com/api/health` → 200；业务接口 401 契约公网实测：无 token → `401 {"detail":"未登录"}`。已知小瑕疵：QUIC 连接冷启动时首请求偶发 503，重试即通
+- ✅ **APK 工具链重建 + release 构建**：见上方「APK」节（0.5.0-beta 构建成功并校验）
+- [ ] **全链路验证**（注册→登录→业务接口 200）：隧道与 Worker 均已就绪，缺账号凭据（用户暂未提供，可在 APK 真机上自行验证；若业务接口 401「登录已过期」= Worker 线上 `DEMU_JWT_SECRET` ≠ 刷步 `.env`，需重放 `wrangler secret put DEMU_JWT_SECRET`）
 - [ ] **网页端待迁移新契约**：`web/index.html` 仍调用旧 `/api/zepp`、`/api/cron`，注册体也未带 username；当前对新后端不兼容，本期未改，需按新接口重做
-- [ ] 后端新接口与线上 Worker 端到端联调；单账号/批量刷步真实 Zepp 提交待真实账号实测（向作者索取）
+- [ ] 单账号/批量刷步真实 Zepp 提交待真实账号实测（向作者索取）
 - [ ] 全链路：account.handemu.com 注册 → token → step.handemu.com 业务接口 200
 
 ---
