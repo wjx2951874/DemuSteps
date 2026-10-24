@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+"""Demu 刷步 - 手动刷步 / 历史记录"""
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from demu_auth.deps import get_current_user, get_db
+from demu_auth.models import User
+
+from app.config import MAX_STEPS, MIN_STEPS
+from app.database import StepLog, ZeppBinding
+from app.security import decrypt_zepp_secret
+from app.zepp_client import submit_steps
+
+router = APIRouter(prefix="/api/steps", tags=["steps"])
+
+# 串行化手动刷步请求，避免同一时刻多个请求竞争 Zepp 通道
+_step_lock = asyncio.Lock()
+
+
+class StepsIn(BaseModel):
+    steps: int = Field(ge=MIN_STEPS, le=MAX_STEPS)
+
+
+@router.post("")
+async def manual_step(
+    data: StepsIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    binding = db.query(ZeppBinding).filter(ZeppBinding.user_id == user.id).first()
+    if binding is None:
+        raise HTTPException(status_code=400, detail="请先绑定 Zepp Life 账号")
+
+    zepp_user = decrypt_zepp_secret(binding.zepp_user)
+    zepp_password = decrypt_zepp_secret(binding.zepp_password)
+
+    async with _step_lock:
+        try:
+            msg, ok = await asyncio.to_thread(submit_steps, zepp_user, zepp_password, data.steps)
+        except Exception as exc:  # 网络/上游异常统一转可读错误
+            msg, ok = f"刷步调用异常：{type(exc).__name__}", False
+
+    log = StepLog(user_id=user.id, steps=data.steps, success=ok, source="manual", message=msg[:500])
+    db.add(log)
+    db.commit()
+    return {"ok": ok, "steps": data.steps, "message": msg}
+
+
+@router.get("/history")
+def history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    total = db.query(func.count(StepLog.id)).filter(StepLog.user_id == user.id).scalar()
+    rows = (
+        db.query(StepLog)
+        .filter(StepLog.user_id == user.id)
+        .order_by(StepLog.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "items": [
+            {
+                "id": r.id,
+                "steps": r.steps,
+                "success": r.success,
+                "source": r.source,
+                "message": r.message,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }

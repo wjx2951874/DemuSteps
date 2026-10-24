@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+pyjwt>=2.8
+apscheduler>=3.10,<4
+requests>=2.31
+pytz>=2024.1
+pycryptodome>=3.20
+python-dotenv>=1.0

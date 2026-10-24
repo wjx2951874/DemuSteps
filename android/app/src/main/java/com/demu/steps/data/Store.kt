@@ -1,0 +1,44 @@
+package com.demu.steps.data
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * 本地存储：Demu token / 服务器地址 / Zepp 凭据（仅内存，不持久化密码）
+ */
+object Store {
+    private const val PREFS = "demu_steps"
+    private const val KEY_TOKEN = "token"
+    private const val KEY_BASE_URL = "base_url"
+    private const val KEY_THEME_MODE = "theme_mode"
+    const val DEFAULT_BASE_URL = "http://127.0.0.1:3210"
+
+    private lateinit var sp: SharedPreferences
+
+    fun init(context: Context) {
+        sp = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    }
+
+    var token: String?
+        get() = sp.getString(KEY_TOKEN, null)
+        set(value) {
+            sp.edit().putString(KEY_TOKEN, value).apply()
+        }
+
+    var baseUrl: String
+        get() = sp.getString(KEY_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
+        set(value) {
+            sp.edit().putString(KEY_BASE_URL, value.trim().trimEnd('/')).apply()
+        }
+
+    /** 外观模式：0=跟随系统 1=浅色 2=深色 */
+    var themeMode: Int
+        get() = sp.getInt(KEY_THEME_MODE, 0)
+        set(value) {
+            sp.edit().putInt(KEY_THEME_MODE, value).apply()
+        }
+
+    fun clear() {
+        sp.edit().remove(KEY_TOKEN).apply()
+    }
+}

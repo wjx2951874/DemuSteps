@@ -1,0 +1,40 @@
+# -*- coding: utf-8 -*-
+"""Demu 刷步 - Zepp Life 刷步核心（复用开源 mimotion，不重写协议）"""
+import sys
+import threading
+from pathlib import Path
+
+# 将 mimotion 仓库加入模块搜索路径，复用其官方协议实现
+MIMOTION_DIR = Path(__file__).resolve().parent.parent.parent / "vendor" / "mimotion"
+if str(MIMOTION_DIR) not in sys.path:
+    sys.path.insert(0, str(MIMOTION_DIR))
+
+import main as _mimotion_main  # noqa: E402
+
+# mimotion 的 MiMotionRunner 引用模块级 user_tokens 作为 token 内存缓存。
+# 原脚本在 __main__ 里初始化；作为库使用需手动初始化（仅内存缓存，不落盘）。
+_mimotion_main.user_tokens = {}
+
+from main import MiMotionRunner  # noqa: E402
+
+# Zepp 调用串行化：避免同 IP 并发触发 429，也避免 token 缓存写竞争
+_zepp_lock = threading.Lock()
+
+
+class ZeppError(Exception):
+    pass
+
+
+def submit_steps(zepp_user: str, zepp_password: str, steps: int, timeout: float = 25.0) -> tuple[str, bool]:
+    """提交精确步数到 Zepp Life。返回 (消息, 是否成功)。"""
+    runner = MiMotionRunner(zepp_user, zepp_password)
+    if runner.invalid:
+        return runner.error, False
+
+    # login_and_post_step 内部使用 requests 无超时，这里通过全局锁保证串行，
+    # 网络异常由外层捕获转成可读错误
+    with _zepp_lock:
+        msg, ok = runner.login_and_post_step(steps, steps)
+    detail = runner.log_str.strip().splitlines()[-1] if runner.log_str.strip() else ""
+    full_msg = f"{msg}" + (f" | {detail}" if detail and detail not in msg else "")
+    return full_msg, ok

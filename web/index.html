@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demu 刷步</title>
+<style>
+  :root {
+    --accent: #0068ff;
+    --accent-weak: rgba(0, 104, 255, 0.12);
+    --danger: #e64545;
+    --success: #00b96b;
+    --text-1: #1a1a1e;
+    --text-2: rgba(26, 26, 30, 0.6);
+    --text-3: rgba(26, 26, 30, 0.35);
+    --card-bg: rgba(255, 255, 255, 0.55);
+    --card-border: rgba(255, 255, 255, 0.6);
+    --input-bg: rgba(255, 255, 255, 0.6);
+    --page-bg: linear-gradient(160deg, #eef3fb 0%, #e6edf7 45%, #eaf0fa 100%);
+    --shadow: 0 12px 40px rgba(31, 45, 80, 0.10);
+    --shadow-sm: 0 4px 16px rgba(31, 45, 80, 0.08);
+  }
+  html[data-theme="dark"] {
+    --text-1: #f2f3f5;
+    --text-2: rgba(242, 243, 245, 0.62);
+    --text-3: rgba(242, 243, 245, 0.36);
+    --card-bg: rgba(40, 40, 44, 0.55);
+    --card-border: rgba(255, 255, 255, 0.08);
+    --input-bg: rgba(255, 255, 255, 0.07);
+    --page-bg: linear-gradient(160deg, #101114 0%, #141519 45%, #101114 100%);
+    --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif;
+    background: var(--page-bg);
+    color: var(--text-1);
+    min-height: 100vh;
+    min-height: 100dvh;
+    transition: background .3s;
+  }
+  .glass {
+    background: var(--card-bg);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--card-border);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+  }
+  .container { max-width: 720px; margin: 0 auto; padding: 24px 20px 120px; }
+
+  /* ---------- 顶部 ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px; margin-bottom: 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-logo {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, #0068ff, #3c9bff);
+    display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px;
+    box-shadow: 0 6px 18px rgba(0, 104, 255, 0.35);
+  }
+  .brand-name { font-size: 18px; font-weight: 650; letter-spacing: .3px; }
+  .brand-sub { font-size: 12px; color: var(--text-2); margin-top: 1px; }
+  .theme-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--card-border);
+    background: var(--card-bg); backdrop-filter: blur(12px); cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center; color: var(--text-1);
+  }
+
+  /* ---------- 卡片与表单 ---------- */
+  .card { padding: 22px; margin-bottom: 16px; }
+  .card-title { font-size: 15px; font-weight: 650; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 7px; }
+  .input {
+    width: 100%; padding: 13px 16px; border-radius: 14px; font-size: 15px;
+    border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-1); outline: none;
+    backdrop-filter: blur(12px); transition: border-color .2s, box-shadow .2s;
+  }
+  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+  .btn {
+    width: 100%; padding: 14px; border: none; border-radius: 999px; font-size: 16px; font-weight: 600;
+    background: var(--accent); color: #fff; cursor: pointer; transition: transform .1s, opacity .2s, box-shadow .2s;
+    box-shadow: 0 8px 20px rgba(0, 104, 255, 0.28);
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.ghost { background: var(--accent-weak); color: var(--accent); box-shadow: none; }
+  .btn.danger { background: var(--danger); box-shadow: 0 8px 20px rgba(230, 69, 69, .25); }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .link { color: var(--accent); cursor: pointer; font-size: 14px; text-align: center; margin-top: 14px; }
+
+  /* ---------- 滑块 ---------- */
+  .slider-wrap { padding: 6px 2px; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--input-bg) var(--fill, 0%));
+    outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%;
+    background: #fff; border: none; box-shadow: 0 2px 10px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.04);
+    cursor: grab;
+  }
+  .big-num { font-size: 34px; font-weight: 750; letter-spacing: .5px; text-align: center; margin: 8px 0 14px; }
+  .big-num small { font-size: 16px; color: var(--text-2); font-weight: 500; margin-left: 4px; }
+
+  /* ---------- Tab ---------- */
+  .tabbar {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px;
+    display: flex; gap: 4px; padding: 6px;
+    background: var(--card-bg); backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border: 1px solid var(--card-border); border-radius: 24px; box-shadow: var(--shadow);
+    width: min(520px, calc(100% - 40px));
+  }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 0 7px; border-radius: 18px; cursor: pointer; color: var(--text-2); transition: color .2s, background .2s; }
+  .tab.active { color: var(--accent); background: var(--accent-weak); }
+  .tab svg { width: 22px; height: 22px; }
+  .tab span { font-size: 11px; font-weight: 550; }
+
+  /* ---------- 状态/列表 ---------- */
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 11px; border-radius: 999px; }
+  .badge.ok { background: rgba(0, 185, 107, .12); color: var(--success); }
+  .badge.fail { background: rgba(230, 69, 69, .12); color: var(--danger); }
+  .badge.off { background: var(--accent-weak); color: var(--accent); }
+  .status-line { display: flex; align-items: center; justify-content: space-between; padding: 12px 2px; font-size: 14px; }
+  .status-line + .status-line { border-top: 1px solid var(--card-border); }
+  .muted { color: var(--text-2); font-size: 13px; }
+  .li-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 2px; }
+  .li-item + .li-item { border-top: 1px solid var(--card-border); }
+  .li-main { display: flex; flex-direction: column; gap: 3px; }
+  .li-steps { font-size: 17px; font-weight: 650; }
+  .li-time { font-size: 12px; color: var(--text-3); }
+  .li-msg { font-size: 12px; color: var(--text-2); max-width: 46%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%) translateY(-8px); bottom: 96px;
+    padding: 11px 22px; border-radius: 999px; font-size: 14px; color: #fff;
+    background: rgba(30, 30, 34, .88); backdrop-filter: blur(12px); opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; z-index: 99; max-width: 86vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .empty { text-align: center; color: var(--text-3); padding: 34px 0; font-size: 14px; }
+
+  /* ---------- 登录页 ---------- */
+  #view-login { max-width: 400px; margin: 0 auto; padding-top: 12vh; }
+  .login-hero { text-align: center; margin-bottom: 28px; }
+  .login-hero .brand-logo { width: 64px; height: 64px; border-radius: 18px; font-size: 28px; margin: 0 auto 16px; }
+  .login-hero h1 { font-size: 24px; font-weight: 750; }
+  .login-hero p { color: var(--text-2); font-size: 14px; margin-top: 6px; }
+
+  @media (min-width: 640px) {
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .two-col .card { margin-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= 登录页 ================= -->
+<div id="view-login" style="display:none">
+  <div class="login-hero">
+    <div class="brand-logo">D</div>
+    <h1>Demu 刷步</h1>
+    <p>Zepp Life 步数同步 · Demu 统一账户</p>
+  </div>
+  <div class="glass card">
+    <div class="field">
+      <label>用户名</label>
+      <input class="input" id="login-user" autocomplete="username" placeholder="3-32 位字母/数字/下划线">
+    </div>
+    <div class="field">
+      <label>密码</label>
+      <input class="input" id="login-pass" type="password" autocomplete="current-password" placeholder="密码">
+    </div>
+    <button class="btn" id="btn-login">登 录</button>
+    <div class="link" id="btn-show-register">还没有账户？注册一个</div>
+  </div>
+</div>
+
+<!-- ================= 注册弹窗 ================= -->
+<div class="glass card" id="reg-card" style="display:none; position:fixed; inset:0; margin:auto; width:min(420px, calc(100% - 48px)); height:fit-content; z-index:50;">
+  <div class="card-title">注册 Demu 账户</div>
+  <div class="field"><label>用户名</label><input class="input" id="reg-user" autocomplete="username"></div>
+  <div class="field"><label>密码（至少 6 位）</label><input class="input" id="reg-pass" type="password" autocomplete="new-password"></div>
+  <div class="field"><label>邮箱（可选）</label><input class="input" id="reg-mail" type="email" autocomplete="email"></div>
+  <button class="btn" id="btn-register">注 册</button>
+  <div class="link" id="btn-hide-register">返回登录</div>
+</div>
+
+<!-- ================= 主应用 ================= -->
+<div id="view-app" style="display:none">
+  <div class="container">
+    <div class="topbar glass">
+      <div class="brand">
+        <div class="brand-logo">D</div>
+        <div>
+          <div class="brand-name">Demu 刷步</div>
+          <div class="brand-sub" id="top-user"></div>
+        </div>
+      </div>
+      <button class="theme-btn" id="btn-theme" title="切换深浅色"></button>
+    </div>
+
+    <!-- Tab: 刷步 -->
+    <section id="tab-step">
+      <div class="glass card" id="zepp-card">
+        <div class="card-title">Zepp Life 绑定</div>
+        <div id="zepp-bound" style="display:none">
+          <div class="status-line"><span class="muted">绑定账号</span><span id="zepp-account" style="font-weight:600"></span></div>
+          <div class="status-line"><span class="muted">状态</span><span class="badge ok">已绑定</span></div>
+          <div class="link" id="btn-rebind" style="margin-top:10px">更换账号</div>
+        </div>
+        <div id="zepp-unbound" style="display:none">
+          <p class="muted" style="margin-bottom:14px">绑定 Zepp Life（原小米运动）账号后即可刷步。凭据仅在服务端加密保存。</p>
+          <div class="field"><label>Zepp Life 账号（邮箱或手机号）</label><input class="input" id="zp-user" autocomplete="off"></div>
+          <div class="field"><label>Zepp Life 密码</label><input class="input" id="zp-pass" type="password" autocomplete="off"></div>
+          <button class="btn ghost" id="btn-bind-zepp">绑定账号</button>
+        </div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-title">立即刷步</div>
+        <div class="slider-wrap">
+          <input type="range" id="steps-range" min="1000" max="98800" step="100" value="15000">
+        </div>
+        <div class="big-num"><span id="steps-show">15000</span><small>步</small></div>
+        <button class="btn" id="btn-run">立即刷步</button>
+      </div>
+    </section>
+
+    <!-- Tab: 定时 -->
+    <section id="tab-cron" style="display:none">
+      <div class="glass card">
+        <div class="card-title">每天定时自动刷</div>
+        <div class="status-line"><span>启用定时刷步</span>
+          <label class="switch"><input type="checkbox" id="cron-enabled"><span class="knob"></span></label>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <div class="field"><label>小时</label><input class="input" id="cron-hour" type="number" min="0" max="23" value="22"></div>
+          <div class="field"><label>分钟</label><input class="input" id="cron-minute" type="number" min="0" max="59" value="0"></div>
+        </div>
+        <div class="field"><label>步数下限</label><input class="input" id="cron-min" type="number" min="1000" max="98800" step="100" value="18000"></div>
+        <div class="field"><label>步数上限</label><input class="input" id="cron-max" type="number" min="1000" max="98800" step="100" value="25000"></div>
+        <button class="btn" id="btn-save-cron">保存定时配置</button>
+      </div>
+    </section>
+
+    <!-- Tab: 记录 -->
+    <section id="tab-log" style="display:none">
+      <div class="glass card">
+        <div class="card-title">刷步记录</div>
+        <div id="log-list"></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn ghost" id="btn-log-prev">上一页</button>
+          <button class="btn ghost" id="btn-log-next">下一页</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: 我的 -->
+    <section id="tab-mine" style="display:none">
+      <div class="glass card">
+        <div class="card-title">Demu 账户</div>
+        <div class="status-line"><span class="muted">用户名</span><span id="mine-user"></span></div>
+        <div class="status-line"><span class="muted">邮箱</span><span id="mine-mail" class="muted"></span></div>
+        <div class="status-line"><span class="muted">注册时间</span><span id="mine-time" class="muted"></span></div>
+        <div style="margin-top:18px"><button class="btn danger" id="btn-logout">退出登录</button></div>
+      </div>
+      <p class="muted" style="text-align:center; margin-top:8px">Demu 统一账户 · 刷步仅供娱乐</p>
+    </section>
+  </div>
+
+  <div class="tabbar" id="tabbar">
+    <div class="tab active" data-tab="step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M7 15c1.5-1 3-1.5 5-1.5s3.5.5 5 1.5"/><path d="M9 10h.01M15 10h.01"/></svg><span>刷步</span></div>
+    <div class="tab" data-tab="cron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>定时</span></div>
+    <div class="tab" data-tab="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>记录</span></div>
+    <div class="tab" data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg><span>我的</span></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const API = "/api";
+let TOKEN = localStorage.getItem("demu_token") || "";
+let ME = null;
+let logPage = 1, logTotal = 0;
+const $ = (id) => document.getElementById(id);
+
+/* ---------- 通用 ---------- */
+function toast(msg, ms = 2400) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), ms);
+}
+async function api(path, opts = {}) {
+  const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+  if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
+  const res = await fetch(API + path, Object.assign({}, opts, { headers }));
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error((data && data.detail) || "请求失败 (" + res.status + ")");
+  return data;
+}
+function fillSlider(el) {
+  const min = +el.min, max = +el.max, v = +el.value;
+  el.style.setProperty("--fill", ((v - min) / (max - min) * 100) + "%");
+}
+
+/* ---------- 主题 ---------- */
+function applyTheme() {
+  const dark = localStorage.getItem("demu_theme") === "dark";
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  $("btn-theme").textContent = dark ? "☀" : "☾";
+}
+$("btn-theme").onclick = () => {
+  const dark = localStorage.getItem("demu_theme") !== "dark";
+  localStorage.setItem("demu_theme", dark ? "dark" : "light");
+  applyTheme();
+};
+applyTheme();
+
+/* ---------- 视图 ---------- */
+function showLogin() { $("view-login").style.display = ""; $("view-app").style.display = "none"; }
+function showApp() { $("view-login").style.display = "none"; $("view-app").style.display = ""; }
+
+/* ---------- 认证 ---------- */
+$("btn-login").onclick = async () => {
+  const username = $("login-user").value.trim(), password = $("login-pass").value;
+  if (!username || !password) return toast("请输入用户名和密码");
+  $("btn-login").disabled = true;
+  try {
+    const d = await api("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) });
+    TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
+    await boot();
+  } catch (e) { toast(e.message); }
+  $("btn-login").disabled = false;
+};
+$("btn-show-register").onclick = () => { $("reg-card").style.display = "block"; };
+$("btn-hide-register").onclick = () => { $("reg-card").style.display = "none"; };
+$("btn-register").onclick = async () => {
+  const username = $("reg-user").value.trim(), password = $("reg-pass").value, email = $("reg-mail").value.trim() || null;
+  if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) return toast("用户名需 3-32 位字母/数字/下划线");
+  if (password.length < 6) return toast("密码至少 6 位");
+  $("btn-register").disabled = true;
+  try {
+    const d = await api("/auth/register", { method: "POST", body: JSON.stringify({ username, password, email }) });
+    TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
+    $("reg-card").style.display = "none";
+    await boot();
+  } catch (e) { toast(e.message); }
+  $("btn-register").disabled = false;
+};
+$("btn-logout").onclick = () => {
+  TOKEN = ""; localStorage.removeItem("demu_token");
+  showLogin();
+  toast("已退出登录");
+};
+
+/* ---------- 初始化 ---------- */
+async function boot() {
+  if (!TOKEN) return showLogin();
+  try {
+    ME = await api("/auth/me");
+  } catch (e) { TOKEN = ""; localStorage.removeItem("demu_token"); return showLogin(); }
+  showApp();
+  $("top-user").textContent = "@" + ME.username;
+  $("mine-user").textContent = ME.username;
+  $("mine-mail").textContent = ME.email || "未填写";
+  $("mine-time").textContent = ME.created_at ? ME.created_at.replace("T", " ").slice(0, 16) : "";
+  switchTab("step");
+  await Promise.all([loadZepp(), loadCron(), loadLog(1)]);
+}
+
+/* ---------- Zepp 绑定 ---------- */
+async function loadZepp() {
+  let d;
+  try { d = await api("/zepp"); } catch (e) { return toast(e.message); }
+  if (d.bound) {
+    $("zepp-bound").style.display = "";
+    $("zepp-unbound").style.display = "none";
+    $("zepp-account").textContent = d.zepp_account;
+  } else {
+    $("zepp-bound").style.display = "none";
+    $("zepp-unbound").style.display = "";
+  }
+}
+$("btn-bind-zepp").onclick = async () => {
+  const u = $("zp-user").value.trim(), p = $("zp-pass").value;
+  if (!u || !p) return toast("请填写 Zepp 账号和密码");
+  $("btn-bind-zepp").disabled = true;
+  try {
+    const d = await api("/zepp", { method: "PUT", body: JSON.stringify({ zepp_user: u, zepp_password: p }) });
+    $("zp-user").value = ""; $("zp-pass").value = "";
+    toast("已绑定 " + d.zepp_account);
+    await loadZepp();
+  } catch (e) { toast(e.message); }
+  $("btn-bind-zepp").disabled = false;
+};
+$("btn-rebind").onclick = () => {
+  $("zepp-bound").style.display = "none";
+  $("zepp-unbound").style.display = "";
+};
+
+/* ---------- 刷步 ---------- */
+const stepsRange = $("steps-range");
+stepsRange.oninput = () => { $("steps-show").textContent = stepsRange.value; fillSlider(stepsRange); };
+fillSlider(stepsRange);
+$("btn-run").onclick = async () => {
+  const steps = +stepsRange.value;
+  $("btn-run").disabled = true;
+  $("btn-run").textContent = "同步中…";
+  try {
+    const d = await api("/steps", { method: "POST", body: JSON.stringify({ steps }) });
+    toast(d.ok ? ("成功：" + d.message) : ("失败：" + d.message));
+    if (d.ok) await loadLog(1);
+  } catch (e) { toast(e.message); }
+  $("btn-run").disabled = false;
+  $("btn-run").textContent = "立即刷步";
+};
+
+/* ---------- 定时 ---------- */
+async function loadCron() {
+  const d = await api("/cron");
+  $("cron-enabled").checked = d.enabled;
+  $("cron-hour").value = d.hour;
+  $("cron-minute").value = d.minute;
+  $("cron-min").value = d.min_step;
+  $("cron-max").value = d.max_step;
+}
+$("btn-save-cron").onclick = async () => {
+  const cfg = {
+    enabled: $("cron-enabled").checked,
+    hour: +$("cron-hour").value, minute: +$("cron-minute").value,
+    min_step: +$("cron-min").value, max_step: +$("cron-max").value,
+  };
+  if (cfg.hour < 0 || cfg.hour > 23 || cfg.minute < 0 || cfg.minute > 59) return toast("时间格式不正确");
+  if (cfg.min_step > cfg.max_step) return toast("步数下限不能大于上限");
+  try {
+    await api("/cron", { method: "PUT", body: JSON.stringify(cfg) });
+    toast("定时配置已保存");
+  } catch (e) { toast(e.message); }
+};
+
+/* ---------- 记录 ---------- */
+async function loadLog(page) {
+  try {
+    const d = await api("/steps/history?page=" + page + "&page_size=20");
+    logPage = d.page; logTotal = d.total;
+    const list = $("log-list");
+    if (!d.items.length) { list.innerHTML = '<div class="empty">暂无记录</div>'; }
+    else {
+      list.innerHTML = d.items.map(it => `
+        <div class="li-item">
+          <div class="li-main">
+            <span class="li-steps">${it.steps} 步 <span class="badge ${it.success ? "ok" : "fail"}">${it.success ? "成功" : "失败"}</span></span>
+            <span class="li-time">${(it.created_at || "").replace("T", " ").slice(0, 16)} · ${it.source === "cron" ? "定时" : "手动"}</span>
+          </div>
+          <span class="li-msg" title="${(it.message || "").replace(/"/g, "&quot;")}">${it.message || ""}</span>
+        </div>`).join("");
+    }
+    $("btn-log-prev").disabled = logPage <= 1;
+    $("btn-log-next").disabled = logPage * 20 >= logTotal;
+  } catch (e) { toast(e.message); }
+}
+$("btn-log-prev").onclick = () => { if (logPage > 1) loadLog(logPage - 1); };
+$("btn-log-next").onclick = () => { if (logPage * 20 < logTotal) loadLog(logPage + 1); };
+
+/* ---------- Tab 切换 ---------- */
+function switchTab(tab) {
+  document.querySelectorAll("#tabbar .tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+  ["step", "cron", "log", "mine"].forEach(t => $("tab-" + t).style.display = t === tab ? "" : "none");
+}
+document.querySelectorAll("#tabbar .tab").forEach(t => {
+  t.onclick = () => switchTab(t.dataset.tab);
+});
+
+boot();
+</script>
+</body>
+</html>

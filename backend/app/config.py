@@ -1,0 +1,19 @@
+# -*- coding: utf-8 -*-
+"""Demu 刷步 - 服务端配置（账户体系复用 demu-auth 统一认证包）"""
+import os
+import sys
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
+
+# 注册 demu-auth 统一认证包（其他 Demu 项目接入方式相同）
+DEMU_AUTH_DIR = BASE_DIR.parent / "demu-auth"
+if str(DEMU_AUTH_DIR) not in sys.path:
+    sys.path.insert(0, str(DEMU_AUTH_DIR))
+
+# Zepp 凭据加密密钥：必须为 16/24/32 字节（业务级密钥，独立于账户体系）
+ZEPP_ENC_KEY = os.getenv("DEMU_ZEPP_ENC_KEY", "demu-zepp-key-16")
+
+WEB_DIR = BASE_DIR.parent / "web"
+MIN_STEPS = 1000
+MAX_STEPS = 98800
