@@ -34,6 +34,6 @@ def esc(v):
 for _id, email, pwd_hash, nickname, ev, admin, status, created in rows:
     created_out = esc(str(created).replace(" ", "T")) if created else "NULL"
     print(
-        f"INSERT INTO users (email,password_hash,nickname,email_verified,is_admin,status,created_at) "
-        f"VALUES ({esc(email)},{esc(pwd_hash)},{esc(nickname)},{1 if ev else 0},{1 if admin else 0},{esc(status)},{created_out});"
+        f"INSERT INTO users (email,username,password_hash,nickname,email_verified,is_admin,status,token_version,created_at) "
+        f"VALUES ({esc(email)},NULL,{esc(pwd_hash)},{esc(nickname)},{1 if ev else 0},{1 if admin else 0},{esc(status)},1,{created_out});"
     )

@@ -4,7 +4,7 @@
 // 账号即邮箱地址、密码为登录密码，直接 AUTH LOGIN 即可（后台已允许第三方客户端、关闭强制保安密码）；
 // 旧文档所写 smtp.aliyun.com 为消费版主机名，企业账号在此会返回 526。
 //
-// 邮件：主题 【DemuAccount】验证码；落款 DemuAccount · handemu.com；
+// 邮件：主题 【Demu 账户】验证码；落款 Demu 账户 · handemu.com；
 //       MIME multipart/alternative，同时带 text/plain（兜底）与 text/html（模板），UTF-8。
 import { connect } from "cloudflare:sockets";
 
@@ -22,7 +22,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 邮件 HTML 模板：table 布局 + 内联样式（禁止 flex/grid），宽 600px 居中圆角 16px，
 // 品牌蓝 #1E6FFF，手机自适应由 max-width:100% 保证，@media 仅作增强。
-function renderHtml(code, ttlMinutes) {
+// purpose: "register" 注册验证 / "reset" 重置密码，版式一致、标题与文案区分。
+function renderHtml(code, ttlMinutes, purpose = "register") {
+  const isReset = purpose === "reset";
+  const title = isReset ? "重置您的密码" : "验证您的邮箱";
+  const body = isReset
+    ? "您正在重置 Demu 账户密码，请输入以下验证码完成验证："
+    : "您正在使用邮箱验证码登录 Demu 账户，请输入以下验证码完成验证：";
   return `<table width="100%" cellpadding="0" cellspacing="0" style="background:#F5F7FB;padding:32px 16px;">
   <tr>
     <td align="center">
@@ -30,20 +36,20 @@ function renderHtml(code, ttlMinutes) {
         <tr>
           <td style="background:#1E6FFF;border-radius:16px 16px 0 0;padding:28px 32px 22px;">
             <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#FFFFFF;vertical-align:middle;margin-right:8px;"></span>
-            <span style="color:#FFFFFF;font-size:18px;font-weight:bold;vertical-align:middle;">DemuAccount</span>
+            <span style="color:#FFFFFF;font-size:18px;font-weight:bold;vertical-align:middle;">Demu 账户</span>
           </td>
         </tr>
         <tr>
           <td style="background:#FFFFFF;border-radius:0 0 16px 16px;padding:36px 32px 40px;">
-            <p style="margin:0 0 6px;color:#1F2329;font-size:22px;font-weight:bold;">验证您的邮箱</p>
-            <p style="margin:0 0 28px;color:#86909C;font-size:14px;line-height:1.6;">您正在使用邮箱验证码登录 Demu 账户，请输入以下验证码完成验证：</p>
+            <p style="margin:0 0 6px;color:#1F2329;font-size:22px;font-weight:bold;">${title}</p>
+            <p style="margin:0 0 28px;color:#86909C;font-size:14px;line-height:1.6;">${body}</p>
             <p style="margin:0 0 28px;color:#1E6FFF;font-size:36px;font-weight:bold;letter-spacing:8px;text-align:center;">${code}</p>
             <p style="margin:0 0 8px;color:#86909C;font-size:13px;line-height:1.6;text-align:center;">验证码 ${ttlMinutes} 分钟内有效，如非本人操作请忽略本邮件。</p>
           </td>
         </tr>
         <tr>
           <td style="padding:20px 32px;">
-            <p style="margin:0;color:#B0B7C3;font-size:12px;text-align:center;">DemuAccount · handemu.com</p>
+            <p style="margin:0;color:#B0B7C3;font-size:12px;text-align:center;">Demu 账户 · handemu.com</p>
           </td>
         </tr>
       </table>
@@ -52,13 +58,18 @@ function renderHtml(code, ttlMinutes) {
 </table>`;
 }
 
-function renderPlain(code, ttlMinutes) {
+function renderPlain(code, ttlMinutes, purpose = "register") {
+  const isReset = purpose === "reset";
+  const action = isReset ? "重置密码" : "注册";
+  const tail = isReset
+    ? "如非本人操作，请忽略本邮件，账户密码可能正在被他人尝试修改。"
+    : "如非本人操作，请忽略本邮件。";
   return (
     `你好，\n\n` +
-    `你在 DemuAccount 账户注册中使用的验证码是：${code}\n\n` +
-    `验证码 ${ttlMinutes} 分钟内有效，请尽快输入完成注册。\n` +
-    `如非本人操作，请忽略本邮件。\n\n` +
-    `—— DemuAccount（handemu.com）`
+    `你在 Demu 账户 ${action}时使用的验证码是：${code}\n\n` +
+    `验证码 ${ttlMinutes} 分钟内有效，请尽快输入完成${action}。\n` +
+    `${tail}\n\n` +
+    `—— Demu 账户（handemu.com）`
   );
 }
 
@@ -76,7 +87,7 @@ function buildMime({ from, to, subject, html, text }) {
     "MIME-Version: 1.0",
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: ${msgId}`,
-    `From: DemuAccount <${from}>`,
+    `From: Demu 账户 <${from}>`,
     `To: <${to}>`,
     `Subject: =?UTF-8?B?${b64(subject)}?=`,
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
@@ -192,14 +203,15 @@ class SmtpConnection {
 }
 
 // 发送验证码邮件。失败抛 MailError（消息可直接作为 502 detail 返回）。
-export async function sendVerifyCode({ host, port, user, password, from, to, code, ttlMinutes }) {
-  const subject = "【DemuAccount】验证码";
+// purpose: "register" 注册验证 / "reset" 重置密码（主题与模板文案区分）。
+export async function sendVerifyCode({ host, port, user, password, from, to, code, ttlMinutes, purpose = "register" }) {
+  const subject = purpose === "reset" ? "【Demu 账户】重置密码验证码" : "【Demu 账户】验证码";
   const msg = buildMime({
     from,
     to,
     subject,
-    html: renderHtml(code, ttlMinutes),
-    text: renderPlain(code, ttlMinutes),
+    html: renderHtml(code, ttlMinutes, purpose),
+    text: renderPlain(code, ttlMinutes, purpose),
   });
 
   let conn = null;

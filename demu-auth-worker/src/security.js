@@ -104,18 +104,20 @@ export async function verifyPassword(password, stored) {
 }
 
 // ---------- JWT（跨项目可信：所有 Demu 服务共享 DEMU_JWT_SECRET） ----------
+// payload 带 v（token_version）：重置密码后库内版本 +1，旧 token 的 v 对不上即强制失效。
 async function hmacSha256Token(secret, data) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(data));
   return new Uint8Array(sig);
 }
 
-export async function createToken(userId, nickname, secret, expireMinutes = JWT_EXPIRE_MINUTES) {
+export async function createToken(userId, nickname, secret, expireMinutes = JWT_EXPIRE_MINUTES, version = 1) {
   const now = Math.floor(Date.now() / 1000);
   const payload = {
     iss: "demu-auth",
     sub: String(userId),
     name: nickname || "",
+    v: version,
     iat: now,
     exp: now + expireMinutes * 60,
   };

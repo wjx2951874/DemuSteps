@@ -57,3 +57,52 @@
 - 远程 D1 `users` 表仅保留验收账号 `2864945262@qq.com`（昵称 `Demu账户`，active，已验证）；临时演示账号 `test@handemu.com`、`disabled@handemu.com` 已删除。
 - 旧刷步库 `data/demu.db` 当前 users 表 0 行，无历史数据需迁移；迁移脚本 `scripts/migrate_users.py` 已备，格式通用、旧哈希无需重设密码。
 - 源码与 migration 已推送 `wjx2951874/DemuSteps` 仓库 `main` 分支，目录 `demu-auth-worker/`。
+
+---
+
+# 扩展：用户名（唯一不可改）+ 忘记密码重置 + 会话版本强制下线
+
+- 扩展时间：2026-10-24（UTC+8，北京时间）
+- 决策记录：用户名注册必填、4–16 位小写字母/数字/下划线、唯一不可改；登录与找回支持邮箱/用户名双标识；重置密码走加强版强制下线（`token_version` +1，旧 JWT 立即失效）。
+- 变更范围：migration 0003（`users.username` 唯一索引、`users.token_version` 默认 1、存量账号回填）；JWT payload 增加 `v`；新增 `/forgot-code`、`/reset-password`；`me` 响应增加 `username`；`login` 错误文案改为「账号或密码错误」。
+
+## 六、本地 D1 回归（wrangler dev --local，2026-10-24）
+
+| # | 验收项 | 结果 | 证据 |
+|---|---|---|---|
+| L1 | 用户名过短 / 超长 / 保留名 / 中文 / 缺省 → 422 | ✅ | `ab`、`admin`、`小杨`、缺 `username`、17 位串均返回 **422** `{"detail":"用户名格式不正确（4-16 位小写字母、数字或下划线，不可使用保留名）"}` |
+| L2 | 注册成功带用户名，token 含 `v:1` | ✅ | `register {email:"reg@handemu.test",username:"xiaoyang123",nickname:"小杨",code:"111111"}` → **200** `{token,email,username:"xiaoyang123",nickname:"小杨"}`；payload 解码 `sub=2, v=1` |
+| L3 | 用户名重复 → 409 | ✅ | 另一邮箱占用 `xiaoyang123` → **409** `{"detail":"用户名已被占用，请更换"}` |
+| L4 | 用户名登录 → 200 | ✅ | `login {identifier:"xiaoyang123",password:"pass123456"}` → **200** 返回 email/username/nickname |
+| L5 | 邮箱登录 → 200 | ✅ | `login {identifier:"reg@handemu.test",...}` → **200** |
+| L6 | 用户名大写归一化登录 → 200 | ✅ | `identifier:"XiaoYang123"` → **200**（服务端自动转小写匹配） |
+| L7 | 不存在账号 / 错密码 → 401 | ✅ | `nobody999`、错误密码均 **401** `{"detail":"账号或密码错误"}` |
+| L8 | `me` 返回 username，伪造签名 → 401 | ✅ | 合法 token → **200** `{id:2,email,username:"xiaoyang123",nickname:"小杨",email_verified:true,...}`；签名篡改 → **401** `登录已过期，请重新登录` |
+| L9 | `forgot-code` 不存在账号 → 200 泛化提示（防枚举） | ✅ | `ghost@x.test` → **200** `{"ok":true,"message":"若该账号已注册，重置验证码已发送到绑定邮箱"}`，未发信 |
+| L10 | `forgot-code` 存在账号 → 200，SMTP 握手通过 | ✅ | `identifier:"xiaoyang123"` → **200** `验证码已发送，请查收邮箱（10 分钟内有效）` |
+| L11 | `reset-password` 不存在账号 → 400 泛化文案 | ✅ | **400** `{"detail":"验证码错误或账号不存在"}`，不暴露账号是否存在 |
+| L12 | 重置错码 → 400 | ✅ | `code:"333333"` → **400** `{"detail":"验证码错误"}` |
+| L13 | 重置正确码 → 200 发新 token（`v:2`） | ✅ | `reset-password {identifier:"reg@handemu.test",code:"222222",password:"newpass999"}` → **200** 新 token，payload `v=2` |
+| L14 | 重置后旧 token 立即失效（强制下线） | ✅ | 重置前签发的 `v=1` token 调 `me` → **401** `登录已过期，请重新登录` |
+| L15 | 旧密码登录失败 / 新密码登录成功 | ✅ | 旧密码 `pass123456` → **401**；新密码 `newpass999` → **200** 新 token |
+| L16 | 新 token `me` → 200，版本一致 | ✅ | `v=2` token 调 `me` → **200** 正常返回用户资料 |
+| L17 | 无 `v` 字段的旧格式 token → 401 | ✅ | 同密钥手工签发无 `v` 旧格式 token → **401** `登录已过期，请重新登录`（升级后历史会话全部失效，符合预期） |
+| L18 | 注册 / 重置密码过短 → 422 | ✅ | 3 位密码两处均 **422** `{"detail":"密码长度需为 6-64 位"}` |
+| L19 | CORS 预检 204、未知路径 404 | ✅ | `OPTIONS /api/auth/me` → **204**；`GET /nope` → **404** `Not Found` |
+| L20 | `PATCH /api/auth/profile` 修改昵称 → 200；缺昵称 → 422 | ✅ | Bearer token + `{"nickname":"改名测试"}` → **200** 返回新昵称；空体 → **422** `{"detail":"请填写昵称"}` |
+| L21 | 注册码不能用于重置（purpose 隔离） | ✅ | 种入 `purpose='register'` 的码 `333333` 调 `/reset-password` → **400** `{"detail":"验证码错误"}`；反之亦然（`verify_codes.purpose` 列，migration 0004） |
+| L22 | 重置码 60 秒内重发 → 429 | ✅ | 同一账号第二次 `forgot-code` → **429** `{"detail":"发送过于频繁，请 59 秒后再试"}` |
+| L23 | 邮件对外品牌全部为「Demu 账户」 | ✅ | 主题 `【Demu 账户】验证码` / `【Demu 账户】重置密码验证码`；HTML 品牌头、页脚、纯文本正文、发件人显示名均为 Demu 账户；源码扫描确认对外文案无 `DemuAccount` 残留（仅代码注释保留英文内部标识） |
+
+## 七、线上验收（部署后逐条 curl 记录，待补）
+
+| # | 验收项 | 结果 | 证据 |
+|---|---|---|---|
+| R1 | 部署后线上 `me` 无 token → 401 | ⏳ | |
+| R2 | 错误邮箱 / 非法用户名 → 422 | ⏳ | |
+| R3 | `forgot-code` 不存在账号 → 200 泛化 | ⏳ | |
+| R4 | `reset-password` 不存在账号 → 400 泛化 | ⏳ | |
+| R5 | 存量账号（id=5）用户名回填为 `sun2951874`，登录 / `me` 正常 | ⏳ | |
+| R6 | 线上重置密码：发码 → 验码 → 新 token；旧 token 401；旧密码 401、新密码 200 | ⏳ | |
+| R7 | 跨项目 JWT 互信：同密钥按当前版本号签 token → `me` 200；错密钥 / 版本不符 → 401 | ⏳ | |
+| R8 | 重置密码邮件（主题 `【Demu 账户】重置密码验证码`）手机邮箱渲染正常 | ⏳ | |
