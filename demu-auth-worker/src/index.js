@@ -70,10 +70,10 @@ async function sendCode(request, env) {
   const existing = await getUserByEmail(env, email);
   if (existing) return json(409, { detail: "该邮箱已注册，请直接登录" });
 
-  const { ok, reason } = canSend(email);
+  const { ok, reason } = await canSend(env, email);
   if (!ok) return json(429, { detail: reason });
 
-  const code = issue(email);
+  const code = await issue(env, email);
   try {
     await sendVerifyCode({
       host: env.DEMU_SMTP_HOST,
@@ -86,7 +86,7 @@ async function sendCode(request, env) {
       ttlMinutes: 10,
     });
   } catch (err) {
-    invalidate(email); // 发信失败：作废已生成的码
+    await invalidate(env, email); // 发信失败：作废已生成的码
     const detail =
       err instanceof MailError ? err.message : `邮件发送失败（${(err && err.name) || "未知错误"}），请稍后再试`;
     return json(502, { detail });
@@ -122,7 +122,7 @@ async function register(request, env) {
   const existing = await getUserByEmail(env, email);
   if (existing) return json(409, { detail: "该邮箱已注册，请直接登录" });
 
-  const v = verifyCode(email, body.code);
+  const v = await verifyCode(env, email, body.code);
   if (!v.ok) return json(400, { detail: v.message });
 
   const finalNickname = (nickname || email.split("@")[0]).slice(0, 32);
