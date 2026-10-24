@@ -228,7 +228,7 @@ demu-steps/
 
 **1. 恢复刷步公网隧道（✅ 已完成，2026-10-24 晚，AI 在会话内完成）**
 
-cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub release，未被安全系统拦截）；`cloudflared tunnel run --token <CLOUDFLARE_TUNNEL_TOKEN>` 后台常驻（token 走环境变量不落盘），ingress 配置 `step.handemu.com → http://localhost:3210`。验证：`https://step.handemu.com/api/health` → 200；业务接口 401 契约公网实测（无 token=`未登录`）。**注意**：QUIC 冷启动时首请求偶发 503，重试即通；后续环境重置需重装（命令同上，token 在刷步 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`）。
+cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub release，未被安全系统拦截）；`cloudflared tunnel run --token <CLOUDFLARE_TUNNEL_TOKEN>` 后台常驻（token 走环境变量不落盘），ingress 配置 `step.handemu.com → http://localhost:3210`。验证：`https://step.handemu.com/api/health` → 200；业务接口 401 契约公网实测（无 token=`未登录`）。**注意**：QUIC 冷启动时首请求偶发 503，重试即通；后续环境重置需重装（命令同上，token 在刷步 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`；该 token 为远程托管隧道凭据，tunnel id `cd502408-6eb5-4075-bed9-c04a46a451fe`，account tag `f7ef343bb134c6856c799e81d43ca14d`，`s` 字段为隧道密钥禁止回显/入库）。
 
 **2. 部署 DemuAccount Worker 新版到生产（✅ 已完成，2026-10-24 晚）**
 
