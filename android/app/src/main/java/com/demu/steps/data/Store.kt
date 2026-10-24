@@ -4,13 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
- * 本地存储：Demu token / 服务器地址 / Zepp 凭据（仅内存，不持久化密码）
+ * 本地存储：Demu token / 服务器地址 / 外观与底栏形态 / Zepp 凭据（仅内存，不持久化密码）
  */
 object Store {
     private const val PREFS = "demu_steps"
     private const val KEY_TOKEN = "token"
     private const val KEY_BASE_URL = "base_url"
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_BAR_STYLE = "bar_style"
     const val DEFAULT_BASE_URL = "https://step.handemu.com"
 
     private lateinit var sp: SharedPreferences
@@ -37,6 +38,16 @@ object Store {
         set(value) {
             sp.edit().putInt(KEY_THEME_MODE, value).apply()
         }
+
+    /** 底栏形态：0=默认（固定导航栏）1=悬浮胶囊 2=液态玻璃悬浮 */
+    var barStyle: Int
+        get() = sp.getInt(KEY_BAR_STYLE, 2)
+        set(value) {
+            sp.edit().putInt(KEY_BAR_STYLE, value).apply()
+        }
+
+    val isLoggedIn: Boolean
+        get() = !token.isNullOrBlank()
 
     fun clear() {
         sp.edit().remove(KEY_TOKEN).apply()

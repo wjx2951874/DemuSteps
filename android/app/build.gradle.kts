@@ -14,8 +14,8 @@ android {
         applicationId = "com.demu.steps"
         minSdk = 33
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-beta"
+        versionCode = 5
+        versionName = "0.5.0-beta"
     }
 
     signingConfigs {
@@ -45,6 +45,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

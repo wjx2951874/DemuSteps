@@ -1,0 +1,746 @@
+package com.demu.steps.ui
+
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.demu.steps.api.AccountOut
+import com.demu.steps.api.Api
+import com.demu.steps.api.ApiException
+import com.demu.steps.api.RuleOut
+import com.demu.steps.api.unauthorized
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
+import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+
+private const val WEEKDAY_LABELS = "周一,周二,周三,周四,周五,周六,周日"
+private val DATE_RE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
+
+private data class PerAccountEdit(
+    val mode: String = "fixed",
+    val steps: Int = 15000,
+    val min: Int = 18000,
+    val max: Int = 25000,
+)
+
+/**
+ * 自动化 Tab：规则列表 + 规则编辑器（独立全屏状态）。
+ * 频率：每天 / 工作日 / 周末 / 自定义星期 / 指定日期（节假日日历判断不做）。
+ * 步数策略：全局固定 / 全局随机 / 分账号策略；目标账号不勾选 = 全部账号。
+ */
+@Composable
+fun AutomationTab(
+    token: String?,
+    onNeedLogin: (() -> Unit) -> Unit,
+    onSessionExpired: () -> Unit,
+    onError: (String, String) -> Unit,
+) {
+    var rules by remember { mutableStateOf<List<RuleOut>>(emptyList()) }
+    var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    val currentToken by rememberUpdatedState(token)
+    val scope = rememberCoroutineScope()
+
+    var infoVisible by remember { mutableStateOf(false) }
+    var infoTitle by remember { mutableStateOf("提示") }
+    var infoMessage by remember { mutableStateOf("") }
+    var confirmVisible by remember { mutableStateOf(false) }
+    var confirmTitle by remember { mutableStateOf("确认") }
+    var confirmMessage by remember { mutableStateOf("") }
+    var confirmAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun showInfo(title: String, message: String) {
+        infoTitle = title
+        infoMessage = message
+        infoVisible = true
+    }
+
+    // ---------- 编辑器状态 ----------
+    var editorOpen by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<Int?>(null) }
+    var enabled by remember { mutableStateOf(true) }
+    var frequency by remember { mutableStateOf("daily") }
+    val weekdayOn = remember { mutableStateListOf(false, false, false, false, false, false, false) }
+    val dates = remember { mutableStateListOf<String>() }
+    var dateInput by remember { mutableStateOf("") }
+    var hour by remember { mutableIntStateOf(22) }
+    var minute by remember { mutableIntStateOf(0) }
+    val targetIds = remember { mutableStateListOf<Int>() }
+    var stepMode by remember { mutableStateOf("fixed") }
+    var fixedSteps by remember { mutableFloatStateOf(15000f) }
+    var randomMin by remember { mutableFloatStateOf(18000f) }
+    var randomMax by remember { mutableFloatStateOf(25000f) }
+    val perEdits = remember { mutableStateMapOf<Int, PerAccountEdit>() }
+
+    fun loadRules() {
+        val t = currentToken ?: return
+        loading = true
+        scope.launch {
+            try {
+                rules = Api.listRules(t).items
+                accounts = Api.listAccounts(t).items
+            } catch (e: ApiException) {
+                if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取规则列表")
+            } catch (e: Exception) {
+                onError("网络错误", "无法连接服务器，请检查网络后重试")
+            }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(token) {
+        if (token == null) {
+            rules = emptyList()
+            accounts = emptyList()
+            return@LaunchedEffect
+        }
+        loadRules()
+    }
+
+    fun openNew() {
+        enabled = true
+        frequency = "daily"
+        weekdayOn.fill(false)
+        dates.clear()
+        dateInput = ""
+        hour = 22
+        minute = 0
+        targetIds.clear()
+        stepMode = "fixed"
+        fixedSteps = 15000f
+        randomMin = 18000f
+        randomMax = 25000f
+        perEdits.clear()
+        accounts.forEach { a ->
+            perEdits[a.id] = PerAccountEdit(min = a.randomMin, max = a.randomMax)
+        }
+        editingId = null
+        editorOpen = true
+    }
+
+    fun openEdit(rule: RuleOut) {
+        editingId = rule.id
+        enabled = rule.enabled
+        frequency = rule.frequency
+        weekdayOn.clear()
+        weekdayOn.addAll((0..6).map { it in rule.weekdays })
+        dates.clear()
+        dates.addAll(rule.dates)
+        dateInput = ""
+        hour = rule.hour
+        minute = rule.minute
+        targetIds.clear()
+        targetIds.addAll(rule.accountIds)
+        stepMode = rule.stepMode
+        fixedSteps = rule.fixedSteps.toFloat()
+        randomMin = rule.randomMin.toFloat()
+        randomMax = rule.randomMax.toFloat()
+        perEdits.clear()
+        accounts.forEach { a ->
+            val saved = rule.perAccount[a.id.toString()]
+            perEdits[a.id] = PerAccountEdit(
+                mode = saved?.mode ?: "fixed",
+                steps = saved?.steps ?: a.randomMin,
+                min = saved?.randomMin ?: a.randomMin,
+                max = saved?.randomMax ?: a.randomMax,
+            )
+        }
+        editorOpen = true
+    }
+
+    fun targetAccounts(): List<AccountOut> {
+        return if (targetIds.isEmpty()) accounts else accounts.filter { it.id in targetIds }
+    }
+
+    fun validateEditor(): String? {
+        if (frequency == "custom_weekdays" && weekdayOn.none { it }) return "请至少选择一个星期"
+        if (frequency == "date_list" && dates.isEmpty()) return "请至少添加一个指定日期"
+        if (randomMin > randomMax) return "随机步数下限不能大于上限"
+        if (stepMode == "per_account") {
+            targetAccounts().forEach { a ->
+                val e = perEdits[a.id] ?: return "账号 ${a.account} 未配置步数策略"
+                if (e.mode == "fixed" && e.steps < 1000) return "账号 ${a.account} 固定步数不能少于 1000"
+                if (e.mode == "random" && e.min > e.max) return "账号 ${a.account} 随机下限不能大于上限"
+            }
+        }
+        return null
+    }
+
+    fun buildEditorBody(): JsonObject = buildJsonObject {
+        put("enabled", enabled)
+        put("frequency", frequency)
+        putJsonArray("weekdays") { weekdayOn.forEachIndexed { i, on -> if (on) add(i) } }
+        putJsonArray("dates") { dates.forEach { add(it) } }
+        put("hour", hour)
+        put("minute", minute)
+        putJsonArray("account_ids") { targetIds.forEach { add(it) } }
+        put("step_mode", stepMode)
+        put("fixed_steps", fixedSteps.toInt())
+        put("random_min", randomMin.toInt())
+        put("random_max", randomMax.toInt())
+        putJsonObject("per_account") {
+            if (stepMode == "per_account") {
+                targetAccounts().forEach { a ->
+                    val e = perEdits[a.id] ?: return@forEach
+                    putJsonObject(a.id.toString()) {
+                        put("mode", e.mode)
+                        if (e.mode == "fixed") put("steps", e.steps)
+                        else {
+                            put("random_min", e.min)
+                            put("random_max", e.max)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun saveRule() {
+        val t = currentToken ?: run {
+            onNeedLogin { openNew() }
+            return
+        }
+        val error = validateEditor()
+        if (error != null) {
+            showInfo("提示", error)
+            return
+        }
+        scope.launch {
+            try {
+                val body = buildEditorBody()
+                if (editingId == null) Api.createRule(t, body) else Api.updateRule(t, editingId!!, body)
+                editorOpen = false
+                showInfo("提示", "规则已保存")
+                loadRules()
+            } catch (e: ApiException) {
+                if (e.unauthorized) onSessionExpired() else showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
+            } catch (e: Exception) {
+                showInfo("网络错误", "无法连接服务器，请检查网络后重试")
+            }
+        }
+    }
+
+    fun buildToggleBody(rule: RuleOut, on: Boolean): JsonObject = buildJsonObject {
+        put("enabled", on)
+        put("frequency", rule.frequency)
+        putJsonArray("weekdays") { rule.weekdays.forEach { add(it) } }
+        putJsonArray("dates") { rule.dates.forEach { add(it) } }
+        put("hour", rule.hour)
+        put("minute", rule.minute)
+        putJsonArray("account_ids") { rule.accountIds.forEach { add(it) } }
+        put("step_mode", rule.stepMode)
+        put("fixed_steps", rule.fixedSteps)
+        put("random_min", rule.randomMin)
+        put("random_max", rule.randomMax)
+        putJsonObject("per_account") {
+            rule.perAccount.forEach { (key, entry) ->
+                putJsonObject(key) {
+                    put("mode", entry.mode)
+                    entry.steps?.let { put("steps", it) }
+                    entry.randomMin?.let { put("random_min", it) }
+                    entry.randomMax?.let { put("random_max", it) }
+                }
+            }
+        }
+    }
+
+    fun toggleRule(rule: RuleOut, on: Boolean) {
+        val t = currentToken ?: return
+        scope.launch {
+            try {
+                Api.updateRule(t, rule.id, buildToggleBody(rule, on))
+                rules = rules.map { if (it.id == rule.id) it.copy(enabled = on) else it }
+            } catch (e: ApiException) {
+                if (e.unauthorized) onSessionExpired() else onError("操作失败", e.message ?: "切换失败，请稍后重试")
+            } catch (e: Exception) {
+                onError("网络错误", "无法连接服务器，请检查网络后重试")
+            }
+        }
+    }
+
+    fun requestDelete(rule: RuleOut) {
+        confirmTitle = "删除规则"
+        confirmMessage = "确定删除这条自动化规则吗？"
+        confirmAction = {
+            val t = currentToken ?: return@confirmAction
+            scope.launch {
+                try {
+                    Api.deleteRule(t, rule.id)
+                    showInfo("提示", "规则已删除")
+                    loadRules()
+                } catch (e: ApiException) {
+                    if (e.unauthorized) onSessionExpired() else showInfo("删除失败", e.message ?: "删除失败，请稍后重试")
+                } catch (e: Exception) {
+                    showInfo("网络错误", "无法连接服务器，请检查网络后重试")
+                }
+            }
+        }
+        confirmVisible = true
+    }
+
+    fun freqSummary(rule: RuleOut): String = when (rule.frequency) {
+        "daily" -> "每天"
+        "weekday" -> "工作日（周一至周五）"
+        "weekend" -> "周末（周六周日）"
+        "custom_weekdays" -> {
+            val labels = WEEKDAY_LABELS.split(",")
+            val picked = rule.weekdays.sorted().mapNotNull { labels.getOrNull(it) }
+            if (picked.isEmpty()) "自定义星期" else "每周 " + picked.joinToString("、")
+        }
+
+        "date_list" -> "指定日期（${rule.dates.size} 天）"
+        else -> rule.frequency
+    }
+
+    fun stepSummary(rule: RuleOut): String = when (rule.stepMode) {
+        "fixed" -> "固定 ${rule.fixedSteps} 步"
+        "random_global" -> "随机 ${rule.randomMin} ~ ${rule.randomMax} 步"
+        else -> "分账号策略"
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (editorOpen) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { editorOpen = false }) {
+                        Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
+                    }
+                    Text(
+                        text = if (editingId == null) "新建自动化规则" else "编辑规则",
+                        fontSize = 18.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = "保存",
+                        onClick = { saveRule() },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        SwitchPreference(
+                            checked = enabled,
+                            onCheckedChange = { enabled = it },
+                            title = "启用规则",
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            RadioButtonPreference(
+                                title = "每天",
+                                selected = frequency == "daily",
+                                onClick = { frequency = "daily" },
+                            )
+                            RadioButtonPreference(
+                                title = "工作日（周一至周五）",
+                                selected = frequency == "weekday",
+                                onClick = { frequency = "weekday" },
+                            )
+                            RadioButtonPreference(
+                                title = "周末（周六周日）",
+                                selected = frequency == "weekend",
+                                onClick = { frequency = "weekend" },
+                            )
+                            RadioButtonPreference(
+                                title = "自定义星期",
+                                selected = frequency == "custom_weekdays",
+                                onClick = { frequency = "custom_weekdays" },
+                            )
+                            RadioButtonPreference(
+                                title = "指定日期",
+                                selected = frequency == "date_list",
+                                onClick = { frequency = "date_list" },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    if (frequency == "custom_weekdays") {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                WEEKDAY_LABELS.split(",").forEachIndexed { index, label ->
+                                    CheckboxPreference(
+                                        title = label,
+                                        checked = weekdayOn[index],
+                                        onCheckedChange = { weekdayOn[index] = it },
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+
+                    if (frequency == "date_list") {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextField(
+                                        value = dateInput,
+                                        onValueChange = { dateInput = it.take(10) },
+                                        label = "日期（YYYY-MM-DD）",
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Button(
+                                        onClick = {
+                                            if (!DATE_RE.matches(dateInput.trim())) {
+                                                showInfo("提示", "日期格式不正确，应为 YYYY-MM-DD")
+                                                return@Button
+                                            }
+                                            val d = dateInput.trim()
+                                            if (d in dates) {
+                                                showInfo("提示", "该日期已添加")
+                                                return@Button
+                                            }
+                                            dates.add(d)
+                                            dateInput = ""
+                                        },
+                                        colors = ButtonDefaults.buttonColors(),
+                                    ) { Text(text = "添加") }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                dates.forEach { d ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(text = d, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                        IconButton(onClick = { dates.remove(d) }) {
+                                            Icon(imageVector = MiuixIcons.Close, contentDescription = "移除")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(text = "执行时间", fontSize = 14.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                NumberPicker(
+                                    value = hour,
+                                    onValueChange = { hour = it },
+                                    range = 0..23,
+                                    label = { it.toString().padStart(2, '0') },
+                                    wrapAround = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(text = ":", fontSize = 20.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                                NumberPicker(
+                                    value = minute,
+                                    onValueChange = { minute = it },
+                                    range = 0..59,
+                                    label = { it.toString().padStart(2, '0') },
+                                    wrapAround = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Text(
+                                text = "目标账号（不勾选 = 全部账号）",
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                            if (accounts.isEmpty()) {
+                                Text(
+                                    text = "暂无账号，可先在刷步页添加",
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            } else {
+                                accounts.forEach { a ->
+                                    CheckboxPreference(
+                                        title = a.account,
+                                        checked = a.id in targetIds,
+                                        onCheckedChange = { on ->
+                                            if (on) targetIds.add(a.id) else targetIds.remove(a.id)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            RadioButtonPreference(
+                                title = "全局固定步数",
+                                selected = stepMode == "fixed",
+                                onClick = { stepMode = "fixed" },
+                            )
+                            RadioButtonPreference(
+                                title = "全局随机步数",
+                                selected = stepMode == "random_global",
+                                onClick = { stepMode = "random_global" },
+                            )
+                            RadioButtonPreference(
+                                title = "分账号策略",
+                                selected = stepMode == "per_account",
+                                onClick = { stepMode = "per_account" },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    when (stepMode) {
+                        "fixed" -> Card(modifier = Modifier.fillMaxWidth()) {
+                            SliderPreference(
+                                value = fixedSteps,
+                                onValueChange = { fixedSteps = it },
+                                title = "固定步数",
+                                valueText = fixedSteps.toInt().toString(),
+                                valueRange = 1000f..98800f,
+                                steps = 977,
+                            )
+                        }
+
+                        "random_global" -> Card(modifier = Modifier.fillMaxWidth()) {
+                            SliderPreference(
+                                value = randomMin,
+                                onValueChange = { randomMin = it },
+                                title = "随机步数下限",
+                                valueText = randomMin.toInt().toString(),
+                                valueRange = 1000f..98800f,
+                                steps = 977,
+                            )
+                            SliderPreference(
+                                value = randomMax,
+                                onValueChange = { randomMax = it },
+                                title = "随机步数上限",
+                                valueText = randomMax.toInt().toString(),
+                                valueRange = 1000f..98800f,
+                                steps = 977,
+                            )
+                        }
+
+                        else -> targetAccounts().forEach { a ->
+                            val edit = perEdits[a.id] ?: PerAccountEdit(min = a.randomMin, max = a.randomMax)
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                    Text(
+                                        text = a.account,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    )
+                                    RadioButtonPreference(
+                                        title = "固定",
+                                        selected = edit.mode == "fixed",
+                                        onClick = { perEdits[a.id] = edit.copy(mode = "fixed") },
+                                    )
+                                    RadioButtonPreference(
+                                        title = "随机",
+                                        selected = edit.mode == "random",
+                                        onClick = { perEdits[a.id] = edit.copy(mode = "random") },
+                                    )
+                                    if (edit.mode == "fixed") {
+                                        SliderPreference(
+                                            value = edit.steps.toFloat(),
+                                            onValueChange = { perEdits[a.id] = edit.copy(steps = it.toInt()) },
+                                            title = "固定步数",
+                                            valueText = edit.steps.toString(),
+                                            valueRange = 1000f..98800f,
+                                            steps = 977,
+                                        )
+                                    } else {
+                                        SliderPreference(
+                                            value = edit.min.toFloat(),
+                                            onValueChange = { perEdits[a.id] = edit.copy(min = it.toInt()) },
+                                            title = "随机下限",
+                                            valueText = edit.min.toString(),
+                                            valueRange = 1000f..98800f,
+                                            steps = 977,
+                                        )
+                                        SliderPreference(
+                                            value = edit.max.toFloat(),
+                                            onValueChange = { perEdits[a.id] = edit.copy(max = it.toInt()) },
+                                            title = "随机上限",
+                                            valueText = edit.max.toString(),
+                                            valueRange = 1000f..98800f,
+                                            steps = 977,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(96.dp))
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            ) {
+                SmallTitle(text = "自动化规则")
+
+                if (token == null) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(text = "登录后可创建定时自动刷步规则", fontSize = 14.sp)
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = { onNeedLogin { } },
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(text = "去登录") }
+                        }
+                    }
+                    Spacer(Modifier.height(48.dp))
+                } else if (rules.isEmpty()) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(text = "还没有自动化规则", fontSize = 14.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text(text = "点击右下角 + 新建规则", fontSize = 12.sp)
+                        }
+                    }
+                } else {
+                    rules.forEach { rule ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { openEdit(rule) },
+                                    onLongClick = { requestDelete(rule) },
+                                ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(imageVector = MiuixIcons.Timer, contentDescription = null)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${freqSummary(rule)}  ${String.format("%02d:%02d", rule.hour, rule.minute)}",
+                                        fontSize = 15.sp,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "${if (rule.accountIds.isEmpty()) "全部账号" else "${rule.accountIds.size} 个账号"} · ${stepSummary(rule)}",
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Switch(
+                                    checked = rule.enabled,
+                                    onCheckedChange = { toggleRule(rule, it) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+                Spacer(Modifier.height(96.dp))
+            }
+
+            FloatingActionButton(
+                onClick = {
+                    if (token == null) onNeedLogin { } else openNew()
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp),
+            ) {
+                Icon(imageVector = MiuixIcons.Add, contentDescription = "新建规则")
+            }
+        }
+    }
+
+    InfoDialog(
+        title = infoTitle,
+        message = infoMessage,
+        show = infoVisible,
+        onDismiss = { infoVisible = false },
+    )
+    ConfirmDialog(
+        title = confirmTitle,
+        message = confirmMessage,
+        confirmText = "删除",
+        show = confirmVisible,
+        onDismiss = { confirmVisible = false },
+        onConfirm = { confirmAction?.invoke() },
+    )
+}

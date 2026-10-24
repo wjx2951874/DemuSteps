@@ -1,7 +1,54 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-24（Beta 发布 + 接入 DemuAccount 改造）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办
+> 更新时间：2026-10-24 晚（第二轮重构：多账号 + 自动化规则引擎 + APK 三 Tab 重做）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
+
+---
+
+## 🔄 当前主线：第二轮重构（2026-10-24 晚，多 Zepp 账号 + 自动化规则 + APK 重做）
+
+### 背景
+用户真机吐槽旧版注册/登录页（不该放服务器网址、主按钮应为蓝色、报错要 Miuix 弹窗、点输入框提示文字消失），并提出新形态：**不登录可进主界面，执行刷步等资格动作才弹登录**；刷步 Tab 管理多个 Zepp 账号卡片；独立「自动化」规则引擎；设置页分「Demu 账户 / 主题 / 关于」三组；两步注册（账号信息 → 昵称）。
+
+### ✅ 后端（代码落盘 + 本地冒烟全绿）
+- [x] 模型重构（`backend/app/database.py`）：
+  - `ZeppAccount`（一人多号，AES 加密账号/密码，自带 `random_min/random_max`）取代旧 `ZeppBinding`
+  - `StepLog` 新增 `account_id`、`account_label`（脱敏快照）、`source=manual/batch/cron`
+  - `AutomationRule`（频率/星期/日期/时间/目标账号/步数策略/分账号 JSON/`last_run_date` 当日去重）取代旧 `CronConfig`
+  - `ensure_schema()` 幂等补列（SQLite `create_all` 不会 ALTER 已存在表，旧库缺新列会 500）
+- [x] 新路由：
+  - `app/routers/accounts.py`：账号 CRUD；密码/账号留空=不修改不回显；删账号时连带清理规则引用
+  - `app/routers/steps.py`：单账号刷步、批量刷步、历史（带账号快照）
+  - `app/routers/automation.py`：规则 CRUD + 完整校验（频率枚举、星期/日期非空、账号存在、分账号策略合法、随机区间下限≤上限）
+  - 旧 `routers/zepp.py`、`routers/cron.py` 已删除；`main.py` 注册新三路由，版本 `0.5.0-beta`
+- [x] 调度器重写（`app/scheduler.py`）：规则驱动；每分钟扫描到点规则 → 频率匹配 → 目标账号（空=全部）→ 按 fixed/random_global/per_account 解析步数（per_account 缺省回落账号自身随机范围）→ 串行提交 → 写记录 → 当日去重
+- [x] **本地实测**：后端接口冒烟 **27/27 PASS**；调度器频率匹配单测 **10/10 PASS**（每天/工作日/周末/自定义星期/指定日期，含 2026-10-24 周六、2026-10-23 周五、2026-10-27 周二用例）
+- [x] **401 契约实测**：无 token → `401 {"detail":"未登录"}`；坏 token → `401 {"detail":"登录已过期，请重新登录"}`（与 APK 会话过期流程对齐）
+
+### 📱 APK（代码完成，⚠️ 未编译未打包：本机 Android 工具链已缺失）
+- [x] 数据层：`api/Models.kt` 新契约全量数据类；`api/Api.kt` 认证 5 方法 + 账号 4 方法 + 刷步 3 方法 + 规则 4 方法（认证走 `account.handemu.com`，业务走 `Store.baseUrl`）
+- [x] `data/Store.kt` 新增 `barStyle`（0 默认固定栏 / 1 悬浮胶囊 / 2 液态玻璃，默认 2）
+- [x] `ui/CommonDialog.kt`：`InfoDialog` + `ConfirmDialog`（双按钮确认）
+- [x] `ui/LoginScreen.kt`：登录 + 两步注册（第一步邮箱/用户名/密码/验证码 60s 倒计时；第二步昵称可跳过）；浮动标签；主按钮 Miuix 主色蓝；错误全部弹窗；校验邮箱/用户名 `^[a-z0-9_]{4,16}$`/密码 6-64/验证码 6 位
+- [x] `ui/MainScreen.kt`：三 Tab「刷步 / 自动化 / 设置」；三种底栏形态切换；游客可进入
+- [x] `ui/StepTab.kt`：多账号卡片列表（点击=刷步面板，长按=编辑抽屉）；FAB 右下角加号添加；单账号固定/随机面板；顶部统一刷步（全部账号同一固定步数）；添加/编辑抽屉（随机范围滑块；密码留空不改；删除二次确认）
+- [x] `ui/AutomationTab.kt`：规则列表（开关直达启停、点击编辑、长按删除）；全屏规则编辑器（启用开关、5 种频率、星期多选、指定日期列表、时分 NumberPicker、目标账号多选=不勾选全部、三种步数策略、分账号固定/随机配置）
+- [x] `ui/SettingsTab.kt`：三组「Demu 账户 / 主题 / 关于」；账户组登录/注册、信息展示、退出登录二次确认；主题组外观 + 底栏形态两个 OverlaySpinnerPreference（结构照抄 HyperFlow）；服务器地址抽屉；版本号/作者/源代码/隐私说明
+- [x] 旧 `CronTab.kt`、`LogTab.kt`、`MineTab.kt` 已删除；`build.gradle.kts` 升 `versionCode 5 / versionName 0.5.0-beta`，开启 `buildConfig=true`
+- [ ] **待构建**：本机缺 JDK17 / Android SDK / Gradle（环境重置），APK 尚未编译。重建步骤与命令见 `HANDOFF.md` §2/§5；构建后必须做产物校验（包名、minSdk、签名 DN、dex 双域名、版本号）
+- [ ] 记录/历史入口本期隐藏（等用户后续 DemuAccount 新需求一起定）；爱发电赞助徽章、网页版同类应用为后期事项
+
+### 🧩 Worker（DemuAccount）
+- 本轮需要的 `PATCH /api/auth/profile` 修改昵称、用户名唯一标识、忘记密码重置、`token_version` 会话强制下线等，**已由并发会话提交进 `main`（commit `7f22833`）**，本仓库工作区与该提交一致、无额外待提交改动
+- ⚠️ **线上 Worker 尚未重新部署**：线上跑的仍是旧版，APK 新注册（带 username）/ 改昵称 / 用户名登录要等 `wrangler deploy` 上线后才能联调；部署步骤见 `HANDOFF.md` §8
+
+### ⏳ 剩余与阻塞
+- [ ] **🚫 刷步公网隧道**：环境重置清掉 cloudflared 二进制；AI 禁止安装 cloudflared（安全系统会终止会话），**需用户手动执行**（命令见 `HANDOFF.md` §8 第 1 步）
+- [ ] **Worker 重新部署上线**：`cd demu-auth-worker && npx wrangler d1 migrations apply demu-auth-db --remote`（新 migration 0003/0004）→ 核对/补写 secrets（`DEMU_JWT_SECRET` 必须与刷步 `.env` 同值）→ `npx wrangler deploy`；需要 `CLOUDFLARE_API_TOKEN`（会话没有就向用户索取）
+- [ ] **APK 工具链重建 + 构建 release**：JDK17 + Android SDK 35 + Gradle 8.14.3 + trustStore（见 §5）
+- [ ] **网页端待迁移新契约**：`web/index.html` 仍调用旧 `/api/zepp`、`/api/cron`，注册体也未带 username；当前对新后端不兼容，本期未改，需按新接口重做
+- [ ] 后端新接口与线上 Worker 端到端联调；单账号/批量刷步真实 Zepp 提交待真实账号实测（向作者索取）
+- [ ] 全链路：account.handemu.com 注册 → token → step.handemu.com 业务接口 200
 
 ---
 
@@ -63,15 +110,19 @@
 
 ---
 
-## 🔄 进行中（真机验收）
+## 🔄 进行中（真机验收）—— ⚠️ 旧版（0.3.0-beta）记录，已被本轮 0.5.0-beta 重构取代
 
-- [ ] 真机安装验收（用户小米 15 / 红米 Note12 Turbo，HyperOS 4 / Android 17）：**Beta APK 已就绪，待用户安装**
+> 下列旧版验收项基于旧「一人一号 + 单条 cron」契约；本轮后端已改为多账号 + 自动化规则引擎，旧 `/api/zepp`、`/api/cron` 路由已删除，待新 APK 构建后重新验收。
+
+- [ ] 真机安装验收（用户小米 15 / 红米 Note12 Turbo，HyperOS 4 / Android 17）：**待 0.5.0-beta APK 构建后安装**
 - [ ] 真机绑定真实 Zepp 账号 + 手动刷步验证（走公网）
-- [ ] 定时刷步真实触发验证（cron 配置 → APScheduler → Zepp）
+- [ ] 自动化规则真实触发验证（规则 → APScheduler → Zepp）
 
 ---
 
-## ✅ 接入 DemuAccount（独立账户服务，2026-10-24 已部署上线）
+## ✅ 接入 DemuAccount（独立账户服务，2026-10-24 已部署上线）—— 历史记录
+
+> ⚠️ 本节为接入期历史记录；其中 `/api/cron`、`/api/zepp` 等旧业务路由在本轮 0.5.0-beta 重构中已删除，现行契约见顶部「当前主线」与 `HANDOFF.md` §4.2。Worker 新版（username/忘记密码/token_version/PATCH profile）尚未部署上线，见 §8。
 
 ### 背景
 用户将账户体系独立为 **DemuAccount**：`demu-auth-worker/`（Cloudflare Workers + D1，域名 **account.handemu.com**），
@@ -115,6 +166,8 @@
 ---
 
 ## 已验证事实（可复核）
+
+> ⚠️ 下表中引用旧路由 `/api/zepp`、`/api/cron`、旧定时配置、旧 APK 0.2.0/0.3.0 的条目为**重构前历史证据**；现行契约见本文件顶部「当前主线」与 `HANDOFF.md` §4。
 
 | 项目 | 结果 |
 |---|---|

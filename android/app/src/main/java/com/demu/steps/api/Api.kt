@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -15,6 +14,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 class ApiException(message: String, val status: Int = 0) : Exception(message)
+
+/** 401：token 失效/过期/缺失，需要重新登录 */
+val ApiException.unauthorized: Boolean get() = status == 401
 
 object Api {
     /** 账户服务（DemuAccount）独立于刷步业务服务，认证接口走它 */
@@ -61,55 +63,94 @@ object Api {
     private inline fun <reified T> decode(text: String): T = json.decodeFromString(text)
 
     // ---------- 认证（走独立账户服务 DemuAccount）----------
-    suspend fun login(email: String, password: String): TokenOut =
+    suspend fun login(identifier: String, password: String): TokenOut =
         decode(request("POST", "/api/auth/login", buildJsonObject {
-            put("email", email); put("password", password)
+            put("identifier", identifier); put("password", password)
         }, base = AUTH_BASE_URL))
 
-    /** 发送注册验证码；失败抛 ApiException（含服务端 detail） */
     suspend fun sendCode(email: String) {
         request("POST", "/api/auth/send-code", buildJsonObject {
             put("email", email)
         }, base = AUTH_BASE_URL)
     }
 
-    suspend fun register(email: String, password: String, code: String, nickname: String?): TokenOut =
+    suspend fun register(email: String, password: String, username: String, code: String): TokenOut =
         decode(request("POST", "/api/auth/register", buildJsonObject {
             put("email", email)
             put("password", password)
+            put("username", username)
             put("code", code)
-            if (!nickname.isNullOrBlank()) put("nickname", nickname)
         }, base = AUTH_BASE_URL))
 
     suspend fun me(token: String): MeOut =
         decode(request("GET", "/api/auth/me", token = token, base = AUTH_BASE_URL))
 
-    // ---------- Zepp 绑定 ----------
-    suspend fun getZepp(token: String): ZeppOut =
-        decode(request("GET", "/api/zepp", token = token))
+    suspend fun updateProfile(token: String, nickname: String): MeOut =
+        decode(request("PATCH", "/api/auth/profile", buildJsonObject {
+            put("nickname", nickname)
+        }, token = token, base = AUTH_BASE_URL))
 
-    suspend fun bindZepp(token: String, zeppUser: String, zeppPassword: String): ZeppOut =
-        decode(request("PUT", "/api/zepp", buildJsonObject {
-            put("zepp_user", zeppUser); put("zepp_password", zeppPassword)
-        }, token))
+    // ---------- Zepp 多账号 ----------
+    suspend fun listAccounts(token: String): AccountListOut =
+        decode(request("GET", "/api/accounts", token = token))
+
+    suspend fun createAccount(
+        token: String,
+        zeppUser: String,
+        zeppPassword: String,
+        randomMin: Int?,
+        randomMax: Int?,
+    ): AccountOut = decode(request("POST", "/api/accounts", buildJsonObject {
+        put("zepp_user", zeppUser)
+        put("zepp_password", zeppPassword)
+        if (randomMin != null) put("random_min", randomMin)
+        if (randomMax != null) put("random_max", randomMax)
+    }, token))
+
+    suspend fun updateAccount(
+        token: String,
+        accountId: Int,
+        zeppUser: String? = null,
+        zeppPassword: String? = null,
+        randomMin: Int? = null,
+        randomMax: Int? = null,
+    ): AccountOut = decode(request("PUT", "/api/accounts/$accountId", buildJsonObject {
+        if (!zeppUser.isNullOrBlank()) put("zepp_user", zeppUser.trim())
+        if (!zeppPassword.isNullOrBlank()) put("zepp_password", zeppPassword)
+        if (randomMin != null) put("random_min", randomMin)
+        if (randomMax != null) put("random_max", randomMax)
+    }, token))
+
+    suspend fun deleteAccount(token: String, accountId: Int) {
+        request("DELETE", "/api/accounts/$accountId", token = token)
+    }
 
     // ---------- 刷步 ----------
-    suspend fun runSteps(token: String, steps: Int): StepOut =
-        decode(request("POST", "/api/steps", buildJsonObject { put("steps", steps) }, token))
+    suspend fun runSingle(token: String, accountId: Int, mode: String, steps: Int?): SingleStepOut =
+        decode(request("POST", "/api/accounts/$accountId/steps", buildJsonObject {
+            put("mode", mode)
+            if (steps != null) put("steps", steps)
+        }, token))
+
+    suspend fun runBatch(token: String, steps: Int): BatchOut =
+        decode(request("POST", "/api/steps/batch", buildJsonObject {
+            put("steps", steps)
+        }, token))
 
     suspend fun history(token: String, page: Int, pageSize: Int = 20): HistoryOut =
         decode(request("GET", "/api/steps/history?page=$page&page_size=$pageSize", token = token))
 
-    // ---------- 定时 ----------
-    suspend fun getCron(token: String): CronOut =
-        decode(request("GET", "/api/cron", token = token))
+    // ---------- 自动化规则 ----------
+    suspend fun listRules(token: String): RuleListOut =
+        decode(request("GET", "/api/automation/rules", token = token))
 
-    suspend fun saveCron(token: String, cfg: CronOut): CronOut =
-        decode(request("PUT", "/api/cron", buildJsonObject {
-            put("enabled", cfg.enabled)
-            put("hour", cfg.hour)
-            put("minute", cfg.minute)
-            put("min_step", cfg.minStep)
-            put("max_step", cfg.maxStep)
-        }, token))
+    suspend fun createRule(token: String, body: JsonObject): RuleOut =
+        decode(request("POST", "/api/automation/rules", body, token))
+
+    suspend fun updateRule(token: String, ruleId: Int, body: JsonObject): RuleOut =
+        decode(request("PUT", "/api/automation/rules/$ruleId", body, token))
+
+    suspend fun deleteRule(token: String, ruleId: Int) {
+        request("DELETE", "/api/automation/rules/$ruleId", token = token)
+    }
 }

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Demu 刷步 - 定时自动刷（APScheduler，每用户独立配置）"""
+"""Demu 刷步 - 自动化调度器（APScheduler，规则驱动，多账号 + 分账号策略）"""
 import logging
 import random
 from datetime import datetime
@@ -7,9 +7,10 @@ from datetime import datetime
 import pytz
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from app.database import CronConfig, SessionLocal, StepLog, ZeppBinding
+from app.database import AutomationRule, SessionLocal, StepLog, ZeppAccount, load_json
 from app.security import decrypt_zepp_secret
 from app.zepp_client import submit_steps
+from demu_auth.security import mask_account
 
 logger = logging.getLogger("demu.cron")
 
@@ -18,43 +19,115 @@ BJ_TZ = pytz.timezone("Asia/Shanghai")
 _scheduler: BackgroundScheduler | None = None
 
 
+def _parse_int_list(text: str) -> list[int]:
+    if not text:
+        return []
+    out = []
+    for part in text.split(","):
+        part = part.strip()
+        if part:
+            try:
+                out.append(int(part))
+            except ValueError:
+                continue
+    return out
+
+
+def _frequency_match(rule: AutomationRule, now: datetime) -> bool:
+    weekday = now.weekday()  # 周一=0 … 周日=6
+    if rule.frequency == "daily":
+        return True
+    if rule.frequency == "weekday":
+        return weekday in (0, 1, 2, 3, 4)
+    if rule.frequency == "weekend":
+        return weekday in (5, 6)
+    if rule.frequency == "custom_weekdays":
+        return weekday in _parse_int_list(rule.weekdays)
+    if rule.frequency == "date_list":
+        return now.strftime("%Y-%m-%d") in [p.strip() for p in rule.dates.split(",") if p.strip()]
+    return False
+
+
+def _resolve_steps(rule: AutomationRule, account: ZeppAccount, entry: dict | None) -> int:
+    """按规则策略 + 分账号覆盖配置取本次步数。"""
+    if rule.step_mode == "fixed":
+        return rule.fixed_steps
+    if rule.step_mode == "random_global":
+        return random.randint(rule.random_min, rule.random_max)
+
+    # per_account：分账号覆盖；缺省回落到账号自身随机范围
+    if entry:
+        if entry.get("mode") == "fixed" and entry.get("steps"):
+            return int(entry["steps"])
+        if entry.get("mode") == "random":
+            lo = entry.get("random_min") or account.random_min
+            hi = entry.get("random_max") or account.random_max
+            return random.randint(int(lo), int(hi))
+    return random.randint(account.random_min, account.random_max)
+
+
 def _tick() -> None:
-    """每分钟检查一次：到点且当日未执行的定时任务执行一次。"""
+    """每分钟检查一次：到点、频率命中且当日未执行的规则执行一次。"""
     now = datetime.now(BJ_TZ)
     today = now.strftime("%Y-%m-%d")
     hour, minute = now.hour, now.minute
 
     db = SessionLocal()
     try:
-        jobs = (
-            db.query(CronConfig)
+        rules = (
+            db.query(AutomationRule)
             .filter(
-                CronConfig.enabled.is_(True),
-                CronConfig.hour == hour,
-                CronConfig.minute == minute,
+                AutomationRule.enabled.is_(True),
+                AutomationRule.hour == hour,
+                AutomationRule.minute == minute,
             )
             .all()
         )
-        for cfg in jobs:
-            if cfg.last_run_date == today:
+        for rule in rules:
+            if rule.last_run_date == today:
                 continue
-            binding = db.query(ZeppBinding).filter(ZeppBinding.user_id == cfg.user_id).first()
-            if binding is None:
-                logger.warning("cron user=%s 未绑定 Zepp，跳过", cfg.user_id)
-                cfg.last_run_date = today
+            if not _frequency_match(rule, now):
+                continue
+
+            target_ids = _parse_int_list(rule.account_ids)
+            query = db.query(ZeppAccount).filter(ZeppAccount.user_id == rule.user_id)
+            if target_ids:
+                query = query.filter(ZeppAccount.id.in_(target_ids))
+            accounts = query.all()
+
+            if not accounts:
+                logger.warning("rule=%s user=%s 无可用账号，跳过", rule.id, rule.user_id)
+                rule.last_run_date = today
                 db.commit()
                 continue
-            zepp_user = decrypt_zepp_secret(binding.zepp_user)
-            zepp_pwd = decrypt_zepp_secret(binding.zepp_password)
-            steps = random.randint(cfg.min_step, cfg.max_step)
-            try:
-                msg, ok = submit_steps(zepp_user, zepp_pwd, steps, timeout=40)
-            except Exception as exc:
-                msg, ok = f"定时刷步异常：{type(exc).__name__}", False
-            db.add(StepLog(user_id=cfg.user_id, steps=steps, success=ok, source="cron", message=msg[:500]))
-            cfg.last_run_date = today
+
+            per_account = load_json(rule.per_account, {})
+            for account in accounts:
+                entry = per_account.get(str(account.id))
+                steps = _resolve_steps(rule, account, entry)
+                zepp_user = decrypt_zepp_secret(account.zepp_user)
+                zepp_pwd = decrypt_zepp_secret(account.zepp_password)
+                label = mask_account(zepp_user)
+                try:
+                    msg, ok = submit_steps(zepp_user, zepp_pwd, steps, timeout=40)
+                except Exception as exc:
+                    msg, ok = f"自动化刷步异常：{type(exc).__name__}", False
+                db.add(StepLog(
+                    user_id=rule.user_id,
+                    account_id=account.id,
+                    account_label=label,
+                    steps=steps,
+                    success=ok,
+                    source="cron",
+                    message=msg[:500],
+                ))
+                logger.info(
+                    "rule=%s account=%s steps=%s ok=%s msg=%s",
+                    rule.id, account.id, steps, ok, msg[:120],
+                )
+
+            rule.last_run_date = today
             db.commit()
-            logger.info("cron user=%s steps=%s ok=%s msg=%s", cfg.user_id, steps, ok, msg[:120])
     finally:
         db.close()
 
@@ -66,7 +139,7 @@ def start_scheduler() -> None:
     _scheduler = BackgroundScheduler(timezone="Asia/Shanghai", daemon=True)
     _scheduler.add_job(_tick, "interval", seconds=60, id="demu_cron_tick", max_instances=1, coalesce=True)
     _scheduler.start()
-    logger.info("定时调度器已启动")
+    logger.info("自动化调度器已启动")
 
 
 def stop_scheduler() -> None:
