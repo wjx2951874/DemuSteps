@@ -1,6 +1,6 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-24（Beta 发布）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办
+> 更新时间：2026-10-24（Beta 发布 + 接入 DemuAccount 改造）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
@@ -71,6 +71,27 @@
 
 ---
 
+## 🔄 接入 DemuAccount（独立账户服务，2026-10-24 改造中）
+
+### 背景
+用户将账户体系独立为 **DemuAccount**：`demu-auth-worker/`（Cloudflare Workers + D1，域名 **account.handemu.com**），
+供所有 Demu 项目共用（刷步/课程表/未来项目）。刷步端不再自管注册/登录/验证码，只验签其签发的 JWT。
+
+### 已完成（代码 + 本地验证）
+- [x] **后端去内置账户**：`backend/app/main.py` 移除 `demu_auth.router` 挂载；新建 `backend/app/deps.py`（`get_current_user` 纯 JWT 验签直通，`CurrentUser(id, nickname)`，`sub`=user_id，不查本地 users 表）
+- [x] 三个业务路由（`steps/zepp/cron`）鉴权改用 `app.deps`；业务表 `user_id` 直接存 DemuAccount 的 user_id
+- [x] **本地验证通过**：`/api/auth/*` 已不再由后端处理（POST 落空 405）；本地用同一 `DEMU_JWT_SECRET` 签发 token 调 `/api/cron` 返回业务数据（JWT 互信链路 OK）
+- [x] **网页端**：新增 `AUTH = "https://account.handemu.com"` + `authApi()`，登录/发码/注册/me 全部指向账户服务（业务 API 仍走同域 `/api`）
+- [x] **APK**：`Api.kt` 新增 `AUTH_BASE_URL = "https://account.handemu.com"`，`request()` 支持自定义 base，认证 4 接口走账户服务（业务仍走 `Store.baseUrl`）
+- [x] **密钥统一**：`demu-auth-worker/.dev.vars` 的 `DEMU_JWT_SECRET` 已改为与刷步 `.env` 同一值（JWT 互信前提；.dev.vars 已 gitignore）
+
+### 阻塞（需处理后才能全链路接入）
+- [ ] **DemuAccount Worker 未部署**：`account.handemu.com` DNS 未解析。步骤：`npx wrangler d1 migrations apply demu-auth-db --remote` → `wrangler secret put DEMU_JWT_SECRET / DEMU_SMTP_*`（JWT 用 `.env` 同值）→ `npx wrangler deploy`（wrangler.toml 已声明 custom domain）
+- [ ] **刷步公网隧道待恢复**：环境重置清掉 cloudflared 二进制（`/usr/local/bin/cloudflared`）。被安全系统拦截的动作本会话不可重试，**需用户手动执行**（命令见 HANDOFF.md；用 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN` 启动）
+- [ ] 网页端/APK 的认证指向 `account.handemu.com` 需在 Worker 上线后真机/浏览器验证
+
+---
+
 ## ⏳ 待办
 
 ### 上线收尾
@@ -90,7 +111,8 @@
 |---|---|
 | `GET /api/health`（本地 & 公网） | 200 `{"status":"ok","service":"demu-steps"}` |
 | 公网 `https://step.handemu.com/` | HTTP 200（网页端） |
-| 登录/注册/me（公网） | JWT 正常签发与校验 |
+| 登录/注册/me | **已移交 DemuAccount**（`account.handemu.com`，部署后生效）；本服务 `/api/auth/*` 不再提供（POST 落空 405） |
+| JWT 直通（接入后） | 本地用同一 `DEMU_JWT_SECRET` 签发 token 调 `/api/cron` → 200 返回业务数据 |
 | 公网 cron 读写 | 200，默认值 / 修改后值均正确 |
 | Zepp 绑定 | 真实账号绑定成功，返回脱敏 `134****8658`（历史验证） |
 | 刷步 5000 步 | 返回 `修改步数（5000）[success]`，用户确认步数已变（历史验证） |
@@ -98,6 +120,7 @@
 | 定时配置 | 每用户独立，`enabled/hour/minute/min_step/max_step` 读写正常 |
 | release APK | versionName 0.2.0-beta，签名有效，默认地址 `https://step.handemu.com` |
 
-## 测试账号（仅本地 dev，公网部署后应清理）
+## 测试账号（已随接入 DemuAccount 失效）
 
-- `testuser1 / test123456`（已绑定真实 Zepp 账号，仅用于验证；部署时删除或改密）
+- 本地 `users` 表不再作为认证源（注册/登录全部走 DemuAccount 的 D1）；`testuser1` 等旧测试账号仅存在于历史库结构，不再参与认证。
+- DemuAccount 的用户数据在 Worker 的 D1（`demu-auth-db`），部署后从 `account.handemu.com` 注册。

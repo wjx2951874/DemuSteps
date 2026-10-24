@@ -12,7 +12,7 @@ DemuSteps（Demu 刷步）= **自建的 Zepp Life（原小米运动）刷步服�
 - 私有仓库：`https://github.com/wjx2951874/DemuSteps`（branch: main，当前为私人仓库）
 - **上线状态（2026-10-24）**：公网 `https://step.handemu.com` 已通过 cloudflared 命名隧道上线（后端 + 网页端）；Beta APK `0.2.0-beta`（release 签名）已构建
 - 定位：**娱乐为主**，用户明确非欺诈用途；Zepp 侧通道受平台风控，无法绝对保证可用
-- 统一账户：认证层独立为 `demu-auth` 包，供后续其他 Demu 项目（如 DemuSchedule）共用
+- 统一账户：**已独立为 DemuAccount**（`demu-auth-worker/`，Cloudflare Workers + D1，域名 `account.handemu.com`）。刷步端不再自管注册/登录，只验签 DemuAccount 签发的 JWT（同一 `DEMU_JWT_SECRET`）。**接入改造已完成（后端/网页/APK 代码），待 Worker 部署上线后全链路生效**；详见 §8。
 
 ---
 
@@ -20,10 +20,10 @@ DemuSteps（Demu 刷步）= **自建的 Zepp Life（原小米运动）刷步服�
 
 | 顺序 | 文件 | 你能获得什么 |
 |---|---|---|
-| 1 | `HANDOFF.md`（本文） | 项目定位、硬约束、环境、已踩坑、敏感信息位置 |
+| 1 | `HANDOFF.md`（本文） | 项目定位、硬约束、环境、已踩坑、敏感信息位置、§8 接入 DemuAccount 状态 |
 | 2 | `docs/PROGRESS.md` | 逐项完成状态：已完成 / 进行中 / 待办，含已验证事实 |
 | 3 | `backend/app/main.py` | 后端入口、路由注册顺序（StaticFiles 挂载坑见 §5） |
-| 4 | `demu-auth/demu_auth/` | 统一账户包：users 表 + JWT + /api/auth 路由 + 密码哈希 + 脱敏 |
+| 4 | `demu-auth-worker/`（尤其 `README.md` + `src/index.js`） | 【当前账户体系】DemuAccount：接口契约、部署步骤、JWT 约定 |
 | 5 | `android/`（尤其 `app/build.gradle.kts`） | Miuix APK 工程；构建环境坑见 §5 |
 | 6 | `.env.example` | 全部环境变量及注释（真实密钥不入库） |
 
@@ -75,19 +75,21 @@ cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
 
 ## 4. API 一览（JWT Bearer 认证，除注册/登录/发码外）
 
-| 方法 | 路径 | 说明 |
+> **⚠️ 账户 API 已移交 DemuAccount**：以下 4 个认证接口**不再由本服务提供**，统一走 `https://account.handemu.com/api/auth/*`（网页端/APK 已指向该域名，见 §8）。业务 API 仍由本服务提供（`Authorization: Bearer <JWT>`，验签用同一 `DEMU_JWT_SECRET`）。
+
+| 方法 | 路径 | 说明（迁移后归属） |
 |---|---|---|
-| POST | `/api/auth/send-code` | 发注册验证码（body: email）→ 60s 重发间隔 / 每日 10 封上限 |
-| POST | `/api/auth/register` | 注册（body: email/password/code/nickname可选）→ {token, email, nickname} |
-| POST | `/api/auth/login` | 登录（body: email/password）→ {token, email, nickname} |
-| GET | `/api/auth/me` | 当前用户信息（email/nickname/email_verified） |
+| POST | `/api/auth/send-code` | 发注册验证码 → **account.handemu.com** |
+| POST | `/api/auth/register` | 注册（email/password/code/nickname可选）→ **account.handemu.com** |
+| POST | `/api/auth/login` | 登录（email/password）→ **account.handemu.com** |
+| GET | `/api/auth/me` | 当前用户信息 → **account.handemu.com** |
 | GET/PUT | `/api/zepp` | 查看/绑定 Zepp Life 账号（PUT body: zepp_user/zepp_password） |
 | POST | `/api/steps` | 刷步（body: steps）→ {ok, message} |
 | GET | `/api/steps/history?page=&page_size=` | 刷步历史（分页，success 字段区分成败） |
 | GET/PUT | `/api/cron` | 定时配置（enabled/hour/minute/min_step/max_step） |
 
 响应风格：`{ok, message, ...}`；错误统一 `{"detail": "..."}`（FastAPI 默认）。定时刷步在 `min_step~max_step` 间取随机值，避免步数恒同。
-**账户体系**：邮箱为主登录标识（唯一），昵称可选；注册必须通过邮箱验证码（6 位 / 10 分钟 / 错误 5 次作废）。验证码内存存储（`verify.py`），重启后作废可接受。邮件走阿里云邮箱 SMTP（`mailer.py`，smtp.aliyun.com:465）。
+**账户体系**：邮箱为主登录标识（唯一），昵称可选；注册必须通过邮箱验证码（6 位 / 10 分钟 / 错误 5 次作废），防恶意注册。验证码内存存储（Worker 单实例），邮件走阿里云企业邮箱 SMTP（`smtp.qiye.aliyun.com:465`，**登录密码即可，无需客户端授权码**；`smtp.aliyun.com` 消费版主机会 526 拒绝）。
 
 ---
 
@@ -105,6 +107,14 @@ cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
 10. **lintVital 告警非阻断**：`assembleRelease` 中 lintVitalAnalyzeRelease 会报 Miuix/kotlin-stdlib 的 "incompatible version of Kotlin (metadata 2.4.0 vs expected 2.0.0)" 类错误行，但**不阻断构建**（BUILD SUCCESSFUL），不要被吓到去降 Kotlin 版本。
 11. **cloudflared 命名隧道**：`cloudflared tunnel create` 需要交互式 origin cert，本环境用不了；改用 **CF API 直建远程托管隧道**（config_src=cloudflare），`cloudflared tunnel run --token <token>` 即可运行，无需 cert.pem。隧道 token 已存 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`（gitignore）。
 12. **进程管理**：后端 + 隧道均为 nohup 后台进程，重启用 `scripts/start.sh` / `scripts/stop.sh`（token 从 `.env` 读取）。
+13. **环境重置（2026-10-24 重要）**：本机环境被重置——cloudflared 二进制（`/usr/local/bin/cloudflared`）、Android 工具链（`/opt/android-sdk`、`/opt/gradle`）、JDK17 均已消失。后端 `.venv` 在项目内仍可用。**恢复隧道需手动安装 cloudflared**（被安全系统拦截的操作不能由 AI 重试）：
+    ```bash
+    curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+    sudo mv /tmp/cloudflared /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
+    cd demu-steps && cloudflared tunnel run --token "$(grep CLOUDFLARE_TUNNEL_TOKEN .env | cut -d= -f2)"
+    ```
+    APK 构建需重建工具链（JDK17 + Android SDK + Gradle，步骤见本文 §2 / PROGRESS.md）。
+14. **DemuAccount 部署（接入前置）**：Worker 未部署（`account.handemu.com` DNS 未解析）。部署：`npx wrangler d1 migrations apply demu-auth-db --remote` → `npx wrangler secret put DEMU_JWT_SECRET / DEMU_SMTP_HOST / DEMU_SMTP_PORT / DEMU_SMTP_USER / DEMU_SMTP_PASSWORD / DEMU_SMTP_FROM`（**DEMU_JWT_SECRET 必须与刷步 `.env` 同一值**，否则 token 互信失败）→ `npx wrangler deploy`（custom domain 自动绑定）。本地 `demu-auth-worker/.dev.vars` 已与 `.env` 统一为同一 JWT 值。
 
 ---
 
@@ -117,9 +127,9 @@ cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
 | GitHub PAT | 推送本仓库 / 读 HyperFlow（仅作者授权范围内使用） | 环境变量 `GH_TOKEN`，不落文件 |
 | Cloudflare API token | 已用于创建命名隧道 `demu-steps`；勿再泄露 | 仅本次会话使用，未落库 |
 | 隧道 token（`CLOUDFLARE_TUNNEL_TOKEN`） | `cloudflared tunnel run --token` 运行隧道 | 已存 `.env`（gitignore），重启脚本读取 |
-| `DEMU_JWT_SECRET` / `DEMU_ZEPP_ENC_KEY` | 后端 JWT 签名 / Zepp 凭据加密 | `.env`（gitignore），**已替换为生产随机值** |
+| `DEMU_JWT_SECRET` / `DEMU_ZEPP_ENC_KEY` | 后端 JWT 签名 / Zepp 凭据加密 | `.env`（gitignore），**已替换为生产随机值**；`DEMU_JWT_SECRET` 必须与 DemuAccount Worker 线上 secret 同一值（JWT 互信前提） |
 | `DEMU_KEYSTORE_PASSWORD` | release APK 签名（keystore 与 key 同密码） | `.env`（gitignore）；**keystore 文件 `android/demu-release.jks` 请作者备份，丢失即失去升级签名能力** |
-| `DEMU_SMTP_USER` / `DEMU_SMTP_PASSWORD` | 阿里云邮箱发信（noreply@handemu.com） | `.env`（gitignore）；**企业邮箱必须用「客户端授权码」而非登录密码，否则 526 认证失败** |
+| `DEMU_SMTP_USER` / `DEMU_SMTP_PASSWORD` | 阿里云企业邮箱发信（noreply@handemu.com） | `.env`（gitignore）；**实测 `smtp.qiye.aliyun.com:465` 用登录密码即可发送，无需客户端授权码**（`smtp.aliyun.com` 消费版主机会 526 拒绝） |
 | 真实 Zepp 测试账号 | 端到端验证刷步 | 仅作者掌握，验证时向作者索取 |
 
 **安全红线**：任何凭据一旦被 commit 进 git 历史，必须视为已泄露并立即作废重发。
@@ -131,11 +141,48 @@ cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
 ```
 demu-steps/
 ├── backend/            # FastAPI 服务（app/ 源码 + run.py + requirements.txt）
-├── demu-auth/          # 统一 Demu 账户包（demu_auth/）
-├── web/                # HyperOS 风格网页端（index.html，静态托管）
-├── android/            # Miuix 原生 APK（Kotlin + Compose + Miuix 0.9.2）
+├── demu-auth/          # 旧统一账户包（本地 FastAPI 版；已被 demu-auth-worker 取代，保留作参考）
+├── demu-auth-worker/   # 【当前账户体系】DemuAccount：Cloudflare Workers + D1（src/ + migrations/ + wrangler.toml）
+├── web/                # HyperOS 风格网页端（index.html，静态托管；认证指向 account.handemu.com）
+├── android/            # Miuix 原生 APK（Kotlin + Compose + Miuix 0.9.2；认证指向 account.handemu.com）
 ├── vendor/mimotion/    # Zepp 官方协议刷步库（GPL-3.0，submodule 形式 vendor）
 ├── data/               # SQLite 数据（gitignore，含加密 Zepp 凭据）
 ├── docs/PROGRESS.md    # 进度文档
 └── .env.example        # 环境变量模板（真实密钥不入库）
 ```
+
+---
+
+## 8. 接入 DemuAccount（2026-10-24 当前主线）
+
+**背景**：用户把账户体系独立为 DemuAccount（`demu-auth-worker/`，Cloudflare Workers + D1，域名 `account.handemu.com`），
+供所有 Demu 项目共用。刷步端从此**不碰注册/登录/验证码**，只验签其 JWT。
+
+### 已完成（代码 + 本地验证）
+- 后端：`main.py` 移除 auth 路由；`app/deps.py` JWT 验签直通（`CurrentUser(id, nickname)`，`sub`=user_id）；三个业务路由改 `app.deps`。
+  本地验证：`/api/auth/*` 落空 405；同一 JWT secret 签发 token 调 `/api/cron` 返回业务数据 ✓
+- 网页端：`AUTH="https://account.handemu.com"` + `authApi()`，登录/发码/注册/me 走账户服务
+- APK：`Api.kt` `AUTH_BASE_URL`，认证 4 接口走账户服务，业务仍走 `Store.baseUrl`
+- `demu-auth-worker/.dev.vars` 的 `DEMU_JWT_SECRET` 已统一为 `.env` 同值
+
+### 待办（阻塞项）
+1. **恢复刷步公网**（环境重置清掉 cloudflared，被安全系统拦截的操作须用户手动执行）：
+   ```bash
+   curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+   sudo mv /tmp/cloudflared /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
+   cd demu-steps && cloudflared tunnel run --token "$(grep CLOUDFLARE_TUNNEL_TOKEN .env | cut -d= -f2)"
+   curl -s https://step.handemu.com/api/health   # 期望 {"status":"ok",...}
+   ```
+2. **部署 DemuAccount Worker**（`demu-auth-worker/`，wrangler 可用：`npx wrangler` + `CLOUDFLARE_API_TOKEN`）：
+   ```bash
+   cd demu-auth-worker
+   npx wrangler d1 migrations apply demu-auth-db --remote
+   npx wrangler secret put DEMU_JWT_SECRET      # 与 demu-steps/.env 同一值（硬前提）
+   npx wrangler secret put DEMU_SMTP_HOST / DEMU_SMTP_PORT / DEMU_SMTP_USER / DEMU_SMTP_PASSWORD / DEMU_SMTP_FROM
+   npx wrangler deploy                          # custom domain account.handemu.com 自动绑定
+   curl -s -X POST https://account.handemu.com/api/auth/send-code -d '{"email":"test@handemu.com"}'
+   ```
+3. **全链路验证**：account.handemu.com 注册 → 拿 token → 调 step.handemu.com 业务接口（验 JWT 互信）。
+
+### 验证互信的关键
+Worker 签发 token 的 `DEMU_JWT_SECRET` **必须等于** 刷步 `.env` 的 `DEMU_JWT_SECRET`（HS256）。不一致表现为：登录成功但业务接口全部 401 "登录已过期"。

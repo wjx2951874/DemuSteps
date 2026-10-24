@@ -17,6 +17,9 @@ import java.util.concurrent.TimeUnit
 class ApiException(message: String, val status: Int = 0) : Exception(message)
 
 object Api {
+    /** 账户服务（DemuAccount）独立于刷步业务服务，认证接口走它 */
+    private const val AUTH_BASE_URL = "https://account.handemu.com"
+
     private val json = Json { ignoreUnknownKeys = true }
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -38,8 +41,9 @@ object Api {
         path: String,
         body: JsonObject? = null,
         token: String? = null,
+        base: String = Store.baseUrl,
     ): String = withContext(Dispatchers.IO) {
-        val builder = Request.Builder().url(Store.baseUrl + path)
+        val builder = Request.Builder().url(base + path)
         if (token != null) builder.header("Authorization", "Bearer $token")
         if (body != null) {
             val payload = json.encodeToString(JsonObject.serializer(), body)
@@ -56,17 +60,17 @@ object Api {
 
     private inline fun <reified T> decode(text: String): T = json.decodeFromString(text)
 
-    // ---------- 认证 ----------
+    // ---------- 认证（走独立账户服务 DemuAccount）----------
     suspend fun login(email: String, password: String): TokenOut =
         decode(request("POST", "/api/auth/login", buildJsonObject {
             put("email", email); put("password", password)
-        }))
+        }, base = AUTH_BASE_URL))
 
     /** 发送注册验证码；失败抛 ApiException（含服务端 detail） */
     suspend fun sendCode(email: String) {
         request("POST", "/api/auth/send-code", buildJsonObject {
             put("email", email)
-        })
+        }, base = AUTH_BASE_URL)
     }
 
     suspend fun register(email: String, password: String, code: String, nickname: String?): TokenOut =
@@ -75,10 +79,10 @@ object Api {
             put("password", password)
             put("code", code)
             if (!nickname.isNullOrBlank()) put("nickname", nickname)
-        }))
+        }, base = AUTH_BASE_URL))
 
     suspend fun me(token: String): MeOut =
-        decode(request("GET", "/api/auth/me", token = token))
+        decode(request("GET", "/api/auth/me", token = token, base = AUTH_BASE_URL))
 
     // ---------- Zepp 绑定 ----------
     suspend fun getZepp(token: String): ZeppOut =

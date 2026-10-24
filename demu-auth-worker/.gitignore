@@ -1,0 +1,6 @@
+# 本地敏感配置（由 demusteps/.env 生成，绝不提交）
+.dev.vars
+.wrangler
+node_modules
+*.db
+users_import.sql

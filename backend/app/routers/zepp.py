@@ -4,8 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from demu_auth.deps import get_current_user, get_db
-from demu_auth.models import User
+from app.deps import CurrentUser, get_current_user, get_db
 from demu_auth.security import mask_account
 
 from app.database import ZeppBinding
@@ -20,7 +19,7 @@ class ZeppIn(BaseModel):
 
 
 @router.put("")
-def upsert_binding(data: ZeppIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def upsert_binding(data: ZeppIn, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     """绑定 / 更新 Zepp Life 账号。凭据 AES 加密后入库，不落明文。"""
     binding = db.query(ZeppBinding).filter(ZeppBinding.user_id == user.id).first()
     enc_user = encrypt_zepp_secret(data.zepp_user.strip())
@@ -36,7 +35,7 @@ def upsert_binding(data: ZeppIn, user: User = Depends(get_current_user), db: Ses
 
 
 @router.get("")
-def get_binding(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_binding(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     binding = db.query(ZeppBinding).filter(ZeppBinding.user_id == user.id).first()
     if binding is None:
         return {"bound": False, "zepp_account": None}

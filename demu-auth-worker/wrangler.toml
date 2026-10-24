@@ -1,0 +1,18 @@
+# DemuAccount (Demu 账户) - Cloudflare Workers 部署配置
+# 依赖：wrangler（npx wrangler 即可）；Cloudflare API Token（账户级，权限含 Workers、D1、Workers Routes）
+# 密钥（DEMU_JWT_SECRET / DEMU_SMTP_*）一律通过 `wrangler secret put` 注入，不入仓库。
+
+name = "demu-auth"
+main = "src/index.js"
+compatibility_date = "2026-10-24"
+workers_dev = false
+
+# 自定义域名 account.handemu.com（handemu.com 的 NS 已在 Cloudflare，直接加 custom domain）
+routes = [
+  { pattern = "account.handemu.com", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "demu-auth-db"
+database_id = "facd34c4-a726-4a19-9e68-746469f150cf"

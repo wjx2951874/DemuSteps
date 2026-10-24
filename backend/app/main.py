@@ -8,7 +8,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from demu_auth.database import init_db
-from demu_auth.router import router as auth_router
 
 from app.config import WEB_DIR
 from app.routers import cron, steps, zepp
@@ -34,7 +33,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(auth_router)
+# 账户体系由独立 DemuAccount 服务承担（https://account.handemu.com），
+# 本服务不再挂载 /api/auth/*，仅验签其签发的 JWT（见 app.deps）。
 app.include_router(zepp.router)
 app.include_router(steps.router)
 app.include_router(cron.router)

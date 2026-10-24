@@ -7,11 +7,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from demu_auth.deps import get_current_user, get_db
-from demu_auth.models import User
-
 from app.config import MAX_STEPS, MIN_STEPS
 from app.database import StepLog, ZeppBinding
+from app.deps import CurrentUser, get_current_user, get_db
 from app.security import decrypt_zepp_secret
 from app.zepp_client import submit_steps
 
@@ -28,7 +26,7 @@ class StepsIn(BaseModel):
 @router.post("")
 async def manual_step(
     data: StepsIn,
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     binding = db.query(ZeppBinding).filter(ZeppBinding.user_id == user.id).first()
@@ -54,7 +52,7 @@ async def manual_step(
 def history(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     total = db.query(func.count(StepLog.id)).filter(StepLog.user_id == user.id).scalar()

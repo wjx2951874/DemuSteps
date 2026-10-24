@@ -295,6 +295,8 @@
 <script>
 "use strict";
 const API = "/api";
+/* 账户服务（DemuAccount）：注册/登录/验证码/me 全部由独立账户服务承担 */
+const AUTH = "https://account.handemu.com";
 let TOKEN = localStorage.getItem("demu_token") || "";
 let ME = null;
 let logPage = 1, logTotal = 0;
@@ -312,6 +314,16 @@ async function api(path, opts = {}) {
   const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
   if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
   const res = await fetch(API + path, Object.assign({}, opts, { headers }));
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error((data && data.detail) || "请求失败 (" + res.status + ")");
+  return data;
+}
+/* 账户服务接口：与业务 API 同格式，但指向 DemuAccount（跨域 CORS 已全开） */
+async function authApi(path, opts = {}) {
+  const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+  if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
+  const res = await fetch(AUTH + path, Object.assign({}, opts, { headers }));
   let data = null;
   try { data = await res.json(); } catch (e) {}
   if (!res.ok) throw new Error((data && data.detail) || "请求失败 (" + res.status + ")");
@@ -347,7 +359,7 @@ $("btn-login").onclick = async () => {
   if (!password) return toast("请输入密码");
   $("btn-login").disabled = true;
   try {
-    const d = await api("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    const d = await authApi("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
     TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
     await boot();
   } catch (e) { toast(e.message); }
@@ -365,7 +377,7 @@ $("btn-send-code").onclick = async () => {
   const btn = $("btn-send-code");
   btn.disabled = true;
   try {
-    const d = await api("/auth/send-code", { method: "POST", body: JSON.stringify({ email }) });
+    const d = await authApi("/api/auth/send-code", { method: "POST", body: JSON.stringify({ email }) });
     toast(d.message || "验证码已发送");
     codeCooldown = 60;
     const timer = setInterval(() => {
@@ -384,7 +396,7 @@ $("btn-register").onclick = async () => {
   if (!/^\d{6}$/.test(code)) return toast("请输入 6 位验证码");
   $("btn-register").disabled = true;
   try {
-    const d = await api("/auth/register", { method: "POST", body: JSON.stringify({ email, password, code, nickname }) });
+    const d = await authApi("/api/auth/register", { method: "POST", body: JSON.stringify({ email, password, code, nickname }) });
     TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
     $("reg-card").style.display = "none";
     await boot();
@@ -401,7 +413,7 @@ $("btn-logout").onclick = () => {
 async function boot() {
   if (!TOKEN) return showLogin();
   try {
-    ME = await api("/auth/me");
+    ME = await authApi("/api/auth/me");
   } catch (e) { TOKEN = ""; localStorage.removeItem("demu_token"); return showLogin(); }
   showApp();
   const nick = ME.nickname || (ME.email ? ME.email.split("@")[0] : "用户");
