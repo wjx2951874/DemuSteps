@@ -118,7 +118,11 @@ class SmtpConnection {
   }
 
   async open() {
-    this.socket = connect({ hostname: this.hostname, port: this.port, tls: true });
+    this.socket = connect(
+      { hostname: this.hostname, port: this.port },
+      { secureTransport: "on" } // 隐式 TLS（465）；Workers 选项名为 secureTransport，非 tls
+    );
+    await this.socket.opened; // 等待 TCP+TLS 建立完成
     this.reader = this.socket.readable.getReader();
     this.writer = this.socket.writable.getWriter();
     this.closed = false;
@@ -199,16 +203,20 @@ export async function sendVerifyCode({ host, port, user, password, from, to, cod
   });
 
   let conn = null;
+  let stage = "connect";
   try {
     conn = new SmtpConnection(host, port);
     await conn.open();
 
+    stage = "greeting";
     const greet = await conn._readLine();
     if (!greet.startsWith("220")) throw new MailError(`SMTP 服务器未就绪（${greet.slice(0, 120)}）`);
 
+    stage = "ehlo";
     await conn.write("EHLO handemu.com\r\n");
     await conn._expect("250", "EHLO");
 
+    stage = "auth";
     await conn.write("AUTH LOGIN\r\n");
     await conn._expect("334", "AUTH");
     await conn.write(b64(user) + "\r\n");
@@ -216,14 +224,16 @@ export async function sendVerifyCode({ host, port, user, password, from, to, cod
     await conn.write(b64(password) + "\r\n");
     const auth = await conn._reply();
     if (!auth.code.startsWith("235")) {
-      // 阿里云企业邮箱常见：526 客户端授权码错误
-      throw new MailError(`SMTP 认证失败（${auth.code}，阿里云企业邮箱需客户端授权码）`);
+      throw new MailError(`SMTP 认证失败（${auth.code}）`);
     }
 
+    stage = "mail";
     await conn.write(`MAIL FROM:<${from}>\r\n`);
     await conn._expect("250", "MAIL FROM");
+    stage = "rcpt";
     await conn.write(`RCPT TO:<${to}>\r\n`);
     await conn._expect("250", "RCPT TO");
+    stage = "data";
     await conn.write("DATA\r\n");
     await conn._expect("354", "DATA");
     await conn.write(msg + "\r\n.\r\n");
@@ -231,8 +241,8 @@ export async function sendVerifyCode({ host, port, user, password, from, to, cod
 
     await conn.write("QUIT\r\n");
   } catch (err) {
-    if (err instanceof MailError) throw err;
-    throw new MailError(`邮件发送失败（${err && err.message ? err.message : "网络错误"}），请稍后再试`);
+    const cause = err instanceof MailError ? err.message : `${err && err.name ? err.name + ": " : ""}${err && err.message ? err.message : "网络错误"}`;
+    throw new MailError(`[stage=${stage}] ${cause}`);
   } finally {
     if (conn) await conn.close();
   }
