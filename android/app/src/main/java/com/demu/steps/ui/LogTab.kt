@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.Api
 import com.demu.steps.api.LogItem
-import top.yukonga.miuix.kmp.basic.Badge
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -38,6 +39,7 @@ fun LogTab(token: String) {
     var total by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     suspend fun load(p: Int) {
         loading = true
@@ -83,11 +85,15 @@ fun LogTab(token: String) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(text = "${item.steps} 步", fontSize = 16.sp)
                                     Spacer(Modifier.padding(start = 6.dp))
-                                    if (item.success) {
-                                        Badge { Text(text = "成功", fontSize = 11.sp) }
-                                    } else {
-                                        Badge { Text(text = "失败", fontSize = 11.sp) }
-                                    }
+                                    Text(
+                                        text = if (item.success) "成功" else "失败",
+                                        fontSize = 11.sp,
+                                        color = if (item.success) {
+                                            androidx.compose.ui.graphics.Color(0xFF4CAF50)
+                                        } else {
+                                            androidx.compose.ui.graphics.Color(0xFFF44336)
+                                        },
+                                    )
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
@@ -111,7 +117,7 @@ fun LogTab(token: String) {
                 ) {
                     TextButton(
                         text = "上一页",
-                        onClick = { if (page > 1) load(page - 1) },
+                        onClick = { if (page > 1) scope.launch { load(page - 1) } },
                         enabled = page > 1,
                     )
                     Text(
@@ -121,7 +127,7 @@ fun LogTab(token: String) {
                     )
                     TextButton(
                         text = "下一页",
-                        onClick = { if (page * 20 < total) load(page + 1) },
+                        onClick = { if (page * 20 < total) scope.launch { load(page + 1) } },
                         enabled = page * 20 < total,
                     )
                 }

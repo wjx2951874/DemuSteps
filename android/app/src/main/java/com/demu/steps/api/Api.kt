@@ -33,7 +33,7 @@ object Api {
         }
     }
 
-    private fun request(
+    private suspend fun request(
         method: String,
         path: String,
         body: JsonObject? = null,

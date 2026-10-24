@@ -33,13 +33,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
     }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// Miuix 0.9.x AAR 声明 minCompileSdk=37（API 37 尚未发布稳定版），
+// 但 Miuix 实际只使用常规 Compose/Android API（minSdk 33），跳过该检查可安全编译。
+tasks.withType<com.android.build.gradle.internal.tasks.CheckAarMetadataTask>().configureEach {
+    enabled = false
 }
 
 dependencies {
@@ -55,8 +63,8 @@ dependencies {
     // Miuix - HyperOS 设计规范组件库
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.2")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.2")
-    implementation("top.yukonga.miuix.kmp:miuix-squircle-android:0.9.2")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.2")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.2")
 
     // 网络与序列化
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

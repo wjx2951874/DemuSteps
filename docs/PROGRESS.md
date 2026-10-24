@@ -32,18 +32,23 @@
 - [x] Zepp 凭据绑定走后端加密存储；App 内不存 Zepp 密码明文
 
 ### 环境搭建
-- [x] JDK 17（/opt/jdk17）、Gradle 8.9（/opt/gradle）、Android SDK（/opt/android-sdk：platform-tools + platforms;android-35 + build-tools;35.0.0）
-- [x] SDK 手动下载绕过 sdkmanager 网络坑；build-tools 目录已改名 `35.0.0`
+- [x] JDK 17（/opt/jdk17）、Gradle 8.14.3（/opt/gradle）、Android SDK（/opt/android-sdk：platform-tools + platforms;android-35 + build-tools;35.0.0）
+- [x] SDK 手动下载绕过 sdkmanager 网络坑；build-tools 目录已改名 `35.0.0`；license 文件已手工写入
 - [x] 解决 JVM 证书问题（Gradle 指定系统 trustStore，见 HANDOFF.md §5.3）
+- [x] 工具链定型：AGP 8.5.2 / Kotlin 2.4.0 / Miuix 0.9.2（跳过 AAR minCompileSdk 检查）
+
+## ✅ 已完成（APK 构建）
+
+- [x] **`gradle :app:assembleDebug` 构建成功**：产物 `android/app/build/outputs/apk/debug/app-debug.apk`（32.7MB）
+- [x] APK 校验：包名 `com.demu.steps`、minSdk 33 / targetSdk 35、versionName 0.1.0、应用名「Demu 刷步」、debug 签名有效
+- [x] 液态玻璃悬浮导航栏 + 外观选择（跟随系统/浅色/深色）已编译通过
 
 ---
 
-## 🔄 进行中
+## 🔄 进行中（真机验收）
 
-### APK 构建与交付
-- [ ] 首次 Gradle 构建 `:app:assembleDebug`（依赖下载 + 编译，耗时较长）
-- [ ] 构建产物校验（APK 存在、可安装、四 Tab 可用）
 - [ ] 真机安装验收（用户小米 15 / 红米 Note12 Turbo，HyperOS 4 / Android 17）
+- [ ] APK 与公网地址联调（App 内改服务器地址）
 - [ ] 正式版签名（keystore 用户自建，不入库）
 
 ---

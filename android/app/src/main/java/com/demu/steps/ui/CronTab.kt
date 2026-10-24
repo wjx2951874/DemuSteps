@@ -72,8 +72,8 @@ fun CronTab(token: String) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 SwitchPreference(
-                    value = enabled,
-                    onValueChange = { enabled = it },
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
                     title = "启用定时刷步",
                 )
             }

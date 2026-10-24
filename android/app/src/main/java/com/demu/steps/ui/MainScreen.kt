@@ -25,7 +25,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Alarm
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Timer
@@ -45,7 +45,7 @@ fun MainScreen(
     var selected by remember { mutableIntStateOf(0) }
     val items = remember {
         listOf(
-            NavigationItem("刷步", MiuixIcons.Home),
+            NavigationItem("刷步", MiuixIcons.Alarm),
             NavigationItem("定时", MiuixIcons.Timer),
             NavigationItem("记录", MiuixIcons.ListView),
             NavigationItem("我的", MiuixIcons.Settings),

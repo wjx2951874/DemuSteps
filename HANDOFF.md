@@ -49,10 +49,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # 首次
 export JAVA_HOME=/opt/jdk17
 export ANDROID_HOME=/opt/android-sdk
 export GRADLE_OPTS="-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
-cd android && /opt/gradle/gradle-8.9/bin/gradle :app:assembleDebug
+cd android && /opt/gradle/gradle-8.14.3/bin/gradle :app:assembleDebug
 # 产物：android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+- 工具链版本（已实际构建成功）：Gradle 8.14.3 / AGP 8.5.2 / Kotlin 2.4.0 / Miuix 0.9.2 / compileSdk&targetSdk 35 / minSdk 33
 - 签名：默认 debug 签名即可；正式发布需自建 keystore（不入库）
 - App 默认服务器地址 `http://127.0.0.1:3210`，登录页与「我的」页均可改（局域网/公网地址）
 
@@ -64,7 +65,7 @@ cd android && /opt/gradle/gradle-8.9/bin/gradle :app:assembleDebug
 2. **娱乐用途红线**：不做积分/奖励/竞技作弊类用途；Zepp 侧风控存在，接口失败要如实提示，不承诺"绝对可用"。
 3. **凭据安全**：Zepp 账号密码必须 AES-CBC 加密后入库（key 来自 `DEMU_ZEPP_ENC_KEY`，默认 dev 值，**部署前必须改**）；任何 token/PAT/密钥不落代码、不落日志、不落交接文档。
 4. **统一 Demu 账户**：认证走 `demu-auth` 包（共享 users 表 + JWT），后续项目通过同样的 `DEMU_DATABASE_URL` / `DEMU_JWT_SECRET` 互信接入，不要给刷步单独再造一套用户体系。
-5. **APK 必须 Miuix / HyperOS 风格，不自绘 UI**：组件全部用 Miuix（`top.yukonga.miuix.kmp:*:0.9.2`）；液态玻璃用 `FloatingNavigationBar + textureBlur + rememberLayerBackdrop`（官方示例方案），**backdrop 自捕获不能嵌在内容 Box 内**（会自捕获递归打崩）；已有「外观选择」（跟随系统/浅色/深色，动态 ThemeController）。
+5. **APK 必须 Miuix / HyperOS 风格，不自绘 UI**：组件全部用 Miuix（`top.yukonga.miuix.kmp:*:0.9.2`）；液态玻璃用 `FloatingNavigationBar + textureBlur + rememberLayerBackdrop`（官方示例方案），**backdrop 自捕获不能嵌在内容 Box 内**（会自捕获递归打崩）；已有「外观选择」（跟随系统/浅色/深色，动态 ThemeController，在「我的」页）。玻璃高亮用 `Highlight.GlassStrokeMiddleLight/Dark`（深浅色按外观选择判断，不只看系统）。
 6. **minSdk 33**：玻璃（textureBlur/blur）需要 Android 13+。
 7. **每用户独立定时配置**：`GET/PUT /api/cron` 按用户隔离，由 APScheduler 按各自配置触发。
 
@@ -89,12 +90,13 @@ cd android && /opt/gradle/gradle-8.9/bin/gradle :app:assembleDebug
 ## 5. 已踩坑与已知限制（重要，别重走）
 
 1. **StaticFiles 挂载顺序**：FastAPI 里 `/api/health` 等路由**必须写在 `app.mount("/", StaticFiles(...))` 之前**，否则被静态托管抢占比配 → 404。已修复，见 `main.py` 路由顺序。
-2. **SDK 下载环境坑**：本机 sdkmanager 受代理劫持影响连不上 Google 仓库；实际采用 **curl 直连 dl.google.com 手动下载 zip 解压**（platform-tools / platforms;android-35=platform-35_r02.zip / build-tools;35.0.0=build-tools_r35_linux.zip）。**build-tools 解压出的目录名是 `android-15`，必须改名为 `35.0.0`** AGP 才找得到。
+2. **SDK 下载环境坑**：本机 sdkmanager 受代理劫持影响连不上 Google 仓库；实际采用 **curl 直连 dl.google.com 手动下载 zip 解压**（platform-tools / platforms;android-35=platform-35_r02.zip / build-tools;35.0.0=build-tools_r35_linux.zip）。**build-tools 解压出的目录名是 `android-15`，必须改名为 `35.0.0`** AGP 才找得到。另需手工写入 `/opt/android-sdk/licenses/android-sdk-license`（内容为 hash `24333f8a63b6825ea9c5514f83c2829b004d1fee`），否则 AGP 报 license 未接受。
 3. **JVM 证书坑**：本环境 HTTPS 被劫持代理签发证书，JDK 默认 cacerts 不信任 → Gradle 依赖解析秒挂（PKIX path building failed）。必须给 Gradle JVM 指定系统证书库：`GRADLE_OPTS="-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStorePassword=changeit"`。
-4. **Zepp 平台风控**：刷步接口偶发 401（历史记录里有"登录获取accessToken失败 401"），属平台侧限制，非本服务 bug；失败记录会以 success=false 入库，便于排查。
-5. **免费部署形态**：本机 FastAPI + cloudflared 免费隧道（用户点名 CF，token 见 §6）；代码保持 Docker 可迁移，后期可能换海外服务器。
-6. **Miuix 版本**：0.9.2。玻璃高亮用 `Highlight.GlassStrokeMiddleLight/Dark`（深浅色按外观选择判断，不只看系统）。
-7. **APK 构建进度**：截至交接时 SDK 组件已装好、代码已写完（含玻璃+外观选择），首次 Gradle 构建可能仍在进行，见 `docs/PROGRESS.md` 状态。
+4. **Miuix 版本链**：Miuix 0.9.x 全系用较新 Kotlin 编译（0.9.1=Kotlin 2.3.21，0.9.2=Kotlin 2.4.0），且 AAR 声明 minCompileSdk=37（API 37 尚未发布稳定版）。本项目方案：**Kotlin 2.4.0 + 跳过 AAR metadata 检查**（`tasks.withType<CheckAarMetadataTask> { enabled = false }`，Miuix 实际只用到常规 API）。0.9.1 的 preference 签名是 `(checked, onCheckedChange, title)` 与 0.9.2 不同，0.9.1 没有 squircle 模块——**直接用 0.9.2 最省事**。
+5. **Miuix 0.9.2 发布物缺失**：AAR 里 `Badge` 组件与 `Home` 图标缺失（源码有、发布物没有）。已规避：状态标签用 Text+颜色实现，导航栏用 `Alarm/Timer/ListView/Settings` 图标。别再用 Badge/Home。
+6. **Zepp 平台风控**：刷步接口偶发 401（历史记录里有"登录获取accessToken失败 401"），属平台侧限制，非本服务 bug；失败记录会以 success=false 入库，便于排查。
+7. **免费部署形态**：本机 FastAPI + cloudflared 免费隧道（用户点名 CF，token 见 §6）；代码保持 Docker 可迁移，后期可能换海外服务器。
+8. **APK 构建状态**：`assembleDebug` 已成功产出 32.7MB APK（包名 com.demu.steps，minSdk 33，versionName 0.1.0，debug 签名）。
 
 ---
 
