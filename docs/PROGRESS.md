@@ -48,13 +48,13 @@
 - [x] 一键启停脚本 `scripts/start.sh` / `scripts/stop.sh`（后端 + 隧道，token 从 `.env` 读取）
 
 ### ✅ Beta APK（发布版）
-- [x] **`app-release.apk`（0.2.0-beta / versionCode 2）构建成功**：`android/app/build/outputs/apk/release/app-release.apk`（~25MB）
+- [x] **`app-release.apk` 已构建**：`android/app/build/outputs/apk/release/app-release.apk`（~25MB）
 - [x] **release 签名**：自建 keystore `android/demu-release.jks`（CN=DemuSteps，100 年有效期，gitignore 不入库），签名配置从环境变量读取
 - [x] **默认服务器地址改为 `https://step.handemu.com`**（`Store.kt`，App 内仍可改）
-- [x] APK 校验：包名 / minSdk 33 / targetSdk 35 / 签名证书 / 默认地址 dex 内确认
+- [x] **0.3.0-beta（versionCode 3，2026-10-24 环境重置后重建）**：认证已指向 `https://account.handemu.com`（Api.kt `AUTH_BASE_URL`），业务仍走 `step.handemu.com`；APK 校验：包名 `com.demu.steps` / minSdk 33 / targetSdk 35 / release 签名（CN=DemuSteps）/ dex 内确认双域名
 
-### 环境搭建（2026-10-24 当前机器）
-- [x] JDK 17：`/usr/lib/jvm/java-17-openjdk-amd64`（apt 安装）
+### 环境搭建（2026-10-24 当前机器，环境重置后已重建）
+- [x] JDK 17：`/usr/lib/jvm/java-17-openjdk-amd64`（apt 安装，17.0.20.1）
 - [x] Gradle 8.14.3：`/opt/gradle/current`（zip 解压）
 - [x] Android SDK：`/opt/android-sdk`（platform-tools + platforms;android-35 + build-tools;35.0.0 + license，手动下载解压）
 - [x] `local.properties`：`sdk.dir=/opt/android-sdk`（gitignore）

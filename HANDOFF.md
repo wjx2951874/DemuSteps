@@ -102,12 +102,12 @@ cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
 5. **Miuix 0.9.2 发布物缺失**：AAR 里 `Badge` 组件与 `Home` 图标缺失（源码有、发布物没有）。已规避：状态标签用 Text+颜色实现，导航栏用 `Alarm/Timer/ListView/Settings` 图标。别再用 Badge/Home。
 6. **Zepp 平台风控**：刷步接口偶发 401（历史记录里有"登录获取accessToken失败 401"），属平台侧限制，非本服务 bug；失败记录会以 success=false 入库，便于排查。
 7. **免费部署形态**：本机 FastAPI + cloudflared 免费隧道（用户点名 CF，token 见 §6）；代码保持 Docker 可迁移，后期可能换海外服务器。
-8. **APK 构建状态**：`assembleRelease` 已成功产出 25MB release APK（包名 com.demu.steps，minSdk 33，versionName 0.2.0-beta，release 签名，默认地址为公网 https://step.handemu.com）。
+8. **APK 构建状态**：`assembleRelease` 已成功产出 ~25MB release APK（包名 com.demu.steps，minSdk 33，**versionName 0.3.0-beta / versionCode 3**，release 签名，认证指向 https://account.handemu.com，业务默认地址 https://step.handemu.com）。
 9. **release 构建坑**：keystore 路径在 `app/build.gradle.kts` 里相对 app 模块解析——文件在 `android/demu-release.jks`，路径必须写 `../demu-release.jks`（写成 `demu-release.jks` 会报 "Keystore file not found for signing config"）。
 10. **lintVital 告警非阻断**：`assembleRelease` 中 lintVitalAnalyzeRelease 会报 Miuix/kotlin-stdlib 的 "incompatible version of Kotlin (metadata 2.4.0 vs expected 2.0.0)" 类错误行，但**不阻断构建**（BUILD SUCCESSFUL），不要被吓到去降 Kotlin 版本。
 11. **cloudflared 命名隧道**：`cloudflared tunnel create` 需要交互式 origin cert，本环境用不了；改用 **CF API 直建远程托管隧道**（config_src=cloudflare），`cloudflared tunnel run --token <token>` 即可运行，无需 cert.pem。隧道 token 已存 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`（gitignore）。
 12. **进程管理**：后端 + 隧道均为 nohup 后台进程，重启用 `scripts/start.sh` / `scripts/stop.sh`（token 从 `.env` 读取）。
-13. **环境重置（2026-10-24 重要）**：本机环境被重置——cloudflared 二进制（`/usr/local/bin/cloudflared`）、Android 工具链（`/opt/android-sdk`、`/opt/gradle`）、JDK17 均已消失。后端 `.venv` 在项目内仍可用。**恢复隧道需手动安装 cloudflared**（被安全系统拦截的操作不能由 AI 重试）：
+13. **环境重置（2026-10-24 重要）**：本机环境被重置——cloudflared 二进制（`/usr/local/bin/cloudflared`）被清掉；**Android 工具链已重建完成**（2026-10-24：JDK17 `/usr/lib/jvm/java-17-openjdk-amd64` + Gradle 8.14.3 `/opt/gradle/current` + SDK `/opt/android-sdk`，`0.3.0-beta` APK 已重新构建）。恢复隧道需手动安装 cloudflared（被安全系统拦截的操作不能由 AI 重试）：
     ```bash
     curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
     sudo mv /tmp/cloudflared /usr/local/bin/cloudflared && chmod +x /usr/local/bin/cloudflared
