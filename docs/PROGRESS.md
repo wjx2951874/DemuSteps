@@ -91,7 +91,7 @@
 - [x] **Worker 已部署**：custom domain `account.handemu.com` 自动绑定，DNS 已解析
 - [x] **线上验收逐项通过**：send-code 200 真实发信 / 已注册 409 / 60s 限频 429 / 格式 422 / register 错误码 400 / 重复注册 409 / login 200/401 / me 200 / 篡改签名 401 / 幽灵用户 401 / 跨项目同密钥 token 互信 / 禁用账户 403 / CORS 204 / 未知路径 404（完整证据表见 ACCEPTANCE.md）
 - [x] **SMTP 生产链路打通**：greeting→EHLO→AUTH LOGIN(登录密码即可，无需授权码)→MAIL FROM→RCPT→DATA 全通；RCPT 对不存在的收件人返回 554 属阿里云正常行为
-- [x] **全链路 JWT 互信（2026-10-24 复核）**：`account.handemu.com` 登录 test@handemu.com 拿 token → 业务后端（本地同码同密钥）`/api/cron` 200 返回配置、`/api/zepp` 200 返回未绑定
+- [x] **全链路 JWT 互信（2026-10-24 复核，正式验收账号）**：`account.handemu.com` 登录 `2864945262@qq.com` 拿 token → `me` 200（id=5 `Demu账户`）→ 业务后端（本地同码同密钥）`/api/cron` 200 返回配置、`/api/zepp` 200 返回未绑定
 
 ### 剩余
 - [ ] **注册快乐路径待用户回传 QQ 邮箱验证码复核**（send-code 已真实发出，ACCEPTANCE.md §五 待办 1）
@@ -124,7 +124,7 @@
 | JWT 直通（接入后） | 本地用同一 `DEMU_JWT_SECRET` 签发 token 调 `/api/cron` → 200 返回业务数据 |
 | `account.handemu.com` | Worker `demu-auth` 已上线，custom domain 绑定，D1 `demu-auth-db` 迁移已应用（2026-10-24） |
 | 线上 send-code | 200，经 `smtp.qiye.aliyun.com:465` 真实发信（QQ 邮箱收到；不存在的收件人 554） |
-| 线上 login/me | login 200 发 token；me 200 返回 id=3 `test@handemu.com`（验收账号） |
+| 线上 login/me | login 200 发 token；me 200 返回 id=5 `2864945262@qq.com`（正式验收账号 `Demu账户`） |
 | 跨项目 JWT 互信（生产） | 线上登录 token 调业务后端（同 `DEMU_JWT_SECRET`）`/api/cron`、`/api/zepp` → 均 200 |
 | 公网 cron 读写 | 200，默认值 / 修改后值均正确 |
 | Zepp 绑定 | 真实账号绑定成功，返回脱敏 `134****8658`（历史验证） |
