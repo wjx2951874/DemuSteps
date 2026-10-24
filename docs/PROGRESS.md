@@ -71,7 +71,7 @@
 
 ---
 
-## 🔄 接入 DemuAccount（独立账户服务，2026-10-24 改造中）
+## ✅ 接入 DemuAccount（独立账户服务，2026-10-24 已部署上线）
 
 ### 背景
 用户将账户体系独立为 **DemuAccount**：`demu-auth-worker/`（Cloudflare Workers + D1，域名 **account.handemu.com**），
@@ -85,10 +85,19 @@
 - [x] **APK**：`Api.kt` 新增 `AUTH_BASE_URL = "https://account.handemu.com"`，`request()` 支持自定义 base，认证 4 接口走账户服务（业务仍走 `Store.baseUrl`）
 - [x] **密钥统一**：`demu-auth-worker/.dev.vars` 的 `DEMU_JWT_SECRET` 已改为与刷步 `.env` 同一值（JWT 互信前提；.dev.vars 已 gitignore）
 
-### 阻塞（需处理后才能全链路接入）
-- [ ] **DemuAccount Worker 未部署**：`account.handemu.com` DNS 未解析。步骤：`npx wrangler d1 migrations apply demu-auth-db --remote` → `wrangler secret put DEMU_JWT_SECRET / DEMU_SMTP_*`（JWT 用 `.env` 同值）→ `npx wrangler deploy`（wrangler.toml 已声明 custom domain）
-- [ ] **刷步公网隧道待恢复**：环境重置清掉 cloudflared 二进制（`/usr/local/bin/cloudflared`）。被安全系统拦截的动作本会话不可重试，**需用户手动执行**（命令见 HANDOFF.md；用 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN` 启动）
-- [ ] 网页端/APK 的认证指向 `account.handemu.com` 需在 Worker 上线后真机/浏览器验证
+### ✅ Worker 部署上线（2026-10-24，详见 demu-auth-worker/ACCEPTANCE.md）
+- [x] **D1 远程就绪**：`demu-auth-db` 远程迁移已应用，users 表结构（id/email/password_hash/nickname/email_verified/is_admin/status/created_at）与 store.js 一致
+- [x] **线上 secrets 全部写入**：`DEMU_JWT_SECRET`（与刷步 `.env` 同一值，JWT 互信硬前提）+ `DEMU_SMTP_HOST/PORT/USER/PASSWORD/FROM`
+- [x] **Worker 已部署**：custom domain `account.handemu.com` 自动绑定，DNS 已解析
+- [x] **线上验收逐项通过**：send-code 200 真实发信 / 已注册 409 / 60s 限频 429 / 格式 422 / register 错误码 400 / 重复注册 409 / login 200/401 / me 200 / 篡改签名 401 / 幽灵用户 401 / 跨项目同密钥 token 互信 / 禁用账户 403 / CORS 204 / 未知路径 404（完整证据表见 ACCEPTANCE.md）
+- [x] **SMTP 生产链路打通**：greeting→EHLO→AUTH LOGIN(登录密码即可，无需授权码)→MAIL FROM→RCPT→DATA 全通；RCPT 对不存在的收件人返回 554 属阿里云正常行为
+- [x] **全链路 JWT 互信（2026-10-24 复核）**：`account.handemu.com` 登录 test@handemu.com 拿 token → 业务后端（本地同码同密钥）`/api/cron` 200 返回配置、`/api/zepp` 200 返回未绑定
+
+### 剩余
+- [ ] **注册快乐路径待用户回传 QQ 邮箱验证码复核**（send-code 已真实发出，ACCEPTANCE.md §五 待办 1）
+- [ ] **刷步公网隧道待恢复**：环境重置清掉 cloudflared 二进制（`/usr/local/bin/cloudflared`）。被安全系统拦截的操作本会话不可重试，**需用户手动执行**（命令见 HANDOFF.md §8，用 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN` 启动）
+- [ ] **step.handemu.com 公网业务接口验证**（隧道恢复后 curl，与本地同码同密钥，预期 200）
+- [ ] 网页端/APK 的认证指向 account.handemu.com 真机/浏览器验证
 
 ---
 
@@ -97,7 +106,7 @@
 ### 上线收尾
 - [ ] Docker 迁移准备（Dockerfile + compose，保证代码可迁海外服务器）
 - [ ] 部署文档（隧道配置、重启、日志，已部分落到 `scripts/` 与 HANDOFF.md）
-- [ ] 清理本地 dev 测试账号 `testuser1`（部署后应删除或改密）
+- [ ] 清理验收测试账号：远程 D1 的 `test@handemu.com` / `disabled@handemu.com` 验收后删除（或保留作演示，交付时与作者确认）；本地 `testuser1` 旧账号已不参与认证
 
 ### 产品化
 - [ ] 正式版发布：1.0.0 版本号 + 酷安发布页 + 更新日志
@@ -111,8 +120,12 @@
 |---|---|
 | `GET /api/health`（本地 & 公网） | 200 `{"status":"ok","service":"demu-steps"}` |
 | 公网 `https://step.handemu.com/` | HTTP 200（网页端） |
-| 登录/注册/me | **已移交 DemuAccount**（`account.handemu.com`，部署后生效）；本服务 `/api/auth/*` 不再提供（POST 落空 405） |
+| 登录/注册/me | **已移交 DemuAccount**（`account.handemu.com`，已部署生效）；本服务 `/api/auth/*` 不再提供（POST 落空 405） |
 | JWT 直通（接入后） | 本地用同一 `DEMU_JWT_SECRET` 签发 token 调 `/api/cron` → 200 返回业务数据 |
+| `account.handemu.com` | Worker `demu-auth` 已上线，custom domain 绑定，D1 `demu-auth-db` 迁移已应用（2026-10-24） |
+| 线上 send-code | 200，经 `smtp.qiye.aliyun.com:465` 真实发信（QQ 邮箱收到；不存在的收件人 554） |
+| 线上 login/me | login 200 发 token；me 200 返回 id=3 `test@handemu.com`（验收账号） |
+| 跨项目 JWT 互信（生产） | 线上登录 token 调业务后端（同 `DEMU_JWT_SECRET`）`/api/cron`、`/api/zepp` → 均 200 |
 | 公网 cron 读写 | 200，默认值 / 修改后值均正确 |
 | Zepp 绑定 | 真实账号绑定成功，返回脱敏 `134****8658`（历史验证） |
 | 刷步 5000 步 | 返回 `修改步数（5000）[success]`，用户确认步数已变（历史验证） |

@@ -165,7 +165,13 @@ demu-steps/
 - APK：`Api.kt` `AUTH_BASE_URL`，认证 4 接口走账户服务，业务仍走 `Store.baseUrl`
 - `demu-auth-worker/.dev.vars` 的 `DEMU_JWT_SECRET` 已统一为 `.env` 同值
 
-### 待办（阻塞项）
+### ✅ Worker 已部署上线（2026-10-24，完整验收记录见 `demu-auth-worker/ACCEPTANCE.md`）
+- D1 迁移已应用；6 个线上 secrets 已写入（`DEMU_JWT_SECRET` 与刷步 `.env` 同值，`DEMU_SMTP_*` 走阿里云企业邮箱登录密码）
+- `account.handemu.com` custom domain 已绑定、DNS 已解析；send-code/login/me/register 各分支线上验收通过
+- **SMTP 生产链路实测**：`smtp.qiye.aliyun.com:465` 用登录密码即可（无需客户端授权码），greeting→EHLO→AUTH LOGIN→MAIL→RCPT→DATA 全通；RCPT 对不存在的收件人返回 554 属正常
+- **全链路 JWT 互信已复核**：account.handemu.com 登录 token → 业务后端 `/api/cron`、`/api/zepp` 均 200
+
+### 待办（剩余项）
 1. **恢复刷步公网**（环境重置清掉 cloudflared，被安全系统拦截的操作须用户手动执行）：
    ```bash
    curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
@@ -173,16 +179,9 @@ demu-steps/
    cd demu-steps && cloudflared tunnel run --token "$(grep CLOUDFLARE_TUNNEL_TOKEN .env | cut -d= -f2)"
    curl -s https://step.handemu.com/api/health   # 期望 {"status":"ok",...}
    ```
-2. **部署 DemuAccount Worker**（`demu-auth-worker/`，wrangler 可用：`npx wrangler` + `CLOUDFLARE_API_TOKEN`）：
-   ```bash
-   cd demu-auth-worker
-   npx wrangler d1 migrations apply demu-auth-db --remote
-   npx wrangler secret put DEMU_JWT_SECRET      # 与 demu-steps/.env 同一值（硬前提）
-   npx wrangler secret put DEMU_SMTP_HOST / DEMU_SMTP_PORT / DEMU_SMTP_USER / DEMU_SMTP_PASSWORD / DEMU_SMTP_FROM
-   npx wrangler deploy                          # custom domain account.handemu.com 自动绑定
-   curl -s -X POST https://account.handemu.com/api/auth/send-code -d '{"email":"test@handemu.com"}'
-   ```
-3. **全链路验证**：account.handemu.com 注册 → 拿 token → 调 step.handemu.com 业务接口（验 JWT 互信）。
+2. **注册快乐路径复核**（可选）：send-code 已真实发信到作者 QQ 邮箱，回传 6 位验证码跑通 register 200 + 新 token `me` 200（ACCEPTANCE.md §五）
+3. **公网业务接口验证**：隧道恢复后 `curl https://step.handemu.com/api/zepp`（带生产 token）预期 200；若 401「登录已过期」= Worker 线上 secret ≠ 刷步 `.env`，重放 `wrangler secret put DEMU_JWT_SECRET`
+4. **（可选）重建 APK**：环境重置丢掉了 /opt/android-sdk、/opt/gradle、JDK17，重建后构建认证指向 account.handemu.com 的新 release APK（HANDOFF.md §2/§5）
 
 ### 验证互信的关键
 Worker 签发 token 的 `DEMU_JWT_SECRET` **必须等于** 刷步 `.env` 的 `DEMU_JWT_SECRET`（HS256）。不一致表现为：登录成功但业务接口全部 401 "登录已过期"。
