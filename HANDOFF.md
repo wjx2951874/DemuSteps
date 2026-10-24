@@ -238,9 +238,9 @@ npx wrangler deploy
 验证：`POST https://account.handemu.com/api/auth/send-code` 200；注册新账号 → `me` 200；`PATCH /api/auth/profile` 改昵称 200。
 若业务接口 401「登录已过期」= Worker 线上 `DEMU_JWT_SECRET` ≠ 刷步 `.env`，重放 `wrangler secret put DEMU_JWT_SECRET`。
 
-**3. 重建 Android 工具链并构建 0.5.0-beta release APK**（方案见 §5 第 2/3/13 条）
+**3. ~~重建 Android 工具链并构建 0.5.0-beta release APK~~（✅ 已完成，2026-10-24 晚）**
 
-JDK17 → Android SDK 35（platform-tools / platform-35 / build-tools 35.0.0 / license）→ Gradle 8.14.3 → 按 §2 命令 `assembleRelease --no-daemon`。构建后产物校验：包名 `com.demu.steps`、minSdk 33、签名 DN=CN=DemuSteps、dex 双域名、`versionName 0.5.0-beta / versionCode 5`。
+工具链已重建（JDK17 → Android SDK 35（platform-tools / platform-35 / build-tools 35.0.0 / license）→ Gradle 8.14.3）；`AutomationTab.kt` 修了 2 个编译错误（补 `kotlinx.serialization.json.add` import；`return@confirmAction` 改显式 `action@` label）；`assembleRelease` 成功。产物校验全过：包名 `com.demu.steps`、minSdk 33、签名 DN=`CN=DemuSteps`、dex 双域名、`versionName 0.5.0-beta / versionCode 5`。**keystore `demu-release.jks` 与密码在本地 `.env`（`DEMU_KEYSTORE_PASSWORD`），未入库，接手时向作者索取或读本机 `.env`**。
 
 **4. 全链路验证**：account.handemu.com 注册 → 拿 token → step.handemu.com 业务接口（`/api/accounts`、`/api/accounts/{id}/steps`、`/api/steps/batch`、`/api/automation/rules`）应 200；自动化规则到点真实触发需真实 Zepp 账号（向作者索取）。
 

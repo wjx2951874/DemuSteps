@@ -37,7 +37,9 @@
 - [x] `ui/AutomationTab.kt`：规则列表（开关直达启停、点击编辑、长按删除）；全屏规则编辑器（启用开关、5 种频率、星期多选、指定日期列表、时分 NumberPicker、目标账号多选=不勾选全部、三种步数策略、分账号固定/随机配置）
 - [x] `ui/SettingsTab.kt`：三组「Demu 账户 / 主题 / 关于」；账户组登录/注册、信息展示、退出登录二次确认；主题组外观 + 底栏形态两个 OverlaySpinnerPreference（结构照抄 HyperFlow）；服务器地址抽屉；版本号/作者/源代码/隐私说明
 - [x] 旧 `CronTab.kt`、`LogTab.kt`、`MineTab.kt` 已删除；`build.gradle.kts` 升 `versionCode 5 / versionName 0.5.0-beta`，开启 `buildConfig=true`
-- [ ] **待构建**：本机缺 JDK17 / Android SDK / Gradle（环境重置），APK 尚未编译。重建步骤与命令见 `HANDOFF.md` §2/§5；构建后必须做产物校验（包名、minSdk、签名 DN、dex 双域名、版本号）
+- [x] **已编译构建成功（2026-10-24 晚，本会话重建工具链后）**：JDK17(/opt/jdk17) + Android SDK 35 + Gradle 8.14.3 重建完成；修复 2 个编译错误（`AutomationTab.kt`：补 `kotlinx.serialization.json.add` import；`return@confirmAction` 对属性 lambda 无效，改显式 `action@` label）后 `assembleRelease` 通过
+- [x] **产物校验全过**：`app-release.apk`（26.0MB）包名 `com.demu.steps`、minSdk 33 / targetSdk 35、versionCode 5 / versionName `0.5.0-beta`、签名 DN=`CN=DemuSteps, OU=Demu, O=Demu, L=Rizhao, ST=Shandong, C=CN`、dex 双域名（`account.handemu.com` + `step.handemu.com`）均在 classes2.dex
+- [x] release 签名 keystore：`demu-release.jks`（CN=DemuSteps，alias `demu`）已生成，密码在本地 `.env`（`DEMU_KEYSTORE_PASSWORD`，gitignore 不入库）
 - [ ] 记录/历史入口本期隐藏（等用户后续 DemuAccount 新需求一起定）；爱发电赞助徽章、网页版同类应用为后期事项
 
 ### 🧩 Worker（DemuAccount）

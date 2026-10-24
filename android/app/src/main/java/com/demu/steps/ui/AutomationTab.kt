@@ -36,6 +36,7 @@ import com.demu.steps.api.RuleOut
 import com.demu.steps.api.unauthorized
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -310,8 +311,8 @@ fun AutomationTab(
     fun requestDelete(rule: RuleOut) {
         confirmTitle = "删除规则"
         confirmMessage = "确定删除这条自动化规则吗？"
-        confirmAction = {
-            val t = currentToken ?: return@confirmAction
+        confirmAction = action@{
+            val t = currentToken ?: return@action
             scope.launch {
                 try {
                     Api.deleteRule(t, rule.id)
