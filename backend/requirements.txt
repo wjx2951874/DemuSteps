@@ -7,3 +7,5 @@ requests>=2.31
 pytz>=2024.1
 pycryptodome>=3.20
 python-dotenv>=1.0
+# 云端托管（Render 免费 Postgres）数据库驱动
+psycopg2-binary>=2.9

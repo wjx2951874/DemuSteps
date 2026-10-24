@@ -14,7 +14,8 @@ if DATABASE_URL.startswith("sqlite:///"):
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False},
+    # SQLite 专用参数（多线程）；Postgres 无需
+    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite:///") else {},
     pool_pre_ping=True,
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
