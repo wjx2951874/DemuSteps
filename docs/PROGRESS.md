@@ -31,6 +31,15 @@
 - [x] minSdk 33 / targetSdk 35 / compileSdk 35；applicationId `com.demu.steps`
 - [x] Zepp 凭据绑定走后端加密存储；App 内不存 Zepp 密码明文
 
+### ✅ 账户体系升级：邮箱 + 验证码注册（2026-10-24）
+- [x] `users` 表重构：**email 唯一必填（登录标识）+ email_verified + nickname 可选昵称**（原 username 登录已移除）
+- [x] **注册验证码**：6 位数字 / 10 分钟有效 / 60s 重发间隔 / 每日 10 封上限 / 最多错 5 次（`verify.py`，防恶意注册）
+- [x] **阿里云邮箱 SMTP 发信**：`mailer.py`（smtp.aliyun.com:465 SSL，配置走 `.env` 的 `DEMU_SMTP_*`）
+- [x] API：`POST /api/auth/send-code`（发码）+ `register`（邮箱/密码/验证码/昵称）+ `login`（邮箱登录）
+- [x] 网页端 + APK 注册/登录界面同步改为邮箱+验证码（APK 带 60s 倒计时发送按钮）
+- [x] 全流程自动化测试 10 项 ALL PASS（发码/限流/错误码/注册/重复/登录/鉴权/格式）
+- [x] **⚠️ 真实 SMTP 发信待授权码**：阿里云企业邮箱要求「客户端授权码」，登录密码被拒（526）；**拿到授权码前真实发信未验证**
+
 ### ✅ 部署上线（Beta 服务器）
 - [x] **公网地址上线：`https://step.handemu.com`（cloudflared 命名隧道，自定义子域名）**
 - [x] 隧道名 `demu-steps`（远程托管，config_src=cloudflare），3 条 QUIC 连接，转发 `step.handemu.com → http://localhost:3210`

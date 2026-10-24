@@ -58,8 +58,8 @@ fun MineTab(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row {
-                    Text(text = "用户名：", fontSize = 14.sp)
-                    Text(text = me?.username ?: "-", fontSize = 14.sp)
+                    Text(text = "昵称：", fontSize = 14.sp)
+                    Text(text = me?.nickname ?: "-", fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row {

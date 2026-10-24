@@ -6,14 +6,16 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TokenOut(
     val token: String,
-    val username: String,
+    val email: String,
+    val nickname: String? = null,
 )
 
 @Serializable
 data class MeOut(
     val id: Int,
-    val username: String,
-    val email: String? = null,
+    val email: String,
+    val nickname: String? = null,
+    @SerialName("email_verified") val emailVerified: Boolean = false,
     @SerialName("is_admin") val isAdmin: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
 )

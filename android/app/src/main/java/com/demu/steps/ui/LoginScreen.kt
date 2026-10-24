@@ -1,11 +1,13 @@
 package com.demu.steps.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.data.Store
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
@@ -30,18 +33,49 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 
+private val EMAIL_RE = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+
 @Composable
 fun LoginScreen(
     onLoggedIn: (String) -> Unit,
 ) {
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var nickname by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
     var registerMode by remember { mutableStateOf(false) }
     var baseUrl by remember { mutableStateOf(Store.baseUrl) }
     var loading by remember { mutableStateOf(false) }
+    var sendCooldown by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    fun doSendCode() {
+        val mail = email.trim()
+        if (!EMAIL_RE.matches(mail)) {
+            message = "请输入正确的邮箱"
+            return
+        }
+        loading = true
+        message = null
+        scope.launch {
+            try {
+                Api.sendCode(mail)
+                message = "验证码已发送，请查收邮箱"
+                sendCooldown = 60
+                for (left in 59 downTo 0) {
+                    delay(1000)
+                    sendCooldown = left
+                    if (left == 0) break
+                }
+            } catch (e: ApiException) {
+                message = e.message
+            } catch (e: Exception) {
+                message = "网络错误：${e.message ?: "无法连接服务器"}"
+            }
+            loading = false
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -67,9 +101,9 @@ fun LoginScreen(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp)) {
                 TextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = "用户名",
+                    value = email,
+                    onValueChange = { email = it },
+                    label = "邮箱",
                     useLabelAsPlaceholder = true,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -78,7 +112,7 @@ fun LoginScreen(
                 TextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = "密码",
+                    label = "密码（至少 6 位）",
                     useLabelAsPlaceholder = true,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -86,13 +120,32 @@ fun LoginScreen(
                 if (registerMode) {
                     Spacer(Modifier.height(12.dp))
                     TextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = "邮箱（可选）",
+                        value = nickname,
+                        onValueChange = { nickname = it },
+                        label = "昵称（可选）",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(Modifier.height(12.dp))
+                    Row {
+                        TextField(
+                            value = code,
+                            onValueChange = { code = it.take(6) },
+                            label = "验证码",
+                            useLabelAsPlaceholder = true,
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Button(
+                            onClick = { doSendCode() },
+                            enabled = !loading && sendCooldown == 0,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        ) {
+                            Text(text = if (sendCooldown > 0) "${sendCooldown}s" else "发送验证码")
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 TextField(
@@ -106,8 +159,17 @@ fun LoginScreen(
                 Spacer(Modifier.height(20.dp))
                 Button(
                     onClick = {
-                        if (username.isBlank() || password.isBlank()) {
-                            message = "请输入用户名和密码"
+                        val mail = email.trim()
+                        if (!EMAIL_RE.matches(mail)) {
+                            message = "请输入正确的邮箱"
+                            return@Button
+                        }
+                        if (password.length < 6) {
+                            message = "密码至少 6 位"
+                            return@Button
+                        }
+                        if (registerMode && !Regex("^\\d{6}$").matches(code.trim())) {
+                            message = "请输入 6 位验证码"
                             return@Button
                         }
                         loading = true
@@ -116,9 +178,9 @@ fun LoginScreen(
                         scope.launch {
                             try {
                                 val res = if (registerMode) {
-                                    Api.register(username.trim(), password, email.ifBlank { null })
+                                    Api.register(mail, password, code.trim(), nickname.trim().ifBlank { null })
                                 } else {
-                                    Api.login(username.trim(), password)
+                                    Api.login(mail, password)
                                 }
                                 onLoggedIn(res.token)
                             } catch (e: ApiException) {

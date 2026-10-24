@@ -35,11 +35,12 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 # ---------- JWT（跨项目可信：所有 Demu 服务共享 DEMU_JWT_SECRET） ----------
-def create_token(user_id: int, username: str) -> str:
+def create_token(user_id: int, subject: str | None = None) -> str:
+    """签发 JWT。subject 为展示名（昵称/邮箱），仅作展示，鉴权只认 sub。"""
     payload = {
         "iss": "demu-auth",
         "sub": str(user_id),
-        "username": username,
+        "name": subject or "",
         "exp": datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRE_MINUTES),
         "iat": datetime.now(timezone.utc),
     }

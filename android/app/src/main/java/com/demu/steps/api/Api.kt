@@ -57,16 +57,24 @@ object Api {
     private inline fun <reified T> decode(text: String): T = json.decodeFromString(text)
 
     // ---------- 认证 ----------
-    suspend fun login(username: String, password: String): TokenOut =
+    suspend fun login(email: String, password: String): TokenOut =
         decode(request("POST", "/api/auth/login", buildJsonObject {
-            put("username", username); put("password", password)
+            put("email", email); put("password", password)
         }))
 
-    suspend fun register(username: String, password: String, email: String?): TokenOut =
+    /** 发送注册验证码；失败抛 ApiException（含服务端 detail） */
+    suspend fun sendCode(email: String) {
+        request("POST", "/api/auth/send-code", buildJsonObject {
+            put("email", email)
+        })
+    }
+
+    suspend fun register(email: String, password: String, code: String, nickname: String?): TokenOut =
         decode(request("POST", "/api/auth/register", buildJsonObject {
-            put("username", username)
+            put("email", email)
             put("password", password)
-            if (!email.isNullOrBlank()) put("email", email)
+            put("code", code)
+            if (!nickname.isNullOrBlank()) put("nickname", nickname)
         }))
 
     suspend fun me(token: String): MeOut =

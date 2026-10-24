@@ -73,19 +73,21 @@ cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
 
 ---
 
-## 4. API 一览（JWT Bearer 认证，除注册/登录外）
+## 4. API 一览（JWT Bearer 认证，除注册/登录/发码外）
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/auth/register` | 注册（username/password/email 可选）→ {token} |
-| POST | `/api/auth/login` | 登录 → {token} |
-| GET | `/api/auth/me` | 当前用户信息 |
+| POST | `/api/auth/send-code` | 发注册验证码（body: email）→ 60s 重发间隔 / 每日 10 封上限 |
+| POST | `/api/auth/register` | 注册（body: email/password/code/nickname可选）→ {token, email, nickname} |
+| POST | `/api/auth/login` | 登录（body: email/password）→ {token, email, nickname} |
+| GET | `/api/auth/me` | 当前用户信息（email/nickname/email_verified） |
 | GET/PUT | `/api/zepp` | 查看/绑定 Zepp Life 账号（PUT body: zepp_user/zepp_password） |
 | POST | `/api/steps` | 刷步（body: steps）→ {ok, message} |
 | GET | `/api/steps/history?page=&page_size=` | 刷步历史（分页，success 字段区分成败） |
 | GET/PUT | `/api/cron` | 定时配置（enabled/hour/minute/min_step/max_step） |
 
 响应风格：`{ok, message, ...}`；错误统一 `{"detail": "..."}`（FastAPI 默认）。定时刷步在 `min_step~max_step` 间取随机值，避免步数恒同。
+**账户体系**：邮箱为主登录标识（唯一），昵称可选；注册必须通过邮箱验证码（6 位 / 10 分钟 / 错误 5 次作废）。验证码内存存储（`verify.py`），重启后作废可接受。邮件走阿里云邮箱 SMTP（`mailer.py`，smtp.aliyun.com:465）。
 
 ---
 
@@ -117,6 +119,7 @@ cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
 | 隧道 token（`CLOUDFLARE_TUNNEL_TOKEN`） | `cloudflared tunnel run --token` 运行隧道 | 已存 `.env`（gitignore），重启脚本读取 |
 | `DEMU_JWT_SECRET` / `DEMU_ZEPP_ENC_KEY` | 后端 JWT 签名 / Zepp 凭据加密 | `.env`（gitignore），**已替换为生产随机值** |
 | `DEMU_KEYSTORE_PASSWORD` | release APK 签名（keystore 与 key 同密码） | `.env`（gitignore）；**keystore 文件 `android/demu-release.jks` 请作者备份，丢失即失去升级签名能力** |
+| `DEMU_SMTP_USER` / `DEMU_SMTP_PASSWORD` | 阿里云邮箱发信（noreply@handemu.com） | `.env`（gitignore）；**企业邮箱必须用「客户端授权码」而非登录密码，否则 526 认证失败** |
 | 真实 Zepp 测试账号 | 端到端验证刷步 | 仅作者掌握，验证时向作者索取 |
 
 **安全红线**：任何凭据一旦被 commit 进 git 历史，必须视为已泄露并立即作废重发。

@@ -170,8 +170,8 @@
   </div>
   <div class="glass card">
     <div class="field">
-      <label>用户名</label>
-      <input class="input" id="login-user" autocomplete="username" placeholder="3-32 位字母/数字/下划线">
+      <label>邮箱</label>
+      <input class="input" id="login-mail" type="email" autocomplete="email" placeholder="注册邮箱">
     </div>
     <div class="field">
       <label>密码</label>
@@ -185,9 +185,16 @@
 <!-- ================= 注册弹窗 ================= -->
 <div class="glass card" id="reg-card" style="display:none; position:fixed; inset:0; margin:auto; width:min(420px, calc(100% - 48px)); height:fit-content; z-index:50;">
   <div class="card-title">注册 Demu 账户</div>
-  <div class="field"><label>用户名</label><input class="input" id="reg-user" autocomplete="username"></div>
+  <div class="field"><label>邮箱</label><input class="input" id="reg-mail" type="email" autocomplete="email" placeholder="将发送验证码到此邮箱"></div>
   <div class="field"><label>密码（至少 6 位）</label><input class="input" id="reg-pass" type="password" autocomplete="new-password"></div>
-  <div class="field"><label>邮箱（可选）</label><input class="input" id="reg-mail" type="email" autocomplete="email"></div>
+  <div class="field"><label>昵称（可选）</label><input class="input" id="reg-nick" autocomplete="nickname" placeholder="默认取邮箱前缀"></div>
+  <div class="field">
+    <label>验证码</label>
+    <div style="display:flex; gap:8px;">
+      <input class="input" id="reg-code" inputmode="numeric" maxlength="6" placeholder="6 位数字" style="flex:1; min-width:0;">
+      <button class="btn" id="btn-send-code" style="white-space:nowrap; width:auto; padding:0 14px;">发送验证码</button>
+    </div>
+  </div>
   <button class="btn" id="btn-register">注 册</button>
   <div class="link" id="btn-hide-register">返回登录</div>
 </div>
@@ -333,12 +340,14 @@ function showLogin() { $("view-login").style.display = ""; $("view-app").style.d
 function showApp() { $("view-login").style.display = "none"; $("view-app").style.display = ""; }
 
 /* ---------- 认证 ---------- */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 $("btn-login").onclick = async () => {
-  const username = $("login-user").value.trim(), password = $("login-pass").value;
-  if (!username || !password) return toast("请输入用户名和密码");
+  const email = $("login-mail").value.trim(), password = $("login-pass").value;
+  if (!EMAIL_RE.test(email)) return toast("请输入正确的邮箱");
+  if (!password) return toast("请输入密码");
   $("btn-login").disabled = true;
   try {
-    const d = await api("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) });
+    const d = await api("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
     TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
     await boot();
   } catch (e) { toast(e.message); }
@@ -346,13 +355,36 @@ $("btn-login").onclick = async () => {
 };
 $("btn-show-register").onclick = () => { $("reg-card").style.display = "block"; };
 $("btn-hide-register").onclick = () => { $("reg-card").style.display = "none"; };
+
+/* 发送验证码（60s 倒计时防连点） */
+let codeCooldown = 0;
+$("btn-send-code").onclick = async () => {
+  const email = $("reg-mail").value.trim();
+  if (!EMAIL_RE.test(email)) return toast("请先填写正确的邮箱");
+  if (codeCooldown > 0) return;
+  const btn = $("btn-send-code");
+  btn.disabled = true;
+  try {
+    const d = await api("/auth/send-code", { method: "POST", body: JSON.stringify({ email }) });
+    toast(d.message || "验证码已发送");
+    codeCooldown = 60;
+    const timer = setInterval(() => {
+      codeCooldown--;
+      btn.textContent = codeCooldown > 0 ? `${codeCooldown}s 后重发` : "发送验证码";
+      if (codeCooldown <= 0) { clearInterval(timer); btn.disabled = false; }
+    }, 1000);
+  } catch (e) { toast(e.message); btn.disabled = false; }
+};
+
 $("btn-register").onclick = async () => {
-  const username = $("reg-user").value.trim(), password = $("reg-pass").value, email = $("reg-mail").value.trim() || null;
-  if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) return toast("用户名需 3-32 位字母/数字/下划线");
+  const email = $("reg-mail").value.trim(), password = $("reg-pass").value;
+  const nickname = $("reg-nick").value.trim() || null, code = $("reg-code").value.trim();
+  if (!EMAIL_RE.test(email)) return toast("请输入正确的邮箱");
   if (password.length < 6) return toast("密码至少 6 位");
+  if (!/^\d{6}$/.test(code)) return toast("请输入 6 位验证码");
   $("btn-register").disabled = true;
   try {
-    const d = await api("/auth/register", { method: "POST", body: JSON.stringify({ username, password, email }) });
+    const d = await api("/auth/register", { method: "POST", body: JSON.stringify({ email, password, code, nickname }) });
     TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
     $("reg-card").style.display = "none";
     await boot();
@@ -372,8 +404,9 @@ async function boot() {
     ME = await api("/auth/me");
   } catch (e) { TOKEN = ""; localStorage.removeItem("demu_token"); return showLogin(); }
   showApp();
-  $("top-user").textContent = "@" + ME.username;
-  $("mine-user").textContent = ME.username;
+  const nick = ME.nickname || (ME.email ? ME.email.split("@")[0] : "用户");
+  $("top-user").textContent = "@" + nick;
+  $("mine-user").textContent = nick;
   $("mine-mail").textContent = ME.email || "未填写";
   $("mine-time").textContent = ME.created_at ? ME.created_at.replace("T", " ").slice(0, 16) : "";
   switchTab("step");
