@@ -146,7 +146,7 @@ cd android && DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env 
 5. **Miuix 0.9.2 发布物缺失**：AAR 里 `Badge` 组件与 `Home` 图标缺失（源码有、发布物没有）。已规避：状态标签用 Text+颜色实现，导航栏用 `Alarm/Timer/Settings` 图标。别再用 Badge/Home。图标是 `MiuixIcons` 对象上的**扩展属性**：必须同时 `import top.yukonga.miuix.kmp.icon.MiuixIcons` 与 `import top.yukonga.miuix.kmp.icon.extended.X`，写法 `MiuixIcons.X`；可用图标（已在 AAR 常量池核实）：Add、Alarm、Timer、Settings、Contacts、More、Back、Close、Show、Hide、Edit、Delete、Rename、Lock、Email、Info、Link、Refresh、WorldClock、ListView。
 6. **Zepp 平台风控**：刷步接口偶发 401（历史记录里有"登录获取accessToken失败 401"），属平台侧限制，非本服务 bug；失败记录会以 success=false 入库，便于排查。
 7. **免费部署形态**：本机 FastAPI + cloudflared 免费隧道（用户点名 CF，token 见 §6）；代码保持 Docker 可迁移，后期可能换海外服务器。
-8. **APK 构建状态（2026-10-24 晚）**：0.5.0-beta 代码已写完，**尚未编译**——本机工具链缺失（见第 13 条）。上一版已构建成功的是 0.3.0-beta（旧契约，一人一号 + 单条 cron，仅历史参考）。
+8. **APK 构建状态（2026-10-24 晚，commit `f9187f6`）**：0.5.0-beta 代码已写完并入库，**尚未编译**——本机工具链缺失（见第 13 条）。上一版已构建成功的是 0.3.0-beta（旧契约，一人一号 + 单条 cron，仅历史参考）。
 9. **release 构建坑**：keystore 路径在 `app/build.gradle.kts` 里相对 app 模块解析——文件在 `android/demu-release.jks`，路径必须写 `../demu-release.jks`（写成 `demu-release.jks` 会报 "Keystore file not found for signing config"）。
 10. **lintVital 告警非阻断**：`assembleRelease` 中 lintVitalAnalyzeRelease 会报 Miuix/kotlin-stdlib 的 "incompatible version of Kotlin (metadata 2.4.0 vs expected 2.0.0)" 类错误行，但**不阻断构建**（BUILD SUCCESSFUL），不要被吓到去降 Kotlin 版本。
 11. **cloudflared 命名隧道**：`cloudflared tunnel create` 需要交互式 origin cert，本环境用不了；改用 **CF API 直建远程托管隧道**（config_src=cloudflare），`cloudflared tunnel run --token <token>` 即可运行，无需 cert.pem。隧道 token 已存 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`（gitignore）。
@@ -201,10 +201,10 @@ demu-steps/
 
 ## 8. 当前状态与剩余待办（2026-10-24 晚，交接给下一个 AI）
 
-### 8.1 本轮已完成（代码已落盘，后端本地实测全绿）
-- **后端多账号 + 自动化规则引擎**：模型 / 账号 CRUD / 单账号·批量刷步 / 规则 CRUD / 规则驱动调度器全部完成；本地接口冒烟 **27/27 PASS**，调度器频率匹配 **10/10 PASS**，401 契约实测符合 APK 预期（无 token=`未登录`，坏 token=`登录已过期，请重新登录`）。
-- **APK 三 Tab 重做代码完成**：刷步（多账号卡片 + FAB + 长按编辑 + 单账号面板 + 统一刷步）、自动化（规则列表 + 全屏编辑器）、设置（Demu 账户 / 主题 / 服务器 / 关于）；两步注册 + 60s 倒计时 + 弹窗报错；**未编译**（工具链缺失，见 8.3）。
-- **Worker 新版代码已进 main**（commit `7f22833`：username 双标识、忘记密码、token_version 强制下线、`PATCH /profile`），本仓库工作区与该提交一致，**本会话无需 stage `demu-auth-worker/`**。
+### 8.1 本轮已完成（已提交并推送 main，commit `f9187f6`；后端本地实测全绿）
+- **后端多账号 + 自动化规则引擎**：模型 / 账号 CRUD / 单账号·批量刷步 / 规则 CRUD / 规则驱动调度器全部完成；干净库（停后端 → 删 `data/demu.db` → 重启）本地接口冒烟 **27/27 PASS**，调度器频率匹配 **10/10 PASS**，401 契约实测符合 APK 预期（无 token=`未登录`，坏 token=`登录已过期，请重新登录`）。
+- **APK 三 Tab 重做代码完成**（随 `f9187f6` 入库）：刷步（多账号卡片 + FAB + 长按编辑 + 单账号面板 + 统一刷步）、自动化（规则列表 + 全屏编辑器）、设置（Demu 账户 / 主题 / 服务器 / 关于）；两步注册 + 60s 倒计时 + 弹窗报错；**未编译**（工具链缺失，见 8.3）。
+- **Worker 新版代码已进 main**（commit `7f22833`：username 双标识、忘记密码、token_version 强制下线、`PATCH /profile`），工作区与该提交一致、零 diff；**提交本轮改动时不要 stage `demu-auth-worker/`**（并发会话维护）。
 
 ### 8.2 待办（按顺序执行）
 
@@ -253,6 +253,6 @@ JDK17 → Android SDK 35（platform-tools / platform-35 / build-tools 35.0.0 / l
 - 私有仓库，自动化代码正常提交本私有仓库即可。
 
 ### 8.4 提交纪律（用户硬规则）
-- 每完成一步：更新 `docs/PROGRESS.md` + 本文件，`git add backend/ android/ docs/ HANDOFF.md`，**不要纳入 `demu-auth-worker/`**（并发会话维护），commit + push main。
+- 每完成一步：更新 `docs/PROGRESS.md` + 本文件，`git add backend/ android/ docs/ HANDOFF.md .env.example`，**不要纳入 `demu-auth-worker/`**（并发会话维护），commit + push main。
 - 提交前 `git fetch origin` 检查并发提交；涉及真实改动后用 curl / 构建产物实测，结果写进文档。
 - 凭据只从 `.env` 读，不回显、不写日志、不进提交。
