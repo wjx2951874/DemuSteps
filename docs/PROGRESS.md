@@ -1,6 +1,6 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-24。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办
+> 更新时间：2026-10-24（Beta 发布）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
@@ -31,40 +31,47 @@
 - [x] minSdk 33 / targetSdk 35 / compileSdk 35；applicationId `com.demu.steps`
 - [x] Zepp 凭据绑定走后端加密存储；App 内不存 Zepp 密码明文
 
-### 环境搭建
-- [x] JDK 17（/opt/jdk17）、Gradle 8.14.3（/opt/gradle）、Android SDK（/opt/android-sdk：platform-tools + platforms;android-35 + build-tools;35.0.0）
-- [x] SDK 手动下载绕过 sdkmanager 网络坑；build-tools 目录已改名 `35.0.0`；license 文件已手工写入
-- [x] 解决 JVM 证书问题（Gradle 指定系统 trustStore，见 HANDOFF.md §5.3）
-- [x] 工具链定型：AGP 8.5.2 / Kotlin 2.4.0 / Miuix 0.9.2（跳过 AAR minCompileSdk 检查）
+### ✅ 部署上线（Beta 服务器）
+- [x] **公网地址上线：`https://step.handemu.com`（cloudflared 命名隧道，自定义子域名）**
+- [x] 隧道名 `demu-steps`（远程托管，config_src=cloudflare），3 条 QUIC 连接，转发 `step.handemu.com → http://localhost:3210`
+- [x] 生产密钥已生效：`DEMU_JWT_SECRET`、`DEMU_ZEPP_ENC_KEY` 已替换 dev 默认值（存 `.env`，gitignore）
+- [x] 公网全链路验证：健康检查 / 注册 / 登录 / me / zepp / cron 读写 全部 HTTP 200
+- [x] 一键启停脚本 `scripts/start.sh` / `scripts/stop.sh`（后端 + 隧道，token 从 `.env` 读取）
 
-## ✅ 已完成（APK 构建）
+### ✅ Beta APK（发布版）
+- [x] **`app-release.apk`（0.2.0-beta / versionCode 2）构建成功**：`android/app/build/outputs/apk/release/app-release.apk`（~25MB）
+- [x] **release 签名**：自建 keystore `android/demu-release.jks`（CN=DemuSteps，100 年有效期，gitignore 不入库），签名配置从环境变量读取
+- [x] **默认服务器地址改为 `https://step.handemu.com`**（`Store.kt`，App 内仍可改）
+- [x] APK 校验：包名 / minSdk 33 / targetSdk 35 / 签名证书 / 默认地址 dex 内确认
 
-- [x] **`gradle :app:assembleDebug` 构建成功**：产物 `android/app/build/outputs/apk/debug/app-debug.apk`（32.7MB）
-- [x] APK 校验：包名 `com.demu.steps`、minSdk 33 / targetSdk 35、versionName 0.1.0、应用名「Demu 刷步」、debug 签名有效
-- [x] 液态玻璃悬浮导航栏 + 外观选择（跟随系统/浅色/深色）已编译通过
+### 环境搭建（2026-10-24 当前机器）
+- [x] JDK 17：`/usr/lib/jvm/java-17-openjdk-amd64`（apt 安装）
+- [x] Gradle 8.14.3：`/opt/gradle/current`（zip 解压）
+- [x] Android SDK：`/opt/android-sdk`（platform-tools + platforms;android-35 + build-tools;35.0.0 + license，手动下载解压）
+- [x] `local.properties`：`sdk.dir=/opt/android-sdk`（gitignore）
+- [x] 本机内存 3.9G：`gradle.properties` 堆上限从 -Xmx4g 调为 **-Xmx2g + MaxMetaspaceSize 768m** 才能跑
+- [x] JVM 证书兜底：`GRADLE_OPTS="-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStorePassword=changeit"`
 
 ---
 
 ## 🔄 进行中（真机验收）
 
-- [ ] 真机安装验收（用户小米 15 / 红米 Note12 Turbo，HyperOS 4 / Android 17）
-- [ ] APK 与公网地址联调（App 内改服务器地址）
-- [ ] 正式版签名（keystore 用户自建，不入库）
+- [ ] 真机安装验收（用户小米 15 / 红米 Note12 Turbo，HyperOS 4 / Android 17）：**Beta APK 已就绪，待用户安装**
+- [ ] 真机绑定真实 Zepp 账号 + 手动刷步验证（走公网）
+- [ ] 定时刷步真实触发验证（cron 配置 → APScheduler → Zepp）
 
 ---
 
 ## ⏳ 待办
 
-### 部署上线
-- [ ] cloudflared 免费隧道：后端 + 网页暴露公网（用户已提供 CF token）
-- [ ] 修改生产密钥：`DEMU_JWT_SECRET`、`DEMU_ZEPP_ENC_KEY`（dev 默认值不可上线）
+### 上线收尾
 - [ ] Docker 迁移准备（Dockerfile + compose，保证代码可迁海外服务器）
-- [ ] 部署文档（隧道配置、域名、HTTPS、日志）
+- [ ] 部署文档（隧道配置、重启、日志，已部分落到 `scripts/` 与 HANDOFF.md）
+- [ ] 清理本地 dev 测试账号 `testuser1`（部署后应删除或改密）
 
-### 联调与验收
-- [ ] 网页端真机/浏览器视觉验收（用户对 UI 风格要求严格）
-- [ ] APK 与公网地址联调（App 内改服务器地址）
-- [ ] 定时刷步真实触发验证（cron 配置 → APScheduler → Zepp）
+### 产品化
+- [ ] 正式版发布：1.0.0 版本号 + 酷安发布页 + 更新日志
+- [ ] 网页端视觉验收（用户对 UI 风格要求严格）
 
 ---
 
@@ -72,14 +79,16 @@
 
 | 项目 | 结果 |
 |---|---|
-| `GET /api/health` | 200 `{"status":"ok","service":"demu-steps"}` |
-| 登录/注册/me | JWT 正常签发与校验 |
-| Zepp 绑定 | 真实账号绑定成功，返回脱敏 `134****8658` |
-| 刷步 5000 步 | 返回 `修改步数（5000）[success]`，**用户确认步数已变** |
+| `GET /api/health`（本地 & 公网） | 200 `{"status":"ok","service":"demu-steps"}` |
+| 公网 `https://step.handemu.com/` | HTTP 200（网页端） |
+| 登录/注册/me（公网） | JWT 正常签发与校验 |
+| 公网 cron 读写 | 200，默认值 / 修改后值均正确 |
+| Zepp 绑定 | 真实账号绑定成功，返回脱敏 `134****8658`（历史验证） |
+| 刷步 5000 步 | 返回 `修改步数（5000）[success]`，用户确认步数已变（历史验证） |
 | 历史记录 | 分页正常，含成功/失败（401 平台风控）记录 |
 | 定时配置 | 每用户独立，`enabled/hour/minute/min_step/max_step` 读写正常 |
-| 网页端 | 根路径 HTTP 200 |
+| release APK | versionName 0.2.0-beta，签名有效，默认地址 `https://step.handemu.com` |
 
-## 测试账号（仅本地 dev，公网部署前应清理）
+## 测试账号（仅本地 dev，公网部署后应清理）
 
 - `testuser1 / test123456`（已绑定真实 Zepp 账号，仅用于验证；部署时删除或改密）

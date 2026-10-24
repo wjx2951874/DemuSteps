@@ -11,7 +11,7 @@ object Store {
     private const val KEY_TOKEN = "token"
     private const val KEY_BASE_URL = "base_url"
     private const val KEY_THEME_MODE = "theme_mode"
-    const val DEFAULT_BASE_URL = "http://127.0.0.1:3210"
+    const val DEFAULT_BASE_URL = "https://step.handemu.com"
 
     private lateinit var sp: SharedPreferences
 

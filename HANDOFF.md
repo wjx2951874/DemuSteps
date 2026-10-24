@@ -10,6 +10,7 @@
 DemuSteps（Demu 刷步）= **自建的 Zepp Life（原小米运动）刷步服务**，形态：自建后端 API + 网页端 + 原生 Android App（Miuix / HyperOS 风格），支持多用户、Zepp 账号绑定、手动刷步、每用户独立定时自动刷步。作者酷安@翰德姆。
 
 - 私有仓库：`https://github.com/wjx2951874/DemuSteps`（branch: main，当前为私人仓库）
+- **上线状态（2026-10-24）**：公网 `https://step.handemu.com` 已通过 cloudflared 命名隧道上线（后端 + 网页端）；Beta APK `0.2.0-beta`（release 签名）已构建
 - 定位：**娱乐为主**，用户明确非欺诈用途；Zepp 侧通道受平台风控，无法绝对保证可用
 - 统一账户：认证层独立为 `demu-auth` 包，供后续其他 Demu 项目（如 DemuSchedule）共用
 
@@ -46,16 +47,17 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # 首次
 ### Android APK（构建）
 
 ```bash
-export JAVA_HOME=/opt/jdk17
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/opt/android-sdk
 export GRADLE_OPTS="-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
-cd android && /opt/gradle/gradle-8.14.3/bin/gradle :app:assembleDebug
-# 产物：android/app/build/outputs/apk/debug/app-debug.apk
+cd android && /opt/gradle/current/bin/gradle :app:assembleRelease
+# 产物：android/app/build/outputs/apk/release/app-release.apk
 ```
 
 - 工具链版本（已实际构建成功）：Gradle 8.14.3 / AGP 8.5.2 / Kotlin 2.4.0 / Miuix 0.9.2 / compileSdk&targetSdk 35 / minSdk 33
-- 签名：默认 debug 签名即可；正式发布需自建 keystore（不入库）
-- App 默认服务器地址 `http://127.0.0.1:3210`，登录页与「我的」页均可改（局域网/公网地址）
+- **签名（release）**：keystore `android/demu-release.jks`（gitignore 不入库；100 年有效期，请用户务必备份此文件 + `.env` 里的 `DEMU_KEYSTORE_PASSWORD`，丢了无法升级安装）。签名配置从环境变量读取：`DEMU_KEYSTORE_PASSWORD`（密码，key 与 store 同密），可选 `DEMU_KEYSTORE_FILE`/`DEMU_KEYSTORE_ALIAS`（默认 `../demu-release.jks`/`demu`）
+- **内存注意**：本机 3.9G 内存，`gradle.properties` 已调 `-Xmx2g -XX:MaxMetaspaceSize=768m`（原 -Xmx4g 会直接 OOM 起不来）
+- App 默认服务器地址 `https://step.handemu.com`（`Store.kt` 的 `DEFAULT_BASE_URL`），登录页与「我的」页均可改
 
 ---
 
@@ -96,7 +98,11 @@ cd android && /opt/gradle/gradle-8.14.3/bin/gradle :app:assembleDebug
 5. **Miuix 0.9.2 发布物缺失**：AAR 里 `Badge` 组件与 `Home` 图标缺失（源码有、发布物没有）。已规避：状态标签用 Text+颜色实现，导航栏用 `Alarm/Timer/ListView/Settings` 图标。别再用 Badge/Home。
 6. **Zepp 平台风控**：刷步接口偶发 401（历史记录里有"登录获取accessToken失败 401"），属平台侧限制，非本服务 bug；失败记录会以 success=false 入库，便于排查。
 7. **免费部署形态**：本机 FastAPI + cloudflared 免费隧道（用户点名 CF，token 见 §6）；代码保持 Docker 可迁移，后期可能换海外服务器。
-8. **APK 构建状态**：`assembleDebug` 已成功产出 32.7MB APK（包名 com.demu.steps，minSdk 33，versionName 0.1.0，debug 签名）。
+8. **APK 构建状态**：`assembleRelease` 已成功产出 25MB release APK（包名 com.demu.steps，minSdk 33，versionName 0.2.0-beta，release 签名，默认地址为公网 https://step.handemu.com）。
+9. **release 构建坑**：keystore 路径在 `app/build.gradle.kts` 里相对 app 模块解析——文件在 `android/demu-release.jks`，路径必须写 `../demu-release.jks`（写成 `demu-release.jks` 会报 "Keystore file not found for signing config"）。
+10. **lintVital 告警非阻断**：`assembleRelease` 中 lintVitalAnalyzeRelease 会报 Miuix/kotlin-stdlib 的 "incompatible version of Kotlin (metadata 2.4.0 vs expected 2.0.0)" 类错误行，但**不阻断构建**（BUILD SUCCESSFUL），不要被吓到去降 Kotlin 版本。
+11. **cloudflared 命名隧道**：`cloudflared tunnel create` 需要交互式 origin cert，本环境用不了；改用 **CF API 直建远程托管隧道**（config_src=cloudflare），`cloudflared tunnel run --token <token>` 即可运行，无需 cert.pem。隧道 token 已存 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`（gitignore）。
+12. **进程管理**：后端 + 隧道均为 nohup 后台进程，重启用 `scripts/start.sh` / `scripts/stop.sh`（token 从 `.env` 读取）。
 
 ---
 
@@ -107,8 +113,10 @@ cd android && /opt/gradle/gradle-8.14.3/bin/gradle :app:assembleDebug
 | 凭据 | 用途 | 存放方式建议 |
 |---|---|---|
 | GitHub PAT | 推送本仓库 / 读 HyperFlow（仅作者授权范围内使用） | 环境变量 `GH_TOKEN`，不落文件 |
-| Cloudflare token | cloudflared 免费隧道部署 | 环境变量 `CF_API_TOKEN`，不落文件 |
-| `DEMU_JWT_SECRET` / `DEMU_ZEPP_ENC_KEY` | 后端 JWT 签名 / Zepp 凭据加密 | `.env`（gitignore），部署前必须从 dev 默认值改掉 |
+| Cloudflare API token | 已用于创建命名隧道 `demu-steps`；勿再泄露 | 仅本次会话使用，未落库 |
+| 隧道 token（`CLOUDFLARE_TUNNEL_TOKEN`） | `cloudflared tunnel run --token` 运行隧道 | 已存 `.env`（gitignore），重启脚本读取 |
+| `DEMU_JWT_SECRET` / `DEMU_ZEPP_ENC_KEY` | 后端 JWT 签名 / Zepp 凭据加密 | `.env`（gitignore），**已替换为生产随机值** |
+| `DEMU_KEYSTORE_PASSWORD` | release APK 签名（keystore 与 key 同密码） | `.env`（gitignore）；**keystore 文件 `android/demu-release.jks` 请作者备份，丢失即失去升级签名能力** |
 | 真实 Zepp 测试账号 | 端到端验证刷步 | 仅作者掌握，验证时向作者索取 |
 
 **安全红线**：任何凭据一旦被 commit 进 git 历史，必须视为已泄露并立即作废重发。
