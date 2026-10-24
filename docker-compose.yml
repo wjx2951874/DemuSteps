@@ -1,0 +1,27 @@
+# DemuSteps 一键部署：backend + cloudflared（CF 隧道容器）
+# 使用：复制 .env.example 为 .env 并填好（DEMU_JWT_SECRET / DEMU_ZEPP_ENC_KEY / CLOUDFLARE_TUNNEL_TOKEN）
+#       docker compose up -d --build
+# 验证：curl https://step.handemu.com/api/health
+services:
+  backend:
+    build: .
+    container_name: demu-steps
+    env_file: .env
+    environment:
+      # 容器内监听 0.0.0.0，供 cloudflared 共享网络命名空间访问
+      DEMU_HOST: 0.0.0.0
+      DEMU_PORT: "3210"
+    volumes:
+      # SQLite 数据持久化（含加密 Zepp 凭据；备份此目录即备份全部数据）
+      - ./data:/app/data
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: demu-steps-cf
+    # 共享 backend 网络命名空间：Cloudflare 侧隧道配置的 localhost:3210 即指向 backend
+    network_mode: "service:backend"
+    command: tunnel run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped
+    depends_on:
+      - backend

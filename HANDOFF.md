@@ -40,9 +40,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # 首次
 # 验证：curl http://127.0.0.1:3210/api/health
 ```
 
-- 依赖清单：`backend/requirements.txt`；启动入口：`backend/run.py`
+- 依赖清单：`backend/requirements.txt`；启动入口：`backend/run.py`（支持 `DEMU_HOST`/`DEMU_PORT` 环境变量，容器内监听 0.0.0.0）
 - 数据库：SQLite，路径由 `DEMU_DATABASE_URL` 决定（默认 `sqlite:///../data/demu.db`，**含真实用户的 Zepp 凭据加密存储，绝不入库/泄露**）
 - 网页端：`web/index.html` 由 FastAPI 静态托管，根路径 `/` 直接访问
+- **Docker 部署（推荐常驻机器跑，不依赖豆包工作环境）**：`Dockerfile` + `docker-compose.yml`（backend + cloudflared 容器一键起），完整步骤见 `docs/DEPLOY.md`
 
 ### Android APK（构建）
 
