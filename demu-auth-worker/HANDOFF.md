@@ -92,23 +92,23 @@ npx wrangler deploy
 
 ### 已完成
 
-- [x] migration 0003（username 唯一索引、token_version）、0004（verify_codes.purpose、存量账号用户名 `sun2951874`）
+- [x] migration 0003（username 唯一索引、token_version）、0004（verify_codes.purpose、存量账号用户名 `sun2951874`），**远程 D1 已全部应用**
 - [x] `register` 必填用户名校验/查重；`login` 邮箱/用户名双标识；`me` 返回 username 并校验版本；`forgot-code` / `reset-password` 防枚举；`PATCH /profile` 改昵称
 - [x] JWT payload 带 `v`；重置密码版本 +1 强制旧会话下线
 - [x] 邮件对外文案全部改为「Demu 账户」
-- [x] 本地 D1 回归全绿（见 ACCEPTANCE.md 第六节 L1–L23）
+- [x] 本地 D1 回归全绿（ACCEPTANCE.md 第六节 L1–L23）
+- [x] Worker 已部署线上（版本 `ac1a1220-d054-43d8-8f86-32218b95b7b2`），线上验收 R1–R7 全部通过（ACCEPTANCE.md 第七节）
+- [x] 代码与文档已推送 GitHub `main`（提交 `7f22833` 及后续文档提交）
 
-### 待办（交接后接着做，按顺序）
+### 待办（交接后接着做）
 
-1. **远程迁移**：`npx wrangler d1 migrations apply demu-auth-db --remote`（0004 未应用；0001/0002/0003 线上已应用）。
-2. **部署**：`npx wrangler deploy`。
-3. **线上验收**：按 ACCEPTANCE.md 第七节 R1–R8 逐条 curl，把 ⏳ 换成 ✅ 并填证据；重点：
-   - R5：`sun2951874` 回填后可登录、`me` 返回该用户名；
-   - R6：线上 forgot-code → 从远程 `verify_codes` 读码（`npx wrangler d1 execute demu-auth-db --remote --json --command "SELECT code FROM verify_codes WHERE email=?"`）→ reset-password 成功；旧 token 401、旧密码 401、新密码 200；
-   - R7：同密钥按当前 `v` 签 token 调 `me` 200；错密钥 401；版本不符 401；
-   - R8：用户在手机 QQ/163 邮箱确认新主题与品牌头渲染正常。
-4. **提交推送**：只 `git add demu-auth-worker/`，提交信息写明本轮变更，push `main`；确认 `.dev.vars`、`.wrangler/`、`*.db` 未入库（见 `.gitignore`）。
-5. 验收完成后清理线上临时测试账号（保留 id=5）。
+1. **R8 邮件肉眼确认**：用户在手机 QQ/163 邮箱打开 2864945262@qq.com 收到的「【Demu 账户】重置密码验证码」邮件，确认品牌头、蓝色大号验证码、圆角卡片、页脚 `Demu 账户 · handemu.com` 渲染正常；异常则修 `src/mailer.js` 模板后重新 `npx wrangler deploy`。
+2. **线上无测试账号残留**：本轮线上只操作了存量 id=5，未新建测试账号；后续若本地/线上跑注册用例，验收后删除。
+3. 若业务后端（课程表 DemuCloud）要自己验 JWT 而不调 `/me`，验签后必须比对 payload `v` 与库内 `token_version`，否则重置密码后旧 token 在 7 天自然过期前仍可用（见第 6 节坑 5）。
+
+### 线上账号现状（2026-10-24 验收后）
+
+- id=5：`2864945262@qq.com` / `sun2951874` / 昵称 `Demu账户` / `token_version=3` / active；验收时已重置密码，新密码由会话内单独告知用户，**不在仓库记录**。
 
 ### 本地回归快速手法（无需真实收信）
 
