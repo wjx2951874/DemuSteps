@@ -7,6 +7,13 @@
 - `account.handemu.com`（DemuAccount Worker）→ 纯 Cloudflare Workers 云端，无需本地 ✅
 - `step.handemu.com`（刷步业务 FastAPI）→ Python + SQLite + mimotion 协议，**不能**跑在 CF Workers 上；必须有一台常驻机器跑 Docker，cloudflared 隧道容器负责把公网域名转回本机 ✅ 本文档解决的就是这台机器
 
+## 国内低价 VPS 购买建议（免备案 ✅）
+
+- **渠道**：腾讯云/阿里云「轻量应用服务器」，新用户优惠通常 99 元/年（2C2G），偶尔有更低的 1C1G 档——**建议 2C2G**（Docker 构建镜像需要内存，1G 会吃力）
+- **系统**：选 **Ubuntu 22.04/24.04**（或 Debian 12），Docker 安装最顺
+- **免备案**：域名 DNS 在 Cloudflare，公网流量到 CF 边缘，服务器只是**主动出站**连隧道——域名解析不指向大陆 IP，**不需要 ICP 备案**。安全组/防火墙**无需开放任何公网入站端口**（连 SSH 22 都不用对外，用服务器商控制台的网页终端操作即可）
+- 地区就近：选离山东近的（华北/华东可用区），延迟低
+
 ## 前置
 
 - 一台常开机器：x86_64 Linux（你自己的电脑 / 树莓派 / 任何 VPS），已装 **Docker + Docker Compose**（`docker compose version` 可验证）
@@ -15,8 +22,13 @@
 ## 部署步骤（在这台常开机器上执行）
 
 ```bash
-# 1. 进入工程
-cd demu-steps
+# 0. 首次安装 Docker（Ubuntu 一键脚本）
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER && newgrp docker   # 免 sudo（或继续用 sudo 也行）
+
+# 1. 拉工程（私有仓库，需要 GitHub 凭据）
+git clone https://github.com/wjx2951874/DemuSteps.git
+cd DemuSteps
 
 # 2. 生成 .env 并填写三个必填项
 cp .env.example .env
