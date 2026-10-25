@@ -8,14 +8,14 @@ plugins {
 android {
     namespace = "com.demu.steps"
     compileSdk = 35
-    buildToolsVersion = "35.0.0"
+    buildToolsVersion = "35.0.1"
 
     defaultConfig {
         applicationId = "com.demu.steps"
         minSdk = 33
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0-beta"
+        versionCode = 6
+        versionName = "0.6.0-beta"
     }
 
     signingConfigs {
@@ -70,12 +70,14 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material:material-icons-core")
+    // 圆环状态图标（CheckCircleOutline / ErrorOutline 等，HyperFlow 同款）
+    implementation("androidx.compose.material:material-icons-extended")
 
-    // Miuix - HyperOS 设计规范组件库
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.2")
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.2")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.2")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.2")
+    // Miuix - HyperOS 设计规范组件库（0.9.4 与 HyperFlow beta 对齐，含 LiquidNavBar 所需 blur 组件）
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
+    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
 
     // 网络与序列化
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

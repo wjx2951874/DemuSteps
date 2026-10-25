@@ -374,7 +374,12 @@ fun AutomationTab(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberScrollState().also { s ->
+                            // 编辑器抽屉滚动：驱动液态玻璃 backdrop 重录
+                            LaunchedEffect(s) {
+                                androidx.compose.runtime.snapshotFlow { s.value }.collect { ScrollTick.value++ }
+                            }
+                        })
                         .padding(horizontal = 16.dp),
                 ) {
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -646,7 +651,12 @@ fun AutomationTab(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState().also { s ->
+                        // 规则列表滚动：驱动液态玻璃 backdrop 重录
+                        LaunchedEffect(s) {
+                            androidx.compose.runtime.snapshotFlow { s.value }.collect { ScrollTick.value++ }
+                        }
+                    })
                     .padding(16.dp),
             ) {
                 SmallTitle(text = "自动化规则")

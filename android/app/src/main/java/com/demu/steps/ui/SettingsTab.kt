@@ -27,19 +27,20 @@ import com.demu.steps.api.unauthorized
 import com.demu.steps.data.Store
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /**
- * 设置 Tab，分三组：
+ * 设置 Tab，分四组（HyperFlow beta 风格：全部用 ArrowPreference 循环切换 / SwitchPreference，
+ * 废弃 OverlaySpinnerPreference 下拉选择器——点击即生效 + summary 实时可视化）：
  * - Demu 账户：登录/注册、账户信息、退出登录
- * - 主题：外观（跟随系统/浅色/深色）、底栏形态（默认/悬浮/液态玻璃），结构抄 HyperFlow
+ * - 主题：外观（跟随系统→浅色→深色 循环）、底栏形态（默认→悬浮→液态玻璃 循环）
+ * - 服务器：刷步服务器地址
  * - 关于：版本、作者、源代码、隐私说明
  */
 @Composable
@@ -61,6 +62,12 @@ fun SettingsTab(
     var showServerSheet by remember { mutableStateOf(false) }
     var baseUrlInput by remember { mutableStateOf(Store.baseUrl) }
 
+    val sScroll = rememberScrollState()
+    // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
+    LaunchedEffect(sScroll) {
+        androidx.compose.runtime.snapshotFlow { sScroll.value }.collect { ScrollTick.value++ }
+    }
+
     LaunchedEffect(token) {
         if (token == null) {
             me = null
@@ -79,10 +86,24 @@ fun SettingsTab(
         context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
     }
 
+    // 外观：0=跟随系统 1=浅色 2=深色（循环切换，HyperFlow Theme 同款交互）
+    val themeSummary = when (themeMode) {
+        1 -> "浅色"
+        2 -> "深色"
+        else -> "跟随系统"
+    }
+
+    // 底栏形态：0=默认 1=悬浮 2=液态玻璃（循环切换）
+    val barStyleSummary = when (barStyle) {
+        0 -> "固定导航栏"
+        1 -> "悬浮胶囊"
+        else -> "液态玻璃悬浮"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(sScroll)
             .padding(16.dp),
     ) {
         // ---------- Demu 账户 ----------
@@ -124,24 +145,23 @@ fun SettingsTab(
         // ---------- 主题 ----------
         SmallTitle(text = "主题")
         Card(modifier = Modifier.fillMaxWidth()) {
-            OverlaySpinnerPreference(
-                title = "外观",
-                summary = "切换后立即生效，无需重启",
-                items = listOf("跟随系统", "浅色", "深色").mapIndexed { i, label ->
-                    DropdownItem(text = label, selected = i == themeMode, onClick = { onThemeModeChange(i) })
-                },
-                selectedIndex = themeMode,
-                onSelectedIndexChange = { onThemeModeChange(it) },
-            )
-            OverlaySpinnerPreference(
-                title = "底栏形态",
-                summary = "悬浮导航栏为胶囊样式，液态玻璃带模糊背景",
-                items = listOf("默认", "悬浮", "液态玻璃").mapIndexed { i, label ->
-                    DropdownItem(text = label, selected = i == barStyle, onClick = { onBarStyleChange(i) })
-                },
-                selectedIndex = barStyle,
-                onSelectedIndexChange = { onBarStyleChange(it) },
-            )
+            Column {
+                // HyperFlow ThemeSettings 同款：点击循环切换，summary 实时显示当前值
+                ArrowPreference(
+                    title = "外观",
+                    summary = "当前：$themeSummary（点击切换）",
+                    onClick = {
+                        onThemeModeChange((themeMode + 1) % 3)
+                    },
+                )
+                ArrowPreference(
+                    title = "底栏形态",
+                    summary = "当前：$barStyleSummary（点击切换）",
+                    onClick = {
+                        onBarStyleChange((barStyle + 1) % 3)
+                    },
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
 
@@ -189,7 +209,7 @@ fun SettingsTab(
             fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(96.dp))
     }
 
     // ---------- 服务器地址抽屉 ----------

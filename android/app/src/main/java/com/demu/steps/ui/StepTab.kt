@@ -1,5 +1,6 @@
 package com.demu.steps.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,10 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +30,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
@@ -34,6 +42,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
@@ -48,6 +57,8 @@ import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
  * 刷步 Tab：多 Zepp 账号卡片管理。
@@ -101,6 +112,12 @@ fun StepTab(
     // 统一刷步抽屉
     var showBatch by remember { mutableStateOf(false) }
     var batchSteps by remember { mutableFloatStateOf(15000f) }
+
+    // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
+    val sScroll = rememberScrollState()
+    LaunchedEffect(sScroll) {
+        androidx.compose.runtime.snapshotFlow { sScroll.value }.collect { ScrollTick.value++ }
+    }
 
     fun showInfo(title: String, message: String) {
         infoTitle = title
@@ -280,7 +297,7 @@ fun StepTab(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(sScroll)
                 .padding(16.dp),
         ) {
             if (token == null) {
@@ -301,27 +318,71 @@ fun StepTab(
             }
 
             SmallTitle(text = "统一刷步")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "为全部 ${accounts.size} 个账号刷相同步数",
-                        fontSize = 14.sp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = {
-                            if (accounts.isEmpty()) showInfo("提示", "请先添加 Zepp Life 账号")
-                            else showBatch = true
-                        },
-                        enabled = !loading,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
+            val batchCardColor = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color(0xFF1A3A5C)
+            } else {
+                androidx.compose.ui.graphics.Color(0xFFDFF0FF)
+            }
+            val batchTextColor = if (batchCardColor.luminance() < 0.5f) {
+                androidx.compose.ui.graphics.Color(0xFFFAFAFA)
+            } else {
+                androidx.compose.ui.graphics.Color(0xFF1A1A1A)
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.defaultColors(color = batchCardColor),
+                onClick = {
+                    if (accounts.isEmpty()) showInfo("提示", "请先添加 Zepp Life 账号")
+                    else showBatch = true
+                },
+                pressFeedbackType = PressFeedbackType.Tilt,
+                showIndication = true,
+            ) {
+                Box(Modifier.fillMaxWidth()) {
+                    // 右下角半透明大圆环图标（HyperFlow HomeStatusCard 同款）
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .offset(x = 40.dp, y = 26.dp),
+                        contentAlignment = Alignment.BottomEnd,
                     ) {
-                        if (loading) {
-                            CircularProgressIndicator(modifier = Modifier.height(20.dp))
-                            Spacer(Modifier.width(8.dp))
+                        Icon(
+                            modifier = Modifier.size(110.dp),
+                            imageVector = Icons.Rounded.CheckCircleOutline,
+                            tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.5f),
+                            contentDescription = null,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "统一刷步",
+                                fontSize = 20.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = batchTextColor,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (loading) "正在加载账号…" else "为全部 ${accounts.size} 个账号刷相同步数，点击开始",
+                                fontSize = 13.sp,
+                                color = batchTextColor.copy(alpha = 0.8f),
+                            )
                         }
-                        Text(text = "统一刷步")
+                        if (loading) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                        } else {
+                            Icon(
+                                modifier = Modifier.size(26.dp),
+                                imageVector = MiuixIcons.More,
+                                tint = batchTextColor.copy(alpha = 0.6f),
+                                contentDescription = null,
+                            )
+                        }
                     }
                 }
             }
@@ -353,13 +414,24 @@ fun StepTab(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = MiuixIcons.Contacts,
-                                contentDescription = null,
-                            )
+                            // 圆形底色图标（HyperFlow EnvItem 同款：CircleShape + 主色淡底）
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.Contacts,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = account.account, fontSize = 15.sp)
@@ -367,11 +439,13 @@ fun StepTab(
                                 Text(
                                     text = "随机范围 ${account.randomMin} ~ ${account.randomMax} 步",
                                     fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                                 )
                             }
                             Icon(
                                 imageVector = MiuixIcons.More,
                                 contentDescription = "更多",
+                                tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
                             )
                         }
                     }

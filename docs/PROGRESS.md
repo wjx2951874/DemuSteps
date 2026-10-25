@@ -1,11 +1,26 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-24 晚（第二轮重构：多账号 + 自动化规则引擎 + APK 三 Tab 重做）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-25（APK 0.6.0-beta HyperFlow 风格重构完成）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
 
-## 🔄 当前主线：第二轮重构（2026-10-24 晚，多 Zepp 账号 + 自动化规则 + APK 重做）
+## ✅ 当前主线：APK 0.6.0-beta HyperFlow 风格重构（2026-10-25）
+
+> 针对用户真机反馈（"不是 HyperFlow 风格、选择后无反馈、登录后刷步首页闪退"），按 **HyperFlow beta 分支（v1.1.0-beta50）** 的实现重做 UI。已构建并校验 `app-release.apk`（49MB，versionCode 6 / 0.6.0-beta，双域名 dex 在 classes2，签名 CN=DemuSteps）。
+
+- [x] **移植 HyperFlow LiquidNavBar**（`ui/hyperbar/`：LiquidNavBar + FloatingBottomBar + liquid/{Lens,Vibrancy,CombinedBackdrop,InnerShadow} + animation/{DampedDragAnimation,InteractiveHighlight} + util/DragGestureInspector，包名改 `com.demu.steps.ui.hyperbar`，零残留）：悬浮胶囊三态（固定/悬浮/液态玻璃），backdrop 录制容器 + 胶囊 overlay 结构（不递归不黑底）；`ScrollTick` 全局滚动 tick 驱动 backdrop 重录（滚动不黑块）
+- [x] **设置页废弃 OverlaySpinnerPreference**（下拉选择器在 0.9.x 有选择后反馈缺陷）：外观/底栏形态改 HyperFlow 同款 **ArrowPreference 循环切换**（点击即生效 + summary 实时显示）
+- [x] **刷步首页 HyperFlow 化**：统一刷步卡改 HomeStatusCard 式（右下角 110dp 半透明圆环 CheckCircleOutline + 主色容器卡）；账号卡改 40dp 圆形底色图标（CircleShape + 主色淡底）+ 右侧箭头
+- [x] **登录页**：顶部 72dp 圆形主色 Logo（白 Alarm 图标）
+- [x] **Miuix 0.9.2 → 0.9.4**（与 HyperFlow beta 对齐）；新增 `material-icons-extended`（圆环图标）
+- [x] **工具链重建**（环境重置清空后）：JDK 17.0.21（adoptium API）→ /opt/jdk17；Gradle 8.14.3；Android SDK build-tools **35.0.1**（构建配置同步）+ platform-35 + platform-tools；构建须 `GRADLE_OPTS` trustStore + unset proxies
+- ⏳ **闪退根因验证**：0.6.0 已移除设置页 Dropdown 组件与旧底栏实现（主要嫌疑），待用户真机验证是否仍复现登录后闪退；若仍闪退需 logcat 堆栈
+- ⏳ 部署形态：用户决定**购买国内低价 VPS**（免备案走 CF 隧道），`docs/DEPLOY.md` 已按此路线更新；Render 免费 Postgres 需绑卡故放弃
+
+---
+
+## 🔄 历史主线：第二轮重构（2026-10-24 晚，多 Zepp 账号 + 自动化规则 + APK 重做）
 
 > 代码已提交并推送 main：commit `f9187f6`（后端 + APK + 文档；`demu-auth-worker/` 未纳入，并发会话维护）。后端干净库冒烟全绿；APK 代码完成但未编译（工具链缺失，见下）。
 
