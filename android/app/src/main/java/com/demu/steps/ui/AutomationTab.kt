@@ -659,6 +659,13 @@ fun AutomationTab(
                     })
                     .padding(16.dp),
             ) {
+                // 页面大标题（与 Tab 同名）
+                Text(
+                    text = "自动化",
+                    fontSize = 28.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                )
+                Spacer(Modifier.height(12.dp))
                 SmallTitle(text = "自动化规则")
 
                 if (token == null) {

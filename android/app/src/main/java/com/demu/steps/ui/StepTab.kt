@@ -300,6 +300,14 @@ fun StepTab(
                 .verticalScroll(sScroll)
                 .padding(16.dp),
         ) {
+            // 页面大标题（与 Tab 同名，HyperFlow 页头风格）
+            Text(
+                text = "刷步",
+                fontSize = 28.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+            Spacer(Modifier.height(12.dp))
+
             if (token == null) {
                 SmallTitle(text = "Zepp Life 账号")
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -646,8 +654,41 @@ fun StepTab(
             onDismissRequest = { showBatch = false },
         ) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                // InstallerX 风格信息区：账号头像群 + 执行说明
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    accounts.take(5).forEach { acc ->
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = acc.account.takeLast(4),
+                                fontSize = 10.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    if (accounts.size > 5) {
+                        Text(
+                            text = "+${accounts.size - 5}",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = "${accounts.size} 个账号",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "为全部 ${accounts.size} 个账号刷相同固定步数",
+                    text = "将为全部账号统一写入 ${batchSteps.toInt()} 步。",
                     fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(8.dp))

@@ -106,6 +106,13 @@ fun SettingsTab(
             .verticalScroll(sScroll)
             .padding(16.dp),
     ) {
+        // 页面大标题（与 Tab 同名）
+        Text(
+            text = "设置",
+            fontSize = 28.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
+        Spacer(Modifier.height(12.dp))
         // ---------- Demu 账户 ----------
         SmallTitle(text = "Demu 账户")
         Card(modifier = Modifier.fillMaxWidth()) {
