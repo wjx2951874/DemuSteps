@@ -1,11 +1,23 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-25（APK 0.6.0-beta HyperFlow 风格重构完成）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-28（APK 0.6.1-beta：Tab 大标题 + InstallerX 风格确认弹窗）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
 
-## ✅ 当前主线：APK 0.6.0-beta HyperFlow 风格重构（2026-10-25）
+## ✅ 当前主线：APK 0.6.1-beta 弹窗体系重构（2026-10-28）
+
+> 用户要求：三个 Tab 顶部加同名大标题（刷步/自动化/设置）；刷步按钮点击后用 **InstallerX（`wxxsfxyzm/InstallerX-Revived`）风格的确认弹窗**——即 64dp 圆形图标 + 居中标题 + 说明 + 底部双按钮（取消/开始）。
+
+- [x] **三 Tab 顶部加大标题**（28sp Bold，与 Tab 同名）：`StepTab`"刷步"、`AutomationTab`"自动化"、`SettingsTab`"设置"
+- [x] **弹窗体系换血**（`ui/CommonDialog.kt` 重写）：弃用 Miuix `OverlayDialog`（系统级宿主，Root/KernelSU 环境易闪退——HyperFlow beta 源码注释实证），改为移植 HyperFlow 的 **`HyperDialog`**（Compose `Popup` 覆盖层 + 黑遮罩 0.35 + 圆角 28dp 卡片 + 深色 #262626）；`InfoDialog`/`ConfirmDialog` 随之换成 Miuix `Button`（左白取消 weight=1f + 右蓝确认 weight=1f + 间距 20dp，与 HyperFlow ConfirmDialog 同款）
+- [x] **刷步确认弹窗**（InstallerX 风格）：统一刷步/单账号刷步在底部抽屉点"开始刷步/确定"后，先弹 HyperDialog（64dp 主色圆形图标 + 标题 + 账号数/步数说明 + 取消/开始刷步按钮），确认后才真正调接口
+- [x] **参考源码分析**：HyperFlow beta（`/tmp/hf-beta`，v1.1.0-beta50）+ InstallerX-Revived（`/tmp/installerx`，ModalBottomSheet + 图标/标题/说明/按钮结构）
+- ⏳ 待真机验证：①登录后刷步首页闪退是否消除（弹窗已换非系统 Dialog，主嫌疑消除）；②三 Tab 大标题视觉；③确认弹窗流程手感
+
+---
+
+## ✅ 上一主线：APK 0.6.0-beta HyperFlow 风格重构（2026-10-25）
 
 > 针对用户真机反馈（"不是 HyperFlow 风格、选择后无反馈、登录后刷步首页闪退"），按 **HyperFlow beta 分支（v1.1.0-beta50）** 的实现重做 UI。已构建并校验 `app-release.apk`（49MB，versionCode 6 / 0.6.0-beta，双域名 dex 在 classes2，签名 CN=DemuSteps）。
 

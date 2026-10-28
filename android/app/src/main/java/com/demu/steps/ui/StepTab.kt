@@ -113,6 +113,10 @@ fun StepTab(
     var showBatch by remember { mutableStateOf(false) }
     var batchSteps by remember { mutableFloatStateOf(15000f) }
 
+    // 刷步确认弹窗（InstallerX 风格：点"开始"后先弹确认再执行）
+    var showBatchConfirm by remember { mutableStateOf(false) }
+    var showRunConfirm by remember { mutableStateOf(false) }
+
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
     val sScroll = rememberScrollState()
     LaunchedEffect(sScroll) {
@@ -601,7 +605,7 @@ fun StepTab(
             endAction = {
                 TextButton(
                     text = "确定",
-                    onClick = { doRunSingle() },
+                    onClick = { showRun = false; showRunConfirm = true },
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             },
@@ -647,7 +651,7 @@ fun StepTab(
             endAction = {
                 TextButton(
                     text = "开始刷步",
-                    onClick = { doBatch() },
+                    onClick = { showBatch = false; showBatchConfirm = true },
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             },
@@ -701,6 +705,106 @@ fun StepTab(
                     steps = 977,
                 )
             }
+        }
+    }
+
+    // ---------- InstallerX 风格确认弹窗：统一刷步 ----------
+    HyperDialog(
+        show = showBatchConfirm,
+        onDismiss = { showBatchConfirm = false },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircleOutline,
+                contentDescription = null,
+                tint = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.size(36.dp),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "统一刷步",
+            fontSize = 18.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "将为 ${accounts.size} 个账号写入 ${batchSteps.toInt()} 步",
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { showBatchConfirm = false },
+                colors = ButtonDefaults.buttonColors(),
+                modifier = Modifier.weight(1f),
+            ) { Text("取消") }
+            Spacer(Modifier.width(20.dp))
+            Button(
+                onClick = { showBatchConfirm = false; doBatch() },
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.weight(1f),
+            ) { Text("开始刷步") }
+        }
+    }
+
+    // ---------- InstallerX 风格确认弹窗：单账号刷步 ----------
+    HyperDialog(
+        show = showRunConfirm,
+        onDismiss = { showRunConfirm = false },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Contacts,
+                contentDescription = null,
+                tint = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.size(30.dp),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = runningAccount?.account ?: "刷步",
+            fontSize = 18.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = if (runMode == "fixed") {
+                "将写入 ${runSteps.toInt()} 步"
+            } else {
+                "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 步之间随机"
+            },
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { showRunConfirm = false },
+                colors = ButtonDefaults.buttonColors(),
+                modifier = Modifier.weight(1f),
+            ) { Text("取消") }
+            Spacer(Modifier.width(20.dp))
+            Button(
+                onClick = { showRunConfirm = false; doRunSingle() },
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.weight(1f),
+            ) { Text("开始刷步") }
         }
     }
 

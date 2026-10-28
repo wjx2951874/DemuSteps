@@ -209,6 +209,14 @@ demu-steps/
 
 ### 8.2 待办（按顺序执行）
 
+**0.1 APK 0.6.1-beta 弹窗体系换血（✅ 已完成，2026-10-28）**
+
+- 三 Tab 顶部加同名大标题（28sp Bold）：StepTab"刷步" / AutomationTab"自动化" / SettingsTab"设置"
+- `ui/CommonDialog.kt` 重写：弃 Miuix `OverlayDialog`（系统宿主，Root/KernelSU 环境闪退——HyperFlow beta 注释实证），移植 HyperFlow **`HyperDialog`**（Compose `Popup` 覆盖层 + 遮罩 0.35 + 圆角 28dp + 深色 #262626）；InfoDialog/ConfirmDialog 换 Miuix `Button`（左白取消 + 右蓝确认，weight=1f 间距 20dp）
+- 刷步确认弹窗（InstallerX 风格，参考 `wxxsfxyzm/InstallerX-Revived`）：统一刷步/单账号刷步在底部抽屉点"开始刷步/确定"后先弹 HyperDialog（64dp 圆形图标 + 标题 + 账号数/步数说明 + 取消/开始按钮），确认后才真正调接口
+- 产物：versionCode 7 / 0.6.1-beta，49MB，双域名 dex，签名 CN=DemuSteps
+- ⏳ 待真机验证：闪退是否消除（弹窗换非系统 Dialog 后主嫌疑消除）、三 Tab 大标题、确认弹窗手感
+
 **0. APK 0.6.0-beta HyperFlow 风格重构（✅ 已完成，2026-10-25）**
 
 针对用户真机反馈（"不是 HyperFlow 风格 / 选择后无反馈 / 登录后刷步首页闪退"）按 HyperFlow beta（v1.1.0-beta50）重构并已构建交付（versionCode 6 / 0.6.0-beta，49MB，双域名 dex 在 classes2，签名 CN=DemuSteps）：
