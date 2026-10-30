@@ -39,6 +39,7 @@
 
 ### 构建交付（已完成）
 - [x] `assembleRelease` 成功：**0.6.1-beta / versionCode 7**，47MB（2026-10-31 03:07），apksigner 校验签名 CN=DemuSteps ✅，compileSdk 36
+- [x] **开启 R8 压缩混淆**（release `isMinifyEnabled = true` + `proguard-rules.pro`：keep `com.demu.steps.api.**` 序列化模型 + MainActivity，其余交 R8）——旧包 47MB 未启用 R8（material-icons-extended 全量打包所致），R8 后体积显著下降
 - ⏳ 待真机验证：贴底弹窗手感、卡片按钮/编辑页导航、添加验证流程、刷步记录（需用户安装新 APK）
 
 ---
