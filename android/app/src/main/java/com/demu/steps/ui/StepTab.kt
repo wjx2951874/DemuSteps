@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
@@ -46,26 +49,32 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 
 /**
- * 刷步 Tab：多 Zepp 账号卡片管理。
- * - 点击卡片 → 底部抽屉选择固定/随机步数后立即刷步
- * - 长按卡片 → 底部抽屉编辑账号 / 随机范围 / 删除（密码留空不修改）
- * - 右下角 FAB → 添加账号
- * - 顶部「统一刷步」→ 给全部账号刷相同固定步数
+ * 刷步 Tab：多 Zepp 账号卡片管理（InstallerX Miuix 弹窗范式）。
+ * - 点击卡片主体 → 账户编辑页（备注/密码可改，密码更新需验证；账号不可改）
+ * - 卡片右侧蓝色「刷步」按钮 → 贴底弹窗：账户名（脱敏）刷步，自定义步数/随机规则二选一
+ * - 右下角 FAB → 添加账号（先验证 Zepp 凭据，通过才入库）
+ * - 顶部「统一刷步」卡片 → 全部账号刷相同步数
  */
 @Composable
 fun StepTab(
@@ -88,34 +97,32 @@ fun StepTab(
     var confirmMessage by remember { mutableStateOf("") }
     var confirmAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    // 添加账号抽屉
+    // 添加账号弹窗（InstallerX 范式）
     var showAdd by remember { mutableStateOf(false) }
+    var addNote by remember { mutableStateOf("") }
     var addUser by remember { mutableStateOf("") }
     var addPass by remember { mutableStateOf("") }
     var addMin by remember { mutableFloatStateOf(12000f) }
     var addMax by remember { mutableFloatStateOf(20000f) }
+    var adding by remember { mutableStateOf(false) }
 
-    // 编辑账号抽屉
-    var showEdit by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<AccountOut?>(null) }
-    var editUser by remember { mutableStateOf("") }
-    var editPass by remember { mutableStateOf("") }
-    var editMin by remember { mutableFloatStateOf(12000f) }
-    var editMax by remember { mutableFloatStateOf(20000f) }
+    // 编辑页（点击卡片主体进入）
+    var editingPage by remember { mutableStateOf<AccountOut?>(null) }
+    var editPageNote by remember { mutableStateOf("") }
+    var editPagePass by remember { mutableStateOf("") }
+    var editPageMin by remember { mutableFloatStateOf(12000f) }
+    var editPageMax by remember { mutableFloatStateOf(20000f) }
+    var editSaving by remember { mutableStateOf(false) }
 
-    // 单账号刷步抽屉
+    // 单账号刷步弹窗（InstallerX 范式）
     var showRun by remember { mutableStateOf(false) }
     var runningAccount by remember { mutableStateOf<AccountOut?>(null) }
     var runMode by remember { mutableStateOf("fixed") }
-    var runSteps by remember { mutableFloatStateOf(15000f) }
+    var runStepsText by remember { mutableStateOf("15000") }
 
-    // 统一刷步抽屉
+    // 统一刷步面板
     var showBatch by remember { mutableStateOf(false) }
     var batchSteps by remember { mutableFloatStateOf(15000f) }
-
-    // 刷步确认弹窗（InstallerX 风格：点"开始"后先弹确认再执行）
-    var showBatchConfirm by remember { mutableStateOf(false) }
-    var showRunConfirm by remember { mutableStateOf(false) }
 
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
     val sScroll = rememberScrollState()
@@ -153,6 +160,7 @@ fun StepTab(
     }
 
     fun openAdd() {
+        addNote = ""
         addUser = ""
         addPass = ""
         addMin = 12000f
@@ -178,55 +186,62 @@ fun StepTab(
             showInfo("提示", "随机步数下限不能大于上限")
             return
         }
+        adding = true
         scope.launch {
             try {
-                Api.createAccount(t, addUser.trim(), addPass, addMin.toInt(), addMax.toInt())
+                Api.createAccount(t, addUser.trim(), addPass, note = addNote, randomMin = addMin.toInt(), randomMax = addMax.toInt())
+                adding = false
                 showAdd = false
-                showInfo("提示", "账号已添加")
+                showInfo("账号已添加", if (addNote.isBlank()) "Zepp 账号已添加并验证通过" else "「${addNote.trim()}」已添加并验证通过")
                 loadAccounts()
             } catch (e: ApiException) {
+                adding = false
                 if (e.unauthorized) onSessionExpired() else showInfo("添加失败", e.message ?: "添加失败，请稍后重试")
             } catch (e: Exception) {
+                adding = false
                 showInfo("网络错误", "无法连接服务器，请检查网络后重试")
             }
         }
     }
 
-    fun openEdit(account: AccountOut) {
-        editing = account
-        editUser = ""
-        editPass = ""
-        editMin = account.randomMin.toFloat()
-        editMax = account.randomMax.toFloat()
-        showEdit = true
+    fun openEditPage(account: AccountOut) {
+        editingPage = account
+        editPageNote = account.note ?: ""
+        editPagePass = ""
+        editPageMin = account.randomMin.toFloat()
+        editPageMax = account.randomMax.toFloat()
     }
 
-    fun saveEdit() {
+    fun saveEditPage() {
         val t = currentToken ?: return
-        val account = editing ?: return
-        if (editUser.trim().isNotEmpty() && editUser.trim().length < 3) {
-            showInfo("提示", "Zepp 账号至少 3 位；留空则不修改")
-            return
-        }
-        if (editMin > editMax) {
+        val account = editingPage ?: return
+        if (editPageMin > editPageMax) {
             showInfo("提示", "随机步数下限不能大于上限")
             return
         }
+        editSaving = true
         scope.launch {
             try {
                 Api.updateAccount(
                     t, account.id,
-                    zeppUser = editUser.trim().ifBlank { null },
-                    zeppPassword = editPass.ifBlank { null },
-                    randomMin = editMin.toInt(),
-                    randomMax = editMax.toInt(),
+                    note = editPageNote,
+                    zeppPassword = editPagePass.ifBlank { null },
+                    randomMin = editPageMin.toInt(),
+                    randomMax = editPageMax.toInt(),
                 )
-                showEdit = false
-                showInfo("提示", "账号已更新")
+                editSaving = false
+                editingPage = null
+                if (editPagePass.isNotBlank()) {
+                    showInfo("已保存", "备注与密码已更新，新密码已验证通过")
+                } else {
+                    showInfo("已保存", "账户信息已更新")
+                }
                 loadAccounts()
             } catch (e: ApiException) {
+                editSaving = false
                 if (e.unauthorized) onSessionExpired() else showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
             } catch (e: Exception) {
+                editSaving = false
                 showInfo("网络错误", "无法连接服务器，请检查网络后重试")
             }
         }
@@ -234,12 +249,12 @@ fun StepTab(
 
     fun confirmDelete() {
         val t = currentToken ?: return
-        val account = editing ?: return
+        val account = editingPage ?: return
         scope.launch {
             try {
                 Api.deleteAccount(t, account.id)
-                showEdit = false
-                showInfo("提示", "账号已删除")
+                editingPage = null
+                showInfo("账号已删除", if (account.note.isNullOrBlank()) account.account else account.note!!)
                 loadAccounts()
             } catch (e: ApiException) {
                 if (e.unauthorized) onSessionExpired() else showInfo("删除失败", e.message ?: "删除失败，请稍后重试")
@@ -252,19 +267,24 @@ fun StepTab(
     fun openRun(account: AccountOut) {
         runningAccount = account
         runMode = "fixed"
-        runSteps = account.randomMin.toFloat().coerceIn(1000f, 98800f)
+        runStepsText = account.randomMin.toString().coerceAtMost("98800")
         showRun = true
     }
 
     fun doRunSingle() {
         val t = currentToken ?: return
         val account = runningAccount ?: return
+        val steps = runStepsText.toIntOrNull()
+        if (runMode == "fixed" && (steps == null || steps < 1000 || steps > 98800)) {
+            showInfo("提示", "请输入 1000 ~ 98800 之间的步数")
+            return
+        }
         scope.launch {
             try {
                 val res = Api.runSingle(
                     t, account.id,
                     mode = runMode,
-                    steps = if (runMode == "fixed") runSteps.toInt() else null,
+                    steps = if (runMode == "fixed") steps else null,
                 )
                 showRun = false
                 showInfo(if (res.ok) "刷步成功" else "刷步失败", res.message)
@@ -297,514 +317,516 @@ fun StepTab(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // ============ 账户编辑页（点击卡片主体进入，Miuix 原生二级页） ============
+    val editing = editingPage
+    if (editing != null) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = "编辑账户",
+                    navigationIcon = { MiuixBackButton(onClick = { editingPage = null }) },
+                )
+            },
+        ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(sScroll)
+                .padding(paddingValues)
                 .padding(16.dp),
         ) {
-            // 页面大标题（与 Tab 同名，HyperFlow 页头风格）
-            Text(
-                text = "刷步",
-                fontSize = 28.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
 
-            if (token == null) {
-                SmallTitle(text = "Zepp Life 账号")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(text = "登录后添加并管理 Zepp Life 账号，可添加多个。", fontSize = 14.sp)
-                        Spacer(Modifier.height(14.dp))
-                        Button(
-                            onClick = { onNeedLogin { } },
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(text = "去登录") }
-                    }
-                }
-                Spacer(Modifier.height(48.dp))
-                return@Column
-            }
-
-            SmallTitle(text = "统一刷步")
-            val batchCardColor = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color(0xFF1A3A5C)
-            } else {
-                androidx.compose.ui.graphics.Color(0xFFDFF0FF)
-            }
-            val batchTextColor = if (batchCardColor.luminance() < 0.5f) {
-                androidx.compose.ui.graphics.Color(0xFFFAFAFA)
-            } else {
-                androidx.compose.ui.graphics.Color(0xFF1A1A1A)
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.defaultColors(color = batchCardColor),
-                onClick = {
-                    if (accounts.isEmpty()) showInfo("提示", "请先添加 Zepp Life 账号")
-                    else showBatch = true
-                },
-                pressFeedbackType = PressFeedbackType.Tilt,
-                showIndication = true,
-            ) {
-                Box(Modifier.fillMaxWidth()) {
-                    // 右下角半透明大圆环图标（HyperFlow HomeStatusCard 同款）
+            // 账号只读卡
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         modifier = Modifier
-                            .matchParentSize()
-                            .offset(x = 40.dp, y = 26.dp),
-                        contentAlignment = Alignment.BottomEnd,
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            modifier = Modifier.size(110.dp),
-                            imageVector = Icons.Rounded.CheckCircleOutline,
-                            tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.5f),
+                            imageVector = MiuixIcons.Contacts,
                             contentDescription = null,
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "统一刷步",
-                                fontSize = 20.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                color = batchTextColor,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = if (loading) "正在加载账号…" else "为全部 ${accounts.size} 个账号刷相同步数，点击开始",
-                                fontSize = 13.sp,
-                                color = batchTextColor.copy(alpha = 0.8f),
-                            )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = editing.account, fontSize = 15.sp)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Zepp 账号不可修改",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+
+            TextField(
+                value = editPageNote,
+                onValueChange = { editPageNote = it },
+                label = "账户名（备注，可不填）",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = editPagePass,
+                onValueChange = { editPagePass = it },
+                label = "新密码（不回显，留空不修改）",
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            SliderPreference(
+                value = editPageMin,
+                onValueChange = { editPageMin = it },
+                title = "随机步数下限",
+                valueText = editPageMin.toInt().toString(),
+                valueRange = 1000f..98800f,
+                steps = 977,
+            )
+            SliderPreference(
+                value = editPageMax,
+                onValueChange = { editPageMax = it },
+                title = "随机步数上限",
+                valueText = editPageMax.toInt().toString(),
+                valueRange = 1000f..98800f,
+                steps = 977,
+            )
+            Spacer(Modifier.height(20.dp))
+
+            Button(
+                onClick = { saveEditPage() },
+                enabled = !editSaving,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (editSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("验证并保存…")
+                } else {
+                    Text("保存（新密码将先验证）")
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            TextButton(
+                text = "删除此账号",
+                onClick = {
+                    confirmTitle = "删除账号"
+                    confirmMessage = "确定删除 ${editing.note?.takeIf { it.isNotBlank() } ?: editing.account} 吗？关联的自动化规则也会移除引用。"
+                    confirmAction = { confirmDelete() }
+                    confirmVisible = true
+                },
+                colors = ButtonDefaults.textButtonColors(
+                    textColor = MiuixTheme.colorScheme.error,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(48.dp))
+        }
+        }
+        // 编辑页不渲染主列表与弹层
+    } else {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(sScroll)
+                    .padding(16.dp),
+            ) {
+                // 页面大标题（MIUIX 风格页头）
+                Text(
+                    text = "刷步",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(12.dp))
+
+                if (token == null) {
+                    SmallTitle(text = "Zepp Life 账户")
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(text = "登录后添加并管理 Zepp Life 账号，可添加多个。", fontSize = 14.sp)
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = { onNeedLogin { } },
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(text = "去登录") }
                         }
-                        if (loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp))
-                        } else {
+                    }
+                    Spacer(Modifier.height(48.dp))
+                    return@Column
+                }
+
+                SmallTitle(text = "统一刷步")
+                val batchCardColor = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) {
+                    androidx.compose.ui.graphics.Color(0xFF1A3A5C)
+                } else {
+                    androidx.compose.ui.graphics.Color(0xFFDFF0FF)
+                }
+                val batchTextColor = if (batchCardColor.luminance() < 0.5f) {
+                    androidx.compose.ui.graphics.Color(0xFFFAFAFA)
+                } else {
+                    androidx.compose.ui.graphics.Color(0xFF1A1A1A)
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.defaultColors(color = batchCardColor),
+                    onClick = {
+                        if (accounts.isEmpty()) showInfo("提示", "请先添加 Zepp Life 账号")
+                        else showBatch = true
+                    },
+                    pressFeedbackType = PressFeedbackType.Tilt,
+                    showIndication = true,
+                ) {
+                    Box(Modifier.fillMaxWidth()) {
+                        // 右下角半透明大圆环图标（HyperFlow HomeStatusCard 同款）
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .offset(x = 40.dp, y = 26.dp),
+                            contentAlignment = Alignment.BottomEnd,
+                        ) {
                             Icon(
-                                modifier = Modifier.size(26.dp),
-                                imageVector = MiuixIcons.More,
-                                tint = batchTextColor.copy(alpha = 0.6f),
+                                modifier = Modifier.size(110.dp),
+                                imageVector = Icons.Rounded.CheckCircleOutline,
+                                tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.5f),
                                 contentDescription = null,
                             )
                         }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
-            SmallTitle(text = "我的账号（${accounts.size}）")
-            if (accounts.isEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(text = "还没有 Zepp Life 账号", fontSize = 14.sp)
-                        Spacer(Modifier.height(6.dp))
-                        Text(text = "点击右下角 + 添加账号", fontSize = 12.sp)
-                    }
-                }
-            } else {
-                accounts.forEach { account ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .combinedClickable(
-                                onClick = { openRun(account) },
-                                onLongClick = { openEdit(account) },
-                            ),
-                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 圆形底色图标（HyperFlow EnvItem 同款：CircleShape + 主色淡底）
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = MiuixIcons.Contacts,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = account.account, fontSize = 15.sp)
+                                Text(
+                                    text = "统一刷步",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = batchTextColor,
+                                )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "随机范围 ${account.randomMin} ~ ${account.randomMax} 步",
-                                    fontSize = 12.sp,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                                    text = if (loading) "正在加载账号…" else "为全部 ${accounts.size} 个账号刷相同步数，点击开始",
+                                    fontSize = 13.sp,
+                                    color = batchTextColor.copy(alpha = 0.8f),
                                 )
                             }
-                            Icon(
-                                imageVector = MiuixIcons.More,
-                                contentDescription = "更多",
-                                tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
-                            )
+                            if (loading) {
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                            } else {
+                                Icon(
+                                    modifier = Modifier.size(26.dp),
+                                    imageVector = MiuixIcons.More,
+                                    tint = batchTextColor.copy(alpha = 0.6f),
+                                    contentDescription = null,
+                                )
+                            }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
                 }
+                Spacer(Modifier.height(16.dp))
+
+                SmallTitle(text = "Zepp Life 账户（${accounts.size}）")
+                if (accounts.isEmpty()) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(text = "还没有 Zepp Life 账户", fontSize = 14.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text(text = "点击右下角 + 添加账号", fontSize = 12.sp)
+                        }
+                    }
+                } else {
+                    accounts.forEach { account ->
+                        val displayName = account.note?.takeIf { it.isNotBlank() } ?: account.account
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { openEditPage(account) },
+                                    onLongClick = { openEditPage(account) },
+                                ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // 圆形底色图标（HyperFlow EnvItem 同款）
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Contacts,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = displayName, fontSize = 15.sp)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = if (account.note.isNullOrBlank()) "点击卡片可编辑账户" else "${account.account} · 随机 ${account.randomMin}~${account.randomMax} 步",
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                                    )
+                                }
+                                // 蓝色「刷步」按钮（白字）
+                                Button(
+                                    onClick = { openRun(account) },
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    modifier = Modifier.size(width = 88.dp, height = 38.dp),
+                                ) { Text("刷步", fontSize = 14.sp) }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+                Spacer(Modifier.height(96.dp))
             }
-            Spacer(Modifier.height(96.dp))
-        }
 
-        // 右下角加号
-        FloatingActionButton(
-            onClick = {
-                if (token == null) onNeedLogin { } else openAdd()
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp),
-        ) {
-            Icon(imageVector = MiuixIcons.Add, contentDescription = "添加账号")
-        }
-
-        // ---------- 添加账号 ----------
-        OverlayBottomSheet(
-            show = showAdd,
-            title = "添加 Zepp Life 账号",
-            startAction = {
-                TextButton(text = "取消", onClick = { showAdd = false })
-            },
-            endAction = {
-                TextButton(
-                    text = "添加",
-                    onClick = { saveAdd() },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            },
-            onDismissRequest = { showAdd = false },
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                TextField(
-                    value = addUser,
-                    onValueChange = { addUser = it },
-                    label = "Zepp Life 账号（手机号 / 邮箱）",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                TextField(
-                    value = addPass,
-                    onValueChange = { addPass = it },
-                    label = "Zepp Life 密码",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                SliderPreference(
-                    value = addMin,
-                    onValueChange = { addMin = it },
-                    title = "随机步数下限",
-                    valueText = addMin.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
-                SliderPreference(
-                    value = addMax,
-                    onValueChange = { addMax = it },
-                    title = "随机步数上限",
-                    valueText = addMax.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
+            // 右下角加号（Miuix/KSU 同款）
+            FloatingActionButton(
+                onClick = {
+                    if (token == null) onNeedLogin { } else openAdd()
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp),
+            ) {
+                Icon(imageVector = MiuixIcons.Add, contentDescription = "添加账号")
             }
-        }
 
-        // ---------- 编辑账号 ----------
-        OverlayBottomSheet(
-            show = showEdit,
-            title = "编辑账号",
-            startAction = {
-                TextButton(text = "取消", onClick = { showEdit = false })
-            },
-            endAction = {
-                TextButton(
-                    text = "保存",
-                    onClick = { saveEdit() },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            },
-            onDismissRequest = { showEdit = false },
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                TextField(
-                    value = editUser,
-                    onValueChange = { editUser = it },
-                    label = "账号（留空不修改）",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                TextField(
-                    value = editPass,
-                    onValueChange = { editPass = it },
-                    label = "密码（留空不修改）",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                SliderPreference(
-                    value = editMin,
-                    onValueChange = { editMin = it },
-                    title = "随机步数下限",
-                    valueText = editMin.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
-                SliderPreference(
-                    value = editMax,
-                    onValueChange = { editMax = it },
-                    title = "随机步数上限",
-                    valueText = editMax.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
-                Spacer(Modifier.height(12.dp))
-                TextButton(
-                    text = "删除此账号",
-                    onClick = {
-                        confirmTitle = "删除账号"
-                        confirmMessage = "确定删除 ${editing?.account ?: "该账号"} 吗？关联的自动化规则也会移除引用。"
-                        confirmAction = { confirmDelete() }
-                        confirmVisible = true
-                    },
-                    colors = ButtonDefaults.textButtonColors(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        // ---------- 单账号刷步 ----------
-        OverlayBottomSheet(
-            show = showRun,
-            title = "刷步 · ${runningAccount?.account ?: ""}",
-            startAction = {
-                TextButton(text = "取消", onClick = { showRun = false })
-            },
-            endAction = {
-                TextButton(
-                    text = "确定",
-                    onClick = { showRun = false; showRunConfirm = true },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            },
-            onDismissRequest = { showRun = false },
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                RadioButtonPreference(
-                    title = "固定步数",
-                    selected = runMode == "fixed",
-                    onClick = { runMode = "fixed" },
-                )
-                RadioButtonPreference(
-                    title = "随机步数（账号范围内）",
-                    selected = runMode == "random",
-                    onClick = { runMode = "random" },
-                )
-                if (runMode == "fixed") {
+            // ---------- 添加账号（InstallerX 贴底弹窗） ----------
+            OverlayBottomSheet(
+                show = showAdd,
+                title = "添加 Zepp Life 账户",
+                startAction = {
+                    TextButton(text = "取消", onClick = { showAdd = false })
+                },
+                onDismissRequest = { showAdd = false },
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    MiuixSheetHeader(
+                        imageVector = MiuixIcons.Add,
+                        title = "添加 Zepp Life 账户",
+                        subtitle = "账户名用于备注展示，可不填",
+                    )
+                    TextField(
+                        value = addNote,
+                        onValueChange = { addNote = it },
+                        label = "账户名（备注，可不填）",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextField(
+                        value = addUser,
+                        onValueChange = { addUser = it },
+                        label = "Zepp Life 账号（手机号 / 邮箱）",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextField(
+                        value = addPass,
+                        onValueChange = { addPass = it },
+                        label = "Zepp Life 密码",
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
                     SliderPreference(
-                        value = runSteps,
-                        onValueChange = { runSteps = it },
-                        title = "目标步数",
-                        valueText = runSteps.toInt().toString(),
+                        value = addMin,
+                        onValueChange = { addMin = it },
+                        title = "随机步数下限",
+                        valueText = addMin.toInt().toString(),
                         valueRange = 1000f..98800f,
                         steps = 977,
                     )
-                } else {
-                    Text(
-                        text = "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 之间随机生成步数",
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(vertical = 12.dp),
+                    SliderPreference(
+                        value = addMax,
+                        onValueChange = { addMax = it },
+                        title = "随机步数上限",
+                        valueText = addMax.toInt().toString(),
+                        valueRange = 1000f..98800f,
+                        steps = 977,
                     )
-                }
-            }
-        }
-
-        // ---------- 统一刷步 ----------
-        OverlayBottomSheet(
-            show = showBatch,
-            title = "统一刷步",
-            startAction = {
-                TextButton(text = "取消", onClick = { showBatch = false })
-            },
-            endAction = {
-                TextButton(
-                    text = "开始刷步",
-                    onClick = { showBatch = false; showBatchConfirm = true },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            },
-            onDismissRequest = { showBatch = false },
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                // InstallerX 风格信息区：账号头像群 + 执行说明
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    accounts.take(5).forEach { acc ->
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = acc.account.takeLast(4),
-                                fontSize = 10.sp,
-                                color = MiuixTheme.colorScheme.primary,
-                            )
+                    Spacer(Modifier.height(8.dp))
+                    MiuixTipCard("添加前将验证 Zepp 账号与密码，验证通过才会保存")
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { saveAdd() },
+                        enabled = !adding,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (adding) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("正在验证并添加…")
+                        } else {
+                            Text("验证并添加")
                         }
-                        Spacer(Modifier.width(6.dp))
                     }
-                    if (accounts.size > 5) {
-                        Text(
-                            text = "+${accounts.size - 5}",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+
+            // ---------- 单账号刷步（InstallerX 贴底弹窗） ----------
+            OverlayBottomSheet(
+                show = showRun,
+                title = "刷步",
+                startAction = {
+                    TextButton(text = "取消", onClick = { showRun = false })
+                },
+                onDismissRequest = { showRun = false },
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    MiuixSheetHeader(
+                        imageVector = MiuixIcons.Contacts,
+                        title = runningAccount?.note?.takeIf { it.isNotBlank() } ?: runningAccount?.account ?: "刷步",
+                        subtitle = runningAccount?.account,
+                    )
+                    RadioButtonPreference(
+                        title = "自定义步数",
+                        selected = runMode == "fixed",
+                        onClick = { runMode = "fixed" },
+                    )
+                    if (runMode == "fixed") {
+                        TextField(
+                            value = runStepsText,
+                            onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
+                            label = "目标步数（1000 ~ 98800）",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
+                    RadioButtonPreference(
+                        title = "使用随机规则",
+                        selected = runMode == "random",
+                        onClick = { runMode = "random" },
+                    )
+                    if (runMode == "random") {
+                        MiuixTipCard(
+                            "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 之间随机生成步数",
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { doRunSingle() },
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("确定刷步") }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+
+            // ---------- 统一刷步 ----------
+            OverlayBottomSheet(
+                show = showBatch,
+                title = "统一刷步",
+                startAction = {
+                    TextButton(text = "取消", onClick = { showBatch = false })
+                },
+                endAction = {
+                    TextButton(
+                        text = "开始刷步",
+                        onClick = { doBatch() },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                },
+                onDismissRequest = { showBatch = false },
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    MiuixSheetHeader(
+                        imageVector = MiuixIcons.Refresh,
+                        title = "统一刷步",
+                        subtitle = "${accounts.size} 个账号 · 相同步数",
+                    )
+                    // 账号头像群
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        accounts.take(5).forEach { acc ->
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = (acc.note?.takeIf { it.isNotBlank() } ?: acc.account).takeLast(4),
+                                    fontSize = 10.sp,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        if (accounts.size > 5) {
+                            Text(
+                                text = "+${accounts.size - 5}",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = "${accounts.size} 个账号",
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "${accounts.size} 个账号",
+                        text = "将为全部账号统一写入 ${batchSteps.toInt()} 步。",
                         fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SliderPreference(
+                        value = batchSteps,
+                        onValueChange = { batchSteps = it },
+                        title = "目标步数",
+                        valueText = batchSteps.toInt().toString(),
+                        valueRange = 1000f..98800f,
+                        steps = 977,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "将为全部账号统一写入 ${batchSteps.toInt()} 步。",
-                    fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                SliderPreference(
-                    value = batchSteps,
-                    onValueChange = { batchSteps = it },
-                    title = "目标步数",
-                    valueText = batchSteps.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
             }
-        }
-    }
-
-    // ---------- InstallerX 风格确认弹窗：统一刷步 ----------
-    HyperDialog(
-        show = showBatchConfirm,
-        onDismiss = { showBatchConfirm = false },
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.CheckCircleOutline,
-                contentDescription = null,
-                tint = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.size(36.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "统一刷步",
-            fontSize = 18.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "将为 ${accounts.size} 个账号写入 ${batchSteps.toInt()} 步",
-            fontSize = 14.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { showBatchConfirm = false },
-                colors = ButtonDefaults.buttonColors(),
-                modifier = Modifier.weight(1f),
-            ) { Text("取消") }
-            Spacer(Modifier.width(20.dp))
-            Button(
-                onClick = { showBatchConfirm = false; doBatch() },
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.weight(1f),
-            ) { Text("开始刷步") }
-        }
-    }
-
-    // ---------- InstallerX 风格确认弹窗：单账号刷步 ----------
-    HyperDialog(
-        show = showRunConfirm,
-        onDismiss = { showRunConfirm = false },
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = MiuixIcons.Contacts,
-                contentDescription = null,
-                tint = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.size(30.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = runningAccount?.account ?: "刷步",
-            fontSize = 18.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (runMode == "fixed") {
-                "将写入 ${runSteps.toInt()} 步"
-            } else {
-                "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 步之间随机"
-            },
-            fontSize = 14.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { showRunConfirm = false },
-                colors = ButtonDefaults.buttonColors(),
-                modifier = Modifier.weight(1f),
-            ) { Text("取消") }
-            Spacer(Modifier.width(20.dp))
-            Button(
-                onClick = { showRunConfirm = false; doRunSingle() },
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.weight(1f),
-            ) { Text("开始刷步") }
         }
     }
 

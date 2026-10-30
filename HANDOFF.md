@@ -10,7 +10,7 @@
 DemuSteps（Demu 刷步）= **自建的 Zepp Life（原小米运动）刷步服务**，形态：自建后端 API + 网页端 + 原生 Android App（Miuix / HyperOS 风格）。**2026-10-24 晚第二轮重构后**：一个用户可绑定**多个 Zepp 账号**；手动单账号刷步 / 全部账号统一刷步；独立「自动化」规则引擎（每天/工作日/周末/自定义星期/指定日期，多账号、分账号步数策略）；APK 三 Tab「刷步 / 自动化 / 设置」，游客可进主界面、执行资格动作才弹登录。作者酷安@翰德姆。
 
 - 私有仓库：`https://github.com/wjx2951874/DemuSteps`（branch: main，私人仓库）
-- **当前版本**：后端 `0.5.0-beta`；APK **0.6.0-beta**（versionCode 6，已构建交付 2026-10-25，HyperFlow beta 风格重构，见 §8.2）
+- **当前版本**：后端 `0.5.0-beta`；APK **0.6.1-beta**（versionCode 7，2026-10-31 已构建交付：InstallerX 贴底弹窗 + 编辑二级页 + 账号大卡片 + Zepp 凭据验证链，见 §8.3）
 - 定位：**娱乐为主**，用户明确非欺诈用途；Zepp 侧通道受平台风控，无法绝对保证可用
 - 统一账户：**DemuAccount**（`demu-auth-worker/`，Cloudflare Workers + D1，域名 `account.handemu.com`）。刷步端不自管注册/登录，只验签 DemuAccount 签发的 JWT（同一 `DEMU_JWT_SECRET`）。**注意：含 username 双标识登录、忘记密码、token_version 强制下线、`PATCH /profile` 的新版 Worker 代码已进 main（commit `7f22833`），但线上 Worker 尚未重新部署**；详见 §8。
 
@@ -201,6 +201,18 @@ demu-steps/
 ---
 
 ## 8. 当前状态与剩余待办（2026-10-24 晚，交接给下一个 AI）
+
+### 8.0 本轮已完成（2026-10-31：APK 界面全面打磨 + 后端凭据验证链；与 8.1 同批 push）
+- **后端**：`ZeppAccount.note`（≤64，`ensure_schema` 幂等 ALTER）；`zepp_client.verify_zepp()`（直接调 mimotion `login_access_token`，绕开模块级 user_tokens 缓存防旧密码误验）；`accounts.py` 重写——**create 先验证凭据（失败 422 不落库）、PUT 禁改 zepp_user（422「Zepp 账号不可修改」）、新密码先验证再加密覆盖、note 可更新**。实测：假凭据 → 422「Zepp 验证失败：获取accessToken失败 401」（真实 Zepp 外网返回）。
+- **APK 数据层**：`Models.kt` AccountOut.note；`Api.kt` `createAccount(..., note?)`、`updateAccount(accountId, note?, zeppPassword?, randomMin, randomMax)`（**已删 zeppUser 参数**，调用点勿再传）。
+- **APK UI**（新文件 `ui/InstallerXSheet.kt` + `ui/MiuixBackButton.kt`）：
+  - 贴底弹窗范式 = **InstallerX（wxxsfxyzm/InstallerX-Revived）Miuix 分支**：容器 `WindowBottomSheet`（Miuix 官方 `top.yukonga.miuix.kmp.window`，Popup 路线兼容 Root）；内容 `MiuixIconBlock`（86dp 圆角 20 图标块）× `MiuixSheetHeader`（title3 Bold + body2）× `MiuixTipCard`（primaryContainer 25% 透明卡，**0.9.4 无官方 TipCard，照 InstallerX 自实现**）× `MiuixConfirmContent`（LazyColumn 三段 + navigationBarsPadding 双按钮 Row）。
+  - **StepTab**：大标题下「Zepp Life 账户」分组；FAB（MiuixIcons.Add）→ 贴底添加弹窗（备注选填「用于备注，选填」+ Zepp 账号/密码，提交先验证，失败弹错不落库）；账号卡右侧蓝色小按钮白字「刷步」→ 贴底刷步弹窗（自定义步数输入 / 随机规则两选）；**点卡片主体 → 编辑二级页（TopAppBar：返回 + 删除红字；备注可改；密码不回显可更新且保存后立即验证；账号不可改）**。
+  - **AutomationTab**：编辑器改 TopAppBar 二级页 + 保存贴底确认弹窗。
+  - **SettingsTab**：Demu 账户改小米式账号大卡片（Card(onClick) + 圆角图标 + 昵称 + More 箭头）→ 点击进「账户信息」二级页（Miuix 原生组件，零自绘）。
+- **构建**：`assembleRelease` 成功，0.6.1-beta / versionCode 7，47MB，签名 CN=DemuSteps 校验通过（compileSdk 36 / buildTools 36.0.0，gradle.properties 加 `android.suppressUnsupportedCompileSdk=36`）。
+- **付费模型定稿（实现待办）**：积分归属 Demu 账户、按 Zepp 账号计费；绑定 5 积分；前 10 天每天 1 积分（买当日 25 次额度）；**第 11 天起每日 25 次内免费**（文案不写永久，写「平台保留调整权」）；任何时段超 25 次/日额外扣（建议每 25 次 5 积分重罚防滥用）。「25 次」口径 = **每小时增量写入请求**（渐进式刷步一天最多 24 次）。试用 = 注册赠送积分；充值走爱发电（后期接 Webhook）。
+- ⏳ **待办**：真机验证新 APK（贴底弹窗/编辑页/添加验证）；付费实现（积分表 + 扣费中间件 + 爱发电接入）；自动化「渐进式多时段刷步 + 多账户共用规则」（用户后续细说）；服务器购买拍板后 Docker 迁移弃 CF。
 
 ### 8.1 本轮已完成（已提交并推送 main，commit `f9187f6`；后端本地实测全绿）
 - **后端多账号 + 自动化规则引擎**：模型 / 账号 CRUD / 单账号·批量刷步 / 规则 CRUD / 规则驱动调度器全部完成；干净库（停后端 → 删 `data/demu.db` → 重启）本地接口冒烟 **27/27 PASS**，调度器频率匹配 **10/10 PASS**，401 契约实测符合 APK 预期（无 token=`未登录`，坏 token=`登录已过期，请重新登录`）。

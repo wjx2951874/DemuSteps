@@ -25,6 +25,7 @@ class ZeppAccount(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(64), default=None)  # 账户备注名（选填，显示用）
     zepp_user: Mapped[str] = mapped_column(Text, nullable=False)       # AES 密文（base64）
     zepp_password: Mapped[str] = mapped_column(Text, nullable=False)   # AES 密文（base64）
     random_min: Mapped[int] = mapped_column(Integer, default=18000)
@@ -111,3 +112,8 @@ def ensure_schema() -> None:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN account_id INTEGER"))
         if "account_label" not in columns:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN account_label VARCHAR(128)"))
+    if "zepp_accounts" in inspector.get_table_names():
+        zcolumns = {c["name"] for c in inspector.get_columns("zepp_accounts")}
+        with engine.begin() as conn:
+            if "note" not in zcolumns:
+                conn.execute(text("ALTER TABLE zepp_accounts ADD COLUMN note VARCHAR(64)"))

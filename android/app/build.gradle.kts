@@ -7,8 +7,8 @@ plugins {
 
 android {
     namespace = "com.demu.steps"
-    compileSdk = 35
-    buildToolsVersion = "35.0.1"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.demu.steps"

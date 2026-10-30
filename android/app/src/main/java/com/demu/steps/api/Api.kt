@@ -98,11 +98,13 @@ object Api {
         token: String,
         zeppUser: String,
         zeppPassword: String,
+        note: String? = null,
         randomMin: Int?,
         randomMax: Int?,
     ): AccountOut = decode(request("POST", "/api/accounts", buildJsonObject {
         put("zepp_user", zeppUser)
         put("zepp_password", zeppPassword)
+        if (!note.isNullOrBlank()) put("note", note.trim())
         if (randomMin != null) put("random_min", randomMin)
         if (randomMax != null) put("random_max", randomMax)
     }, token))
@@ -110,12 +112,12 @@ object Api {
     suspend fun updateAccount(
         token: String,
         accountId: Int,
-        zeppUser: String? = null,
+        note: String? = null,
         zeppPassword: String? = null,
         randomMin: Int? = null,
         randomMax: Int? = null,
     ): AccountOut = decode(request("PUT", "/api/accounts/$accountId", buildJsonObject {
-        if (!zeppUser.isNullOrBlank()) put("zepp_user", zeppUser.trim())
+        if (note != null) put("note", note.trim())
         if (!zeppPassword.isNullOrBlank()) put("zepp_password", zeppPassword)
         if (randomMin != null) put("random_min", randomMin)
         if (randomMax != null) put("random_max", randomMax)

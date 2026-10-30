@@ -1,5 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Demu 刷步 - Zepp Life 多账号管理路由"""
+"""Demu 刷步 - Zepp Life 多账号管理路由
+
+- 创建账号前必须通过 Zepp 凭据验证（verify_zepp，只登录不刷步）
+- 更新密码时同样先验证新密码，验证通过才落库
+- Zepp 账号本体不可修改（后期涉及积分/付费归属）
+- note 为选填备注名：填了列表显示备注，未填回退脱敏账号
+"""
+import asyncio
 import json
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,12 +17,14 @@ from app.config import MAX_STEPS, MIN_STEPS
 from app.database import AutomationRule, ZeppAccount, load_json
 from app.deps import CurrentUser, get_current_user, get_db
 from app.security import decrypt_zepp_secret, encrypt_zepp_secret
+from app.zepp_client import verify_zepp
 from demu_auth.security import mask_account
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
 
 class AccountIn(BaseModel):
+    note: str | None = Field(default=None, max_length=64)
     zepp_user: str | None = Field(default=None, min_length=3, max_length=128)
     zepp_password: str | None = Field(default=None, max_length=128)
     random_min: int | None = Field(default=None, ge=MIN_STEPS, le=MAX_STEPS)
@@ -34,6 +43,7 @@ def _to_out(account: ZeppAccount) -> dict:
     return {
         "id": account.id,
         "account": mask_account(decrypt_zepp_secret(account.zepp_user)),
+        "note": account.note or "",
         "random_min": account.random_min,
         "random_max": account.random_max,
         "created_at": account.created_at.isoformat() if account.created_at else None,
@@ -62,7 +72,7 @@ def list_accounts(user: CurrentUser = Depends(get_current_user), db: Session = D
 
 
 @router.post("")
-def create_account(
+async def create_account(
     data: AccountIn,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -75,8 +85,14 @@ def create_account(
         raise HTTPException(status_code=422, detail="请填写 Zepp Life 密码")
     lo, hi = _validate_range(data.random_min, data.random_max)
 
+    # 添加前必须验证 Zepp 凭据：验证通过才落库，否则返回错误要求检查
+    msg, ok = await asyncio.to_thread(verify_zepp, zepp_user, zepp_password)
+    if not ok:
+        raise HTTPException(status_code=422, detail=f"Zepp 验证失败：{msg}")
+
     account = ZeppAccount(
         user_id=user.id,
+        note=(data.note or "").strip() or None,
         zepp_user=encrypt_zepp_secret(zepp_user),
         zepp_password=encrypt_zepp_secret(zepp_password),
         random_min=lo,
@@ -89,7 +105,7 @@ def create_account(
 
 
 @router.put("/{account_id}")
-def update_account(
+async def update_account(
     account_id: int,
     data: AccountIn,
     user: CurrentUser = Depends(get_current_user),
@@ -97,15 +113,23 @@ def update_account(
 ):
     account = _get_owned(db, user.id, account_id)
 
+    # Zepp 账号本体不可修改（后期涉及积分/付费归属）
     if data.zepp_user is not None:
-        zepp_user = data.zepp_user.strip()
-        if len(zepp_user) < 3:
-            raise HTTPException(status_code=422, detail="Zepp Life 账号至少 3 位")
-        account.zepp_user = encrypt_zepp_secret(zepp_user)
+        new_user = data.zepp_user.strip()
+        if new_user != decrypt_zepp_secret(account.zepp_user):
+            raise HTTPException(status_code=422, detail="Zepp 账号不可修改")
 
-    # 密码留空 = 不修改（不回显、只能覆盖更新）
-    if data.zepp_password is not None and data.zepp_password.strip():
-        account.zepp_password = encrypt_zepp_secret(data.zepp_password)
+    # 密码更新：不回显；更新后立即用新密码验证，验证通过才落库
+    new_password = (data.zepp_password or "").strip() if data.zepp_password is not None else None
+    if new_password:
+        current_user_plain = decrypt_zepp_secret(account.zepp_user)
+        msg, ok = await asyncio.to_thread(verify_zepp, current_user_plain, new_password)
+        if not ok:
+            raise HTTPException(status_code=422, detail=f"新密码验证失败：{msg}")
+        account.zepp_password = encrypt_zepp_secret(new_password)
+
+    if data.note is not None:
+        account.note = (data.note or "").strip() or None
 
     lo, hi = _validate_range(
         data.random_min if data.random_min is not None else account.random_min,

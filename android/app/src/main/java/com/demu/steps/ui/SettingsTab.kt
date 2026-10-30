@@ -1,13 +1,19 @@
 package com.demu.steps.ui
 
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,8 +21,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.BuildConfig
@@ -25,15 +34,23 @@ import com.demu.steps.api.ApiException
 import com.demu.steps.api.MeOut
 import com.demu.steps.api.unauthorized
 import com.demu.steps.data.Store
+import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 设置 Tab，分四组（HyperFlow beta 风格：全部用 ArrowPreference 循环切换 / SwitchPreference，
@@ -57,6 +74,7 @@ fun SettingsTab(
 ) {
     val context = LocalContext.current
     var me by remember { mutableStateOf<MeOut?>(null) }
+    var accountPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var showServerSheet by remember { mutableStateOf(false) }
@@ -100,6 +118,83 @@ fun SettingsTab(
         else -> "液态玻璃悬浮"
     }
 
+    // ---------- 账户信息二级页（点击 Demu 账户卡进入） ----------
+    if (accountPage && token != null && me != null) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = "账户信息",
+                    navigationIcon = { MiuixBackButton(onClick = { accountPage = false }) },
+                )
+            },
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(sScroll)
+                    .padding(paddingValues)
+                    .padding(16.dp),
+            ) {
+                val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Contacts,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = displayName,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = buildString {
+                        if (!me?.username.isNullOrBlank()) append("@${me?.username} · ")
+                        append(me?.email ?: "")
+                    },
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Spacer(Modifier.height(24.dp))
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        ArrowPreference(title = "邮箱", summary = me?.email ?: "-", onClick = {})
+                        ArrowPreference(title = "用户名", summary = "@${me?.username ?: "-"}", onClick = {})
+                        ArrowPreference(
+                            title = "注册时间",
+                            summary = me?.createdAt?.replace("T", " ")?.take(16) ?: "-",
+                            onClick = {},
+                        )
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                TextButton(
+                    text = "退出登录",
+                    onClick = { showLogoutConfirm = true },
+                    colors = ButtonDefaults.textButtonColors(
+                        textColor = MiuixTheme.colorScheme.error,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(48.dp))
+            }
+        }
+    } else {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -113,38 +208,94 @@ fun SettingsTab(
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         )
         Spacer(Modifier.height(12.dp))
-        // ---------- Demu 账户 ----------
+        // ---------- Demu 账户（小米设置账号卡样式：头像 + 昵称 + 副标题，整卡可点进二级页） ----------
         SmallTitle(text = "Demu 账户")
-        Card(modifier = Modifier.fillMaxWidth()) {
-            if (token == null) {
-                ArrowPreference(
-                    title = "登录 / 注册",
-                    summary = "使用 Demu 统一账户登录",
-                    onClick = onLoginRequested,
-                )
-            } else {
-                val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(text = displayName, fontSize = 16.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = buildString {
-                            if (!me?.username.isNullOrBlank()) append("@${me?.username} · ")
-                            append(me?.email ?: "")
-                        },
-                        fontSize = 13.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "注册时间 ${me?.createdAt?.replace("T", " ")?.take(16) ?: "-"}",
-                        fontSize = 12.sp,
+        if (token == null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onLoginRequested,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Contacts,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "登录 / 注册", fontSize = 15.sp)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "使用 Demu 统一账户登录",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        )
+                    }
+                    Icon(
+                        imageVector = MiuixIcons.More,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                ArrowPreference(
-                    title = "退出登录",
-                    summary = "退出当前 Demu 账户",
-                    onClick = { showLogoutConfirm = true },
-                )
+            }
+        } else {
+            val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { accountPage = true },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Contacts,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = displayName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "邮箱 ${me?.email ?: "-"} · 注册 ${me?.createdAt?.replace("T", " ")?.take(16) ?: "-"}",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        )
+                    }
+                    Icon(
+                        imageVector = MiuixIcons.More,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -217,6 +368,7 @@ fun SettingsTab(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(96.dp))
+    }
     }
 
     // ---------- 服务器地址抽屉 ----------

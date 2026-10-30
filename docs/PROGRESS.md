@@ -1,11 +1,49 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-28（APK 0.6.1-beta：Tab 大标题 + InstallerX 风格确认弹窗）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-31（APK 0.6.1-beta：InstallerX 贴底弹窗 + 编辑二级页 + 账号大卡片，已构建交付）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
 
-## ✅ 当前主线：APK 0.6.1-beta 弹窗体系重构（2026-10-28）
+## ✅ 当前主线：APK 0.6.1-beta 界面全面打磨 + 后端验证链（2026-10-31）
+
+> 用户深夜下发细化需求并逐项确认交互：「启动直进刷步 Tab」「刷步页大标题下加『Zepp Life 账户』小字分组」「右下角加号（MiuixIcons.Add，KSU 风格）→ 弹贴底安装确认弹窗（备注选填引导填 + Zepp 账号密码，提交前先调 mimotion 验证，验证通过才落库，失败弹错不落库）」「卡片右侧蓝色小按钮白字『刷步』→ 同款贴底弹窗（显示备注/脱敏账号 + 自定义步数/使用随机规则两选，确定即刷并落云端记录）」「点卡片主体 → 账户编辑二级页（改备注+密码，密码不回显、更新后立即验证，账号不可改）」。全部完成并构建交付。
+
+### 后端（已实测通过）
+- [x] `database.py`：`ZeppAccount.note`（≤64，默认 None）+ `ensure_schema()` 幂等 ALTER 补列（SQLite create_all 不 ALTER 已存在表）
+- [x] `zepp_client.py` 新增 `verify_zepp(zepp_user, zepp_password, timeout=15.0)`：直接调 mimotion `login_access_token`（绕开 MiMotionRunner.login() 的模块级 user_tokens 缓存，避免旧密码仍验证通过）；token 为 None 返回失败文案，异常返回类型名
+- [x] `routers/accounts.py` 重写：`AccountIn.note`（≤64）；**create 落库前先 `verify_zepp`**，失败 422「Zepp 验证失败：…」不落库；**PUT 禁止改 zepp_user**（明文不一致 422「Zepp 账号不可修改」）；新密码非空先 `verify_zepp(库内账号明文, 新密码)` 通过才加密覆盖，失败 422；note 可更新（None 不改）；`_to_out` 输出 note
+- [x] **实测**（本地 JWT 冒烟 3/3）：假凭据 POST /api/accounts → **422 {"detail":"Zepp 验证失败：获取accessToken失败 401"}**（真实 Zepp 外网返回）且未落库；缺账号 → 422「请填写 Zepp Life 账号（至少 3 位）」；GET /api/accounts → 200 items:[]
+
+### APK 数据层（已改，随本轮构建编译通过）
+- [x] `Models.kt`：`AccountOut` 加 `note: String? = null`
+- [x] `Api.kt`：`createAccount(token, zeppUser, zeppPassword, note?, randomMin, randomMax)`（note 非空才 put）；`updateAccount(token, accountId, note?, zeppPassword?, randomMin, randomMax)` **已删 zeppUser 参数**（对齐后端账号不可改）
+
+### APK UI 层（全新，构建通过）
+- [x] **InstallerX 贴底弹窗体系**（新文件 `ui/InstallerXSheet.kt`）：
+  - `MiuixIconBlock`：86dp `RoundedCornerShape(20.dp)` 圆角图标块（IconButton 内 Icon 24dp，squircle 软渲染背景，主色容器）
+  - `MiuixSheetHeader`：图标 → Spacer(16.dp) → `title3` Bold 标题 → 16dp → `body2` 次级文案（MiuixInstallerPage 顶部段范式）
+  - `MiuixTipCard`：InstallerX **自实现**范式（`Card` + primaryContainer.copy(alpha=0.25f) + primary 色 SemiBold body2 文本，vertical padding 8）——Miuix 0.9.4 无官方 TipCard
+  - `MiuixConfirmContent`：`LazyColumn(horizontalAlignment=CenterHorizontally)` 三段式 + 底部 `navigationBarsPadding` 双按钮 Row（spacedBy 16.dp，取消 `secondaryContainer` TextButton / 确认 `textButtonColorsPrimary`）
+  - 容器沿用 **`WindowBottomSheet`**（Miuix 官方 `top.yukonga.miuix.kmp.window`，Popup 路线兼容 Root/KernelSU，不引入系统 Dialog）
+- [x] **MiuixBackButton**（新文件）：MiuixIcons.Back + IconButton，TopAppBar startAction 标准用法
+- [x] **StepTab.kt**（大改）：顶部大标题「刷步」28sp Bold；标题下「Zepp Life 账户」`SmallTitle` 分组；右下角 `FloatingActionButton`（MiuixIcons.Add，BottomEnd padding 20，KSU 风格）；FAB 弹窗 = 贴底添加弹窗（备注 TextField 选填 + 提示文案「用于备注，选填」+ Zepp 账号/密码框带显示切换，提交前 loading「正在验证 Zepp 账号…」，验证失败 InfoDialog 报错不落库）；**账号卡重构**：点卡片主体 → 账户编辑二级页（TopAppBar 返回+删除、备注 TextField 可改、密码框不回显可更新+保存后立即验证、账号展示但不可改、随机区间 SliderPreference），卡片右侧蓝色小按钮白字「刷步」（Button 高度 36dp 主色）→ 贴底刷步弹窗（备注/脱敏账号摘要 + `RadioButtonPreference` 自定义步数/使用随机规则两选 + 自定义时步数输入框 + 随机时区间 SliderPreference + 蓝色「开始刷步」）→ 确定即刷并写 StepLog 云端记录；旧两个居中 HyperDialog 确认弹窗已替换为贴底形态
+- [x] **AutomationTab.kt**：编辑器改为 `TopAppBar` 二级页（MiuixBackButton 返回 + 蓝色「保存」TextButton）；保存规则弹贴底确认弹窗（InstallerX 范式，MiuixIcons.Timer 图标 + 规则摘要 + 取消/保存）；主列表保持大标题 + FAB + 空态卡
+- [x] **SettingsTab.kt**：Demu 账户改**小米式账号大卡片**（`Card(onClick)` + 40dp 圆角主色图标 + 昵称 + 副文案 + `More` 图标箭头）——Miuix 原生组件零自绘；点击进 `TopAppBar` 二级页「账户信息」查看基本信息（头像/昵称/邮箱/ID，凭据不回显）
+
+### 付费模型定稿（用户多轮确认，实现待办）
+- [x] 积分归属 **Demu 账户**（总池）；按 **Zepp 账号**独立计费
+- [x] 规则：绑定 **5 积分**；绑定后**前 10 天每天扣 1 积分**（= 当日 25 次请求额度）；**第 11 天起每日 25 次内免费**（文案写「服务规则按当前方案执行，平台保留调整权」，不写永久）；任何时段**超 25 次/日额外扣**（建议每 25 次扣 5 积分，重罚防滥用——正常渐进式刷步一天最多 24 次增量请求，超额必为恶意）
+- [x] 「次」口径 = **一次增量写入请求**（渐进式刷步每小时增量 100~200 步）
+- [x] 试用 = 注册赠送积分（够绑定 + 体验）；充值走爱发电等平台（后期接 Webhook/人工核销）；免费期文案一律不承诺长期
+
+### 构建交付（已完成）
+- [x] `assembleRelease` 成功：**0.6.1-beta / versionCode 7**，47MB（2026-10-31 03:07），apksigner 校验签名 CN=DemuSteps ✅，compileSdk 36
+- ⏳ 待真机验证：贴底弹窗手感、卡片按钮/编辑页导航、添加验证流程、刷步记录（需用户安装新 APK）
+
+---
+
+## ✅ 上一主线：APK 0.6.1-beta 弹窗体系重构（2026-10-28）
 
 > 用户要求：三个 Tab 顶部加同名大标题（刷步/自动化/设置）；刷步按钮点击后用 **InstallerX（`wxxsfxyzm/InstallerX-Revived`）风格的确认弹窗**——即 64dp 圆形图标 + 居中标题 + 说明 + 底部双按钮（取消/开始）。
 

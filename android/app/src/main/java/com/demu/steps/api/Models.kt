@@ -30,6 +30,7 @@ data class MeOut(
 data class AccountOut(
     val id: Int,
     val account: String,
+    val note: String? = null,
     @SerialName("random_min") val randomMin: Int,
     @SerialName("random_max") val randomMax: Int,
     @SerialName("created_at") val createdAt: String? = null,

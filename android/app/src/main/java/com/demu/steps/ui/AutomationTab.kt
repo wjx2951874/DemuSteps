@@ -48,16 +48,19 @@ import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -108,6 +111,7 @@ fun AutomationTab(
     // ---------- 编辑器状态 ----------
     var editorOpen by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Int?>(null) }
+    var showRuleConfirm by remember { mutableStateOf(false) }
     var enabled by remember { mutableStateOf(true) }
     var frequency by remember { mutableStateOf("daily") }
     val weekdayOn = remember { mutableStateListOf(false, false, false, false, false, false, false) }
@@ -245,14 +249,49 @@ fun AutomationTab(
         }
     }
 
-    fun saveRule() {
-        val t = currentToken ?: run {
-            onNeedLogin { openNew() }
-            return
+    /** 编辑器当前配置摘要（保存确认弹窗的提示卡文案）。 */
+    fun editorSummary(): String = buildString {
+        val freq = when (frequency) {
+            "daily" -> "每天"
+            "weekday" -> "工作日"
+            "weekend" -> "周末"
+            "custom_weekdays" -> {
+                val labels = WEEKDAY_LABELS.split(",")
+                val picked = weekdayOn.indices.filter { weekdayOn[it] }.sorted().mapNotNull { labels.getOrNull(it) }
+                if (picked.isEmpty()) "自定义星期" else "每周" + picked.joinToString("、")
+            }
+
+            "date_list" -> "指定日期（${dates.size} 天）"
+            else -> frequency
         }
+        append(freq)
+        append(" ")
+        append(String.format("%02d:%02d", hour, minute))
+        append(" · ")
+        append(if (targetIds.isEmpty()) "全部账号" else "${targetIds.size} 个账号")
+        append(" · ")
+        append(
+            when (stepMode) {
+                "fixed" -> "固定 ${fixedSteps.toInt()} 步"
+                "random_global" -> "随机 ${randomMin.toInt()}~${randomMax.toInt()} 步"
+                else -> "分账号策略"
+            }
+        )
+    }
+
+    /** 保存前先校验，校验通过再弹 InstallerX 贴底确认弹窗。 */
+    fun requestSave() {
         val error = validateEditor()
         if (error != null) {
             showInfo("提示", error)
+            return
+        }
+        showRuleConfirm = true
+    }
+
+    fun saveRule() {
+        val t = currentToken ?: run {
+            onNeedLogin { openNew() }
             return
         }
         scope.launch {
@@ -260,6 +299,7 @@ fun AutomationTab(
                 val body = buildEditorBody()
                 if (editingId == null) Api.createRule(t, body) else Api.updateRule(t, editingId!!, body)
                 editorOpen = false
+                showRuleConfirm = false
                 showInfo("提示", "规则已保存")
                 loadRules()
             } catch (e: ApiException) {
@@ -350,36 +390,32 @@ fun AutomationTab(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (editorOpen) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { editorOpen = false }) {
-                        Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
-                    }
-                    Text(
-                        text = if (editingId == null) "新建自动化规则" else "编辑规则",
-                        fontSize = 18.sp,
-                        modifier = Modifier.weight(1f),
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    TopAppBar(
+                        title = if (editingId == null) "新建自动化规则" else "编辑规则",
+                        navigationIcon = { MiuixBackButton(onClick = { editorOpen = false }) },
+                        actions = {
+                            TextButton(
+                                text = "保存",
+                                onClick = { requestSave() },
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                        },
                     )
-                    TextButton(
-                        text = "保存",
-                        onClick = { saveRule() },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
+                },
+            ) { paddingValues ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState().also { s ->
-                            // 编辑器抽屉滚动：驱动液态玻璃 backdrop 重录
+                            // 编辑器滚动：驱动液态玻璃 backdrop 重录
                             LaunchedEffect(s) {
                                 androidx.compose.runtime.snapshotFlow { s.value }.collect { ScrollTick.value++ }
                             }
                         })
+                        .padding(paddingValues)
                         .padding(horizontal = 16.dp),
                 ) {
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -744,6 +780,23 @@ fun AutomationTab(
             ) {
                 Icon(imageVector = MiuixIcons.Add, contentDescription = "新建规则")
             }
+        }
+
+        // 保存规则确认（InstallerX 贴底确认弹窗范式）
+        OverlayBottomSheet(
+            show = showRuleConfirm,
+            title = "保存自动化规则",
+            startAction = { TextButton(text = "取消", onClick = { showRuleConfirm = false }) },
+            onDismissRequest = { showRuleConfirm = false },
+        ) {
+            MiuixConfirmContent(
+                icon = { MiuixIconBlock(imageVector = MiuixIcons.Timer) },
+                title = "保存自动化规则",
+                tip = editorSummary(),
+                confirmText = "保存规则",
+                onCancel = { showRuleConfirm = false },
+                onConfirm = { saveRule() },
+            )
         }
     }
 

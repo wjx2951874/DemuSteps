@@ -25,6 +25,26 @@ class ZeppError(Exception):
     pass
 
 
+def verify_zepp(zepp_user: str, zepp_password: str, timeout: float = 15.0) -> tuple[str, bool]:
+    """验证 Zepp Life 凭据：只走密码登录换取 access_token，不刷步、不碰 token 缓存。
+
+    直接调用 zeppHelper.login_access_token（密码→token），避免 MiMotionRunner.login()
+    命中模块级 user_tokens 缓存导致"旧密码也能验证通过"。
+    返回 (消息, 是否成功)。
+    """
+    from util import zepp_helper
+
+    if not zepp_user.strip() or not zepp_password:
+        return "请填写 Zepp Life 账号和密码", False
+    try:
+        token, msg = zepp_helper.login_access_token(zepp_user.strip(), zepp_password)
+    except Exception as exc:
+        return f"验证异常：{type(exc).__name__}", False
+    if token is None:
+        return (msg or "账号或密码错误，请检查后重试"), False
+    return "验证通过", True
+
+
 def submit_steps(zepp_user: str, zepp_password: str, steps: int, timeout: float = 25.0) -> tuple[str, bool]:
     """提交精确步数到 Zepp Life。返回 (消息, 是否成功)。"""
     runner = MiMotionRunner(zepp_user, zepp_password)
