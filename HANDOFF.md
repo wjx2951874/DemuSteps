@@ -264,3 +264,54 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 - 每完成一步：更新 `docs/PROGRESS.md` + 本文件，`git add backend/ android/ docs/ HANDOFF.md .env.example`，**不要纳入 `demu-auth-worker/`**（并发会话维护），commit + push main。
 - 提交前 `git fetch origin` 检查并发提交；涉及真实改动后用 curl / 构建产物实测，结果写进文档。
 - 凭据只从 `.env` 读，不回显、不写日志、不进提交。
+
+---
+
+## 8.5 换 AI 接手清单（2026-10-31 深夜：用户真机反馈后，**当前工作重心**）
+
+> 本小节是**下一个 AI 的起手式**。用户已安装 0.6.1-beta（47MB 非 R8 版）真机测试，反馈了明确 UI 问题；当前 main 已推进到 R8 版（3.5MB，commit `c0a9b47`）。**接手后按「接手步骤」逐项修，不要跳过。**
+
+### 8.5.1 当前代码状态（已推送 main）
+- 最新 commit：`c0a9b47`（R8 开启：release `isMinifyEnabled=true` + `proguard-rules.pro` 新 keep 规则）。产物 `android/app/build/outputs/apk/release/app-release.apk` = **3.5MB**（R8 后，签名 CN=DemuSteps，0.6.1-beta v7）。
+- 上一提交 `4138595` 含全部 UI 打磨（InstallerX 贴底弹窗、编辑二级页、账号大卡片、后端凭据验证链）——**这些是用户要的，保留**；用户不满的是**细节**（见 8.5.2），不是推翻。
+- 后端 :3210 运行中（日志 `/tmp/demusteps_backend.log`）；本地 JWT 冒烟脚本 `/tmp/test_verify.py` 可复用。
+- **未提交的工作区改动：无**（本清单写完后 commit+push 一次）。
+
+### 8.5.2 用户真机反馈（原话整理，全部未修，按优先级）
+1. **加号位置不对**：StepTab/AutomationTab 右下角 `FloatingActionButton`（`.align(BottomEnd).padding(20.dp)`）「贴在右边很难看」。用户要求看 **KSU（KernelSU Manager）的加号位置**——参考其右下角 FAB 的间距/阴影/布局，不要贴边。
+2. **首页大标题不是 MiuX title、位置不对、像自绘**：StepTab/AutomationTab/SettingsTab 顶部 `Text(fontSize=28.sp, fontWeight=Bold)` 是自绘——**Miuix 0.9.4 无官方 Title 组件**（已核实 AAR：只有 `SmallTitle`/`TopAppBar`），生态标准做法 = `Text(style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Bold)`（HyperFlow 同款），并正确控制顶部 padding 与状态栏 insets；分组标题用 `SmallTitle`（当前已在用，用户仍说字体不对——对照 InstallerX/HyperFlow 确认 SmallTitle 调用形态与层级）。三个 Tab 同样问题，都要改。
+3. **登录闪退（最高优先级 bug）**：设置页点 Demu 账户卡「登录」（未登录态）→ **打开 LoginScreen 就闪退**；点 LoginScreen 右上角叉号（`MiuixIcons.Close`，LoginScreen.kt:221）→ **关闭也闪退**。已排查（见 8.5.3），**根因未 100% 定位，需要真机 logcat 或代码进一步审查**——接手第一步先抓 logcat。
+4. **刷步 Tab 图标用了闹钟**：MainScreen.kt:66 `NavigationItem("刷步", MiuixIcons.Alarm)`——用户要**跑步图标**。Miuix icons 0.9.4 extended **无跑步类图标**（已核实），改用 material-icons-extended 的 `Icons.Rounded.DirectionsRun`（依赖已在）。LoginScreen 登录页 Logo（LoginScreen.kt:237 `MiuixIcons.Alarm`）同样换。
+5. **未登录时账户卡显示 3 个点**：SettingsTab Demu 账户卡未登录态右侧 `MiuixIcons.More` 不合理——未登录应直接是「使用 Demu 统一账户登录」入口样式，去掉 More 箭头；登录后才显示 More/箭头进二级页。
+6. **Zepp Life 账户「登录」入口删掉**：StepTab 在 `token == null` 时显示「登录后添加并管理…」登录卡（StepTab.kt:462-475）——**用户说「我不是有加号了吗」，删掉该登录卡**；无账户时改为空态提示 **「暂无登录账户，请点击右下角加号添加」**（用户原话措辞），点击加号再走 `onNeedLogin` 登录拦截。AutomationTab 空态同理（改为类似措辞 + 右下角加号引导）。
+7. **卡片蓝色「刷步」按钮是自绘文本**：StepTab.kt:609 `Button { Text("刷步", fontSize=14.sp) }` 应改 `Button(text = "刷步", ...)` 原生 text 参数（用户讨厌自绘，组件原生支持就传 text）。
+8. **自动化 Tab**：空态文案同步改；编辑器/列表结构用户本轮没再提新问题（保留）。
+
+### 8.5.3 已排查结论（省时间，勿重复排查）
+- **Miuix 0.9.4 组件核实**（AAR `~/.gradle/caches/modules-2/files-2.1/top.yukonga.miuix.kmp/miuix-ui-android/0.9.4/*/miuix-ui.aar`，解压查 `top/yukonga/miuix/kmp/basic/`）：
+  - **无 `Title` 组件**（只有 `SmallTitle` + `TopAppBar`）；TextStyles 有 title1/title2/title3/title4。页面大标题生态标准 = `Text(style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Bold)`。
+  - **无 `BackButton`**；InstallerX 的 `MiuixBackButton` = `IconButton { Icon(MiuixIcons.Back) }`（`/tmp/installerx/app/src/main/java/com/rosan/installer/ui/page/miuix/widgets/MiuixButtons.kt:24`），DemuSteps 已实现同款 `ui/MiuixBackButton.kt`，**用法正确，不是闪退源**。
+  - Miuix icons extended **无跑步/步数图标** → 用 material `Icons.Rounded.DirectionsRun`。
+- **InstallerX 页面范式**：一级页用 `Scaffold(topBar={TopAppBar(title=…, navigationIcon={MiuixBackButton…})})`；分组 = `LazyColumn item { SmallTitle(...) }`；内容卡 `Card(padding(horizontal=12.dp).padding(bottom=12.dp))`。参考源码 `/tmp/installerx`（仍在）。
+- **HyperFlow 源码已丢失**：`/tmp/hf-beta` 不存在（环境重置过），标题/字体对照只能以 InstallerX + Miuix 官方 demo 为准。
+- **登录闪退排查过程**（已读全部相关代码）：
+  - LoginScreen.kt 组件全部标准（TextField/Button/IconButton/InfoDialog/PasswordField 自定义），`InfoDialog` 走 HyperDialog Popup 路线（非系统 Dialog，Root 安全），无明显首帧崩溃点。
+  - MainScreen `if (authVisible)` 登录覆盖层位于 backdrop 录制容器**之外**、胶囊 overlay 之后（MainScreen.kt:160-171），理论上不影响 LiquidNavBar 录屏。
+  - MainActivity 的 `onNeedLogin`/`onLoginRequested` 只改 `authVisible` 状态（MainActivity.kt:53-62），逻辑简单。
+  - **结论**：打开/关闭 LoginScreen 均崩，最可能是「authVisible 覆盖层切换 + LiquidNavBar backdrop（barStyle==2 液态玻璃默认开）在 Root 设备（KernelSU/LSPosed）的录屏/覆盖交互」或 LoginScreen 内某组件在真机运行时异常。**接手必须让用户抓 logcat**（`adb logcat` 或 MIUI 系统日志）看崩溃栈再定；备选：先关掉 backdrop（barStyle 默认改 0/1）验证是否还崩，缩小范围。
+- **R8 开启**：47MB → 3.5MB；keep 规则见 `proguard-rules.pro`（`com.demu.steps.api.**` 全 keep + MainActivity + serialization 属性）；构建有 Kotlin metadata warning（R8 对 Kotlin 2.4.20 元数据的兼容提示，**无害**，HANDOFF §5 历史同理）。构建命令见 §2/§5（JDK17 + trustStore + DEMU_KEYSTORE_PASSWORD 从 .env 读）。
+
+### 8.5.4 接手步骤（按顺序）
+1. **抓登录闪退 logcat**：让用户跑 0.6.1 R8 版，复现「设置→Demu 账户→登录」闪退，拿崩溃栈（注意 R8 混淆了，对照 `app/build/outputs/mapping/release/mapping.txt` 还原；或先构建 debug 包复现）。修好再继续 UI。
+2. 修 8.5.2 第 2/6/7 条（大标题换 `textStyles.title1`、删登录卡改空态文案、Button 用 text 参数）——StepTab/AutomationTab/SettingsTab 三个 Tab 一起。
+3. 修 8.5.2 第 1 条（FAB 对齐 KSU：间距/阴影，参考 KSU Manager 源码或 InstallerX 的 FloatingActionButton 用法）。
+4. 修 8.5.2 第 4/5 条（图标换 DirectionsRun；未登录账户卡去 More）。
+5. 构建 release + 签名校验 + 更新 PROGRESS/HANDOFF + commit + push；交付 APK 给用户真机验证。
+6. 真机通过后进入付费实现（见 §8.0 付费模型定稿：积分表 + 扣费中间件 + 爱发电接入）。
+
+### 8.5.5 长期待办（用户已确认方向，等时机）
+- **付费实现**：积分归属 Demu 账户、按 Zepp 账号计费；绑定 5 积分；前 10 天每天 1 积分（买当日 25 次额度）；第 11 天起每日 25 次内免费（文案不写永久）；超额每 25 次额外扣（建议 5 积分重罚）；「次」= 每小时增量写入请求；试用 = 注册赠送积分；充值走爱发电（Webhook/人工核销）。
+- **自动化增强**：渐进式多时段刷步（例：8 点 200 → 9 点 400 → 10 点 1000 → 11 点 1400）+ 多账户共用规则——用户后续细说再实现。
+- **服务器**：用户原计划抢腾讯轻量→放弃（PayPal/手机号问题）；推荐阿里云国内站香港轻量 2核2G ≈288 元/年（支付宝免备案）或 Vultr 香港；**未拍板**。拍板后按 `docs/DEPLOY.md` Docker 化迁移弃 CF（`data/demu.db` 直搬 + .env 三不变）；**AI 禁止安装 cloudflared**（安全规则，引导用户手动）。
+- **网页端**：`web/index.html` 仍调旧 `/api/zepp`、`/api/cron`，任务 #22 暂缓，等迁移新契约。
+- **公网联调**：任务 #21（隧道恢复后全链路）——隧道已由用户手动恢复（任务 #2 completed）。
