@@ -1,10 +1,11 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-31（**香港服务器已部署 + Caddy 直连 + 自动备份上线**；APK 0.6.1-beta R8 版 3.5MB 已交付）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-31（**香港服务器部署 + Caddy 直连 + 自动备份上线**；APK 0.6.2-beta v8 R8 3.4MB 已交付；弹窗闪退已根治）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
 
+<<<<<<< HEAD
 ## ✅ 当前主线：香港服务器部署 + Caddy 直连 + 自动备份（2026-10-31 晚）
 
 > 用户决定弃 Cloudflare 隧道（国内绕行慢），购买 Cloudie 香港 VPS（103.119.1.178:5460，Debian 13 / 2核2G / 50G）直连部署。已上线：
@@ -17,7 +18,93 @@
 
 ---
 
-## ✅ 当前主线：APK 0.6.1-beta 界面全面打磨 + 后端验证链（2026-10-31）
+## ✅ 当前主线：外观 / 液态玻璃与 HyperFlow 逐项对齐（2026-10-31，接手后第二轮）
+
+> 用户原话：「另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果」。
+> 先澄清名词：HyperFlow 源码全量搜「柔光」**命中 0**，用户指的是 **液态玻璃**。
+
+> 二次澄清后又推翻重做：第一次照二级页 `ThemeSettingsScreen` 做的是**旧逻辑**。
+> beta66 里切换底栏形态的真入口在**设置主页 `SettingsScreen`**，用**下拉勾选式 OverlaySpinnerPreference**。
+
+### ⚠️ 先纠正取源码的方法（否则必踩坑）
+- [x] 仓库 `wjx2951874/HyperFlow`，分支 `beta`（活跃，beta66 @ 2026-10-31 13:19）/ `main`（停在 10-30，只有文档）/ `test/ui-overhaul`（旧）
+- [x] **第一次的错**：按文件名猜了 13 个路径去拉，**漏了 `SettingsScreen.kt`**，而切换底栏形态的入口就在里面 → 照着二级页做，方向全错
+- [x] 正确流程：取分支头 tree sha → `git/trees/{sha}?recursive=1` **递归取整棵树** → 按 blob sha 逐个拉。脚本 `fetch_hf2.py`，本次拉全 37 个 `.kt/.kts` 到 `/tmp/hf2/src`
+- [x] beta65 与 beta66 的这几个文件内容一致（"clean rewrite + correct paths" 改的是仓库路径，不是 Kotlin 内容）
+
+### 外观设置项 → HyperFlow beta66 `SettingsScreen` 同款（`ui/SettingsTab.kt`）
+- [x] **推翻上一轮**：删除 `ui/AppearanceScreen.kt` 二级页（照旧逻辑做的），设置页改回「主题」分组
+- [x] **「界面外观」**：`OverlaySpinnerPreference` 下拉三选一（跟随系统 / 浅色 / 深色），title/summary 逐字照抄 beta66
+- [x] **「底栏形态」**：`OverlaySpinnerPreference` 下拉三选一（默认 / 悬浮 / 液态玻璃），summary「悬浮导航栏为胶囊样式，液态玻璃带模糊背景」——**这就是切换液态玻璃的地方**
+- [x] 下拉项用 `DropdownItem(text, selected, onClick)`，当前项打勾；组件路径 `miuix.preference.OverlaySpinnerPreference` + `miuix.basic.DropdownItem`（javap 验证 Miuix 0.9.4 均有）
+- [x] **回退存储层改动**：下拉三选一直接读写 `barStyle`，上一轮为两个独立 Switch 加的 `Store.glassOn` 意图位变成死代码 → 连同 `MainActivity` 的写入逻辑一并删除
+- [x] **🎁 顺带挖到与本项目闪退高度相关的线索**（beta66 `SettingsScreen.kt` 原文注释）：
+  > 「页内 Overlay 气泡，Scaffold 默认宿主托管，KSU 下不闪退；**WindowSpinnerPreference 另开独立 window 在 KSU 环境弹不出/闪退，已弃用**」
+  HyperFlow 也踩过「独立 window 路线在 KSU/Root 下闪退」的坑 → 与 §8.6.3 的字节码结论
+  （`Overlay*` = Popup 安全 / `Window*` = AndroidDialog 危险）**互相印证**
+- [x] 未照搬分组标题（有意保留）：用 Miuix 官方 `SmallTitle`，没抄 beta66 自绘 `GroupTitle`。
+  原因：DemuSteps 外层 Column 已是 `padding(16.dp)`，再叠 GroupTitle 的 `start 16.dp` 会把左边距推到 32dp。
+  要连标题也照搬需同时把外层改成 `padding(horizontal = 12.dp)`
+
+### 液态玻璃接线 → HyperFlow `MainActivity` 同款（`ui/MainScreen.kt`）
+- [x] `glassBackdrop` 由「条件内 `rememberLayerBackdrop`」改为**无条件创建**（条件内 remember 会错乱 slot table；且必须先 `drawRect(surface)` 再 `drawContent()`，否则内容下方空白区采样为透明 → 玻璃发黑）
+- [x] 录制容器挂 `.graphicsLayer { ScrollTick.value }`——**补上读取侧**。此前 `ScrollTick` 是 4 处写入、**0 处读取**的真死代码；滚动时滚动容器只 invalidate 自身（graphicsLayer 平移），父节点不重绘 → `recordLayer` 不重录 → 胶囊采到滚动前旧帧 → 折射错位/黑块
+- [x] 胶囊 `backdrop = if (barStyle == 2) glassBackdrop else null`（非液态时传 null，胶囊内部自建空 backdrop 走普通绘制）
+- [x] 四个页面写死的 `Spacer(Modifier.height(96.dp))` → `if (barStyle != 0) 96.dp else 0.dp`，对应 HyperFlow `MainHolder.bottomPad`（`StepTab.kt` / `AutomationTab.kt` ×2 / `SettingsTab.kt`）
+- [x] 结构层本就已对齐：标准态胶囊走 `Scaffold` 的 `bottomBar` 槽；悬浮/液态时胶囊放**录制容器之外**的 overlay（`BottomCenter`）。放容器内会被 `recordLayer` 重放 `drawContent()` 时卷进录制层 → 胶囊又采样同一 layer → **递归记录 → 闪退**
+- [x] `gradle assembleDebug` **BUILD SUCCESSFUL**（10s 增量），无 `e:` 级错误，仅 3 条无害 deprecation
+
+> ⚠️ **有意保留的唯一差异**：默认 `barStyle = 2`（液态玻璃，见 `data/Store.kt` 的 `KEY_BAR_STYLE`），而 HyperFlow 默认是 standard。保留原因：用户要的就是默认看到液态玻璃效果。
+
+---
+
+## ✅ 上一主线：真机反馈 UI 修复（2026-10-31，接手后第一轮）
+
+> 依据 `HANDOFF.md` §8.5.2 的 8 条真机反馈逐项修。工具链在本机从零重建（JDK17 + Gradle 8.14.3 + SDK 36），`assembleDebug` **BUILD SUCCESSFUL**（65MB 未混淆包，已交付用户抓登录闪退 logcat）。
+
+### 环境重建（本机从零，可复用）
+- [x] JDK 17.0.20.1（`apt install openjdk-17-jdk-headless`，`/usr/lib/jvm/java-17-openjdk-amd64`）
+- [x] Gradle 8.14.3 → `/opt/gradle/current`。**注意：`services.gradle.org` 会 302 到 `github.com`，本环境连不通 GitHub**；改用华为镜像 `https://mirrors.huaweicloud.com/gradle/gradle-8.14.3-bin.zip`
+- [x] Android SDK `/opt/android-sdk`：cmdline-tools + platform-tools + `platforms;android-36` + `build-tools;36.0.0` + 手写 licenses
+- [x] **坑：`/root/.gradle/init.gradle` 残留且语法错误**（`url` 缺引号 + `mavelCentral()` 拼写错），导致任何 Gradle 构建在初始化阶段就失败。已备份为 `init.gradle.bak` 并移除；仓库自己在 `settings.gradle.kts` 声明了 google()/mavenCentral()，直连可用
+- [x] debug 构建命令见 `HANDOFF.md` §2（把 `assembleRelease` 换成 `assembleDebug` 即可，debug 不需要 keystore）
+
+### UI 修复（对应 §8.5.2 第 1/2/4/5/6/7 条）
+- [x] **第 2 条 · 三 Tab 大标题改用 Miuix 官方字阶**：`StepTab`/`AutomationTab`/`SettingsTab` 的 `Text(fontSize = 28.sp)` 自绘 → `Text(style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Bold)`（已用 javap 核实 AAR：Miuix 0.9.4 **无 `Title` 组件**，只有 `SmallTitle` + `TopAppBar`；`TextStyles` 确有 `title1`）
+- [x] **第 6 条 · 删掉「去登录」登录卡**：`StepTab` 未登录时的登录卡整块删除；`AutomationTab` 同款登录卡删除；无内容时统一空态文案 **「暂无登录账户，请点击右下角加号添加」**（刷步）/「暂无自动化规则，请点击右下角加号新建」（自动化）。`StepTab` 的「统一刷步」卡改为仅登录态展示
+- [x] **第 7 条 · 刷步按钮文字**：`Button { Text("刷步", fontSize = 14.sp) }` → `Text("刷步", style = MiuixTheme.textStyles.button)`
+  - ⚠️ **交接文档 §8.5.2 第 7 条原文有误**：Miuix `Button` **没有 `text` 参数**（javap 核实签名只有 `onClick/modifier/enabled/cornerRadius/minWidth/minHeight/colors/content`），只有 `TextButton` 才有 `text`。故改用官方 `textStyles.button` 字阶，而非传 `text=`
+- [x] **第 1 条 · 加号位置**：新增 `ui/DemuFab.kt`（`BoxScope` 扩展），把 FAB 抬到悬浮底栏之上——胶囊离底 28dp（有导航条时 8dp+inset）、胶囊高 64dp，FAB 底部 = 胶囊底 + 64dp + 12dp；固定底栏（barStyle 0）保持 16dp。右侧统一 20dp
+- [x] **第 4 条 · 刷步图标换跑步**：底栏 `NavigationItem("刷步", Icons.Rounded.DirectionsRun)` + 登录页 Logo 同步换（Miuix icons 0.9.4 extended 确无跑步/步数类图标）
+- [x] **第 5 条 · 未登录账户卡去掉 More**：`SettingsTab` 未登录态账户卡删除右侧 `MiuixIcons.More`（登录后才显示箭头进二级页）
+- [x] 顺带修正：FAB 未登录时改为 `onNeedLogin { openAdd() }` / `onNeedLogin { openNew() }`——登录成功后自动继续原动作（原来是 `onNeedLogin { }` 空动作，登录后什么都不发生）
+
+### 🔄 新增：崩溃栈落盘 + App 内查看（2026-10-31 二轮）
+> 用户补充关键线索：**"点加号、点账户登录都会弹、都会闪退""可能就是打开二级页就退"**——说明崩溃面不是 LoginScreen 一个点，而是**任何弹窗/二级页**都会崩。据此放弃继续静态猜测，先做取栈工具。
+- [x] `data/CrashLog.kt`：全局 `UncaughtExceptionHandler`，崩溃时把**完整栈 + cause 链 + 设备/版本信息**写到 `filesDir/crash_last.txt`，同时 `Log.e("DemuStepsCrash")`（便于 `adb logcat -s DemuStepsCrash`）；保留最近 5 份历史
+- [x] `MainActivity.onCreate` 里 `CrashLog.install(this)`
+- [x] 设置 → 关于 → **「崩溃日志」**（仅当存在记录时才显示入口）→ 二级页展示全文 + 「复制全部」到剪贴板 + 「清除」
+- [x] `assembleDebug` BUILD SUCCESSFUL（41s 增量）
+
+### ⏳ 待办（阻塞在用户）
+- [ ] **取崩溃栈**：装「抓栈版」debug 包 → 复现闪退 → **下次打开 App → 设置 → 崩溃日志 → 复制全部**发给作者（不需要 adb）
+- [ ] **零成本自查**（不用装新包也能做）：设置 → 主题 → **「底栏形态」下拉选「默认」** → 退出来再试点加号/登录。若不崩了，即可锁定是液态玻璃 backdrop 那条链路；再选「悬浮」可进一步区分是悬浮胶囊还是液态玻璃的问题
+- [ ] ⚠️ **取栈路径有死锁风险**：若「打开二级页就崩」属实，用户连「崩溃日志」二级页都进不去。备选：崩溃后下次冷启动自动弹 `OverlayDialog` 显示栈（Popup 路线，Root 安全），绕开二级页。未做，按需启用
+- [ ] 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后构建**未混淆的签名 release 包**（可直接覆盖安装 + 栈可读），定位后再出正式 R8 包
+
+### 本轮查证（写死，勿重复排查）
+- **Miuix 弹窗底层路线（与旧交接文档记载相反，以字节码为准）**：
+  - `overlay.OverlayBottomSheet` / `OverlayDialog` → `MiuixPopupUtils.MiuixPopup` → **Popup 路线**，Root 设备安全
+  - `window.WindowBottomSheet` / `WindowDialog` → `androidx.compose.ui.window.AndroidDialog` → **系统 Dialog**，Root/KernelSU 有闪退风险
+  - 现有代码（StepTab 3 处 / SettingsTab 1 处 / AutomationTab 1 处）全部走 `OverlayBottomSheet`，**是安全的那一支**，不需要迁移
+- 登录闪退：0.6.0 时登录**是成功的**（用户反馈的是"登录后刷步首页闪退"），`LoginScreen.kt` 自 0.5.0 起零改动；0.6.1 起变"打开就崩"。差异面只有 `CommonDialog.kt`（`OverlayDialog` → 自建 `Popup`）、`compileSdk 35→36`、R8。非 R8 包同样复现，故 R8 排除
+- **`ScrollTick` 当时是死代码**：4 处 `ScrollTick.value++` 写入（StepTab/AutomationTab×2/SettingsTab），**全项目零处读取**。本身不是崩溃源；§8.7 已在 `MainScreen` 的 `.graphicsLayer { ScrollTick.value }` 补上读取侧，转为有效机制（滚动即重录）
+- **液态玻璃并发录制（首要嫌疑，待栈确认）**：`MainScreen` 页面级 backdrop + `LiquidNavBar` 内 `bd` + `FloatingBottomBar` 内 `tabsBackdrop` 共 3 处 `rememberLayerBackdrop`/`layerBackdrop` 同时存在，任何内容变化（开弹窗/开二级页）都会触发全屏重录。Miuix blur 底层是 Compose `GraphicsLayer.record()`
+- **范围已收窄到可自测**：崩溃面 = 任何弹窗 + 任何二级页（用户原话），不是某个具体页面
+
+---
+
+## ✅ 上一主线：APK 0.6.1-beta 界面全面打磨 + 后端验证链（2026-10-31）
 
 > 用户深夜下发细化需求并逐项确认交互：「启动直进刷步 Tab」「刷步页大标题下加『Zepp Life 账户』小字分组」「右下角加号（MiuixIcons.Add，KSU 风格）→ 弹贴底安装确认弹窗（备注选填引导填 + Zepp 账号密码，提交前先调 mimotion 验证，验证通过才落库，失败弹错不落库）」「卡片右侧蓝色小按钮白字『刷步』→ 同款贴底弹窗（显示备注/脱敏账号 + 自定义步数/使用随机规则两选，确定即刷并落云端记录）」「点卡片主体 → 账户编辑二级页（改备注+密码，密码不回显、更新后立即验证，账号不可改）」。全部完成并构建交付。
 
@@ -272,3 +359,45 @@
 
 - 本地 `users` 表不再作为认证源（注册/登录全部走 DemuAccount 的 D1）；`testuser1` 等旧测试账号仅存在于历史库结构，不再参与认证。
 - DemuAccount 的用户数据在 Worker 的 D1（`demu-auth-db`），部署后从 `account.handemu.com` 注册。
+
+## 2026-10-31（第四轮）：全屏触摸崩溃 BootstrapMethodError 根治
+
+**用户报的崩溃栈**
+```
+java.lang.BootstrapMethodError: Exception from call site #1 bootstrap method
+Caused by: java.lang.ClassCastException: java.lang.Class cannot be cast to java.lang.Object
+    at top.yukonga.miuix.kmp.utils.MiuixIndication$MiuixIndicationInstance$onAttach$1$1.emit(MiuixIndication.kt:102)
+```
+外加"切换也会卡住"。用户提示 HyperFlow 曾遇到并解决过。
+
+**排查过程（实证，非猜测）**
+1. 拉取 HyperFlow `beta` 分支全量源码（37 个 .kt/.kts）+ 全部文档（26 个 .md/.pro），
+   扫 `BootstrapMethod / ClassCastException / typeSwitch / lambda / compileSdk / desugar` → **0 命中**。
+   → HyperFlow 没有留下文字注释，它的解法体现在**构建配置**里。
+2. 对比 beta66 `hyperflow-miuix/app/build.gradle.kts`，差异全在工具链（见 HANDOFF §8.9.0 表）。
+3. `dexdump` 我们崩溃的 APK → `classes9.dex` 里
+   `3f542a: invoke-custom {v9, v4}, call_site@0001`，bootstrap 为
+   **`java/lang/runtime/SwitchBootstraps.typeSwitch`**，参数是 8 个 `Class` → 与"call site #1"精确吻合。
+4. `javap -v` Miuix 0.9.4 AAR → **major version 65（Java 21）**，确认 typeSwitch 来自 AAR 本身。
+5. 拿 AAR 的 `classes.jar` 单独跑 build-tools 36 的 D8 8.10.9 → 输出 dex **`typeSwitch` 计数 0**，
+   生成 `$$ExternalSyntheticTypeSwitch0` 合成类 → **新版 D8 会脱糖，旧 AGP 才是病根**。
+
+**修复（工具链升级，业务代码零改动）**
+| 项 | 前 | 后 |
+|---|---|---|
+| AGP | 8.5.2 | 9.4.1 |
+| Gradle | 8.14.3 | 9.6.0 |
+| JDK / jvmTarget | 17 / 17 | 21 / 21 |
+| Kotlin | 2.4.0 | 2.4.20 |
+| compileSdk | 36 | 37 |
+| Compose BOM | 2024.10.01 | 2025.06.01 |
+| CheckAarMetadataTask disable hack | 有 | 已删除 |
+| `org.jetbrains.kotlin.android` 插件 | 有 | 已删除（AGP 9 内置 Kotlin） |
+| versionCode / versionName | 7 / 0.6.1-beta | 8 / 0.6.2-beta |
+
+**验证**：BUILD SUCCESSFUL；新 APK 10 个 dex 的 `typeSwitch|SwitchBootstraps` 计数**全为 0**，
+并出现 17 个 `$$ExternalSyntheticTypeSwitch*` 脱糖合成类。
+产物 `dist/DemuSteps-0.6.2-beta-v8-修复触摸崩溃(typeSwitch脱糖).apk`。
+commit `8e849f1`，已推送 main。
+
+**待用户实测**：装 v8 包，验证任意点击（加号 / 注册账号 / 崩溃日志页）和开关切换是否还闪退。

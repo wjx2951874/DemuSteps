@@ -5,11 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.demu.steps.data.CrashLog
 import com.demu.steps.data.Store
 import com.demu.steps.ui.MainScreen
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -20,6 +25,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
+        CrashLog.install(this)
+        // 上次崩溃过 → 冷启动即把栈复制到剪贴板并 Toast。
+        // 这是不依赖任何二级页/弹窗的取栈路径（本项目「点二级页就崩」，进设置页取栈会死锁）
+        CrashLog.consumeAndCopy(this)
         enableEdgeToEdge()
         setContent {
             DemuApp()
@@ -92,7 +101,23 @@ fun DemuApp() {
         }
     }
 
+    // ===== 弹窗闪退根治（HyperFlow beta31 同款方案，changelog「弹窗闪退已在 beta31 根治」）=====
+    // 根源：Miuix 的弹窗/菜单/气泡内部都调 NavigationBackHandler（见 Miuix 0.9.4 源码
+    //   ListPopupLayout.kt:154 / DialogContentLayout.kt:193 / BottomSheetContentLayout.kt:198
+    //   / MiuixPopupUtils.kt:530 / SearchBar.kt:122），它需要读 LocalNavigationEventDispatcherOwner。
+    //   而 Miuix 会把弹窗提升到根 Scaffold 的 MiuixPopupHost（独立 composition），
+    //   那里读不到 owner → 抛 IllegalStateException: No NavigationEventDispatcher was provided → 闪退。
+    //   表现：点加号 / 注册账号 / 崩溃日志 / 外观与底栏形态下拉，一打开就崩；切换也会卡住。
+    // 根治：在最外层（MiuixTheme 内）兜底 provide 一个空 dispatcher。
+    val fallbackDispatcher = remember { NavigationEventDispatcher() }
+    val fallbackOwner = remember(fallbackDispatcher) {
+        object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = fallbackDispatcher
+        }
+    }
+
     MiuixTheme(controller = controller) {
+        CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides fallbackOwner) {
         MainScreen(
             token = token,
             themeMode = themeMode,
@@ -121,5 +146,6 @@ fun DemuApp() {
             errorMessage = errorMessage,
             onErrorDismiss = { errorVisible = false },
         )
+        }
     }
 }

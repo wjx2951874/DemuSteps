@@ -1,21 +1,23 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // AGP 9.0 起内置 Kotlin 支持，org.jetbrains.kotlin.android 已废弃且会报错，不能加。
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
     namespace = "com.demu.steps"
-    compileSdk = 36
-    buildToolsVersion = "36.0.0"
+    // compileSdk 必须 >= 37：Miuix 0.9.4 的 AAR 声明 minCompileSdk=37（其字节码为 Java 21）。
+    // 低于 37 会被 AAR 元数据检查拦截；此前用 disable CheckAarMetadataTask 绕过，是错误做法。
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.demu.steps"
         minSdk = 33
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.6.1-beta"
+        // 9 = 大标题改 Miuix TopAppBar(largeTitle) + 分组小字改 HyperFlow GroupTitle
+        versionCode = 10
+        versionName = "0.6.4-beta"
     }
 
     signingConfigs {
@@ -39,8 +41,10 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        // Java 21：Miuix 0.9.4 的字节码是 major version 65（Java 21），
+        // 且其 when/is 分支编译成 SwitchBootstraps.typeSwitch；必须 JDK 21 + AGP 9 才能正确脱糖。
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     buildFeatures {
@@ -51,18 +55,12 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
     }
 }
 
-// Miuix 0.9.x AAR 声明 minCompileSdk=37（API 37 尚未发布稳定版），
-// 但 Miuix 实际只使用常规 Compose/Android API（minSdk 33），跳过该检查可安全编译。
-tasks.withType<com.android.build.gradle.internal.tasks.CheckAarMetadataTask>().configureEach {
-    enabled = false
-}
-
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
@@ -78,6 +76,13 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
+
+    // ===== 弹窗兜底返回分发器（HyperFlow beta31 同款，消除"点弹窗就崩"）=====
+    // Miuix 弹窗/菜单被提升到根 Scaffold 的独立 composition 后读不到
+    // LocalNavigationEventDispatcherOwner → NavigationBackHandler 抛 IllegalStateException 闪退。
+    // 缺这两个依赖会直接编译不过（Miuix 0.9.4 内部引用 androidx.navigationevent）。
+    implementation("androidx.navigationevent:navigationevent:1.1.2")
+    implementation("androidx.navigationevent:navigationevent-compose:1.1.2")
 
     // 网络与序列化
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -44,12 +44,11 @@ import kotlinx.serialization.json.putJsonObject
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -84,6 +83,7 @@ private data class PerAccountEdit(
 @Composable
 fun AutomationTab(
     token: String?,
+    barStyle: Int,
     onNeedLogin: (() -> Unit) -> Unit,
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
@@ -680,7 +680,7 @@ fun AutomationTab(
                             Spacer(Modifier.height(10.dp))
                         }
                     }
-                    Spacer(Modifier.height(96.dp))
+                    Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
                 }
             }
         } else {
@@ -695,38 +695,17 @@ fun AutomationTab(
                     })
                     .padding(16.dp),
             ) {
-                // 页面大标题（与 Tab 同名）
-                Text(
-                    text = "自动化",
-                    fontSize = 28.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                )
-                Spacer(Modifier.height(12.dp))
-                SmallTitle(text = "自动化规则")
+                // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle），见 StepTab 同款注释。
+                GroupTitle("自动化规则")
 
-                if (token == null) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = "登录后可创建定时自动刷步规则", fontSize = 14.sp)
-                            Spacer(Modifier.height(14.dp))
-                            Button(
-                                onClick = { onNeedLogin { } },
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(text = "去登录") }
-                        }
-                    }
-                    Spacer(Modifier.height(48.dp))
-                } else if (rules.isEmpty()) {
+                if (rules.isEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier.padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(text = "还没有自动化规则", fontSize = 14.sp)
-                            Spacer(Modifier.height(6.dp))
-                            Text(text = "点击右下角 + 新建规则", fontSize = 12.sp)
+                            Text(text = "暂无自动化规则，请点击右下角加号新建", fontSize = 14.sp)
                         }
                     }
                 } else {
@@ -767,19 +746,18 @@ fun AutomationTab(
                         Spacer(Modifier.height(10.dp))
                     }
                 }
-                Spacer(Modifier.height(96.dp))
+                Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
             }
 
-            FloatingActionButton(
+            // 右下角加号：抬到悬浮底栏之上，不贴边（未登录时先弹登录，登录后自动继续新建）
+            DemuFab(
+                barStyle = barStyle,
+                imageVector = MiuixIcons.Add,
+                contentDescription = "新建规则",
                 onClick = {
-                    if (token == null) onNeedLogin { } else openNew()
+                    if (token == null) onNeedLogin { openNew() } else openNew()
                 },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(20.dp),
-            ) {
-                Icon(imageVector = MiuixIcons.Add, contentDescription = "新建规则")
-            }
+            )
         }
 
         // 保存规则确认（InstallerX 贴底确认弹窗范式）

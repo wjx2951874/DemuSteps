@@ -3,12 +3,12 @@ package com.demu.steps.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -33,18 +34,43 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
+ * 弹窗智能底部间距（对齐 HyperFlow `HyperDialog.kt:211` 的 `var smartInset`）。
+ *
+ * HyperFlow 在 `MainActivity` 每次重组时按底栏形态赋值：
+ * `if (bottomBarStyle != "standard") 88.dp else 20.dp`
+ * —— 悬浮/液态玻璃胶囊浮在内容之上，弹窗必须上移越过它；固定导航栏时贴底只留安全边距。
+ * 本项目由 `MainScreen` 在每次重组时写入同款判定（见 MainScreen.kt 的 smartInset 赋值处）。
+ */
+var smartInset: Dp = 20.dp
+
+/**
  * HyperFlow 通用弹窗容器（MIUI/HyperOS 风格卡片，Popup 覆盖层实现）。
  *
- * 移植自 HyperFlow beta（v1.1.0-beta50）：不依赖系统 Dialog / Miuix OverlayDialog，
- * 用 Compose Popup 全屏覆盖层。Root 设备（KernelSU/LSPosed）上系统 Dialog 会闪退，
- * App 内覆盖层稳定。视觉：遮罩黑 0.35、圆角 28dp、深色模式浅黑卡片 #262626。
+ * **逐行对齐 HyperFlow `ui/HyperDialog.kt`**，此前本项目版本有 4 处偏差，
+ * 正是「隐私弹窗位置不合理」的成因：
+ *
+ * | | 之前（错） | 现在（HyperFlow 同款） |
+ * |---|---|---|
+ * | 遮罩尺寸 | `fillMaxWidth()` 只横向铺满 → 只盖住一条，四周页面可点 | `fillMaxSize()` 全屏遮罩 |
+ * | 卡片距底 | 硬编码 `bottom = 16.dp` | `bottom = smartInset`（固定栏 20dp / 悬浮胶囊 88dp） |
+ * | 正文样式 | 硬编码 `fontSize = 14.sp` | `MiuixTheme.textStyles.body2` + 0.8 alpha（跟随主题字号） |
+ * | 标题角标 | 无 | `titleAction` 槽（弹窗右上角小按钮，不参与居中） |
+ *
+ * 不依赖系统 Dialog / Miuix OverlayDialog，用 Compose Popup 全屏覆盖层。
+ * Root 设备（KernelSU/LSPosed）上系统 Dialog 会闪退，App 内覆盖层稳定。
+ * 视觉：遮罩黑 0.35、圆角 28dp、深色模式浅黑卡片 #262626。
+ * 交互：点遮罩 = onDismiss；卡片内点击被空 clickable 消费，不冒泡误关。
  */
 @Composable
 fun HyperDialog(
     show: Boolean,
     title: String? = null,
     summary: String? = null,
+    /** 标题行右侧动作位（不参与居中布局），HyperFlow v0.5.15 同款 */
+    titleAction: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
+    bottomInset: Dp = smartInset,
+    /** true=屏幕正中央对齐（输入类弹窗）；false=底部弹出（默认） */
     centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -55,7 +81,7 @@ fun HyperDialog(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.35f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -67,7 +93,7 @@ fun HyperDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = if (centered) 0.dp else bottomInset)
                     .clip(RoundedCornerShape(28.dp))
                     .background(
                         if (MiuixTheme.colorScheme.background.luminance() < 0.5f)
@@ -83,20 +109,25 @@ fun HyperDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (title != null) {
-                    Text(
-                        text = title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Box(Modifier.fillMaxWidth()) {
+                        Text(
+                            text = title,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        titleAction?.let {
+                            Box(Modifier.align(Alignment.CenterEnd)) { it() }
+                        }
+                    }
                     Spacer(Modifier.height(10.dp))
                 }
                 if (summary != null) {
                     Text(
                         text = summary,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -129,6 +160,41 @@ fun InfoDialog(
                 colors = ButtonDefaults.buttonColorsPrimary(),
                 modifier = Modifier.weight(1f),
             ) { Text("确定") }
+        }
+    }
+}
+
+/**
+ * 隐私说明弹窗 —— **逐行照抄 HyperFlow `SettingsScreen.kt:290-312`**。
+ *
+ * 与 `InfoDialog` 的差别（HyperFlow 正是用这两个细节把它和普通提示区分开的）：
+ * 1. 正文不塞 `summary`（会强制居中 + 20dp 间距），而是放进 `content` 左对齐自然排版，
+ *    `padding(bottom = 20.dp)` 自带与按钮的间距；
+ * 2. 正文用 `onBackground @ 70%`（比普通 summary 的 80% 更淡，长文字不刺眼）；
+ * 3. 按钮文案是「知道了」而非「确定」，铺满整宽。
+ */
+@Composable
+fun PrivacyDialog(
+    show: Boolean,
+    text: String,
+    onDismiss: () -> Unit,
+) {
+    if (!show) return
+    HyperDialog(
+        show = show,
+        title = "隐私说明",
+        onDismiss = onDismiss,
+    ) {
+        Text(
+            text = text,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            modifier = Modifier.padding(bottom = 20.dp),
+        )
+        Button(
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("知道了")
         }
     }
 }

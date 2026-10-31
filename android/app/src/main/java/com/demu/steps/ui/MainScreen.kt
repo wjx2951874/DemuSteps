@@ -10,16 +10,21 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Alarm
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -63,7 +68,8 @@ fun MainScreen(
     var selected by remember { mutableIntStateOf(0) }
     val items = remember {
         listOf(
-            NavigationItem("刷步", MiuixIcons.Alarm),
+            // 跑步图标：Miuix icons 0.9.4 extended 无步数/跑步类图标，改用 material 扩展图标
+            NavigationItem("刷步", Icons.Rounded.DirectionsRun),
             NavigationItem("自动化", MiuixIcons.Timer),
             NavigationItem("设置", MiuixIcons.Settings),
         )
@@ -71,17 +77,41 @@ fun MainScreen(
     val navItems: List<Pair<ImageVector, String>> = remember { items.map { it.icon to it.label } }
 
     val surface = MiuixTheme.colorScheme.surface
-    // 液态玻璃 backdrop：捕获页面内容供悬浮胶囊折射（仅液态模式创建；普通/悬浮走空 backdrop）
-    val glassBackdrop = if (barStyle == 2) {
-        rememberLayerBackdrop {
-            drawRect(surface)
-            drawContent()
-        }
-    } else {
-        null
+    // 液态玻璃 backdrop：捕获页面内容供悬浮胶囊折射。
+    // 与 HyperFlow beta 一致【无条件创建】——条件内 remember 会在底栏形态切换时错乱 slot table，
+    // 且必须先铺 surface 底色再录内容，否则页面内容下方空白区采样为透明 → 玻璃变黑。
+    val glassBackdrop = rememberLayerBackdrop {
+        drawRect(surface)
+        drawContent()
     }
 
+    // Miuix 大标题 TopAppBar（HyperFlow beta66 MainActivity v0.6.8 同款，学自 KSU/HyperModifier）：
+    // largeTitle 随内容滚动折叠收起，收起后回到顶栏居中显示 title。
+    // ⚠️ 大标题必须走 TopAppBar 的 largeTitle 槽，不能在各 Tab 的滚动区里手搓 Text——
+    //    那样既没有折叠效果，也不是 Miuix 的标题（用户实测反馈"标题不是 miuix 里面的"）。
+    val topBarScroll = MiuixScrollBehavior()
+    val title = items[selected].label
+
+    // 弹窗智能移位（HyperFlow MainActivity.kt:292 同款）：
+    // 悬浮/液态玻璃胶囊浮在内容之上，弹窗必须上移越过它（88dp = 胶囊 64dp + 底距 + 间距）；
+    // 固定导航栏时贴底，仅留 20dp 安全边距。
+    smartInset = if (barStyle != 0) 88.dp else 20.dp
+
     Scaffold(
+        containerColor = surface,
+        // 不显式传 popupHost：回落 Scaffold 默认 popup/overlay 宿主（HyperFlow/InstallerX 同款），
+        // 空 { } 会顶掉默认宿主导致 Overlay 菜单找不到宿主而崩
+        modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                title = title,
+                largeTitle = title,
+                color = MiuixTheme.colorScheme.surface,
+                titleColor = MiuixTheme.colorScheme.onSurface,
+                largeTitleColor = MiuixTheme.colorScheme.onSurface,
+                scrollBehavior = topBarScroll,
+            )
+        },
         bottomBar = {
             // 普通模式：固定导航栏走槽（内容自动避让）
             if (barStyle == 0) {
@@ -106,13 +136,19 @@ fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(surface)
+                    // 滚动即重录（HyperFlow v0.5.12 同款机制，本轮补齐）：
+                    // 滚动容器只 invalidate 自身（graphicsLayer 平移），父节点不重绘 →
+                    // recordLayer 不重录 → 胶囊采到滚动前的旧帧 → 折射错位/黑块。
+                    // 在 DrawScope 建立对全局滚动 tick 的读取依赖，滚动即本节点重绘 → backdrop 重录。
+                    .graphicsLayer { ScrollTick.value }
                     .then(
-                        if (barStyle == 2) Modifier.layerBackdrop(glassBackdrop!!) else Modifier,
+                        if (barStyle == 2) Modifier.layerBackdrop(glassBackdrop) else Modifier,
                     ),
             ) {
                 when (selected) {
                     0 -> StepTab(
                         token = token,
+                        barStyle = barStyle,
                         onNeedLogin = onNeedLogin,
                         onSessionExpired = onSessionExpired,
                         onError = onError,
@@ -120,6 +156,7 @@ fun MainScreen(
 
                     1 -> AutomationTab(
                         token = token,
+                        barStyle = barStyle,
                         onNeedLogin = onNeedLogin,
                         onSessionExpired = onSessionExpired,
                         onError = onError,
@@ -151,7 +188,8 @@ fun MainScreen(
                         items = navItems,
                         floatEnabled = true,
                         glassEnabled = barStyle == 2,
-                        backdrop = glassBackdrop,
+                        // 与 HyperFlow 一致：非液态（仅悬浮）时传 null，胶囊内部自建空 backdrop 走普通绘制
+                        backdrop = if (barStyle == 2) glassBackdrop else null,
                     )
                 }
             }

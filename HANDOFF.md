@@ -284,7 +284,7 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 4. **刷步 Tab 图标用了闹钟**：MainScreen.kt:66 `NavigationItem("刷步", MiuixIcons.Alarm)`——用户要**跑步图标**。Miuix icons 0.9.4 extended **无跑步类图标**（已核实），改用 material-icons-extended 的 `Icons.Rounded.DirectionsRun`（依赖已在）。LoginScreen 登录页 Logo（LoginScreen.kt:237 `MiuixIcons.Alarm`）同样换。
 5. **未登录时账户卡显示 3 个点**：SettingsTab Demu 账户卡未登录态右侧 `MiuixIcons.More` 不合理——未登录应直接是「使用 Demu 统一账户登录」入口样式，去掉 More 箭头；登录后才显示 More/箭头进二级页。
 6. **Zepp Life 账户「登录」入口删掉**：StepTab 在 `token == null` 时显示「登录后添加并管理…」登录卡（StepTab.kt:462-475）——**用户说「我不是有加号了吗」，删掉该登录卡**；无账户时改为空态提示 **「暂无登录账户，请点击右下角加号添加」**（用户原话措辞），点击加号再走 `onNeedLogin` 登录拦截。AutomationTab 空态同理（改为类似措辞 + 右下角加号引导）。
-7. **卡片蓝色「刷步」按钮是自绘文本**：StepTab.kt:609 `Button { Text("刷步", fontSize=14.sp) }` 应改 `Button(text = "刷步", ...)` 原生 text 参数（用户讨厌自绘，组件原生支持就传 text）。
+7. **卡片蓝色「刷步」按钮是自绘文本**：StepTab.kt:609 `Button { Text("刷步", fontSize=14.sp) }` 应改原生字阶。⚠️ **原文"改 `Button(text = "刷步")` "是错的——Miuix `Button` 没有 `text` 参数**（javap 核实 0.9.4 AAR 签名），只有 `TextButton` 有；正确改法见 §8.6。
 8. **自动化 Tab**：空态文案同步改；编辑器/列表结构用户本轮没再提新问题（保留）。
 
 ### 8.5.3 已排查结论（省时间，勿重复排查）
@@ -314,4 +314,489 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 - **自动化增强**：渐进式多时段刷步（例：8 点 200 → 9 点 400 → 10 点 1000 → 11 点 1400）+ 多账户共用规则——用户后续细说再实现。
 - **服务器**：~~用户原计划抢腾讯轻量→放弃（PayPal/手机号问题）~~ **✅ 已落地（2026-10-31 晚）**：Cloudie 香港 VPS `103.119.1.178:5460`（root，Debian 13 / 2核2G / 50G），Docker `backend + caddy` 双容器直连部署完成，弃 Cloudflare 隧道（Caddyfile 自动 HTTPS）；**自动备份已上线**：`scripts/backup.sh` + cron 每 15 分钟 → AES-256 加密 push 私有仓库 `wjx2951874/demu-steps-backup`，`scripts/restore.sh` 一键恢复（密码在 `/root/.backup_pass` 与 DEPLOY.md，作者保管）。**待办：域名 A 记录指向 103.119.1.178（用户操作），生效后证书自动签发**。原推荐（阿里云香港 24 元/月/腾讯云香港）可作后续稳定迁移目标；**AI 禁止安装 cloudflared**（安全规则）。
 - **网页端**：`web/index.html` 仍调旧 `/api/zepp`、`/api/cron`，任务 #22 暂缓，等迁移新契约。
+
+---
+
+## 8.6 接手后第一轮（2026-10-31，新 AI 已完成）
+
+> 对应 §8.5.4 接手步骤的第 2/3/4 步（UI 修复）。工具链重建 + UI 六项修复 + debug 包交付；第 1 步（抓 logcat）与第 5 步（签名 release）阻塞在用户。
+
+### 8.6.1 环境重建（本机从零，下次可直接复用）
+- JDK 17.0.20.1 → `/usr/lib/jvm/java-17-openjdk-amd64`（`apt install openjdk-17-jdk-headless`）
+- Gradle 8.14.3 → `/opt/gradle/current`。**坑：`services.gradle.org` 会 302 跳到 `github.com`，本环境连不通 GitHub**；改用华为镜像 `https://mirrors.huaweicloud.com/gradle/gradle-8.14.3-bin.zip`
+- Android SDK `/opt/android-sdk`：cmdline-tools(`commandlinetools-linux-11076708_latest.zip`) + platform-tools + `platforms;android-36` + `build-tools;36.0.0` + 手写 licenses（`24333f8a63b6825ea9c5514f83c2829b004d1fee`）
+- **`local.properties`**：`sdk.dir=/opt/android-sdk`（gitignore，环境重置后要重写）
+- **坑（新增，必看）：`/root/.gradle/init.gradle` 若存在残留且语法错误，任何 Gradle 构建都会在初始化阶段失败**（报 "Could not compile initialization script ... Unexpected input"）。本轮遇到的残留内容是缺引号的 `url https://mirrors.tencent.com/...` 和拼错的 `mavelCentral()`。已备份 `init.gradle.bak` 并删除；仓库 `settings.gradle.kts` 自带 google()/mavenCentral()，直连可用
+- `~/.gradle/caches` 从零下载约 740MB，首次构建约 10 分钟
+
+### 8.6.2 UI 六项修复（对应 §8.5.2 第 1/2/4/5/6/7 条）
+- **第 2 条**：三个 Tab 大标题 `Text(fontSize=28.sp)` → `Text(style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Bold)`（javap 核实：Miuix 0.9.4 无 `Title` 组件，`TextStyles` 有 `title1`）
+- **第 6 条**：`StepTab` / `AutomationTab` 的「去登录」卡整块删除；空态文案改「暂无登录账户，请点击右下角加号添加」/「暂无自动化规则，请点击右下角加号新建」；`StepTab`「统一刷步」卡改仅登录态展示
+- **第 7 条**：`Button { Text("刷步") }` → `Text("刷步", style = MiuixTheme.textStyles.button)`（**不能传 `text=`，`Button` 无此参数**）
+- **第 1 条**：新增 `ui/DemuFab.kt`（`BoxScope` 扩展）统一 FAB 位置——抬到悬浮胶囊之上（胶囊离底 28dp / 有导航条时 8dp+inset，胶囊高 64dp，FAB 底 = 胶囊底 + 64dp + 12dp）；固定底栏保持 16dp；右侧 20dp。`barStyle` 已由 `MainScreen` 下传给 `StepTab` / `AutomationTab`
+- **第 4 条**：底栏刷步图标 + 登录页 Logo → `Icons.Rounded.DirectionsRun`
+- **第 5 条**：`SettingsTab` 未登录态账户卡删除右侧 `More`
+- 附带修正：FAB 未登录时挂 `onNeedLogin { openAdd() }` / `{ openNew() }`，登录成功后自动继续原动作（原为空动作）
+
+### 8.6.3 本轮查证结论（写死，勿重复排查）
+- **Miuix 弹窗底层路线与旧文档记载相反，以字节码为准**：
+  - `overlay.OverlayBottomSheet` / `OverlayDialog` → `MiuixPopupUtils.MiuixPopup` → **Popup 路线**，Root 安全
+  - `window.WindowBottomSheet` / `WindowDialog` → `androidx.compose.ui.window.AndroidDialog` → **系统 Dialog**，Root/KernelSU 有闪退风险
+  - 本项目现有 5 处底栏弹窗全部用 `OverlayBottomSheet`，**是安全的那一支，不要"迁移"到 Window***（那反而会引入闪退）
+- 登录闪退线索：0.6.0 时登录**能成功**（用户原话是"登录后刷步首页闪退"），`LoginScreen.kt` 自 0.5.0 零改动；0.6.1 变成"打开就崩"。差异面收窄到：`CommonDialog.kt`（`OverlayDialog` → 自建 `Popup`）、`compileSdk 35→36`、R8。**非 R8 包同样复现，排除 R8**
+
+### 8.6.4 接手下一步
+1. 用户用 `dist/DemuSteps-0.6.2-debug-unobfuscated.apk` 复现登录闪退 → 回传 logcat → 定位根因
+2. 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` → 构建**未混淆的签名 release**（`isMinifyEnabled=false`）供覆盖安装复现
+3. 修好后出正式 R8 release，进付费实现（§8.0 积分模型）
+
+### 8.6.5 用户补充的关键线索（2026-10-31）
+> 用户原话："那些弹窗，我觉得基本就是点到某一个地方，比如说点那些加号、点账户登录，都会弹，都会闪退。可能就是没写好的问题，可能就是打开二级页就退"
+
+**崩溃面不是 LoginScreen 一个点，而是「任何弹窗 + 任何二级页」都会崩。** 据此已放弃逐页面静态猜测，改为先做取栈工具（`data/CrashLog.kt` + 设置页「崩溃日志」入口）。
+
+**零成本自查路径（用户不用装任何新包就能缩小范围）**：
+> 设置 → 主题 → **「底栏形态」下拉 → 选「默认」** → 退出来再试点加号 / 点账户登录
+> - 若**不崩了** → 锁定液态玻璃链路（见 8.6.3 的并发 backdrop 录制），改默认或去掉页面级 backdrop 即可
+> - 选「悬浮」也试试 —— 能进一步区分是"悬浮胶囊"还是"液态玻璃 backdrop"的问题
+> - 若**都还崩** → 排除底栏，看崩溃栈
+>
+> （§8.7 后「底栏形态」已从三态循环 ArrowPreference 换成 HyperFlow beta66 同款的**下拉勾选式三选一**）
+
+**⚠️ 取栈路径有死锁风险**：若「打开二级页就崩」属实，用户连「崩溃日志」这个二级页都进不去 → 拿不到栈。
+备选方案（未做，按需启用）：崩溃后**下次冷启动自动弹 `OverlayDialog` 显示崩溃栈**（Popup 路线，Root 安全），绕开任何二级页。
+
+**首要嫌疑（待栈确认）**：`MainScreen` 页面级 `glassBackdrop` + `LiquidNavBar` 内 `bd` + `FloatingBottomBar` 内 `tabsBackdrop`——3 处 `rememberLayerBackdrop`/`layerBackdrop` 并发录制，开弹窗/二级页即触发全屏重录。Miuix blur 底层为 Compose `GraphicsLayer.record()`。
+
+**已排除**：
+- R8（非 R8 的 47MB 包同样复现）
+- `ScrollTick`（当时 4 处写入、**零处读取**的死代码，不是崩溃源；§8.7 已补上读取侧）
+- `OverlayBottomSheet`（走 Popup 路线，Root 安全；反倒是 `Window*` 系列才是系统 Dialog）
+- `MiuixBackButton`（IconButton + Icon，用法正确）
 - **公网联调**：任务 #21（隧道恢复后全链路）——隧道已由用户手动恢复（任务 #2 completed）。
+
+---
+
+## 8.8 第三轮：KSU 同款加号 + 大标题字重修正 + 取栈死锁破解（2026-10-31）
+
+> 用户原话："用kus那种的加号和位置，而且大标题还不对"；并反馈「点加号 / 点注册账号 / 点崩溃日志」**三个操作都闪退**。
+
+### 8.8.1 加号改成 KernelSU Manager 的 Miuix 版原样
+源码依据：`tiann/KernelSU` main 分支 `manager/app/src/main/java/me/weishu/kernelsu/ui/screen/module/ModuleMiuix.kt`
+（KSU 有 Material 与 **Miuix** 两套实现，DemuSteps 用 Miuix，取 `ModuleMiuix.kt`）：
+
+```kotlin
+FloatingActionButton(
+    modifier = Modifier
+        .padding(bottom = bottomInnerPadding + 20.dp, end = 20.dp)
+        .border(0.05.dp, colorScheme.outline.copy(alpha = 0.5f), CircleShape),
+    shadowElevation = 0.dp,                       // ← 关键：无阴影
+    onClick = { ... },
+    content = { Icon(Add, ..., Modifier.size(40.dp), tint = colorScheme.onPrimary) },
+)
+```
+
+与「Miuix 默认值」的三处差异（**这就是所谓「原生观感」**）：
+| 项 | Miuix 默认 | KSU 实际用法 |
+|---|---|---|
+| `shadowElevation` | 4.dp | **0.dp**（HyperOS 不堆重阴影） |
+| 描边 | 无 | `.border(0.05.dp, outline @ 50%, CircleShape)`——靠描边描轮廓而非投影 |
+| 图标 | 24.dp（默认） | **40.dp**（本体 60.dp），`tint = onPrimary` |
+
+Miuix 的 `ColorScheme` **确实有 `outline` 字段**（浅色 `0xFFD9D9D9` / 深色 `0xFF404040`），可直接照抄。
+FAB 本体尺寸 `FloatingActionButtonDefaults.MinWidth/MinHeight = 60.dp`，Scaffold 的 `FabSpacing = 12.dp`。
+
+### 8.8.2 大标题：去掉多余的 `FontWeight.Bold`
+Miuix 源码 `theme/TextStyles.kt` 的字阶定义（硬证据）：
+```kotlin
+private val Title1: TextStyle get() = TextStyle(fontSize = 32.sp)      // ← 不带 fontWeight
+private val Title2: TextStyle get() = TextStyle(fontSize = 24.sp)
+private val Title3: TextStyle get() = TextStyle(fontSize = 20.sp)
+private val Subtitle: TextStyle get() = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+```
+**`title1 = 32.sp 且本身不带字重`**，我之前额外加的 `FontWeight.Bold` 是画蛇添足 → 三个 Tab 全部去掉。
+（Miuix `TopAppBar.kt` 内部也只用 `textStyles.title1.fontSize`，没有任何地方配 Bold。）
+
+⚠️ 若用户仍说不对，下一步应改成 **KSU/HyperFlow 的 `Scaffold(topBar = { TopAppBar(title = ...) })`**
+——KSU 的页面标题在**顶栏里**，不是页面内容里自绘。注意那会引出「二级页双顶栏」问题，需一并处理。
+
+### 8.8.3 破解取栈死锁（本轮最重要）
+**问题：用户点「崩溃日志」二级页也闪退 → 永远拿不到栈。**
+栈现在写【三处】，任一路径可用即可取到：
+1. `filesDir/crash_last.txt` —— App 内「崩溃日志」页（二级页能进时）
+2. **`getExternalFilesDir/crash_last.txt`** —— 文件管理器 / MT 管理器 / root 下直接取（`/sdcard/Android/data/com.demu.steps/files/`）
+3. **下次冷启动自动复制到剪贴板 + Toast** —— 完全不依赖任何二级页/弹窗，最稳路径
+   （`CrashLog.consumeAndCopy(context)` 在 `MainActivity.onCreate` 调用；
+   用 `crash_notified` 记录已提示过的文件 mtime，同一份崩溃只提示一次，避免每次开 App 都弹 Toast）
+
+**用户取栈流程**：崩溃 → 重新打开 App → 直接弹 Toast，栈已在剪贴板 → 粘贴发给作者。
+
+---
+
+## 8.7 第二轮：外观 / 液态玻璃与 HyperFlow 逐项对齐（2026-10-31，新 AI 已完成）
+
+> 用户原话："另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果"
+> 说明：HyperFlow 里**没有「柔光玻璃」这个名词**（源码全量搜 `柔光` 命中 0），用户指的是 **液态玻璃**。
+
+### 8.7.0 拉取 HyperFlow 源码的正确方法（**先做这一步，否则必踩坑**）
+仓库 `wjx2951874/HyperFlow`，**分 3 个分支：`beta` / `main` / `test/ui-overhaul`**。
+`beta` 是活跃开发分支（beta66 提交于 2026-10-31 13:19 北京时间；`main` 停在 10-30，只有文档）。
+
+**⚠️ 我犯过的错（勿重犯）**：第一次只按名字猜了 13 个文件路径去拉，**漏了 `SettingsScreen.kt`**，
+而切换底栏形态的真正入口就在设置主页里 → 照着二级页 `ThemeSettingsScreen` 做，方向全错。
+
+**正确做法（脚本 `fetch_hf2.py`，见 §8.7.5）**：
+1. 先取分支头的 tree sha：`GET /repos/{repo}/branches/beta` → `commit.commit.tree.sha`
+2. **递归取整棵树**：`GET /repos/{repo}/git/trees/{tree_sha}?recursive=1`
+3. 再按 `blob.sha` 逐个取内容：`GET /repos/{repo}/git/blobs/{sha}`（base64）
+→ 不要用 codeload tarball（本环境必超时），也不要按文件名猜路径。
+
+### 8.7.1 关键查证结论（决定改法，勿重复排查）
+对 beta66 递归树里全部 37 个 `.kt/.kts` 做比对后确认：
+
+- **液态玻璃组件本身已是同一套、逐字节相同（0 处 diff）**：
+  `LiquidNavBar` / `FloatingBottomBar` / `Lens` / `Vibrancy` / `CombinedBackdrop` / `InnerShadow`
+  → **改组件是白费工，差异在 MainScreen 的调用接线 + 设置页的入口形态**
+- beta65 与 beta66 的这些文件内容一致（"clean rewrite + correct paths" 改的是仓库路径，不是 Kotlin 内容）
+
+### 8.7.2 切换液态玻璃的「地方」= 设置主页的下拉勾选（**beta66 真实逻辑**）
+> 二次澄清："你拉的应该不是最新的 beta 分支，最新的 beta 分支已经不是这个逻辑了"
+> → 第一次照 `ThemeSettingsScreen`（二级页 + Switch）做的**是旧逻辑，已推翻**。
+> beta66 里切换底栏形态的真入口在 **`SettingsScreen.kt`（设置主页）**，用的是 **下拉勾选式 OverlaySpinnerPreference**。
+
+beta66 `ui/SettingsScreen.kt` 原文（逐行照抄的目标）：
+```kotlin
+// ===== 主题 =====
+GroupTitle("主题")
+Card(Modifier.fillMaxWidth()) {
+    Column {
+        val themeOptions = listOf("跟随系统", "浅色", "深色")
+        OverlaySpinnerPreference(
+            title = "界面外观",
+            summary = "可单独设置App的界面外观",
+            items = themeOptions.mapIndexed { i, label ->
+                DropdownItem(text = label, selected = i == themeIndex,
+                             onClick = { state.setString("theme_mode", themeValues[i]) })
+            },
+            selectedIndex = themeIndex,
+            onSelectedIndexChange = { i -> state.setString("theme_mode", themeValues[i]) }
+        )
+        // 底栏形态：默认 / 悬浮 / 液态玻璃（外观同款 OverlaySpinnerPreference 勾选式）
+        val barOptions = listOf("默认", "悬浮", "液态玻璃")
+        val barValues = listOf("standard", "floating", "liquid")
+        OverlaySpinnerPreference(
+            title = "底栏形态",
+            summary = "悬浮导航栏为胶囊样式，液态玻璃带模糊背景",
+            items = barOptions.mapIndexed { i, label ->
+                DropdownItem(text = label, selected = i == barIndex,
+                             onClick = { state.setBottomBarStyle(barValues[i]) })
+            },
+            selectedIndex = barIndex,
+            onSelectedIndexChange = { i -> state.setBottomBarStyle(barValues[i]) }
+        )
+    }
+}
+```
+
+**DemuSteps 的落地（映射：barStyle 0/1/2 ↔ standard/floating/liquid）**：
+- 删除上一轮新建的 `ui/AppearanceScreen.kt` 二级页（旧逻辑，已推翻）
+- 设置页删掉「主题与显示」ArrowPreference 入口，改成两条 `OverlaySpinnerPreference`
+- 标题/summary/选项文案**逐字照抄** beta66
+- 组件路径：`top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference` +
+  `top.yukonga.miuix.kmp.basic.DropdownItem`（已 javap 验证 Miuix 0.9.4 两者都在）
+
+**⚠️ 顺带挖到一条与本项目闪退高度相关的注释**（beta66 `SettingsScreen.kt` 原文）：
+> "外观：跟随系统 / 浅色 / 深色（页内 Overlay 气泡，Scaffold 默认宿主托管，KSU 下不闪退；
+> **WindowSpinnerPreference 另开独立 window 在 KSU 环境弹不出/闪退，已弃用**）"
+
+即 HyperFlow 也踩过「独立 window 路线在 KSU/Root 下弹不出或闪退」的坑，并因此全部改用 Overlay 路线。
+与 §8.6.3 的字节码结论（`Overlay*` = Popup 安全 / `Window*` = AndroidDialog 危险）**互相印证**。
+
+**未照搬的一处（有意保留）**：分组标题用 Miuix 官方 `SmallTitle`，没抄 beta66 的自绘 `GroupTitle`
+（body2 + 50% alpha + padding start16/top16/bottom8）。原因：DemuSteps 设置页外层 Column 是
+`padding(16.dp)`，再叠 GroupTitle 自带的 `start 16.dp` 会把左边距推到 32dp。
+若要连标题也照搬，需同时把外层改成 beta66 的 `padding(horizontal = 12.dp)`，并给页大标题单独补顶部间距。
+
+**存储层（已回退，勿再走弯路）**：中途为"两个独立 Switch"加过 `Store.glassOn` 意图位
+（解决"关掉悬浮再打开会丢玻璃开关状态"）。改成下拉三选一后，用户直接选「液态玻璃」即可，
+该意图位变成死代码 → **已连同 `MainActivity` 里的写入逻辑一并删除**，`barStyle: Int` 仍是唯一状态。
+
+### 8.7.3 液态玻璃接线改成与 HyperFlow `MainActivity` 一致（`ui/MainScreen.kt`）
+| 项 | 改前 | 改后（= HyperFlow） |
+|---|---|---|
+| `glassBackdrop` 创建 | **条件内** `rememberLayerBackdrop`（只在 barStyle==2 时） | **无条件创建**（条件内 remember 会错乱 slot table；且必须先 `drawRect(surface)` 再 `drawContent()`，否则页面内容下方空白区采样透明 → 玻璃发黑） |
+| 滚动重录 | 无 —— `ScrollTick` 有 4 处写入、**0 处读取**（真死代码） | 录制容器挂 `.graphicsLayer { ScrollTick.value }`，**建立读取依赖**：页面滚动 → 本节点重绘 → `recordLayer` 重录 → 胶囊不再采到滚动前的旧帧（根治滚动时折射错位/黑块） |
+| 胶囊 backdrop | 无条件传 `glassBackdrop` | `backdrop = if (barStyle == 2) glassBackdrop else null`（非液态时传 null，胶囊内部自建空 backdrop 走普通绘制） |
+| 内容区底部留白 | 四个页面写死 `Spacer(Modifier.height(96.dp))` | 改成 `Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))`，对应 HyperFlow `MainHolder.bottomPad = if (bottomBarStyle != "standard") 96.dp else 0.dp`（`StepTab.kt:598` / `AutomationTab.kt:684,756` / `SettingsTab.kt:433`） |
+
+结构层（与 HyperFlow 逐行对应，本轮已一致）：标准态胶囊走 `Scaffold` 的 `bottomBar` 槽；
+悬浮/液态时胶囊放在**录制容器之外**的 overlay（`contentAlignment = BottomCenter`）——
+放容器内会被 `recordLayer` 重放 `drawContent()` 时卷进录制层，胶囊又采样同一 layer → **递归记录 → 闪退**。
+
+### 8.7.4 验证
+`gradle assembleDebug` **BUILD SUCCESSFUL**（10s 增量），**无 `e:` 级错误**。
+残留 3 条无害 deprecation 警告（`DirectionsRun` 非 AutoMirrored、`LocalClipboardManager` 过期、
+`StepTab.kt:257` 多余 `!!`）。
+
+产物：`dist/DemuSteps-0.6.2-debug-外观液态玻璃对齐版.apk`。
+
+### 8.7.5 后续接手可直接复用
+- 环境路径见 §8.6.1；本仓库**没有 gradlew wrapper**，直接用 `/opt/gradle/gradle-8.14.3/bin/gradle`
+- **取 HyperFlow 源码必须走 §8.7.0 的"递归树 + blob"流程**，脚本
+  `/root/.codebuddy/artifact/.../fetch_hf2.py <tree_sha> <out_dir>`（需 `GH_TOKEN` 环境变量）。
+  不要用 codeload tarball（必超时），**更不要按文件名猜路径**（会漏文件 → 照着旧/错文件做，方向全错）
+- **默认 `barStyle = 2`（液态玻璃）**，见 `data/Store.kt` 的 `KEY_BAR_STYLE`；
+  HyperFlow 默认是 standard。**有意保留差异**——用户要的就是默认看到液态玻璃效果
+
+---
+
+## 8.9 第四轮：**全屏触摸崩溃 BootstrapMethodError 根治**（2026-10-31，本轮最重要）
+
+> 用户原话："拉源码确认时间：... java.lang.BootstrapMethodError: Exception from call site #1 bootstrap method
+> Caused by: java.lang.ClassCastException: java.lang.Class cannot be cast to java.lang.Object
+> at top.yukonga.miuix.kmp.utils.MiuixIndication$MiuixIndicationInstance$onAttach$1$1.emit(MiuixIndication.kt:102)
+> 切换也会卡住。而且之前 Hyper Flow 在开发的时候也遇到类似的问题，后来解决了。你拉一下它的注释和一些源码，看看是怎么解决的"
+
+### 8.9.0 结论先行（HyperFlow 的解法 = **工具链版本**，不是改业务代码）
+
+HyperFlow 的 Kotlin 源码和文档里**都没有** `BootstrapMethodError` / `typeSwitch` 的注释
+（对 beta66 全量 37 个 `.kt` + 26 个 `.md/.pro` 做过关键词扫描，0 命中）。
+它"后来解决了"是**靠把工具链升到 AGP 9 / JDK 21**，让新版 D8 自动脱糖——不是靠改代码。
+
+| 项 | DemuSteps 修复前 | HyperFlow beta66 | DemuSteps 修复后 |
+|---|---|---|---|
+| AGP | 8.5.2 ❌ | **9.4.1** | **9.4.1** |
+| Gradle | 8.14.3 | 9.6.0 | **9.6.0** |
+| JDK / jvmTarget | 17 / 17 ❌ | 21 / 21 | **21 / 21** |
+| Kotlin | 2.4.0 | 2.4.20 | **2.4.20** |
+| compileSdk | 36 ❌ | **37** | **37** |
+| Compose BOM | 2024.10.01 | 2025.06.01 | **2025.06.01** |
+| `CheckAarMetadataTask` | **被 disable** ❌ | 不 disable | **已删除该 hack** |
+
+### 8.9.1 根因链（逐环实证，勿再猜）
+
+1. **Miuix 0.9.4 的 AAR 是 Java 21 字节码**（`javap -v` 实测 `major version: 65`）。
+2. 它里面的 `when (interaction) { is PressInteraction.Press -> ... }` 被 Kotlin 编译成
+   **Java 21 模式匹配 switch** 的 invokedynamic：
+   `InvokeDynamic #0 → java/lang/runtime/SwitchBootstraps.typeSwitch(Lookup,String,MethodType,Object[])CallSite`，
+   bootstrap 静态参数是 8 个 **`Class`**（Press/Release/Cancel/Hover.Enter/...）。
+3. **AGP 8.5.2 内置的旧 D8 不会脱糖 `typeSwitch`**，把它原样搬进 dex。
+   实测旧 APK `classes9.dex`：`3f542a: invoke-custom {v9, v4}, call_site@0001`
+   → 与崩溃里的 **"call site #1"** 精确对应。
+4. `android-36` / `android-37` 的 `android.jar` **都只是"声明"了**
+   `java.lang.runtime.SwitchBootstraps.typeSwitch`（编译期桩类），D8 因此认为设备支持、跳过脱糖；
+   而真机 ART 的实现接不住原始 `Class` 形式的 label → bootstrap 抛
+   `ClassCastException: java.lang.Class cannot be cast to java.lang.Object` → 包成 `BootstrapMethodError`。
+5. **触发面 = 全 App**：`MiuixIndication` 是 Miuix 所有可点击组件的默认按压水波纹。
+   任何触摸 → `PressInteraction` → `onAttach` 的 `collect` → `emit` → typeSwitch → 崩。
+   这精准解释了"点加号闪退 / 点注册账号闪退 / 点崩溃日志闪退 / 切换也卡住"——**不是三个 bug，是同一个 bug**。
+
+### 8.9.2 决定性实验（复盘方法论，很有用）
+
+不必猜 D8 行为，直接跑一次就知道：
+
+```bash
+# 1) 从 gradle 缓存取出 Miuix AAR 的 classes.jar
+unzip -o ~/.gradle/caches/modules-2/files-2.1/top.yukonga.miuix.kmp/miuix-ui-android/0.9.4/*/miuix-ui.aar classes.jar
+# 2) 用 build-tools 36 的 D8（8.10.9）单独跑一遍
+java -cp /opt/android-sdk/build-tools/36.0.0/lib/d8.jar com.android.tools.r8.D8 \
+     --min-api 33 --lib /opt/android-sdk/platforms/android-36/android.jar --output <已存在目录> classes.jar
+# 3) 检查产物
+dexdump -d out/classes.dex | grep -c "typeSwitch"   # → 0，已脱糖
+```
+
+脱糖产物：`MiuixIndication$...$onAttach$1$1$$ExternalSyntheticTypeSwitch0`
+（合成类 + `getSwitchCases()` + 静态 `m(Object,int,Object[])I`），dex 里 `invoke-custom` 归零。
+→ **证明"新版 D8 能脱糖"是对的，旧版 AGP 才是病根。**
+
+### 8.9.3 两个此前埋下的雷（已拆）
+
+1. **`compileSdk = 36` + `tasks.withType<CheckAarMetadataTask>{ enabled = false }`**
+   —— Miuix AAR 声明 `minCompileSdk=37`，当时为了"能编过"把检查关了。
+   这是错的：关检查只是让构建通过，**根子（工具链太旧）没解决**，反而掩盖了问题。已删除该 hack。
+2. **Compose 版本被 Miuix 顶到 1.12.0**，其 POM 硬性 `requires AGP 9.1.0 or higher`。
+   → 想升也只能升到 AGP 9.x，8.x 连配置期都过不去（实测 AGP 8.13.2 直接失败）。
+
+### 8.9.4 本次改动清单
+
+- `android/build.gradle.kts`：AGP `8.5.2 → 9.4.1`，Kotlin `2.4.0 → 2.4.20`
+- `android/app/build.gradle.kts`：
+  - `compileSdk 36 → 37`；删除 `buildToolsVersion`（AGP 9 自行管理）
+  - `JavaVersion.VERSION_17 → VERSION_21`，`jvmTarget JVM_17 → JVM_21`
+  - Compose BOM `2024.10.01 → 2025.06.01`
+  - **删除** `CheckAarMetadataTask { enabled = false }` hack
+  - **删除** `id("org.jetbrains.kotlin.android")`（AGP 9.0 起内置 Kotlin，再声明会直接报错）
+  - `versionCode 7 → 8`，`versionName 0.6.1-beta → 0.6.2-beta`
+- 业务 Kotlin 代码：**零改动**（根因不在业务层）
+
+### 8.9.5 验证结果
+
+`gradle :app:assembleDebug` **BUILD SUCCESSFUL**（2m46s，38 tasks）。
+对新 APK 全部 10 个 dex 逐一 `dexdump -d | grep -c "typeSwitch|SwitchBootstraps"`：
+**classes.dex + classes2..10 = 全部 0**；同时出现 17 个 `$$ExternalSyntheticTypeSwitch*` 脱糖合成类。
+→ typeSwitch 已彻底消失，崩溃路径不复存在。
+
+### 8.9.6 环境变更（下次接手直接复用，别再重建）
+
+- 新增 **JDK 21**：`/usr/lib/jvm/java-21-openjdk-amd64`
+- 新增 **Gradle 9.6.0**：`/opt/gradle/gradle-9.6.0/bin/gradle`
+- 新增 **Android SDK Platform 37**：`/opt/android-sdk/platforms/android-37.0`
+  （注意：`sdkmanager "platforms;android-37.0"` 装出来的目录名带 `.0`，
+   AGP 的 `compileSdk = 37` 找的是 `android-37`，**已建软链**
+   `ln -sfn platforms/android-37.0 platforms/android-37`，缺了它会报找不到平台）
+- 构建命令（固定写法）：
+  ```bash
+  cd /workspace/DemuSteps/android && \
+  JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/opt/android-sdk \
+  /opt/gradle/gradle-9.6.0/bin/gradle :app:assembleDebug --no-daemon --no-watch-fs
+  ```
+- 残留 4 条无害警告（`DirectionsRun` 非 AutoMirrored ×2、`LocalClipboardManager` 过期、`StepTab.kt:257` 多余 `!!`）
+
+### 8.9.7 下一步
+
+1. 让用户装 `versionCode 8` 的包实测：任意点击/切换是否还闪退
+2. 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后出 R8 release 包（debug 包仍 ~65MB，无 R8）
+3. release 通过后继续 §8.0 的积分/支付（积分表 + 扣费中间件 + 爱发电）
+
+---
+
+## 8.10 正式签名 release 包（2026-10-31，v8 / 0.6.2-beta）
+
+keystore 与密码已由用户提供（**密钥与密码只走环境变量 / `.env`，绝不入库、绝不写进文档**）。
+
+### 8.10.1 keystore 实况（已用 keytool 核实）
+- 文件：`android/demu-release.jks`（PKCS12 格式，2.7KB）
+- 别名 `demu` · Owner `CN=DemuSteps, OU=Demu, O=handemu, L=Rizhao, ST=Shandong, C=CN`
+- 有效期至 **2126-09-30**（100 年）
+- ⚠️ 第一次用户把文件从资料库贴过来时，`/root/uploads/` 里拿到的是**资料库页面 HTML**（11KB），
+  不是 keystore 二进制。必须用资料库节点的**下载链接**取原件：
+  `library/drive/get_download_link.py --node-id <id>` → curl 落地，再 `file` 确认是 `data` 而非 `HTML document`。
+
+### 8.10.2 密码的正确用法（用户硬要求：走环境变量，不要贴进聊天/文档）
+```bash
+cd /workspace/DemuSteps/android && \
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/opt/android-sdk \
+DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env | cut -d= -f2-)" \
+/opt/gradle/gradle-9.6.0/bin/gradle :app:assembleRelease --no-daemon --no-watch-fs
+```
+`app/build.gradle.kts` 已支持：`DEMU_KEYSTORE_PASSWORD`（必填）、
+`DEMU_KEYSTORE_FILE`（默认 `../demu-release.jks`）、`DEMU_KEYSTORE_ALIAS`（默认 `demu`）。
+
+**排障小贴士**：密码含非 ASCII 时 `keytool` 会报
+`failed to decrypt safe contents entry: ... Password is not ASCII`——
+这是"密码本身不对/是占位符"，不是 keystore 坏了。
+
+### 8.10.3 产物校验（全绿）
+| 项 | 结果 |
+|---|---|
+| 体积 | **3.40 MB**（65.8MB debug → R8 后 3.4MB） |
+| 签名 | `CN=DemuSteps, OU=Demu, O=handemu` ✅ |
+| 包名 / 版本 | `com.demu.steps` · versionCode **8** · versionName **0.6.2-beta** ✅ |
+| minSdk / targetSdk | 33 / 35 ✅ |
+| dex | **单 dex**（R8 压缩后仅 `classes.dex`） |
+| typeSwitch 残留 | **0**（§8.9 的崩溃源已彻底消除）✅ |
+| 双域名 | 同一个 `classes.dex` 内同时含 `account.handemu.com` + `step.handemu.com` ✅ |
+
+产物：`dist/DemuSteps-0.6.2-beta-v8-release-正式签名.apk`
+
+### 8.10.4 下一步
+用户真机覆盖安装验证（release 与之前的 debug 签名不同，**需先卸载旧包**再装，或确认旧包也是同一把 key）。
+若真机验证通过 → 进入 §8.0 的积分 / 支付（积分表 + 扣费中间件 + 爱发电）。
+
+---
+
+## 8.11 第五轮：**"点弹窗就崩"根治 + 大标题/分组小字改回 Miuix 原生**（2026-10-31，v9 / 0.6.3-beta）
+
+> 用户原话："闪退的还闪退，标题还是不对，还不是miuix里面的，你不会拉源码看嘛，而且分组小字都不对"
+> 追问："闪退改了吗？hf之前也有类似问题，后面修复了"
+
+### 8.11.1 闪退真凶：缺 `LocalNavigationEventDispatcherOwner`（HyperFlow beta31 同款）
+
+**HyperFlow 的明文记录**（`docs/changelog-latest.md` §"弹窗闪退已在 beta31 根治"）：
+> 问题：消息排序、显示模式、外观、会话详情排序等 miuix 弹窗菜单点击即崩。
+> 根源：miuix 菜单内部的 `NavigationBackHandler` 需要 `LocalNavigationEventDispatcherOwner`，
+> 菜单被提层到独立 composition 后读不到 owner（null）即抛
+> `IllegalStateException: No NavigationEventDispatcher was provided`。
+> 根治：在最外层用 `CompositionLocalProvider` 提供一个兜底空 `NavigationEventDispatcher()`。
+
+**Miuix 0.9.4 源码交叉验证**（并非只有菜单，弹窗/底部抽屉全中）：
+| 文件 | 行 |
+|---|---|
+| `layout/ListPopupLayout.kt` | 154 `NavigationBackHandler(` |
+| `layout/DialogContentLayout.kt` | 193 |
+| `layout/BottomSheetContentLayout.kt` | 198 |
+| `layout/CascadingListPopupLayout.kt` | 239 |
+| `utils/MiuixPopupUtils.kt` | 530 |
+| `basic/SearchBar.kt` | 122 |
+
+→ 我们 App **从未 provide 过 owner**，所以**加号 / 注册账号 / 崩溃日志页 / 外观·底栏形态下拉，
+一打开就崩**，且"切换会卡住"。这与 §8.9 的 typeSwitch 崩溃是**两个独立的 bug**，
+§8.9 修的是触摸水波纹，本轮修的是弹窗返回分发器。
+
+**修复**（`MainActivity.kt`，HyperFlow `AppNavigation.kt:85-96` 原样）：
+1. 加依赖（缺了连编译都过不去，Miuix 内部就引用它）：
+   `androidx.navigationevent:navigationevent:1.1.2` + `navigationevent-compose:1.1.2`
+2. `MiuixTheme` 内最外层兜底：
+```kotlin
+val fallbackDispatcher = remember { NavigationEventDispatcher() }
+val fallbackOwner = remember(fallbackDispatcher) {
+    object : NavigationEventDispatcherOwner {
+        override val navigationEventDispatcher = fallbackDispatcher
+    }
+}
+MiuixTheme(controller = controller) {
+    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides fallbackOwner) {
+        MainScreen(...)
+    }
+}
+```
+
+### 8.11.2 大标题：必须用 `TopAppBar(largeTitle = ...)`，不能手搓 Text
+
+HyperFlow `MainActivity.kt:313-336`（v0.6.8，学自 KSU/HyperModifier）：
+```kotlin
+val topBarScroll = MiuixScrollBehavior()
+Scaffold(
+    containerColor = MiuixTheme.colorScheme.surface,
+    modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
+    topBar = {
+        TopAppBar(
+            title = title, largeTitle = title,
+            color = MiuixTheme.colorScheme.surface,
+            titleColor = MiuixTheme.colorScheme.onSurface,
+            largeTitleColor = MiuixTheme.colorScheme.onSurface,
+            scrollBehavior = topBarScroll,
+        )
+    }, ...
+)
+```
+Miuix 的 `TopAppBar` 自带 `largeTitle` 槽（渲染 `fontSize = title1.fontSize`、
+`fontWeight = Normal`，随滚动折叠收起、收起后回顶栏居中）。
+之前我们在各 Tab 的滚动区里自己 `Text(title1)` → **既没有折叠、也不是 Miuix 的标题**
+（用户："还不是 miuix 里面的"）。已把三个 Tab 的手搓标题删掉，统一走 `topBar` 槽。
+
+### 8.11.3 分组小字：HyperFlow 是自定义 `GroupTitle`，不是 Miuix `SmallTitle`
+
+HyperFlow `CommonUi.kt:24-40`：
+```kotlin
+fun GroupTitle(text: String, onTitleClick: (() -> Unit)? = null) {
+    Text(text,
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+}
+```
+| | HyperFlow `GroupTitle` | Miuix `SmallTitle`（之前误用） |
+|---|---|---|
+| 字阶 | `body2` | `subtitle`（14.sp，**自带 Bold**） |
+| 颜色 | `onBackground.copy(alpha=0.5f)` | `onBackgroundVariant` |
+| 内边距 | start 16 / top 16 / bottom 8 dp | `PaddingValues(28.dp, 8.dp)` |
+
+已新建 `ui/GroupTitle.kt` 并把 `StepTab / AutomationTab / SettingsTab / LoginScreen`
+共 8 处 `SmallTitle(text = ...)` 全部换成 `GroupTitle(...)`，删除 `SmallTitle` import。
+
+### 8.11.4 产物（v9 / 0.6.3-beta，3.40 MB，签名 CN=DemuSteps）
+- `dist/DemuSteps-0.6.3-beta-v9-release-正式签名(修复弹窗闪退).apk`
+- `/workspace/DemuSteps-0.6.3-beta-v9-release.apk`（同包，工作区根目录）
+- 校验：versionCode 9 / versionName 0.6.3-beta、minSdk 33、单 dex、
+  `typeSwitch` 0、debug dex 中 `navigationevent` 引用 2326 处（兜底已进包）

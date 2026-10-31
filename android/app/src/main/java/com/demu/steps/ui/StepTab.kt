@@ -47,10 +47,8 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -79,6 +77,7 @@ import androidx.compose.foundation.text.KeyboardActions
 @Composable
 fun StepTab(
     token: String?,
+    barStyle: Int,
     onNeedLogin: (() -> Unit) -> Unit,
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
@@ -450,32 +449,11 @@ fun StepTab(
                     .verticalScroll(sScroll)
                     .padding(16.dp),
             ) {
-                // 页面大标题（MIUIX 风格页头）
-                Text(
-                    text = "刷步",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(12.dp))
+                // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle）——
+                // Miuix 的大标题是 TopAppBar 的一部分，会随内容滚动折叠，不能手搓 Text 放滚动区里。
 
-                if (token == null) {
-                    SmallTitle(text = "Zepp Life 账户")
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = "登录后添加并管理 Zepp Life 账号，可添加多个。", fontSize = 14.sp)
-                            Spacer(Modifier.height(14.dp))
-                            Button(
-                                onClick = { onNeedLogin { } },
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(text = "去登录") }
-                        }
-                    }
-                    Spacer(Modifier.height(48.dp))
-                    return@Column
-                }
-
-                SmallTitle(text = "统一刷步")
+                if (token != null) {
+                GroupTitle("统一刷步")
                 val batchCardColor = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) {
                     androidx.compose.ui.graphics.Color(0xFF1A3A5C)
                 } else {
@@ -545,8 +523,9 @@ fun StepTab(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+                } // end 统一刷步（仅登录态展示）
 
-                SmallTitle(text = "Zepp Life 账户（${accounts.size}）")
+                GroupTitle("Zepp Life 账户（${accounts.size}）")
                 if (accounts.isEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -554,9 +533,7 @@ fun StepTab(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(text = "还没有 Zepp Life 账户", fontSize = 14.sp)
-                            Spacer(Modifier.height(6.dp))
-                            Text(text = "点击右下角 + 添加账号", fontSize = 12.sp)
+                            Text(text = "暂无登录账户，请点击右下角加号添加", fontSize = 14.sp)
                         }
                     }
                 } else {
@@ -606,26 +583,25 @@ fun StepTab(
                                     onClick = { openRun(account) },
                                     colors = ButtonDefaults.buttonColorsPrimary(),
                                     modifier = Modifier.size(width = 88.dp, height = 38.dp),
-                                ) { Text("刷步", fontSize = 14.sp) }
+                                ) { Text("刷步", style = MiuixTheme.textStyles.button) }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                     }
                 }
-                Spacer(Modifier.height(96.dp))
+                // v0.5.12 同款：悬浮/液态时尾部留 96dp 让最后一行可滚到胶囊上沿；标准导航栏贴底不留白
+                Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
             }
 
-            // 右下角加号（Miuix/KSU 同款）
-            FloatingActionButton(
+            // 右下角加号：抬到悬浮底栏之上，不贴边（未登录时先弹登录，登录后自动继续添加）
+            DemuFab(
+                barStyle = barStyle,
+                imageVector = MiuixIcons.Add,
+                contentDescription = "添加账号",
                 onClick = {
-                    if (token == null) onNeedLogin { } else openAdd()
+                    if (token == null) onNeedLogin { openAdd() } else openAdd()
                 },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(20.dp),
-            ) {
-                Icon(imageVector = MiuixIcons.Add, contentDescription = "添加账号")
-            }
+            )
 
             // ---------- 添加账号（InstallerX 贴底弹窗） ----------
             OverlayBottomSheet(
