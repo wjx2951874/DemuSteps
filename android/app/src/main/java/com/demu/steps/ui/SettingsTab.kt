@@ -537,6 +537,9 @@ fun SettingsTab(
         }
     }
 
+    // 昵称保存中：全屏加载（居中 64dp 大转圈）
+    FullScreenLoading(show = savingNickname)
+
     ConfirmDialog(
         title = "退出登录",
         message = "确定退出当前账户吗？",

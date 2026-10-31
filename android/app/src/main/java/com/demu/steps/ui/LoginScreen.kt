@@ -258,6 +258,8 @@ fun LoginScreen(
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.background),
     ) {
+        // 提交中：整页只留居中 64dp Miuix 转圈（用户要求「全屏覆盖」，不用局部小转圈）
+        FullScreenLoading(show = loading)
         // ---------- 二级菜单形态：Miuix TopAppBar（刷步页同款 largeTitle，随滚动折叠）----------
         val topBarScroll = MiuixScrollBehavior()
         TopAppBar(
@@ -306,17 +308,8 @@ fun LoginScreen(
         Spacer(Modifier.height(26.dp))
 
         // ---------- 表单：直铺，不套大 Card（HyperOS 账户页同款）----------
-        if (loading) {
-            // 提交中：页面隐藏，只显示 Miuix 居中转圈
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(64.dp))
-            }
-        } else when (mode) {
+        // 提交中整页由 FullScreenLoading 全屏覆盖（居中 64dp 转圈），此处正常渲染表单
+        when (mode) {
             0 -> {
                 TextField(
                     value = identifier,

@@ -24,7 +24,8 @@ object Api {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
+        // 香港服务器跨境链路 + 用户 VPN 下延迟高：connect 给足 25s，避免频繁误报「网络异常」
+        .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()

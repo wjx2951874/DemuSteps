@@ -2,8 +2,10 @@ package com.demu.steps.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -107,6 +109,10 @@ fun MainScreen(
         // 不显式传 popupHost：回落 Scaffold 默认 popup/overlay 宿主（HyperFlow/InstallerX 同款），
         // 空 { } 会顶掉默认宿主导致 Overlay 菜单找不到宿主而崩
         modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
+        // 二级页打开时 content 不再叠状态栏 inset——否则二级页自己的 TopAppBar
+        // （自带 statusBars padding）会双重叠加，顶栏被推下 100px+、上方留白（用户实测打回）。
+        // 二级页从屏幕顶开始，由各 Tab 自己的 TopAppBar 吃状态栏 → 返回/对勾贴顶。
+        contentWindowInsets = if (subPageVisible) WindowInsets(0) else WindowInsets.statusBars,
         topBar = {
             if (!subPageVisible) {
                 TopAppBar(

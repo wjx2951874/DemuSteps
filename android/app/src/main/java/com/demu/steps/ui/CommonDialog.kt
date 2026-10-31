@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -30,6 +33,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -79,9 +83,14 @@ fun HyperDialog(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, excludeFromSystemGesture = true),
     ) {
+        // 必须显式占满屏幕：Popup 内容默认按内容尺寸测量，fillMaxSize 在 wrap 约束下不生效，
+        // 导致遮罩/卡片只在锚点附近小范围显示（用户实测弹窗跑到屏幕中间、位置不对）。
+        // 用窗口尺寸 requiredSize 撑满 → 遮罩全屏、卡片按 contentAlignment 贴底/居中。
+        val config = LocalConfiguration.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
                 .background(Color.Black.copy(alpha = 0.35f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -241,6 +250,33 @@ fun ConfirmDialog(
                 colors = confirmColors,
                 modifier = Modifier.weight(1f),
             ) { Text(confirmText) }
+        }
+    }
+}
+
+/**
+ * 全屏加载覆盖层（用户要求：加载要覆盖全屏 + 居中 64dp Miuix 大转圈）。
+ *
+ * - 不透明 surface 整页覆盖（登录提交时「整页只留居中转圈」）；
+ * - 复用 HyperDialog 的全屏定位修法：Popup 内容 requiredSize(窗口尺寸) 撑满，
+ *   否则 Popup 只在锚点附近小范围显示，转圈不会盖住整个屏幕。
+ */
+@Composable
+fun FullScreenLoading(show: Boolean) {
+    if (!show) return
+    val config = LocalConfiguration.current
+    Popup(
+        onDismissRequest = {},
+        properties = PopupProperties(focusable = false, excludeFromSystemGesture = true),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
+                .background(MiuixTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(64.dp))
         }
     }
 }

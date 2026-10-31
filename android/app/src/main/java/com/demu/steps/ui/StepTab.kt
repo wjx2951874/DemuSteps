@@ -86,6 +86,7 @@ fun StepTab(
 ) {
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     val currentToken by rememberUpdatedState(token)
     val scope = rememberCoroutineScope()
 
@@ -282,17 +283,21 @@ fun StepTab(
         }
         scope.launch {
             try {
+                busy = true
                 val res = Api.runSingle(
                     t, account.id,
                     mode = runMode,
                     steps = if (runMode == "fixed") steps else null,
                 )
+                busy = false
                 showRun = false
                 showInfo(if (res.ok) "刷步成功" else "刷步失败", res.message)
             } catch (e: ApiException) {
+                busy = false
                 if (e.unauthorized) onSessionExpired() else showInfo("刷步失败", e.message ?: "操作失败，请稍后重试")
             } catch (e: Exception) {
-                showInfo("网络错误", "无法连接服务器，请检查网络后重试")
+                busy = false
+                showInfo("网络错误", "网络异常，请检查网络")
             }
         }
     }
@@ -301,7 +306,9 @@ fun StepTab(
         val t = currentToken ?: return
         scope.launch {
             try {
+                busy = true
                 val res = Api.runBatch(t, batchSteps.toInt())
+                busy = false
                 showBatch = false
                 val summary = if (res.failCount == 0) {
                     "全部 ${res.okCount} 个账号刷步成功"
@@ -311,9 +318,11 @@ fun StepTab(
                 }
                 showInfo(if (res.failCount == 0) "统一刷步完成" else "部分账号失败", summary)
             } catch (e: ApiException) {
+                busy = false
                 if (e.unauthorized) onSessionExpired() else showInfo("统一刷步失败", e.message ?: "操作失败，请稍后重试")
             } catch (e: Exception) {
-                showInfo("网络错误", "无法连接服务器，请检查网络后重试")
+                busy = false
+                showInfo("网络错误", "网络异常，请检查网络")
             }
         }
     }
@@ -596,12 +605,14 @@ fun StepTab(
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 // 紧凑「刷步」按钮：小尺寸，不占满卡片
+                                // ⚠️ 不再混用 textStyles.button + fontSize（字号打架，用户多次打回）；
+                                // 只给显式 13.sp + Medium，与 34dp 按钮比例协调
                                 Button(
                                     onClick = { openRun(account) },
                                     colors = ButtonDefaults.buttonColorsPrimary(),
                                     modifier = Modifier.height(34.dp),
                                 ) {
-                                    Text("刷步", style = MiuixTheme.textStyles.button, fontSize = 14.sp)
+                                    Text("刷步", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
@@ -829,6 +840,9 @@ fun StepTab(
             }
         }
     }
+
+    // 刷步/添加验证等耗时操作：全屏加载覆盖（居中 64dp 大转圈，用户要求覆盖全屏）
+    FullScreenLoading(show = adding || busy)
 
     InfoDialog(
         title = infoTitle,

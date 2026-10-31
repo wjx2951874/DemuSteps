@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
@@ -93,8 +94,10 @@ fun AutomationTab(
     var rules by remember { mutableStateOf<List<RuleOut>>(emptyList()) }
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     val currentToken by rememberUpdatedState(token)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var infoVisible by remember { mutableStateOf(false) }
     var infoTitle by remember { mutableStateOf("提示") }
@@ -114,7 +117,6 @@ fun AutomationTab(
     var editorOpen by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Int?>(null) }
     var ruleName by remember { mutableStateOf("") }
-    var showRuleConfirm by remember { mutableStateOf(false) }
     var enabled by remember { mutableStateOf(true) }
     var frequency by remember { mutableStateOf("daily") }
     val weekdayOn = remember { mutableStateListOf(false, false, false, false, false, false, false) }
@@ -285,35 +287,38 @@ fun AutomationTab(
         )
     }
 
-    /** 保存前先校验，校验通过再弹 InstallerX 贴底确认弹窗。 */
+    fun saveRule() {
+        val t = currentToken ?: run {
+            onNeedLogin { openNew() }
+            return
+        }
+        saving = true
+        scope.launch {
+            try {
+                val body = buildEditorBody()
+                if (editingId == null) Api.createRule(t, body) else Api.updateRule(t, editingId!!, body)
+                saving = false
+                editorOpen = false
+                android.widget.Toast.makeText(context, "自动化已保存", android.widget.Toast.LENGTH_SHORT).show()
+                loadRules()
+            } catch (e: ApiException) {
+                saving = false
+                if (e.unauthorized) onSessionExpired() else showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
+            } catch (e: Exception) {
+                saving = false
+                showInfo("网络错误", "网络异常，请检查网络")
+            }
+        }
+    }
+
+    /** 保存前先校验，校验通过直接保存（对勾一键保存 + Toast，已去掉确认弹窗）。 */
     fun requestSave() {
         val error = validateEditor()
         if (error != null) {
             showInfo("提示", error)
             return
         }
-        showRuleConfirm = true
-    }
-
-    fun saveRule() {
-        val t = currentToken ?: run {
-            onNeedLogin { openNew() }
-            return
-        }
-        scope.launch {
-            try {
-                val body = buildEditorBody()
-                if (editingId == null) Api.createRule(t, body) else Api.updateRule(t, editingId!!, body)
-                editorOpen = false
-                showRuleConfirm = false
-                showInfo("提示", "规则已保存")
-                loadRules()
-            } catch (e: ApiException) {
-                if (e.unauthorized) onSessionExpired() else showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
-            } catch (e: Exception) {
-                showInfo("网络错误", "无法连接服务器，请检查网络后重试")
-            }
-        }
+        saveRule()
     }
 
     fun buildToggleBody(rule: RuleOut, on: Boolean): JsonObject = buildJsonObject {
@@ -795,23 +800,12 @@ fun AutomationTab(
             )
         }
 
-        // 保存规则确认（InstallerX 贴底确认弹窗范式）
-        OverlayBottomSheet(
-            show = showRuleConfirm,
-            title = "保存自动化规则",
-            startAction = { TextButton(text = "取消", onClick = { showRuleConfirm = false }) },
-            onDismissRequest = { showRuleConfirm = false },
-        ) {
-            MiuixConfirmContent(
-                icon = { MiuixIconBlock(imageVector = MiuixIcons.Timer) },
-                title = "保存自动化规则",
-                tip = editorSummary(),
-                confirmText = "保存规则",
-                onCancel = { showRuleConfirm = false },
-                onConfirm = { saveRule() },
-            )
-        }
+        // 保存自动化规则：点对勾直接保存 + Toast 轻提示（用户要求去掉确认弹窗，太鸡肋）
+        // （原 OverlayBottomSheet 确认弹窗已按用户要求移除：直接保存，Toast 提示「自动化已保存」）
     }
+
+    // 保存中全屏加载（居中 64dp 大转圈，用户要求覆盖全屏）
+    FullScreenLoading(show = saving)
 
     InfoDialog(
         title = infoTitle,
