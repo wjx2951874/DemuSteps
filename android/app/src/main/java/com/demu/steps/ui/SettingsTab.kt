@@ -60,7 +60,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 设置 Tab，分四组（HyperFlow beta 风格：全部用 ArrowPreference 循环切换 / SwitchPreference，
  * 废弃 OverlaySpinnerPreference 下拉选择器——点击即生效 + summary 实时可视化）：
- * - Demu 账户：登录/注册、账户信息、退出登录
+ * - 账户：登录/注册、账户信息、退出登录
  * - 外观：只放一条「主题与显示」入口 ArrowPreference，点击进独立二级页 `AppearanceScreen`
  *        （与 HyperFlow beta 的 Route.Theme / ThemeSettingsScreen 同款：深色模式 ArrowPreference
  *        + 悬浮导航栏 Switch + 液态玻璃 Switch（仅悬浮开启时显示）都在二级页里，主页不摊开）
@@ -249,8 +249,8 @@ fun SettingsTab(
             .padding(16.dp),
     ) {
         // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle），见 StepTab 同款注释。
-        // ---------- Demu 账户（小米设置账号卡样式：头像 + 昵称 + 副标题，整卡可点进二级页） ----------
-        GroupTitle("Demu 账户")
+        // ---------- 账户（小米设置账号卡样式：头像 + 昵称 + 副标题，整卡可点进二级页） ----------
+        GroupTitle("账户")
         if (token == null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -281,7 +281,7 @@ fun SettingsTab(
                         Text(text = "登录 / 注册", fontSize = 15.sp)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "使用 Demu 统一账户登录",
+                            text = "登录后可跨设备同步账户与刷步配置",
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
@@ -426,11 +426,6 @@ fun SettingsTab(
         }
         Spacer(Modifier.height(24.dp))
 
-        Text(
-            text = "Demu 统一账户 · 刷步仅供娱乐",
-            fontSize = 12.sp,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
     }
     }
@@ -470,17 +465,20 @@ fun SettingsTab(
 
     ConfirmDialog(
         title = "退出登录",
-        message = "确定退出当前 Demu 账户吗？",
+        message = "确定退出当前账户吗？",
         confirmText = "退出",
         show = showLogoutConfirm,
         onDismiss = { showLogoutConfirm = false },
         onConfirm = onLogout,
     )
 
-    InfoDialog(
-        title = "隐私说明",
-        message = "本应用仅用于个人学习与娱乐。Zepp Life 账号密码经加密后存储于你自己的服务端；应用不会收集与上传其他个人信息。刷步数据仅同步至你本人的 Zepp Life 账号。",
+    // 隐私说明弹窗：HyperFlow SettingsScreen 同款（左对齐正文 + 「知道了」大按钮），
+    // 不走 InfoDialog——后者正文居中且强制 20dp 间距，长段落观感与 HyperFlow 不一致
+    PrivacyDialog(
         show = showPrivacy,
+        text = "本应用的所有数据均在你的许可下处理：Zepp Life 账号密码经加密后仅存储于" +
+            "你自己配置的刷步服务器，App 本身不上传任何其他个人信息；步数数据仅同步至" +
+            "你本人的 Zepp Life 账号，可随时在应用内删除账户与全部数据。",
         onDismiss = { showPrivacy = false },
     )
 }

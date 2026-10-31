@@ -16,8 +16,8 @@ android {
         minSdk = 33
         targetSdk = 35
         // 9 = 大标题改 Miuix TopAppBar(largeTitle) + 分组小字改 HyperFlow GroupTitle
-        versionCode = 9
-        versionName = "0.6.3-beta"
+        versionCode = 10
+        versionName = "0.6.4-beta"
     }
 
     signingConfigs {

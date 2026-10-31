@@ -6,16 +6,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,8 +30,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +46,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -49,8 +53,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -61,26 +63,34 @@ private val CODE_RE = Regex("^\\d{6}$")
 
 /**
  * 登录 / 注册全屏覆盖层（按需弹出，不是启动页）。
- * - 登录：邮箱或用户名 + 密码
- * - 注册两步：第一步邮箱 / 用户名 / 密码 / 验证码；第二步填昵称（可跳过）
- * - 浮动标签；主按钮 Miuix 主色蓝；发送验证码 60s 倒计时；所有错误走 Miuix 弹窗
+ *
+ * **版式对齐 HyperOS 原生账户页**（本轮重做，此前版式有三处不合理）：
+ * 1. **不再用一张大 Card 兜住表单** —— MIUI/HyperOS 的账户页是"扁平表单直铺 + 分组"，
+ *    整屏一张 20dp 内边距的卡片会让表单看起来像居中浮窗而不是页面。
+ * 2. **登录 / 注册改为同构双态切换** —— 此前是登录页底部一个文字链跳注册、注册又分
+ *    "填资料 → 填昵称"两步，来回跳且第二步丢了第一步的观感上下文。现在共用一套字段组件、
+ *    标题位置固定不跳动；注册合并为**单页**，昵称并入第一步（可留空），注册成功即登录。
+ * 3. **删掉 72dp 圆形 Logo + 30sp 双行标题堆叠** —— 全屏覆盖层里再放居中 Logo 既占掉
+ *    键盘弹出后的可视高度，又和底下 Tab 页的大标题打架。改为一行小品牌标识 + Miuix
+ *    `title1` 大标题，层级与 Miuix 二级页一致。
+ *
+ * 键盘：整页 `imePadding()` + 可滚动，主按钮始终能滚到键盘上方。
  */
 @Composable
 fun LoginScreen(
     onClose: () -> Unit,
     onLoggedIn: (String) -> Unit,
 ) {
-    var isLogin by remember { mutableStateOf(true) }
-    var regStep by remember { mutableIntStateOf(1) }
+    /** 0=登录 1=注册 */
+    var mode by remember { mutableIntStateOf(0) }
 
     var identifier by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
+    var nickname by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
-    var nickname by remember { mutableStateOf("") }
-    var pendingToken by remember { mutableStateOf<String?>(null) }
 
     var loading by remember { mutableStateOf(false) }
     var sendCooldown by remember { mutableIntStateOf(0) }
@@ -154,7 +164,8 @@ fun LoginScreen(
         }
     }
 
-    fun doRegisterStep1() {
+    /** 注册（单页，含可选昵称）：注册成功即登录；昵称保存失败不阻断登录。 */
+    fun doRegister() {
         if (!validateEmail(email)) return
         if (!USERNAME_RE.matches(username.trim())) {
             showDialog("提示", "用户名格式不正确（4-16 位小写字母、数字或下划线）")
@@ -165,12 +176,20 @@ fun LoginScreen(
             showDialog("提示", "请输入 6 位数字验证码")
             return
         }
+        if (nickname.trim().length > 32) {
+            showDialog("提示", "昵称最长 32 字符")
+            return
+        }
         loading = true
         scope.launch {
             try {
                 val res = Api.register(email.trim(), password, username.trim(), code.trim())
-                pendingToken = res.token
-                regStep = 2
+                val name = nickname.trim()
+                if (name.isNotEmpty()) {
+                    // 昵称是锦上添花，失败也照常登录（之后可在设置页改）
+                    runCatching { Api.updateProfile(res.token, name) }
+                }
+                onLoggedIn(res.token)
             } catch (e: ApiException) {
                 showDialog("提示", e.message ?: "注册失败，请稍后重试")
             } catch (e: Exception) {
@@ -180,238 +199,205 @@ fun LoginScreen(
         }
     }
 
-    fun finishRegister(skipNickname: Boolean) {
-        val token = pendingToken ?: return
-        val name = nickname.trim()
-        if (skipNickname || name.isBlank()) {
-            onLoggedIn(token)
-            return
-        }
-        if (name.length > 32) {
-            showDialog("提示", "昵称最长 32 字符")
-            return
-        }
-        loading = true
-        scope.launch {
-            try {
-                Api.updateProfile(token, name)
-                onLoggedIn(token)
-            } catch (e: ApiException) {
-                showDialog("提示", e.message ?: "昵称保存失败，可稍后在设置页修改")
-            } catch (e: Exception) {
-                showDialog("提示", "网络错误：昵称未保存，可稍后在设置页修改")
-            }
-            loading = false
-        }
-    }
+    val isLogin = mode == 0
+    val sysTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MiuixTheme.colorScheme.background)
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp),
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // ---------- 顶部：右侧关闭（避让状态栏）----------
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp),
+                .padding(top = sysTop + 4.dp),
             horizontalArrangement = Arrangement.End,
         ) {
             IconButton(onClick = onClose) {
-                Icon(imageVector = MiuixIcons.Close, contentDescription = "关闭")
+                Text("关闭", fontSize = 15.sp, color = MiuixTheme.colorScheme.primary)
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // 圆形 Logo（HyperFlow 圈圈风格：主色圆底 + 白图标）
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center,
+        // ---------- 品牌行：小 Logo + 应用名，一行 ----------
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.DirectionsRun,
-                contentDescription = "Demu 刷步",
-                tint = Color.White,
-                modifier = Modifier.size(36.dp),
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DirectionsRun,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Demu 刷步",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
             )
         }
-        Spacer(Modifier.height(16.dp))
 
+        Spacer(Modifier.height(14.dp))
+
+        // ---------- 大标题（两态同基线，切换不跳动）----------
         Text(
-            text = when {
-                isLogin -> "Demu 刷步"
-                regStep == 1 -> "注册账户"
-                else -> "设置昵称"
-            },
-            fontSize = 30.sp,
-            textAlign = TextAlign.Center,
+            text = if (isLogin) "登录" else "注册",
+            style = MiuixTheme.textStyles.title1,
+            color = MiuixTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = "Zepp Life 步数同步 · Demu 统一账户",
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center,
+            text = if (isLogin) "登录后可在多台设备间同步账户与刷步配置" else "使用邮箱注册，验证码 10 分钟内有效",
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+            modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(26.dp))
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                when {
-                    isLogin -> {
-                        TextField(
-                            value = identifier,
-                            onValueChange = { identifier = it },
-                            label = "邮箱 / 用户名",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        PasswordField(
-                            password = password,
-                            onPasswordChange = { password = it },
-                            visible = passwordVisible,
-                            onVisibleChange = { passwordVisible = it },
-                        )
-                        Spacer(Modifier.height(20.dp))
-                        Button(
-                            onClick = { doLogin() },
-                            enabled = !loading,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (loading) {
-                                CircularProgressIndicator(modifier = Modifier.height(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(text = "登 录")
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        TextButton(
-                            text = "没有账户？注册一个",
-                            onClick = { isLogin = false; regStep = 1 },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    regStep == 1 -> {
-                        TextField(
-                            value = email,
-                            onValueChange = { email = it },
-                            label = "邮箱",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        TextField(
-                            value = username,
-                            onValueChange = { username = it },
-                            label = "用户名",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        PasswordField(
-                            password = password,
-                            onPasswordChange = { password = it },
-                            visible = passwordVisible,
-                            onVisibleChange = { passwordVisible = it },
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextField(
-                                value = code,
-                                onValueChange = { code = it.take(6) },
-                                label = "验证码",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Button(
-                                onClick = { doSendCode() },
-                                enabled = !loading && sendCooldown == 0,
-                                colors = ButtonDefaults.buttonColors(),
-                                modifier = Modifier.align(Alignment.CenterVertically),
-                            ) {
-                                Text(text = if (sendCooldown > 0) "${sendCooldown}s 后可重发" else "发送验证码")
-                            }
-                        }
-                        Spacer(Modifier.height(20.dp))
-                        Button(
-                            onClick = { doRegisterStep1() },
-                            enabled = !loading,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (loading) {
-                                CircularProgressIndicator(modifier = Modifier.height(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(text = "下一步")
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        TextButton(
-                            text = "已有账户？直接登录",
-                            onClick = { isLogin = true },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    else -> {
-                        TextField(
-                            value = nickname,
-                            onValueChange = { nickname = it },
-                            label = "昵称（可选）",
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = "昵称仅用于展示，之后可在设置页修改；不填将使用邮箱前缀。",
-                            fontSize = 12.sp,
-                        )
-                        Spacer(Modifier.height(20.dp))
-                        Button(
-                            onClick = { finishRegister(skipNickname = false) },
-                            enabled = !loading,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (loading) {
-                                CircularProgressIndicator(modifier = Modifier.height(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(text = "完成")
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { regStep = 1 }) {
-                                Icon(imageVector = MiuixIcons.Back, contentDescription = "上一步")
-                            }
-                            TextButton(
-                                text = "跳过，先不设置",
-                                onClick = { finishRegister(skipNickname = true) },
-                                colors = ButtonDefaults.textButtonColors(),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+        // ---------- 表单：直铺，不套大 Card（HyperOS 账户页同款）----------
+        if (isLogin) {
+            TextField(
+                value = identifier,
+                onValueChange = { identifier = it },
+                label = "邮箱 / 用户名",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            PasswordField(
+                password = password,
+                onPasswordChange = { password = it },
+                visible = passwordVisible,
+                onVisibleChange = { passwordVisible = it },
+                label = "密码",
+            )
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = { doLogin() },
+                enabled = !loading,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(text = "登录")
+            }
+            Spacer(Modifier.height(4.dp))
+            TextButton(
+                text = "没有账户？注册一个",
+                onClick = { mode = 1 },
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            TextField(
+                value = email,
+                onValueChange = { email = it },
+                label = "邮箱",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = username,
+                onValueChange = { username = it },
+                label = "用户名",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            PasswordField(
+                password = password,
+                onPasswordChange = { password = it },
+                visible = passwordVisible,
+                onVisibleChange = { passwordVisible = it },
+                label = "密码（6-64 位）",
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextField(
+                    value = code,
+                    onValueChange = { code = it.take(6) },
+                    label = "验证码",
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = { doSendCode() },
+                    enabled = !loading && sendCooldown == 0,
+                    colors = ButtonDefaults.buttonColors(),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = if (sendCooldown > 0) "${sendCooldown}s" else "发送验证码",
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                    )
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = nickname,
+                onValueChange = { nickname = it },
+                label = "昵称（可选）",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "昵称只用于展示，留空将使用邮箱前缀，之后可在设置页修改。",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = { doRegister() },
+                enabled = !loading,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (loading) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(text = "注册并登录")
+            }
+            Spacer(Modifier.height(4.dp))
+            TextButton(
+                text = "已有账户？直接登录",
+                onClick = { mode = 0 },
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
-        Spacer(Modifier.height(24.dp))
-        GroupTitle("Demu 统一账户 · 刷步仅供娱乐")
         Spacer(Modifier.height(48.dp))
     }
 
@@ -429,11 +415,12 @@ private fun PasswordField(
     onPasswordChange: (String) -> Unit,
     visible: Boolean,
     onVisibleChange: (Boolean) -> Unit,
+    label: String = "密码",
 ) {
     TextField(
         value = password,
         onValueChange = onPasswordChange,
-        label = "密码",
+        label = label,
         singleLine = true,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

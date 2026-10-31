@@ -92,6 +92,11 @@ fun MainScreen(
     val topBarScroll = MiuixScrollBehavior()
     val title = items[selected].label
 
+    // 弹窗智能移位（HyperFlow MainActivity.kt:292 同款）：
+    // 悬浮/液态玻璃胶囊浮在内容之上，弹窗必须上移越过它（88dp = 胶囊 64dp + 底距 + 间距）；
+    // 固定导航栏时贴底，仅留 20dp 安全边距。
+    smartInset = if (barStyle != 0) 88.dp else 20.dp
+
     Scaffold(
         containerColor = surface,
         // 不显式传 popupHost：回落 Scaffold 默认 popup/overlay 宿主（HyperFlow/InstallerX 同款），
