@@ -547,3 +547,113 @@ Card(Modifier.fillMaxWidth()) {
   不要用 codeload tarball（必超时），**更不要按文件名猜路径**（会漏文件 → 照着旧/错文件做，方向全错）
 - **默认 `barStyle = 2`（液态玻璃）**，见 `data/Store.kt` 的 `KEY_BAR_STYLE`；
   HyperFlow 默认是 standard。**有意保留差异**——用户要的就是默认看到液态玻璃效果
+
+---
+
+## 8.9 第四轮：**全屏触摸崩溃 BootstrapMethodError 根治**（2026-10-31，本轮最重要）
+
+> 用户原话："拉源码确认时间：... java.lang.BootstrapMethodError: Exception from call site #1 bootstrap method
+> Caused by: java.lang.ClassCastException: java.lang.Class cannot be cast to java.lang.Object
+> at top.yukonga.miuix.kmp.utils.MiuixIndication$MiuixIndicationInstance$onAttach$1$1.emit(MiuixIndication.kt:102)
+> 切换也会卡住。而且之前 Hyper Flow 在开发的时候也遇到类似的问题，后来解决了。你拉一下它的注释和一些源码，看看是怎么解决的"
+
+### 8.9.0 结论先行（HyperFlow 的解法 = **工具链版本**，不是改业务代码）
+
+HyperFlow 的 Kotlin 源码和文档里**都没有** `BootstrapMethodError` / `typeSwitch` 的注释
+（对 beta66 全量 37 个 `.kt` + 26 个 `.md/.pro` 做过关键词扫描，0 命中）。
+它"后来解决了"是**靠把工具链升到 AGP 9 / JDK 21**，让新版 D8 自动脱糖——不是靠改代码。
+
+| 项 | DemuSteps 修复前 | HyperFlow beta66 | DemuSteps 修复后 |
+|---|---|---|---|
+| AGP | 8.5.2 ❌ | **9.4.1** | **9.4.1** |
+| Gradle | 8.14.3 | 9.6.0 | **9.6.0** |
+| JDK / jvmTarget | 17 / 17 ❌ | 21 / 21 | **21 / 21** |
+| Kotlin | 2.4.0 | 2.4.20 | **2.4.20** |
+| compileSdk | 36 ❌ | **37** | **37** |
+| Compose BOM | 2024.10.01 | 2025.06.01 | **2025.06.01** |
+| `CheckAarMetadataTask` | **被 disable** ❌ | 不 disable | **已删除该 hack** |
+
+### 8.9.1 根因链（逐环实证，勿再猜）
+
+1. **Miuix 0.9.4 的 AAR 是 Java 21 字节码**（`javap -v` 实测 `major version: 65`）。
+2. 它里面的 `when (interaction) { is PressInteraction.Press -> ... }` 被 Kotlin 编译成
+   **Java 21 模式匹配 switch** 的 invokedynamic：
+   `InvokeDynamic #0 → java/lang/runtime/SwitchBootstraps.typeSwitch(Lookup,String,MethodType,Object[])CallSite`，
+   bootstrap 静态参数是 8 个 **`Class`**（Press/Release/Cancel/Hover.Enter/...）。
+3. **AGP 8.5.2 内置的旧 D8 不会脱糖 `typeSwitch`**，把它原样搬进 dex。
+   实测旧 APK `classes9.dex`：`3f542a: invoke-custom {v9, v4}, call_site@0001`
+   → 与崩溃里的 **"call site #1"** 精确对应。
+4. `android-36` / `android-37` 的 `android.jar` **都只是"声明"了**
+   `java.lang.runtime.SwitchBootstraps.typeSwitch`（编译期桩类），D8 因此认为设备支持、跳过脱糖；
+   而真机 ART 的实现接不住原始 `Class` 形式的 label → bootstrap 抛
+   `ClassCastException: java.lang.Class cannot be cast to java.lang.Object` → 包成 `BootstrapMethodError`。
+5. **触发面 = 全 App**：`MiuixIndication` 是 Miuix 所有可点击组件的默认按压水波纹。
+   任何触摸 → `PressInteraction` → `onAttach` 的 `collect` → `emit` → typeSwitch → 崩。
+   这精准解释了"点加号闪退 / 点注册账号闪退 / 点崩溃日志闪退 / 切换也卡住"——**不是三个 bug，是同一个 bug**。
+
+### 8.9.2 决定性实验（复盘方法论，很有用）
+
+不必猜 D8 行为，直接跑一次就知道：
+
+```bash
+# 1) 从 gradle 缓存取出 Miuix AAR 的 classes.jar
+unzip -o ~/.gradle/caches/modules-2/files-2.1/top.yukonga.miuix.kmp/miuix-ui-android/0.9.4/*/miuix-ui.aar classes.jar
+# 2) 用 build-tools 36 的 D8（8.10.9）单独跑一遍
+java -cp /opt/android-sdk/build-tools/36.0.0/lib/d8.jar com.android.tools.r8.D8 \
+     --min-api 33 --lib /opt/android-sdk/platforms/android-36/android.jar --output <已存在目录> classes.jar
+# 3) 检查产物
+dexdump -d out/classes.dex | grep -c "typeSwitch"   # → 0，已脱糖
+```
+
+脱糖产物：`MiuixIndication$...$onAttach$1$1$$ExternalSyntheticTypeSwitch0`
+（合成类 + `getSwitchCases()` + 静态 `m(Object,int,Object[])I`），dex 里 `invoke-custom` 归零。
+→ **证明"新版 D8 能脱糖"是对的，旧版 AGP 才是病根。**
+
+### 8.9.3 两个此前埋下的雷（已拆）
+
+1. **`compileSdk = 36` + `tasks.withType<CheckAarMetadataTask>{ enabled = false }`**
+   —— Miuix AAR 声明 `minCompileSdk=37`，当时为了"能编过"把检查关了。
+   这是错的：关检查只是让构建通过，**根子（工具链太旧）没解决**，反而掩盖了问题。已删除该 hack。
+2. **Compose 版本被 Miuix 顶到 1.12.0**，其 POM 硬性 `requires AGP 9.1.0 or higher`。
+   → 想升也只能升到 AGP 9.x，8.x 连配置期都过不去（实测 AGP 8.13.2 直接失败）。
+
+### 8.9.4 本次改动清单
+
+- `android/build.gradle.kts`：AGP `8.5.2 → 9.4.1`，Kotlin `2.4.0 → 2.4.20`
+- `android/app/build.gradle.kts`：
+  - `compileSdk 36 → 37`；删除 `buildToolsVersion`（AGP 9 自行管理）
+  - `JavaVersion.VERSION_17 → VERSION_21`，`jvmTarget JVM_17 → JVM_21`
+  - Compose BOM `2024.10.01 → 2025.06.01`
+  - **删除** `CheckAarMetadataTask { enabled = false }` hack
+  - **删除** `id("org.jetbrains.kotlin.android")`（AGP 9.0 起内置 Kotlin，再声明会直接报错）
+  - `versionCode 7 → 8`，`versionName 0.6.1-beta → 0.6.2-beta`
+- 业务 Kotlin 代码：**零改动**（根因不在业务层）
+
+### 8.9.5 验证结果
+
+`gradle :app:assembleDebug` **BUILD SUCCESSFUL**（2m46s，38 tasks）。
+对新 APK 全部 10 个 dex 逐一 `dexdump -d | grep -c "typeSwitch|SwitchBootstraps"`：
+**classes.dex + classes2..10 = 全部 0**；同时出现 17 个 `$$ExternalSyntheticTypeSwitch*` 脱糖合成类。
+→ typeSwitch 已彻底消失，崩溃路径不复存在。
+
+### 8.9.6 环境变更（下次接手直接复用，别再重建）
+
+- 新增 **JDK 21**：`/usr/lib/jvm/java-21-openjdk-amd64`
+- 新增 **Gradle 9.6.0**：`/opt/gradle/gradle-9.6.0/bin/gradle`
+- 新增 **Android SDK Platform 37**：`/opt/android-sdk/platforms/android-37.0`
+  （注意：`sdkmanager "platforms;android-37.0"` 装出来的目录名带 `.0`，
+   AGP 的 `compileSdk = 37` 找的是 `android-37`，**已建软链**
+   `ln -sfn platforms/android-37.0 platforms/android-37`，缺了它会报找不到平台）
+- 构建命令（固定写法）：
+  ```bash
+  cd /workspace/DemuSteps/android && \
+  JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/opt/android-sdk \
+  /opt/gradle/gradle-9.6.0/bin/gradle :app:assembleDebug --no-daemon --no-watch-fs
+  ```
+- 残留 4 条无害警告（`DirectionsRun` 非 AutoMirrored ×2、`LocalClipboardManager` 过期、`StepTab.kt:257` 多余 `!!`）
+
+### 8.9.7 下一步
+
+1. 让用户装 `versionCode 8` 的包实测：任意点击/切换是否还闪退
+2. 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后出 R8 release 包（debug 包仍 ~65MB，无 R8）
+3. release 通过后继续 §8.0 的积分/支付（积分表 + 扣费中间件 + 爱发电）
