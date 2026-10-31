@@ -2,532 +2,817 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Demu 刷步</title>
+<link rel="stylesheet" href="https://unpkg.com/vant@4/lib/index.css">
 <style>
   :root {
-    --accent: #0068ff;
-    --accent-weak: rgba(0, 104, 255, 0.12);
-    --danger: #e64545;
-    --success: #00b96b;
-    --text-1: #1a1a1e;
-    --text-2: rgba(26, 26, 30, 0.6);
-    --text-3: rgba(26, 26, 30, 0.35);
-    --card-bg: rgba(255, 255, 255, 0.55);
-    --card-border: rgba(255, 255, 255, 0.6);
-    --input-bg: rgba(255, 255, 255, 0.6);
-    --page-bg: linear-gradient(160deg, #eef3fb 0%, #e6edf7 45%, #eaf0fa 100%);
-    --shadow: 0 12px 40px rgba(31, 45, 80, 0.10);
-    --shadow-sm: 0 4px 16px rgba(31, 45, 80, 0.08);
+    --brand: #1b7ef7;
+    --brand-dark: #0f6ae0;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #8a8f99;
+    --ok: #07c160;
+    --err: #ee0a24;
   }
-  html[data-theme="dark"] {
-    --text-1: #f2f3f5;
-    --text-2: rgba(242, 243, 245, 0.62);
-    --text-3: rgba(242, 243, 245, 0.36);
-    --card-bg: rgba(40, 40, 44, 0.55);
-    --card-border: rgba(255, 255, 255, 0.08);
-    --input-bg: rgba(255, 255, 255, 0.07);
-    --page-bg: linear-gradient(160deg, #101114 0%, #141519 45%, #101114 100%);
-    --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-    --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.35);
-  }
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif;
-    background: var(--page-bg);
-    color: var(--text-1);
-    min-height: 100vh;
-    min-height: 100dvh;
-    transition: background .3s;
-  }
-  .glass {
-    background: var(--card-bg);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid var(--card-border);
-    border-radius: 24px;
-    box-shadow: var(--shadow);
-  }
-  .container { max-width: 720px; margin: 0 auto; padding: 24px 20px 120px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; }
+  #app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--bg); }
+  .hidden { display: none !important; }
 
-  /* ---------- 顶部 ---------- */
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 20px 24px; margin-bottom: 20px;
-  }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .brand-logo {
-    width: 40px; height: 40px; border-radius: 12px;
-    background: linear-gradient(135deg, #0068ff, #3c9bff);
-    display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px;
-    box-shadow: 0 6px 18px rgba(0, 104, 255, 0.35);
-  }
-  .brand-name { font-size: 18px; font-weight: 650; letter-spacing: .3px; }
-  .brand-sub { font-size: 12px; color: var(--text-2); margin-top: 1px; }
-  .theme-btn {
-    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--card-border);
-    background: var(--card-bg); backdrop-filter: blur(12px); cursor: pointer; font-size: 16px;
-    display: flex; align-items: center; justify-content: center; color: var(--text-1);
-  }
+  .auth-wrap { min-height: 100vh; display: flex; flex-direction: column;
+    background: linear-gradient(160deg, #eef4ff 0%, #ffffff 55%, #f4f8ff 100%); }
+  .auth-hero { padding: 68px 32px 28px; text-align: center; }
+  .auth-hero .logo { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 18px;
+    background: linear-gradient(135deg, #1b7ef7, #5aa2ff); display: flex; align-items: center;
+    justify-content: center; color: #fff; font-size: 30px; font-weight: 800; box-shadow: 0 8px 22px rgba(27,126,247,.28); }
+  .auth-hero h1 { margin: 0; font-size: 26px; font-weight: 700; }
+  .auth-hero p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .auth-card { background: var(--card); margin: 0 20px; padding: 24px 20px; border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(23, 43, 90, .08); }
+  .auth-card .van-field { margin-bottom: 6px; }
+  .auth-submit { margin-top: 18px; }
+  .auth-link-row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; }
+  .auth-link-row a { color: var(--brand); text-decoration: none; }
+  .auth-link-row .muted { color: var(--muted); }
+  .code-row { display: flex; gap: 8px; align-items: center; }
+  .code-row .van-field { flex: 1; margin-bottom: 0; }
+  .send-code-btn { min-width: 104px; height: 36px; line-height: 36px; text-align: center;
+    border: 1px solid var(--brand); color: var(--brand); border-radius: 8px; font-size: 13px;
+    background: #fff; cursor: pointer; flex-shrink: 0; }
+  .send-code-btn:disabled { border-color: #d9d9d9; color: #bbb; }
 
-  /* ---------- 卡片与表单 ---------- */
-  .card { padding: 22px; margin-bottom: 16px; }
-  .card-title { font-size: 15px; font-weight: 650; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-  .field { margin-bottom: 14px; }
-  .field label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 7px; }
-  .input {
-    width: 100%; padding: 13px 16px; border-radius: 14px; font-size: 15px;
-    border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-1); outline: none;
-    backdrop-filter: blur(12px); transition: border-color .2s, box-shadow .2s;
-  }
-  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
-  .btn {
-    width: 100%; padding: 14px; border: none; border-radius: 999px; font-size: 16px; font-weight: 600;
-    background: var(--accent); color: #fff; cursor: pointer; transition: transform .1s, opacity .2s, box-shadow .2s;
-    box-shadow: 0 8px 20px rgba(0, 104, 255, 0.28);
-  }
-  .btn:active { transform: scale(.97); }
-  .btn:disabled { opacity: .55; cursor: not-allowed; }
-  .btn.ghost { background: var(--accent-weak); color: var(--accent); box-shadow: none; }
-  .btn.danger { background: var(--danger); box-shadow: 0 8px 20px rgba(230, 69, 69, .25); }
-  .row { display: flex; gap: 10px; }
-  .row > * { flex: 1; }
-  .link { color: var(--accent); cursor: pointer; font-size: 14px; text-align: center; margin-top: 14px; }
+  .page { padding-bottom: 70px; }
+  .nav-bar { position: sticky; top: 0; z-index: 20; }
+  .section-title { font-size: 15px; font-weight: 600; margin: 20px 16px 10px; color: var(--text); }
+  .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 48px 0; }
 
-  /* ---------- 滑块 ---------- */
-  .slider-wrap { padding: 6px 2px; }
-  input[type="range"] {
-    -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px;
-    background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--input-bg) var(--fill, 0%));
-    outline: none; cursor: pointer;
-  }
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%;
-    background: #fff; border: none; box-shadow: 0 2px 10px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.04);
-    cursor: grab;
-  }
-  .big-num { font-size: 34px; font-weight: 750; letter-spacing: .5px; text-align: center; margin: 8px 0 14px; }
-  .big-num small { font-size: 16px; color: var(--text-2); font-weight: 500; margin-left: 4px; }
+  .points-card { margin: 16px 16px 4px; border-radius: 18px; padding: 20px;
+    background: linear-gradient(135deg, #1b7ef7, #4e9bff); color: #fff;
+    display: flex; align-items: center; justify-content: space-between; }
+  .points-card .num { font-size: 34px; font-weight: 800; line-height: 1.1; }
+  .points-card .label { font-size: 13px; opacity: .85; margin-top: 4px; }
+  .points-card .btn { background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.4);
+    color: #fff; border-radius: 999px; padding: 8px 18px; font-size: 13px; cursor: pointer; }
 
-  /* ---------- Tab ---------- */
-  .tabbar {
-    position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px;
-    display: flex; gap: 4px; padding: 6px;
-    background: var(--card-bg); backdrop-filter: blur(28px) saturate(190%);
-    -webkit-backdrop-filter: blur(28px) saturate(190%);
-    border: 1px solid var(--card-border); border-radius: 24px; box-shadow: var(--shadow);
-    width: min(520px, calc(100% - 40px));
-  }
-  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 0 7px; border-radius: 18px; cursor: pointer; color: var(--text-2); transition: color .2s, background .2s; }
-  .tab.active { color: var(--accent); background: var(--accent-weak); }
-  .tab svg { width: 22px; height: 22px; }
-  .tab span { font-size: 11px; font-weight: 550; }
+  .acct-card { background: var(--card); margin: 0 16px 10px; border-radius: 16px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 10px rgba(23,43,90,.05); }
+  .acct-avatar { width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, #e8f1ff, #d3e5ff); color: var(--brand);
+    display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+  .acct-info { flex: 1; min-width: 0; }
+  .acct-info .name { font-size: 15px; font-weight: 600; }
+  .acct-info .sub { font-size: 12px; color: var(--muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acct-actions { display: flex; gap: 6px; }
 
-  /* ---------- 状态/列表 ---------- */
-  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 11px; border-radius: 999px; }
-  .badge.ok { background: rgba(0, 185, 107, .12); color: var(--success); }
-  .badge.fail { background: rgba(230, 69, 69, .12); color: var(--danger); }
-  .badge.off { background: var(--accent-weak); color: var(--accent); }
-  .status-line { display: flex; align-items: center; justify-content: space-between; padding: 12px 2px; font-size: 14px; }
-  .status-line + .status-line { border-top: 1px solid var(--card-border); }
-  .muted { color: var(--text-2); font-size: 13px; }
-  .li-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 2px; }
-  .li-item + .li-item { border-top: 1px solid var(--card-border); }
-  .li-main { display: flex; flex-direction: column; gap: 3px; }
-  .li-steps { font-size: 17px; font-weight: 650; }
-  .li-time { font-size: 12px; color: var(--text-3); }
-  .li-msg { font-size: 12px; color: var(--text-2); max-width: 46%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .toast {
-    position: fixed; left: 50%; transform: translateX(-50%) translateY(-8px); bottom: 96px;
-    padding: 11px 22px; border-radius: 999px; font-size: 14px; color: #fff;
-    background: rgba(30, 30, 34, .88); backdrop-filter: blur(12px); opacity: 0; pointer-events: none;
-    transition: opacity .25s, transform .25s; z-index: 99; max-width: 86vw;
-  }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .empty { text-align: center; color: var(--text-3); padding: 34px 0; font-size: 14px; }
+  .rec-card { background: var(--card); margin: 0 16px 10px; border-radius: 14px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 8px rgba(23,43,90,.04); cursor: pointer; }
+  .rec-dot { width: 4px; align-self: stretch; border-radius: 3px; flex-shrink: 0; }
+  .rec-main { flex: 1; min-width: 0; }
+  .rec-main .t { font-size: 14px; font-weight: 600; }
+  .rec-main .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .rec-time { font-size: 12px; color: var(--muted); flex-shrink: 0; }
 
-  /* ---------- 登录页 ---------- */
-  #view-login { max-width: 400px; margin: 0 auto; padding-top: 12vh; }
-  .login-hero { text-align: center; margin-bottom: 28px; }
-  .login-hero .brand-logo { width: 64px; height: 64px; border-radius: 18px; font-size: 28px; margin: 0 auto 16px; }
-  .login-hero h1 { font-size: 24px; font-weight: 750; }
-  .login-hero p { color: var(--text-2); font-size: 14px; margin-top: 6px; }
+  .detail-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
+  .detail-row .k { color: var(--muted); font-size: 13px; }
+  .detail-row .v { font-size: 13px; font-weight: 500; text-align: right; max-width: 65%; }
+  .detail-fail { margin-top: 6px; padding: 10px 12px; background: #fff3f4; color: var(--err);
+    border-radius: 10px; font-size: 12px; line-height: 1.6; word-break: break-all; }
 
-  @media (min-width: 640px) {
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .two-col .card { margin-bottom: 0; }
-  }
+  .admin-card { background: var(--card); margin: 0 16px 10px; border-radius: 16px; padding: 14px 16px;
+    box-shadow: 0 2px 10px rgba(23,43,90,.05); }
+  .admin-card h3 { margin: 0 0 12px; font-size: 15px; }
+  .gen-result { margin-top: 10px; padding: 10px; background: #f7f9fc; border-radius: 10px;
+    font-size: 12px; color: var(--brand); word-break: break-all; line-height: 1.7; }
+  .code-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0;
+    border-bottom: 1px solid #f2f4f7; font-size: 13px; }
+  .code-item:last-child { border-bottom: none; }
+  .code-item .c { font-family: ui-monospace, Menlo, monospace; font-weight: 600; letter-spacing: .5px; }
+  .tag-unused { color: var(--ok); } .tag-used { color: var(--brand); } .tag-disabled { color: var(--muted); }
+
+  .van-tabbar { max-width: 480px; left: 50%; transform: translateX(-50%); }
+  .stat-row { display: flex; gap: 12px; }
+  .stat-box { flex: 1; background: var(--card); border-radius: 14px; padding: 12px; text-align: center;
+    box-shadow: 0 2px 8px rgba(23,43,90,.04); }
+  .stat-box .n { font-size: 20px; font-weight: 700; color: var(--brand); }
+  .stat-box .t { font-size: 12px; color: var(--muted); margin-top: 2px; }
 </style>
 </head>
 <body>
+<div id="app"></div>
 
-<!-- ================= 登录页 ================= -->
-<div id="view-login" style="display:none">
-  <div class="login-hero">
-    <div class="brand-logo">D</div>
-    <h1>Demu 刷步</h1>
-    <p>Zepp Life 步数同步</p>
-  </div>
-  <div class="glass card">
-    <div class="field">
-      <label>邮箱</label>
-      <input class="input" id="login-mail" type="email" autocomplete="email" placeholder="注册邮箱">
-    </div>
-    <div class="field">
-      <label>密码</label>
-      <input class="input" id="login-pass" type="password" autocomplete="current-password" placeholder="密码">
-    </div>
-    <button class="btn" id="btn-login">登 录</button>
-    <div class="link" id="btn-show-register">还没有账户？注册一个</div>
-  </div>
-</div>
-
-<!-- ================= 注册弹窗 ================= -->
-<div class="glass card" id="reg-card" style="display:none; position:fixed; inset:0; margin:auto; width:min(420px, calc(100% - 48px)); height:fit-content; z-index:50;">
-  <div class="card-title">注册账户</div>
-  <div class="field"><label>邮箱</label><input class="input" id="reg-mail" type="email" autocomplete="email" placeholder="将发送验证码到此邮箱"></div>
-  <div class="field"><label>密码（至少 6 位）</label><input class="input" id="reg-pass" type="password" autocomplete="new-password"></div>
-  <div class="field"><label>昵称（可选）</label><input class="input" id="reg-nick" autocomplete="nickname" placeholder="默认取邮箱前缀"></div>
-  <div class="field">
-    <label>验证码</label>
-    <div style="display:flex; gap:8px;">
-      <input class="input" id="reg-code" inputmode="numeric" maxlength="6" placeholder="6 位数字" style="flex:1; min-width:0;">
-      <button class="btn" id="btn-send-code" style="white-space:nowrap; width:auto; padding:0 14px;">发送验证码</button>
-    </div>
-  </div>
-  <button class="btn" id="btn-register">注 册</button>
-  <div class="link" id="btn-hide-register">返回登录</div>
-</div>
-
-<!-- ================= 主应用 ================= -->
-<div id="view-app" style="display:none">
-  <div class="container">
-    <div class="topbar glass">
-      <div class="brand">
-        <div class="brand-logo">D</div>
-        <div>
-          <div class="brand-name">Demu 刷步</div>
-          <div class="brand-sub" id="top-user"></div>
-        </div>
-      </div>
-      <button class="theme-btn" id="btn-theme" title="切换深浅色"></button>
-    </div>
-
-    <!-- Tab: 刷步 -->
-    <section id="tab-step">
-      <div class="glass card" id="zepp-card">
-        <div class="card-title">Zepp Life 绑定</div>
-        <div id="zepp-bound" style="display:none">
-          <div class="status-line"><span class="muted">绑定账号</span><span id="zepp-account" style="font-weight:600"></span></div>
-          <div class="status-line"><span class="muted">状态</span><span class="badge ok">已绑定</span></div>
-          <div class="link" id="btn-rebind" style="margin-top:10px">更换账号</div>
-        </div>
-        <div id="zepp-unbound" style="display:none">
-          <p class="muted" style="margin-bottom:14px">绑定 Zepp Life（原小米运动）账号后即可刷步。凭据仅在服务端加密保存。</p>
-          <div class="field"><label>Zepp Life 账号（邮箱或手机号）</label><input class="input" id="zp-user" autocomplete="off"></div>
-          <div class="field"><label>Zepp Life 密码</label><input class="input" id="zp-pass" type="password" autocomplete="off"></div>
-          <button class="btn ghost" id="btn-bind-zepp">绑定账号</button>
-        </div>
-      </div>
-
-      <div class="glass card">
-        <div class="card-title">立即刷步</div>
-        <div class="slider-wrap">
-          <input type="range" id="steps-range" min="1000" max="98800" step="100" value="15000">
-        </div>
-        <div class="big-num"><span id="steps-show">15000</span><small>步</small></div>
-        <button class="btn" id="btn-run">立即刷步</button>
-      </div>
-    </section>
-
-    <!-- Tab: 定时 -->
-    <section id="tab-cron" style="display:none">
-      <div class="glass card">
-        <div class="card-title">每天定时自动刷</div>
-        <div class="status-line"><span>启用定时刷步</span>
-          <label class="switch"><input type="checkbox" id="cron-enabled"><span class="knob"></span></label>
-        </div>
-        <div class="row" style="margin-top:14px">
-          <div class="field"><label>小时</label><input class="input" id="cron-hour" type="number" min="0" max="23" value="22"></div>
-          <div class="field"><label>分钟</label><input class="input" id="cron-minute" type="number" min="0" max="59" value="0"></div>
-        </div>
-        <div class="field"><label>步数下限</label><input class="input" id="cron-min" type="number" min="1000" max="98800" step="100" value="18000"></div>
-        <div class="field"><label>步数上限</label><input class="input" id="cron-max" type="number" min="1000" max="98800" step="100" value="25000"></div>
-        <button class="btn" id="btn-save-cron">保存定时配置</button>
-      </div>
-    </section>
-
-    <!-- Tab: 记录 -->
-    <section id="tab-log" style="display:none">
-      <div class="glass card">
-        <div class="card-title">刷步记录</div>
-        <div id="log-list"></div>
-        <div class="row" style="margin-top:14px">
-          <button class="btn ghost" id="btn-log-prev">上一页</button>
-          <button class="btn ghost" id="btn-log-next">下一页</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Tab: 我的 -->
-    <section id="tab-mine" style="display:none">
-      <div class="glass card">
-        <div class="card-title">账户</div>
-        <div class="status-line"><span class="muted">用户名</span><span id="mine-user"></span></div>
-        <div class="status-line"><span class="muted">邮箱</span><span id="mine-mail" class="muted"></span></div>
-        <div class="status-line"><span class="muted">注册时间</span><span id="mine-time" class="muted"></span></div>
-        <div style="margin-top:18px"><button class="btn danger" id="btn-logout">退出登录</button></div>
-      </div>
-    </section>
-  </div>
-
-  <div class="tabbar" id="tabbar">
-    <div class="tab active" data-tab="step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M7 15c1.5-1 3-1.5 5-1.5s3.5.5 5 1.5"/><path d="M9 10h.01M15 10h.01"/></svg><span>刷步</span></div>
-    <div class="tab" data-tab="cron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>定时</span></div>
-    <div class="tab" data-tab="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>记录</span></div>
-    <div class="tab" data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5"/></svg><span>我的</span></div>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
-
+<script src="https://unpkg.com/vue@3.4.21/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/vant@4/lib/index.min.js"></script>
+<script src="https://unpkg.com/axios@1.6.8/dist/axios.min.js"></script>
 <script>
-"use strict";
-const API = "/api";
-/* 账户服务（DemuAccount）：注册/登录/验证码/me 全部由独立账户服务承担 */
+const { createApp, ref, reactive, computed, onMounted } = Vue;
 const AUTH = "https://account.handemu.com";
-let TOKEN = localStorage.getItem("demu_token") || "";
-let ME = null;
-let logPage = 1, logTotal = 0;
-const $ = (id) => document.getElementById(id);
+const BIZ = "https://step.handemu.com";
 
-/* ---------- 通用 ---------- */
-function toast(msg, ms = 2400) {
-  const t = $("toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove("show"), ms);
-}
-async function api(path, opts = {}) {
-  const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
-  if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
-  const res = await fetch(API + path, Object.assign({}, opts, { headers }));
-  let data = null;
-  try { data = await res.json(); } catch (e) {}
-  if (!res.ok) throw new Error((data && data.detail) || "请求失败 (" + res.status + ")");
-  return data;
-}
-/* 账户服务接口：与业务 API 同格式，但指向 DemuAccount（跨域 CORS 已全开） */
-async function authApi(path, opts = {}) {
-  const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
-  if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
-  const res = await fetch(AUTH + path, Object.assign({}, opts, { headers }));
-  let data = null;
-  try { data = await res.json(); } catch (e) {}
-  if (!res.ok) throw new Error((data && data.detail) || "请求失败 (" + res.status + ")");
-  return data;
-}
-function fillSlider(el) {
-  const min = +el.min, max = +el.max, v = +el.value;
-  el.style.setProperty("--fill", ((v - min) / (max - min) * 100) + "%");
-}
+const api = axios.create({ timeout: 40000 });
+function token() { return localStorage.getItem("demu_token") || ""; }
+function withAuth(cfg) { const t = token(); if (t) cfg.headers = Object.assign({ Authorization: "Bearer " + t }, cfg.headers || {}); return cfg; }
 
-/* ---------- 主题 ---------- */
-function applyTheme() {
-  const dark = localStorage.getItem("demu_theme") === "dark";
-  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-  $("btn-theme").textContent = dark ? "☀" : "☾";
-}
-$("btn-theme").onclick = () => {
-  const dark = localStorage.getItem("demu_theme") !== "dark";
-  localStorage.setItem("demu_theme", dark ? "dark" : "light");
-  applyTheme();
-};
-applyTheme();
-
-/* ---------- 视图 ---------- */
-function showLogin() { $("view-login").style.display = ""; $("view-app").style.display = "none"; }
-function showApp() { $("view-login").style.display = "none"; $("view-app").style.display = ""; }
-
-/* ---------- 认证 ---------- */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-$("btn-login").onclick = async () => {
-  const email = $("login-mail").value.trim(), password = $("login-pass").value;
-  if (!EMAIL_RE.test(email)) return toast("请输入正确的邮箱");
-  if (!password) return toast("请输入密码");
-  $("btn-login").disabled = true;
+async function req(method, base, path, body) {
   try {
-    const d = await authApi("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-    TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
-    await boot();
-  } catch (e) { toast(e.message); }
-  $("btn-login").disabled = false;
-};
-$("btn-show-register").onclick = () => { $("reg-card").style.display = "block"; };
-$("btn-hide-register").onclick = () => { $("reg-card").style.display = "none"; };
-
-/* 发送验证码（60s 倒计时防连点） */
-let codeCooldown = 0;
-$("btn-send-code").onclick = async () => {
-  const email = $("reg-mail").value.trim();
-  if (!EMAIL_RE.test(email)) return toast("请先填写正确的邮箱");
-  if (codeCooldown > 0) return;
-  const btn = $("btn-send-code");
-  btn.disabled = true;
-  try {
-    const d = await authApi("/api/auth/send-code", { method: "POST", body: JSON.stringify({ email }) });
-    toast(d.message || "验证码已发送");
-    codeCooldown = 60;
-    const timer = setInterval(() => {
-      codeCooldown--;
-      btn.textContent = codeCooldown > 0 ? `${codeCooldown}s 后重发` : "发送验证码";
-      if (codeCooldown <= 0) { clearInterval(timer); btn.disabled = false; }
-    }, 1000);
-  } catch (e) { toast(e.message); btn.disabled = false; }
-};
-
-$("btn-register").onclick = async () => {
-  const email = $("reg-mail").value.trim(), password = $("reg-pass").value;
-  const nickname = $("reg-nick").value.trim() || null, code = $("reg-code").value.trim();
-  if (!EMAIL_RE.test(email)) return toast("请输入正确的邮箱");
-  if (password.length < 6) return toast("密码至少 6 位");
-  if (!/^\d{6}$/.test(code)) return toast("请输入 6 位验证码");
-  $("btn-register").disabled = true;
-  try {
-    const d = await authApi("/api/auth/register", { method: "POST", body: JSON.stringify({ email, password, code, nickname }) });
-    TOKEN = d.token; localStorage.setItem("demu_token", TOKEN);
-    $("reg-card").style.display = "none";
-    await boot();
-  } catch (e) { toast(e.message); }
-  $("btn-register").disabled = false;
-};
-$("btn-logout").onclick = () => {
-  TOKEN = ""; localStorage.removeItem("demu_token");
-  showLogin();
-  toast("已退出登录");
-};
-
-/* ---------- 初始化 ---------- */
-async function boot() {
-  if (!TOKEN) return showLogin();
-  try {
-    ME = await authApi("/api/auth/me");
-  } catch (e) { TOKEN = ""; localStorage.removeItem("demu_token"); return showLogin(); }
-  showApp();
-  const nick = ME.nickname || (ME.email ? ME.email.split("@")[0] : "用户");
-  $("top-user").textContent = "@" + nick;
-  $("mine-user").textContent = nick;
-  $("mine-mail").textContent = ME.email || "未填写";
-  $("mine-time").textContent = ME.created_at ? ME.created_at.replace("T", " ").slice(0, 16) : "";
-  switchTab("step");
-  await Promise.all([loadZepp(), loadCron(), loadLog(1)]);
-}
-
-/* ---------- Zepp 绑定 ---------- */
-async function loadZepp() {
-  let d;
-  try { d = await api("/zepp"); } catch (e) { return toast(e.message); }
-  if (d.bound) {
-    $("zepp-bound").style.display = "";
-    $("zepp-unbound").style.display = "none";
-    $("zepp-account").textContent = d.zepp_account;
-  } else {
-    $("zepp-bound").style.display = "none";
-    $("zepp-unbound").style.display = "";
+    const r = await api.request({ method, url: base + path, data: body, ...withAuth({}) });
+    return r.data;
+  } catch (e) {
+    const d = e.response && e.response.data;
+    const msg = (d && d.detail) || e.message || "请求失败";
+    if (e.response && e.response.status === 401) { localStorage.removeItem("demu_token"); localStorage.removeItem("demu_me"); location.hash = "#/login"; }
+    throw new Error(msg);
   }
 }
-$("btn-bind-zepp").onclick = async () => {
-  const u = $("zp-user").value.trim(), p = $("zp-pass").value;
-  if (!u || !p) return toast("请填写 Zepp 账号和密码");
-  $("btn-bind-zepp").disabled = true;
-  try {
-    const d = await api("/zepp", { method: "PUT", body: JSON.stringify({ zepp_user: u, zepp_password: p }) });
-    $("zp-user").value = ""; $("zp-pass").value = "";
-    toast("已绑定 " + d.zepp_account);
-    await loadZepp();
-  } catch (e) { toast(e.message); }
-  $("btn-bind-zepp").disabled = false;
-};
-$("btn-rebind").onclick = () => {
-  $("zepp-bound").style.display = "none";
-  $("zepp-unbound").style.display = "";
-};
+const authReq = (m, p, b) => req(m, AUTH, p, b);
+const bizReq = (m, p, b) => req(m, BIZ, p, b);
 
-/* ---------- 刷步 ---------- */
-const stepsRange = $("steps-range");
-stepsRange.oninput = () => { $("steps-show").textContent = stepsRange.value; fillSlider(stepsRange); };
-fillSlider(stepsRange);
-$("btn-run").onclick = async () => {
-  const steps = +stepsRange.value;
-  $("btn-run").disabled = true;
-  $("btn-run").textContent = "同步中…";
-  try {
-    const d = await api("/steps", { method: "POST", body: JSON.stringify({ steps }) });
-    toast(d.ok ? ("成功：" + d.message) : ("失败：" + d.message));
-    if (d.ok) await loadLog(1);
-  } catch (e) { toast(e.message); }
-  $("btn-run").disabled = false;
-  $("btn-run").textContent = "立即刷步";
-};
+function maskAccount(u) { if (!u) return ""; if (u.length <= 3) return "***"; return u.slice(0, 3) + "***" + u.slice(-2); }
+function fmtTime(s) { if (!s) return "-"; return s.replace("T", " ").slice(0, 19); }
+function toast(t) { vant.showToast(t); }
+function confirmDlg(title, msg) { return vant.showConfirmDialog({ title, message: msg }); }
 
-/* ---------- 定时 ---------- */
-async function loadCron() {
-  const d = await api("/cron");
-  $("cron-enabled").checked = d.enabled;
-  $("cron-hour").value = d.hour;
-  $("cron-minute").value = d.minute;
-  $("cron-min").value = d.min_step;
-  $("cron-max").value = d.max_step;
-}
-$("btn-save-cron").onclick = async () => {
-  const cfg = {
-    enabled: $("cron-enabled").checked,
-    hour: +$("cron-hour").value, minute: +$("cron-minute").value,
-    min_step: +$("cron-min").value, max_step: +$("cron-max").value,
-  };
-  if (cfg.hour < 0 || cfg.hour > 23 || cfg.minute < 0 || cfg.minute > 59) return toast("时间格式不正确");
-  if (cfg.min_step > cfg.max_step) return toast("步数下限不能大于上限");
-  try {
-    await api("/cron", { method: "PUT", body: JSON.stringify(cfg) });
-    toast("定时配置已保存");
-  } catch (e) { toast(e.message); }
-};
+const { Login, Register, Forgot, Home, Points, Records, RuleEdit, Admin } = (function () {
 
-/* ---------- 记录 ---------- */
-async function loadLog(page) {
-  try {
-    const d = await api("/steps/history?page=" + page + "&page_size=20");
-    logPage = d.page; logTotal = d.total;
-    const list = $("log-list");
-    if (!d.items.length) { list.innerHTML = '<div class="empty">暂无记录</div>'; }
-    else {
-      list.innerHTML = d.items.map(it => `
-        <div class="li-item">
-          <div class="li-main">
-            <span class="li-steps">${it.steps} 步 <span class="badge ${it.success ? "ok" : "fail"}">${it.success ? "成功" : "失败"}</span></span>
-            <span class="li-time">${(it.created_at || "").replace("T", " ").slice(0, 16)} · ${it.source === "cron" ? "定时" : "手动"}</span>
-          </div>
-          <span class="li-msg" title="${(it.message || "").replace(/"/g, "&quot;")}">${it.message || ""}</span>
-        </div>`).join("");
+// ================= 登录 =================
+const Login = {
+  setup() {
+    const form = reactive({ identifier: "", password: "" });
+    const loading = ref(false);
+    async function submit() {
+      if (!form.identifier || !form.password) return toast("请输入账号和密码");
+      loading.value = true;
+      try {
+        const d = await authReq("post", "/api/auth/login", { identifier: form.identifier, password: form.password });
+        localStorage.setItem("demu_token", d.token);
+        localStorage.setItem("demu_me", JSON.stringify(d));
+        location.hash = "#/home";
+      } catch (e) { toast(e.message); }
+      finally { loading.value = false; }
     }
-    $("btn-log-prev").disabled = logPage <= 1;
-    $("btn-log-next").disabled = logPage * 20 >= logTotal;
-  } catch (e) { toast(e.message); }
-}
-$("btn-log-prev").onclick = () => { if (logPage > 1) loadLog(logPage - 1); };
-$("btn-log-next").onclick = () => { if (logPage * 20 < logTotal) loadLog(logPage + 1); };
+    return { form, loading, submit };
+  },
+  template: `
+    <div class="auth-wrap">
+      <div class="auth-hero">
+        <div class="logo">D</div>
+        <h1>Demu 账户</h1>
+        <p>登录你的 Demu 账户，开始管理刷步</p>
+      </div>
+      <div class="auth-card">
+        <van-form @submit="submit">
+          <van-field v-model="form.identifier" label="账号" placeholder="邮箱或用户名" clearable />
+          <van-field v-model="form.password" label="密码" type="password" placeholder="请输入密码" clearable />
+          <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">登 录</van-button>
+        </van-form>
+        <div class="auth-link-row">
+          <a href="#/register">注册账户</a>
+          <a href="#/forgot" class="muted">忘记密码？</a>
+        </div>
+      </div>
+    </div>
+  `,
+};
 
-/* ---------- Tab 切换 ---------- */
-function switchTab(tab) {
-  document.querySelectorAll("#tabbar .tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
-  ["step", "cron", "log", "mine"].forEach(t => $("tab-" + t).style.display = t === tab ? "" : "none");
-}
-document.querySelectorAll("#tabbar .tab").forEach(t => {
-  t.onclick = () => switchTab(t.dataset.tab);
-});
+// ================= 注册 =================
+const Register = {
+  setup() {
+    const form = reactive({ email: "", code: "", username: "", nickname: "", password: "" });
+    const loading = ref(false); const sending = ref(false); const countdown = ref(0);
+    let timer = null;
+    async function sendCode() {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return toast("请输入正确的邮箱");
+      sending.value = true;
+      try { await authReq("post", "/api/auth/send-code", { email: form.email }); toast("验证码已发送"); countdown.value = 60;
+        timer = setInterval(() => { countdown.value--; if (countdown.value <= 0) clearInterval(timer); }, 1000);
+      } catch (e) { toast(e.message); } finally { sending.value = false; }
+    }
+    async function submit() {
+      if (!form.email || !form.code || !form.username || !form.password) return toast("请填写完整信息");
+      if (form.password.length < 6) return toast("密码至少 6 位");
+      loading.value = true;
+      try {
+        const d = await authReq("post", "/api/auth/register", { email: form.email, code: form.code, username: form.username, nickname: form.nickname || form.username, password: form.password });
+        localStorage.setItem("demu_token", d.token);
+        localStorage.setItem("demu_me", JSON.stringify(d));
+        location.hash = "#/home";
+      } catch (e) { toast(e.message); } finally { loading.value = false; }
+    }
+    return { form, loading, sending, countdown, sendCode, submit };
+  },
+  template: `
+    <div class="auth-wrap">
+      <div class="auth-hero">
+        <div class="logo">D</div>
+        <h1>注册你的 Demu 账户</h1>
+        <p>两步注册，邮箱验证后即可使用</p>
+      </div>
+      <div class="auth-card">
+        <van-form @submit="submit">
+          <van-field v-model="form.email" label="邮箱" placeholder="接收验证码" clearable />
+          <div class="code-row" style="margin:6px 0 10px">
+            <van-field v-model="form.code" label="验证码" placeholder="6 位数字" clearable style="flex:1" />
+            <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
+            <div class="send-code-btn" style="color:#bbb;border-color:#d9d9d9" v-else>{{ countdown }}s</div>
+          </div>
+          <van-field v-model="form.username" label="用户名" placeholder="4-16 位小写字母/数字/下划线" clearable />
+          <van-field v-model="form.nickname" label="昵称" placeholder="选填，默认同用户名" clearable />
+          <van-field v-model="form.password" label="密码" type="password" placeholder="至少 6 位" clearable />
+          <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">注 册</van-button>
+        </van-form>
+        <div class="auth-link-row"><a href="#/login">已有账户？去登录</a></div>
+      </div>
+    </div>
+  `,
+};
 
-boot();
+// ================= 忘记密码 =================
+const Forgot = {
+  setup() {
+    const form = reactive({ email: "", code: "", password: "" });
+    const loading = ref(false); const sending = ref(false); const countdown = ref(0);
+    let timer = null;
+    async function sendCode() {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return toast("请输入正确的邮箱");
+      sending.value = true;
+      try { await authReq("post", "/api/auth/forgot-code", { email: form.email }); toast("验证码已发送"); countdown.value = 60;
+        timer = setInterval(() => { countdown.value--; if (countdown.value <= 0) clearInterval(timer); }, 1000);
+      } catch (e) { toast(e.message); } finally { sending.value = false; }
+    }
+    async function submit() {
+      if (!form.email || !form.code || !form.password) return toast("请填写完整信息");
+      loading.value = true;
+      try {
+        await authReq("post", "/api/auth/reset-password", { email: form.email, code: form.code, password: form.password });
+        toast("密码已重置，请重新登录"); location.hash = "#/login";
+      } catch (e) { toast(e.message); } finally { loading.value = false; }
+    }
+    return { form, loading, sending, countdown, sendCode, submit };
+  },
+  template: `
+    <div class="auth-wrap">
+      <div class="auth-hero">
+        <div class="logo">D</div>
+        <h1>重置密码</h1>
+        <p>验证邮箱后设置新密码</p>
+      </div>
+      <div class="auth-card">
+        <van-form @submit="submit">
+          <van-field v-model="form.email" label="邮箱" placeholder="注册邮箱" clearable />
+          <div class="code-row" style="margin:6px 0 10px">
+            <van-field v-model="form.code" label="验证码" placeholder="6 位数字" clearable style="flex:1" />
+            <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
+            <div class="send-code-btn" style="color:#bbb;border-color:#d9d9d9" v-else>{{ countdown }}s</div>
+          </div>
+          <van-field v-model="form.password" label="新密码" type="password" placeholder="至少 6 位" clearable />
+          <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">重置密码</van-button>
+        </van-form>
+        <div class="auth-link-row"><a href="#/login">返回登录</a></div>
+      </div>
+    </div>
+  `,
+};
+
+// ================= 主界面 =================
+const Home = {
+  setup() {
+    const accounts = ref([]);
+    const rules = ref([]);
+    const me = ref(JSON.parse(localStorage.getItem("demu_me") || "null"));
+    const points = ref(null);
+    const active = ref(0);
+    const loading = ref(false);
+    const stepsDlg = ref(false);
+    const stepTarget = ref(null);
+    const stepInput = ref("");
+    const ruleDlg = ref(false);
+    const ruleEditingId = ref(null);
+    const ruleName = ref(""); const ruleHour = ref(22); const ruleMinute = ref(0);
+    const ruleMode = ref("fixed"); const ruleSteps = ref(15000); const ruleLo = ref(18000); const ruleHi = ref(25000);
+    const ruleFreq = ref("daily"); const ruleWeekdays = ref([]); const ruleDates = ref("");
+    const newAcctDlg = ref(false);
+    const acctForm = reactive({ note: "", zepp_user: "", zepp_password: "", random_min: "", random_max: "" });
+
+    async function loadAll() {
+      loading.value = true;
+      try {
+        const [a, r, p] = await Promise.all([
+          bizReq("get", "/api/accounts"), bizReq("get", "/api/automation/rules"), bizReq("get", "/api/points/balance").catch(() => null),
+        ]);
+        accounts.value = a.items || [];
+        rules.value = r.items || [];
+        points.value = p;
+      } catch (e) { toast(e.message); } finally { loading.value = false; }
+    }
+    onMounted(loadAll);
+
+    function runSingle(acct) { stepTarget.value = acct; stepInput.value = ""; stepsDlg.value = true; }
+    async function doSingle() {
+      const steps = Number(stepInput.value);
+      if (!steps || steps < 1000 || steps > 98800) return toast("步数需在 1000 ~ 98800 之间");
+      const ld = vant.showLoadingToast({ message: "同步中…", forbidClick: true, duration: 0 });
+      try {
+        await bizReq("post", "/api/accounts/" + stepTarget.value.id + "/steps", { mode: "fixed", steps });
+        toast("同步成功"); stepsDlg.value = false; loadAll();
+      } catch (e) { toast(e.message); } finally { ld.close(); }
+    }
+    async function runBatch() {
+      const ld = vant.showLoadingToast({ message: "批量同步中…", forbidClick: true, duration: 0 });
+      try {
+        const d = await bizReq("post", "/api/steps/batch", { steps: 15000 });
+        toast(d.message || "已提交"); loadAll();
+      } catch (e) { toast(e.message); } finally { ld.close(); }
+    }
+    function openEdit(r) {
+      ruleEditingId.value = r.id; ruleName.value = r.name || ""; ruleHour.value = r.hour; ruleMinute.value = r.minute;
+      ruleMode.value = r.step_mode; ruleSteps.value = r.fixed_steps; ruleLo.value = r.random_min; ruleHi.value = r.random_max;
+      ruleFreq.value = r.frequency; ruleWeekdays.value = (r.weekdays || []).map(String); ruleDates.value = (r.dates || []).join(",");
+      ruleDlg.value = true;
+    }
+    function openCreate() { ruleEditingId.value = null; ruleName.value = ""; ruleHour.value = 22; ruleMinute.value = 0;
+      ruleMode.value = "fixed"; ruleSteps.value = 15000; ruleLo.value = 18000; ruleHi.value = 25000;
+      ruleFreq.value = "daily"; ruleWeekdays.value = []; ruleDates.value = ""; ruleDlg.value = true; }
+    async function saveRule() {
+      if (ruleFreq.value === "custom_weekdays" && ruleWeekdays.value.length === 0) return toast("请至少选择一个星期");
+      if (ruleFreq.value === "date_list" && !ruleDates.value.trim()) return toast("请填写日期（逗号分隔）");
+      const body = {
+        name: ruleName.value, enabled: true, frequency: ruleFreq.value,
+        weekdays: ruleFreq.value === "custom_weekdays" ? ruleWeekdays.value.map(Number) : [],
+        dates: ruleFreq.value === "date_list" ? ruleDates.value.split(",").map(s => s.trim()).filter(Boolean) : [],
+        hour: Number(ruleHour.value), minute: Number(ruleMinute.value),
+        account_ids: [], step_mode: ruleMode.value, fixed_steps: Number(ruleSteps.value),
+        random_min: Number(ruleLo.value), random_max: Number(ruleHi.value), per_account: {},
+      };
+      if (body.random_min > body.random_max) return toast("随机步数下限不能大于上限");
+      const ld = vant.showLoadingToast({ message: "保存中…", forbidClick: true, duration: 0 });
+      try {
+        if (ruleEditingId.value != null) await bizReq("put", "/api/automation/rules/" + ruleEditingId.value, body);
+        else await bizReq("post", "/api/automation/rules", body);
+        ruleDlg.value = false; toast("已保存"); loadAll();
+      } catch (e) { toast(e.message); } finally { ld.close(); }
+    }
+    async function toggleRule(r) {
+      const body = { name: r.name, enabled: !r.enabled, frequency: r.frequency, weekdays: r.weekdays || [],
+        dates: r.dates || [], hour: r.hour, minute: r.minute, account_ids: r.account_ids || [],
+        step_mode: r.step_mode, fixed_steps: r.fixed_steps, random_min: r.random_min, random_max: r.random_max, per_account: r.per_account || {} };
+      try { await bizReq("put", "/api/automation/rules/" + r.id, body); toast(r.enabled ? "已关闭" : "已开启"); loadAll(); }
+      catch (e) { toast(e.message); }
+    }
+    async function deleteRule(r) {
+      try { await confirmDlg("删除规则", "确定删除「" + (r.name || "未命名规则") + "」吗？"); }
+      catch (e) { return; }
+      try { await bizReq("delete", "/api/automation/rules/" + r.id); toast("已删除"); loadAll(); }
+      catch (e) { toast(e.message); }
+    }
+    async function addAccount() {
+      const body = { note: acctForm.note || null };
+      if (acctForm.zepp_user) body.zepp_user = acctForm.zepp_user.trim();
+      if (acctForm.zepp_password) body.zepp_password = acctForm.zepp_password;
+      if (acctForm.random_min) body.random_min = Number(acctForm.random_min);
+      if (acctForm.random_max) body.random_max = Number(acctForm.random_max);
+      if (body.random_min > body.random_max) return toast("随机步数下限不能大于上限");
+      const ld = vant.showLoadingToast({ message: "绑定中…", forbidClick: true, duration: 0 });
+      try {
+        await bizReq("post", "/api/accounts", body);
+        newAcctDlg.value = false;
+        Object.assign(acctForm, { note: "", zepp_user: "", zepp_password: "", random_min: "", random_max: "" });
+        toast("绑定成功"); loadAll();
+      } catch (e) { toast(e.message); } finally { ld.close(); }
+    }
+    async function deleteAccount(acct) {
+      try { await confirmDlg("解绑账号", "确定解绑「" + (acct.note || maskAccount(acct.zepp_user)) + "」吗？"); }
+      catch (e) { return; }
+      try { await bizReq("delete", "/api/accounts/" + acct.id); toast("已解绑"); loadAll(); }
+      catch (e) { toast(e.message); }
+    }
+    function logout() { localStorage.removeItem("demu_token"); localStorage.removeItem("demu_me"); location.hash = "#/login"; }
+    const isAdmin = computed(() => !!(me.value && me.value.is_admin));
+    return { accounts, rules, me, points, active, loading, stepsDlg, stepTarget, stepInput, ruleDlg, ruleEditingId, ruleName, ruleHour, ruleMinute, ruleMode, ruleSteps, ruleLo, ruleHi, ruleFreq, ruleWeekdays, ruleDates, newAcctDlg, acctForm,
+      loadAll, runSingle, doSingle, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, addAccount, deleteAccount, logout, isAdmin, maskAccount };
+  },
+  template: `
+    <div class="page">
+      <van-nav-bar title="Demu 刷步" class="nav-bar" />
+      <div class="points-card">
+        <div>
+          <div class="num">{{ points ? points.balance : '—' }}</div>
+          <div class="label">积分余额 · 今日已用 {{ points ? points.used_today : 0 }} 次</div>
+        </div>
+        <div>
+          <div class="btn" @click="location.hash = '#/points'">积分中心</div>
+        </div>
+      </div>
+
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+        <span>自动化规则</span>
+        <van-button size="small" type="primary" plain round icon="plus" @click="openCreate">新建规则</van-button>
+      </div>
+      <van-cell-group inset v-if="rules.length">
+        <van-cell v-for="r in rules" :key="r.id" :title="r.name || '未命名规则'"
+          :label="'每天 ' + String(r.hour).padStart(2,'0') + ':' + String(r.minute).padStart(2,'0') + ' · ' + r.fixed_steps + ' 步'" center>
+          <template #right-icon>
+            <van-switch :model-value="r.enabled" size="20px" @click.stop="toggleRule(r)" style="margin-right:10px" />
+            <van-icon name="edit" color="#8a8f99" @click.stop="openEdit(r)" style="margin-right:14px" />
+            <van-icon name="delete-o" color="#ee0a24" @click.stop="deleteRule(r)" />
+          </template>
+        </van-cell>
+      </van-cell-group>
+      <div class="empty" v-if="!rules.length">还没有自动化规则，点击右上角新建</div>
+
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+        <span>Zepp 账号（{{ accounts.length }}）</span>
+        <van-button size="small" type="primary" plain round icon="plus" @click="newAcctDlg = true">添加账号</van-button>
+      </div>
+      <div v-if="!accounts.length" class="empty">尚未绑定 Zepp Life 账号</div>
+      <div class="acct-card" v-for="a in accounts" :key="a.id">
+        <div class="acct-avatar">{{ (a.note || maskAccount(a.zepp_user) || 'Z')[0].toUpperCase() }}</div>
+        <div class="acct-info">
+          <div class="name">{{ a.note || 'Zepp 账号' }}</div>
+          <div class="sub">{{ maskAccount(a.zepp_user) }} · 随机 {{ a.random_min }} ~ {{ a.random_max }} 步</div>
+        </div>
+        <div class="acct-actions">
+          <van-button size="small" type="primary" plain @click="runSingle(a)">刷步</van-button>
+          <van-button size="small" plain icon="delete-o" @click="deleteAccount(a)" />
+        </div>
+      </div>
+      <div style="margin:18px 16px">
+        <van-button block type="primary" round icon="send" @click="runBatch">全部刷步（15000 步）</van-button>
+      </div>
+
+      <van-tabbar v-model="active" route>
+        <van-tabbar-item icon="home-o" replace to="#/home">账户</van-tabbar-item>
+        <van-tabbar-item icon="records" replace to="#/records">记录</van-tabbar-item>
+        <van-tabbar-item icon="gold-coin-o" replace to="#/points">积分</van-tabbar-item>
+        <van-tabbar-item v-if="isAdmin" icon="setting-o" replace to="#/admin">管理</van-tabbar-item>
+        <van-tabbar-item icon="user-o" @click="logout">退出</van-tabbar-item>
+      </van-tabbar>
+
+      <van-dialog v-model:show="stepsDlg" title="同步步数" show-cancel-button>
+        <div style="padding:18px 20px 24px">
+          <van-field v-model="stepInput" type="number" label="步数" placeholder="1000 ~ 98800" />
+        </div>
+        <template #footer><van-button type="primary" block style="border-radius:0" @click="doSingle">开始同步</van-button></template>
+      </van-dialog>
+
+      <van-dialog v-model:show="newAcctDlg" title="绑定 Zepp 账号" show-cancel-button>
+        <div style="padding:14px 20px 20px">
+          <van-field v-model="acctForm.note" label="备注" placeholder="选填，如「我的手环」" />
+          <van-field v-model="acctForm.zepp_user" label="账号" placeholder="Zepp Life 账号" />
+          <van-field v-model="acctForm.zepp_password" label="密码" type="password" placeholder="Zepp Life 密码" />
+          <van-field v-model="acctForm.random_min" label="随机下限" type="number" placeholder="默认 18000" />
+          <van-field v-model="acctForm.random_max" label="随机上限" type="number" placeholder="默认 25000" />
+        </div>
+        <template #footer><van-button type="primary" block style="border-radius:0" @click="addAccount">验证并绑定</van-button></template>
+      </van-dialog>
+
+      <van-dialog v-model:show="ruleDlg" :title="ruleEditingId != null ? '编辑规则' : '新建规则'" show-cancel-button>
+        <div style="padding:14px 20px 20px">
+          <van-field v-model="ruleName" label="规则名" placeholder="选填" />
+          <van-field v-model="ruleFreq" label="频率">
+            <template #input>
+              <select v-model="ruleFreq" style="width:100%;border:none;background:transparent;font-size:14px;outline:none">
+                <option value="daily">每天</option>
+                <option value="weekday">工作日（周一~周五）</option>
+                <option value="weekend">周末</option>
+                <option value="custom_weekdays">自定义星期</option>
+                <option value="date_list">指定日期</option>
+              </select>
+            </template>
+          </van-field>
+          <div v-if="ruleFreq === 'custom_weekdays'" style="padding:8px 0">
+            <van-checkbox-group v-model="ruleWeekdays" direction="horizontal">
+              <van-checkbox name="0">一</van-checkbox><van-checkbox name="1">二</van-checkbox>
+              <van-checkbox name="2">三</van-checkbox><van-checkbox name="3">四</van-checkbox>
+              <van-checkbox name="4">五</van-checkbox><van-checkbox name="5">六</van-checkbox>
+              <van-checkbox name="6">日</van-checkbox>
+            </van-checkbox-group>
+          </div>
+          <van-field v-model="ruleDates" label="日期" placeholder="2026-11-05,2026-11-06" v-if="ruleFreq === 'date_list'" />
+          <van-field v-model="ruleHour" label="小时" type="number" placeholder="22" />
+          <van-field v-model="ruleMinute" label="分钟" type="number" placeholder="0" />
+          <van-field v-model="ruleMode" label="步数策略">
+            <template #input>
+              <select v-model="ruleMode" style="width:100%;border:none;background:transparent;font-size:14px;outline:none">
+                <option value="fixed">固定步数</option>
+                <option value="random_global">随机范围</option>
+              </select>
+            </template>
+          </van-field>
+          <van-field v-model="ruleSteps" label="固定步数" type="number" placeholder="15000" v-if="ruleMode === 'fixed'" />
+          <template v-if="ruleMode === 'random_global'">
+            <van-field v-model="ruleLo" label="随机下限" type="number" />
+            <van-field v-model="ruleHi" label="随机上限" type="number" />
+          </template>
+        </div>
+        <template #footer><van-button type="primary" block style="border-radius:0" @click="saveRule">保存规则</van-button></template>
+      </van-dialog>
+    </div>
+  `,
+};
+
+// ================= 执行记录 =================
+const Records = {
+  setup() {
+    const logs = ref([]);
+    const detail = ref(null);
+    const page = ref(1);
+    const total = ref(0);
+    async function load(p) {
+      try {
+        const d = await bizReq("get", "/api/steps/history?page=" + p + "&page_size=30");
+        logs.value = d.items || []; total.value = d.total || 0; page.value = p;
+      } catch (e) { toast(e.message); }
+    }
+    onMounted(() => load(1));
+    return { logs, detail, page, total, load, fmtTime, maskAccount };
+  },
+  template: `
+    <div class="page">
+      <van-nav-bar title="执行记录" left-arrow class="nav-bar" @click-left="location.hash = '#/home'" />
+      <div v-if="!logs.length" class="empty">暂无执行记录</div>
+      <div class="rec-card" v-for="g in logs" :key="g.id" @click="detail = g">
+        <div class="rec-dot" :style="{ background: g.success ? '#1b7ef7' : '#ee0a24' }"></div>
+        <div class="rec-main">
+          <div class="t">{{ (g.rule_name || g.account_label || '账号') }}</div>
+          <div class="s">已同步 {{ g.steps }} 步{{ (!g.success && g.message) ? ' · ' + (g.message.length > 24 ? g.message.slice(0,24) + '…' : g.message) : '' }}</div>
+        </div>
+        <div class="rec-time">{{ fmtTime(g.created_at).slice(5,16) }}</div>
+      </div>
+      <div style="text-align:center;padding:14px">
+        <van-button v-if="logs.length === 30" size="small" plain type="primary" @click="load(page + 1)">加载更多</van-button>
+      </div>
+
+      <van-dialog v-model:show="detail != null" title="执行详情">
+        <div style="padding:16px 20px">
+          <div class="detail-row"><span class="k">状态</span><span class="v" :style="{ color: detail.success ? '#07c160' : '#ee0a24' }">{{ detail.success ? '成功' : '失败' }}</span></div>
+          <div class="detail-row"><span class="k">执行规则</span><span class="v">{{ detail.rule_name || '未命名规则' }}</span></div>
+          <div class="detail-row"><span class="k">账号</span><span class="v">{{ detail.account_label || '-' }}</span></div>
+          <div class="detail-row"><span class="k">同步步数</span><span class="v">{{ detail.steps }} 步</span></div>
+          <div class="detail-row"><span class="k">执行时间</span><span class="v">{{ fmtTime(detail.created_at) }}</span></div>
+          <div class="detail-row"><span class="k">来源</span><span class="v">{{ detail.source === 'cron' ? '自动化' : (detail.source === 'batch' ? '批量刷步' : '手动') }}</span></div>
+          <div class="detail-fail" v-if="!detail.success && detail.message">失败原因：{{ detail.message }}</div>
+        </div>
+      </van-dialog>
+      <van-tabbar route>
+        <van-tabbar-item icon="home-o" replace to="#/home">账户</van-tabbar-item>
+        <van-tabbar-item icon="records" replace to="#/records">记录</van-tabbar-item>
+        <van-tabbar-item icon="gold-coin-o" replace to="#/points">积分</van-tabbar-item>
+        <van-tabbar-item icon="user-o" @click="logout">退出</van-tabbar-item>
+      </van-tabbar>
+    </div>
+  `,
+};
+
+// ================= 积分中心 =================
+const Points = {
+  setup() {
+    const balance = ref(null);
+    const logs = ref([]);
+    const orders = ref([]);
+    const codeInput = ref("");
+    const orderNo = ref("");
+    const orderAmount = ref("");
+    const tab = ref(0);
+    async function load() {
+      try {
+        const [b, l, o] = await Promise.all([
+          bizReq("get", "/api/points/balance"), bizReq("get", "/api/points/logs"), bizReq("get", "/api/points/orders"),
+        ]);
+        balance.value = b; logs.value = l.items || []; orders.value = o.items || [];
+      } catch (e) { toast(e.message); }
+    }
+    onMounted(load);
+    async function redeem() {
+      if (!codeInput.value.trim()) return toast("请输入兑换码");
+      try { const d = await bizReq("post", "/api/points/redeem", { code: codeInput.value.trim() }); toast(d.message || "兑换成功"); codeInput.value = ""; load(); }
+      catch (e) { toast(e.message); }
+    }
+    async function submitOrder() {
+      if (!orderNo.value.trim()) return toast("请输入爱发电订单号");
+      const ld = vant.showLoadingToast({ message: "提交中…", forbidClick: true, duration: 0 });
+      try {
+        await bizReq("post", "/api/points/order", { order_no: orderNo.value.trim(), platform: "afdian", amount_cny: Number(orderAmount.value || 0), points: 0 });
+        toast("订单已提交，等待核销"); orderNo.value = ""; orderAmount.value = ""; load();
+      } catch (e) { toast(e.message); } finally { ld.close(); }
+    }
+    return { balance, logs, orders, codeInput, orderNo, orderAmount, tab, load, redeem, submitOrder, fmtTime };
+  },
+  template: `
+    <div class="page">
+      <van-nav-bar title="积分中心" left-arrow class="nav-bar" @click-left="location.hash = '#/home'" />
+      <div class="points-card" style="margin-bottom:14px">
+        <div>
+          <div class="num">{{ balance ? balance.balance : '—' }}</div>
+          <div class="label">今日已用 {{ balance ? balance.used_today : 0 }} 次 · 共 {{ balance ? balance.total_used : 0 }} 次</div>
+        </div>
+      </div>
+      <van-tabs v-model:active="tab">
+        <van-tab title="兑换码">
+          <div class="admin-card">
+            <van-field v-model="codeInput" label="兑换码" placeholder="输入 16 位兑换码" clearable />
+            <van-button block type="primary" round style="margin-top:14px" @click="redeem">立即兑换</van-button>
+          </div>
+        </van-tab>
+        <van-tab title="爱发电">
+          <div class="admin-card">
+            <van-field v-model="orderNo" label="订单号" placeholder="爱发电订单号" clearable />
+            <van-field v-model="orderAmount" label="金额" type="number" placeholder="支付金额（元）" clearable />
+            <van-button block type="primary" round style="margin-top:14px" @click="submitOrder">提交订单待核销</van-button>
+          </div>
+          <div class="admin-card" v-if="orders.length">
+            <h3>我的订单</h3>
+            <div class="code-item" v-for="o in orders" :key="o.id">
+              <div>
+                <div style="font-weight:600">{{ o.order_no }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(o.created_at) }}</div>
+              </div>
+              <div>
+                <span :class="'tag-' + (o.status === 'verified' ? 'used' : (o.status === 'pending' ? 'disabled' : 'unused'))">{{ o.status === 'verified' ? '已到账 ' + o.points + ' 积分' : (o.status === 'pending' ? '待核销' : '已驳回') }}</span>
+              </div>
+            </div>
+          </div>
+        </van-tab>
+        <van-tab title="积分流水">
+          <div class="admin-card" v-if="logs.length">
+            <div class="code-item" v-for="l in logs" :key="l.id">
+              <div>
+                <div style="font-size:14px">{{ l.reason }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(l.created_at) }}</div>
+              </div>
+              <div :style="{ color: l.delta >= 0 ? '#07c160' : '#ee0a24', fontWeight: 700 }">{{ l.delta >= 0 ? '+' : '' }}{{ l.delta }}</div>
+            </div>
+          </div>
+          <div v-else class="empty">暂无积分流水</div>
+        </van-tab>
+      </van-tabs>
+      <van-tabbar route>
+        <van-tabbar-item icon="home-o" replace to="#/home">账户</van-tabbar-item>
+        <van-tabbar-item icon="records" replace to="#/records">记录</van-tabbar-item>
+        <van-tabbar-item icon="gold-coin-o" replace to="#/points">积分</van-tabbar-item>
+        <van-tabbar-item icon="user-o" @click="logout">退出</van-tabbar-item>
+      </van-tabbar>
+    </div>
+  `,
+};
+
+// ================= 管理后台 =================
+const Admin = {
+  setup() {
+    const tab = ref(0);
+    const codes = ref([]);
+    const codeTotal = ref(0);
+    const codeQuery = ref("");
+    const codeStatus = ref("");
+    const genPoints = ref(10);
+    const genCount = ref(1);
+    const genNote = ref("");
+    const genResult = ref("");
+    const orders = ref([]);
+    const orderStatus = ref("pending");
+    const codePage = ref(1);
+    const PAGE = 20;
+
+    async function loadCodes(p) {
+      try {
+        const d = await bizReq("get", "/api/admin/points/codes?query=" + encodeURIComponent(codeQuery.value) + "&status=" + codeStatus.value + "&page=" + p + "&page_size=" + PAGE);
+        codes.value = d.items || []; codeTotal.value = d.total || 0; codePage.value = p;
+      } catch (e) { toast(e.message); }
+    }
+    async function loadOrders() {
+      try { const d = await bizReq("get", "/api/admin/points/orders?status=" + orderStatus.value); orders.value = d.items || []; }
+      catch (e) { toast(e.message); }
+    }
+    onMounted(() => { loadCodes(1); loadOrders(); });
+    async function gen() {
+      const pts = Number(genPoints.value), cnt = Number(genCount.value);
+      if (!pts || pts < 1) return toast("请输入面额积分");
+      if (!cnt || cnt < 1 || cnt > 100) return toast("数量需在 1~100");
+      const ld = vant.showLoadingToast({ message: "生成中…", forbidClick: true, duration: 0 });
+      try {
+        const d = await bizReq("post", "/api/admin/points/codes", { points: pts, count: cnt, note: genNote.value || "" });
+        genResult.value = (d.codes || []).join("<br>"); loadCodes(1);
+        vant.showDialog({ title: "生成成功", message: "已生成 " + d.codes.length + " 个兑换码（各 " + d.points + " 积分）" });
+      } catch (e) { toast(e.message); } finally { ld.close(); }
+    }
+    async function verifyOrder(o, approve, pts) {
+      try {
+        await bizReq("post", "/api/admin/points/orders/" + o.id + "/verify", { approve, points: pts || o.points });
+        toast(approve ? "已核销，积分已到账" : "已驳回"); loadOrders();
+      } catch (e) { toast(e.message); }
+    }
+    async function verifyOrderWithInput(o) {
+      let pts = null;
+      try {
+        const r = await vant.showConfirmDialog({ title: "核销订单", message: "确认核销「" + o.order_no + "」？请输入到账积分数（默认 " + (o.points || 10) + "）", confirmButtonText: "核销" });
+        if (r === "confirm") { const v = await vant.showDialog({ message: "", title: "到账积分", showConfirmButton: false }); }
+      } catch (e) { return; }
+    }
+    return { tab, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE, loadCodes, loadOrders, gen, verifyOrder, verifyOrderWithInput, fmtTime };
+  },
+  template: `
+    <div class="page">
+      <van-nav-bar title="管理后台" left-arrow class="nav-bar" @click-left="location.hash = '#/home'" />
+      <van-tabs v-model:active="tab">
+        <van-tab title="激活码">
+          <div class="admin-card">
+            <h3>生成激活码</h3>
+            <div style="display:flex;gap:10px">
+              <van-field v-model="genPoints" type="number" label="面额积分" placeholder="如 10" />
+              <van-field v-model="genCount" type="number" label="数量" placeholder="1~100" />
+            </div>
+            <van-field v-model="genNote" label="备注" placeholder="选填，如「酷安活动」" />
+            <van-button block type="primary" round style="margin-top:12px" @click="gen">生成激活码</van-button>
+            <div class="gen-result" v-if="genResult" v-html="genResult"></div>
+          </div>
+          <div class="admin-card">
+            <h3>激活码列表（{{ codeTotal }}）</h3>
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <van-field v-model="codeQuery" placeholder="搜索码 / 备注" clearable style="flex:1" />
+              <select v-model="codeStatus" @change="loadCodes(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+                <option value="">全部状态</option>
+                <option value="unused">未使用</option>
+                <option value="used">已使用</option>
+                <option value="disabled">已停用</option>
+              </select>
+            </div>
+            <van-button size="small" type="primary" plain style="margin-bottom:6px" @click="loadCodes(1)">搜索</van-button>
+            <div v-if="!codes.length" class="empty" style="padding:24px 0">未找到激活码</div>
+            <div class="code-item" v-for="c in codes" :key="c.id">
+              <div>
+                <div class="c">{{ c.code }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">
+                  {{ c.points }} 积分 · {{ c.note || '无备注' }}
+                  <template v-if="c.status === 'used'"> · 激活时间 {{ fmtTime(c.used_at) }} · 用户 #{{ c.used_by }}</template>
+                </div>
+              </div>
+              <span :class="'tag-' + (c.status === 'used' ? 'used' : (c.status === 'unused' ? 'unused' : 'disabled'))">{{ c.status === 'used' ? '已使用' : (c.status === 'unused' ? '未使用' : '停用') }}</span>
+            </div>
+            <div style="text-align:center;margin-top:8px">
+              <van-button v-if="codes.length === PAGE" size="mini" plain type="primary" @click="loadCodes(codePage + 1)">加载更多</van-button>
+            </div>
+          </div>
+        </van-tab>
+        <van-tab title="订单核销">
+          <div class="admin-card">
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <select v-model="orderStatus" @change="loadOrders" style="border:1px solid #e5e8ef;border-radius:8px;padding:6px 8px;font-size:13px;background:#fff">
+                <option value="pending">待核销</option>
+                <option value="verified">已核销</option>
+                <option value="void">已驳回</option>
+              </select>
+            </div>
+            <div v-if="!orders.length" class="empty" style="padding:24px 0">暂无订单</div>
+            <div class="code-item" v-for="o in orders" :key="o.id">
+              <div>
+                <div style="font-weight:600">{{ o.order_no }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">用户 #{{ o.user_id }} · {{ o.platform }} · {{ o.amount_cny }} 元 · {{ fmtTime(o.created_at) }}</div>
+              </div>
+              <div v-if="o.status === 'pending'" style="display:flex;gap:6px;flex-shrink:0">
+                <van-button size="mini" type="success" @click="verifyOrder(o, true, o.points || 10)">核销</van-button>
+                <van-button size="mini" plain type="danger" @click="verifyOrder(o, false)">驳回</van-button>
+              </div>
+              <span v-else :class="o.status === 'verified' ? 'tag-used' : 'tag-disabled'">{{ o.status === 'verified' ? '已核销 ' + o.points + ' 积分' : '已驳回' }}</span>
+            </div>
+          </div>
+        </van-tab>
+      </van-tabs>
+      <van-tabbar route>
+        <van-tabbar-item icon="home-o" replace to="#/home">账户</van-tabbar-item>
+        <van-tabbar-item icon="records" replace to="#/records">记录</van-tabbar-item>
+        <van-tabbar-item icon="gold-coin-o" replace to="#/points">积分</van-tabbar-item>
+        <van-tabbar-item icon="setting-o" replace to="#/admin">管理</van-tabbar-item>
+      </van-tabbar>
+    </div>
+  `,
+};
+
+const RuleEdit = { setup() { return {}; }, template: `<div></div>` };
+
+return { Login, Register, Forgot, Home, Points, Records, RuleEdit, Admin };
+})();
+
+const App = {
+  setup() {
+    const route = ref(location.hash || "#/login");
+    window.addEventListener("hashchange", () => { route.value = location.hash || "#/login"; window.scrollTo(0, 0); });
+    return { route };
+  },
+  template: `
+    <Login v-if="route === '#/login'" />
+    <Register v-else-if="route === '#/register'" />
+    <Forgot v-else-if="route === '#/forgot'" />
+    <Home v-else-if="route === '#/home'" />
+    <Points v-else-if="route === '#/points'" />
+    <Records v-else-if="route === '#/records'" />
+    <Admin v-else-if="route === '#/admin'" />
+    <Home v-else />
+  `,
+  components: { Login, Register, Forgot, Home, Points, Records, Admin },
+};
+
+createApp(App).use(vant).mount("#app");
 </script>
 </body>
 </html>

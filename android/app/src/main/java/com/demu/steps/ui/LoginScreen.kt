@@ -1,6 +1,7 @@
 package com.demu.steps.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -256,7 +257,8 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.background),
+            // 与 MainScreen 登录覆盖层 Box(surface) 及 TopAppBar(surface) 同色——之前用 background 导致「上边下边颜色不一样」
+            .background(MiuixTheme.colorScheme.surface),
     ) {
         // 提交中：整页只留居中 64dp Miuix 转圈（用户要求「全屏覆盖」，不用局部小转圈）
         FullScreenLoading(show = loading)
@@ -278,6 +280,8 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            // 整体垂直居中：不再贴顶（用户要求「不用这么靠上，把整体都居中」）
+            verticalArrangement = Arrangement.Center,
         ) {
             Spacer(Modifier.height(8.dp))
 
@@ -290,6 +294,7 @@ fun LoginScreen(
             },
             style = MiuixTheme.textStyles.title1,
             color = MiuixTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
@@ -303,6 +308,7 @@ fun LoginScreen(
             },
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+            textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(26.dp))
@@ -328,11 +334,19 @@ fun LoginScreen(
                     label = "密码",
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    TextButton(
+                // 忘记密码：小字右对齐（用户要求「弄个小一点的一行字，放在右边」）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
                         text = "忘记密码？",
-                        onClick = { mode = 2 },
-                        colors = ButtonDefaults.textButtonColors(),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable { mode = 2 }
+                            .padding(vertical = 8.dp),
                     )
                 }
                 Spacer(Modifier.height(8.dp))

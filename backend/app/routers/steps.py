@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.billing import balance, request_due, settle_request
 from app.config import MAX_STEPS, MIN_STEPS
 from app.database import StepLog, ZeppAccount
 from app.deps import CurrentUser, get_current_user, get_db
@@ -48,6 +49,11 @@ async def run_single(
             raise HTTPException(status_code=422, detail="固定步数模式下请提供步数")
         steps = data.steps
 
+    # 积分计费预检：本次刷步成功后需扣的积分（日费/超额档位费），余额不足直接拒绝
+    ok_bill, bill_msg, due = request_due(db, user.id, account.id)
+    if not ok_bill:
+        raise HTTPException(status_code=402, detail=bill_msg)
+
     zepp_user = decrypt_zepp_secret(account.zepp_user)
     zepp_password = decrypt_zepp_secret(account.zepp_password)
 
@@ -57,6 +63,9 @@ async def run_single(
         except Exception as exc:
             msg, ok = f"刷步调用异常：{type(exc).__name__}", False
 
+    # 仅成功计次扣费（Zepp 拒绝/网络失败不扣，用户不背锅）
+    if ok:
+        settle_request(db, user.id, account.id, due)
     db.add(StepLog(
         user_id=user.id,
         account_id=account.id,
@@ -67,7 +76,7 @@ async def run_single(
         message=msg[:500],
     ))
     db.commit()
-    return {"ok": ok, "steps": steps, "account": label, "message": msg}
+    return {"ok": ok, "steps": steps, "account": label, "message": msg, "points_left": balance(db, user.id)}
 
 
 @router.post("/api/steps/batch")
@@ -86,11 +95,34 @@ async def run_batch(
         zepp_user = decrypt_zepp_secret(account.zepp_user)
         zepp_password = decrypt_zepp_secret(account.zepp_password)
         label = mask_account(zepp_user)
+        # 积分计费预检：余额不足该账号拒绝本次（不阻塞其它账号）
+        ok_bill, bill_msg, due = request_due(db, user.id, account.id)
+        if not ok_bill:
+            db.add(StepLog(
+                user_id=user.id,
+                account_id=account.id,
+                account_label=label,
+                steps=data.steps,
+                success=False,
+                source="batch",
+                message=bill_msg[:500],
+            ))
+            results.append({
+                "account_id": account.id,
+                "account": label,
+                "ok": False,
+                "steps": data.steps,
+                "message": bill_msg,
+            })
+            continue
         async with _step_lock:
             try:
                 msg, ok = await asyncio.to_thread(submit_steps, zepp_user, zepp_password, data.steps)
             except Exception as exc:
                 msg, ok = f"刷步调用异常：{type(exc).__name__}", False
+        if ok:
+            settle_request(db, user.id, account.id, due)
+            ok_count += 1
         db.add(StepLog(
             user_id=user.id,
             account_id=account.id,
@@ -100,8 +132,6 @@ async def run_batch(
             source="batch",
             message=msg[:500],
         ))
-        if ok:
-            ok_count += 1
         results.append({
             "account_id": account.id,
             "account": label,
@@ -111,7 +141,7 @@ async def run_batch(
         })
     db.commit()
 
-    return {"ok_count": ok_count, "fail_count": len(accounts) - ok_count, "results": results}
+    return {"ok_count": ok_count, "fail_count": len(accounts) - ok_count, "results": results, "points_left": balance(db, user.id)}
 
 
 @router.get("/api/steps/history")
@@ -142,6 +172,8 @@ def history(
                 "success": r.success,
                 "source": r.source,
                 "message": r.message,
+                "rule_id": r.rule_id,
+                "rule_name": r.rule_name,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }
             for r in rows

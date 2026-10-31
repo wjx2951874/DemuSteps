@@ -1,0 +1,252 @@
+# -*- coding: utf-8 -*-
+"""积分计费（2026-11-01 定稿，用户多轮确认）：
+
+规则（用户原话整理）：
+- 积分归属 Demu 账户总池；按 Zepp 账号独立计费
+- 绑定账号：一次性扣 5 积分（余额不足拒绝绑定）
+- 绑定后前 10 天：每天扣 1 积分 = 买当日 25 次请求额度（当日无请求不扣）
+- 第 11 天起：每日 25 次内免费（不写「永久」，文案写平台保留调整权）
+- 任何时段超额阶梯（跨档才扣，不重复累积）：
+    26~100 次   → 扣 2 积分
+    101~200 次  → 扣 3 积分
+    201~500 次  → 扣 5 积分
+    501 起每 500 次 → 扣 5 积分（以此类推）
+- 「次」= 每小时增量写入请求（渐进式刷步一天最多 24 次，超额基本为恶意）
+- 试用 = 注册赠送积分（够绑定 + 体验几天），首次进入计费体系时自动发放
+- 充值：兑换码 / 爱发电订单号（人工或自动核销）
+"""
+from datetime import date, datetime
+
+from sqlalchemy.orm import Session
+
+from app.database import (
+    AccountDailyUsage,
+    PointAccount,
+    PointLog,
+    RechargeOrder,
+    ZeppAccount,
+)
+
+# ---- 费率常量（可按运营调整） ----
+TRIAL_POINTS = 10      # 注册试用赠送：绑定 5 + 体验 5 天
+BIND_FEE = 5           # 绑定一个 Zepp 账号的费用
+DAILY_FEE = 1          # 前 10 天每日费用（买当日 25 次额度）
+FREE_DAYS = 10         # 绑定后前 N 天收日费
+FREE_REQUESTS = 25     # 每日免费请求次数
+TRIAL_REASON = "trial"
+BIND_REASON = "bind"
+DAILY_REASON = "daily"
+OVERUSE_REASON = "overuse"
+REDEEM_REASON = "redeem"
+ORDER_REASON = "order"
+ADMIN_REASON = "admin"
+
+
+def tier_index(count: int) -> int:
+    """当日累计请求次数 → 超额档位序号（0=未超）"""
+    if count <= FREE_REQUESTS:
+        return 0
+    if count <= 100:
+        return 1
+    if count <= 200:
+        return 2
+    if count <= 500:
+        return 3
+    return (count - 501) // 500 + 4
+
+
+def tier_fee(idx: int) -> int:
+    """档位序号 → 跨入该档时一次性费用"""
+    if idx <= 0:
+        return 0
+    if idx == 1:
+        return 2
+    if idx == 2:
+        return 3
+    return 5  # 第 3 档起（201 次以上）每档 5 积分，每 500 次一档
+
+
+# ---- 积分账户 ----
+
+def get_point_account(db: Session, user_id: int) -> PointAccount:
+    pa = db.query(PointAccount).filter(PointAccount.user_id == user_id).first()
+    if pa is None:
+        pa = PointAccount(user_id=user_id, points=0, total_recharged=0)
+        db.add(pa)
+        db.flush()
+    return pa
+
+
+def grant_trial(db: Session, user_id: int) -> None:
+    """首次进入计费体系自动发放试用积分（注册即送，仅一次）"""
+    pa = get_point_account(db, user_id)
+    if not pa.trial_granted:
+        pa.points += TRIAL_POINTS
+        pa.trial_granted = True
+        db.add(PointLog(user_id=user_id, delta=TRIAL_POINTS, reason=TRIAL_REASON, ref="注册试用赠送"))
+        db.flush()
+
+
+def balance(db: Session, user_id: int) -> int:
+    pa = db.query(PointAccount).filter(PointAccount.user_id == user_id).first()
+    return pa.points if pa else 0
+
+
+def credit(db: Session, user_id: int, points: int, reason: str, ref: str = "") -> None:
+    """入账（兑换码/订单核销）"""
+    pa = get_point_account(db, user_id)
+    pa.points += points
+    pa.total_recharged += points
+    db.add(PointLog(user_id=user_id, delta=points, reason=reason, ref=ref))
+    db.flush()
+
+
+def charge(db: Session, user_id: int, points: int, reason: str, ref: str = "") -> bool:
+    """扣费；余额不足返回 False（不扣）"""
+    pa = get_point_account(db, user_id)
+    if pa.points < points:
+        return False
+    pa.points -= points
+    db.add(PointLog(user_id=user_id, delta=-points, reason=reason, ref=ref))
+    db.flush()
+    return True
+
+
+# ---- 绑定校验 ----
+
+def bind_check_and_charge(db: Session, user_id: int) -> tuple[bool, str]:
+    """绑定账号前：发放试用 + 校验余额 ≥ 5 并扣费。返回 (ok, 提示)"""
+    grant_trial(db, user_id)
+    pa = get_point_account(db, user_id)
+    if pa.points < BIND_FEE:
+        return False, f"绑定账号需要 {BIND_FEE} 积分（当前余额 {pa.points}），请先充值后再绑定"
+    charge(db, user_id, BIND_FEE, BIND_REASON, "绑定 Zepp 账号")
+    return True, ""
+
+
+# ---- 刷步请求计费（每账号每日独立） ----
+
+def _usage(db: Session, account_id: int, today: str) -> AccountDailyUsage:
+    u = db.query(AccountDailyUsage).filter(
+        AccountDailyUsage.account_id == account_id,
+        AccountDailyUsage.date == today,
+    ).first()
+    if u is None:
+        u = AccountDailyUsage(account_id=account_id, date=today, count=0)
+        db.add(u)
+        db.flush()
+    return u
+
+
+def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, int]:
+    """刷步前预检：本次请求成功后需扣多少积分（日费 + 新档位费）。
+
+    返回 (是否放行, 拒绝原因, 预计扣费)。余额不足直接拒绝本次刷步。
+    """
+    grant_trial(db, user_id)
+    pa = get_point_account(db, user_id)
+    today = date.today().strftime("%Y-%m-%d")
+    u = _usage(db, account_id, today)
+
+    due = 0
+    # 日费：绑定后前 10 天，当日首个请求收 1 积分
+    acct = db.get(ZeppAccount, account_id)
+    if acct is not None:
+        created_day = acct.created_at.date() if acct.created_at else date.today()
+        days_since = (date.today() - created_day).days
+        if days_since < FREE_DAYS and not u.daily_charged:
+            due += DAILY_FEE
+    # 超额档位费：跨入新档收新档费用（不重复累积）
+    new_idx = tier_index(u.count + 1)
+    if new_idx > u.last_tier:
+        due += tier_fee(new_idx)
+
+    if due > 0 and pa.points < due:
+        return False, f"积分不足（本次刷步需 {due} 积分，余额 {pa.points}），请先充值", due
+    return True, "", due
+
+
+def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None:
+    """刷步成功后：计次 + 扣费（日费 + 新档位费，分开记流水）"""
+    today = date.today().strftime("%Y-%m-%d")
+    u = _usage(db, account_id, today)
+    u.count += 1
+    new_idx = tier_index(u.count)
+    if new_idx > u.last_tier:
+        u.last_tier = new_idx
+    ref = f"账号 {account_id} 当日第 {u.count} 次请求"
+    # 日费：当日首次请求且绑定后前 10 天
+    if not u.daily_charged and due >= DAILY_FEE:
+        u.daily_charged = True
+        charge(db, user_id, DAILY_FEE, DAILY_REASON, ref)
+        due -= DAILY_FEE
+    # 超额档位费
+    if due > 0:
+        charge(db, user_id, due, OVERUSE_REASON, ref)
+    db.flush()
+
+
+# ---- 兑换码 / 订单 ----
+
+def redeem_code(db: Session, user_id: int, code: str) -> tuple[bool, str]:
+    """兑换码兑换：成功则入账。返回 (ok, 提示)"""
+    c = db.query(RedeemCode).filter(RedeemCode.code == code.strip().upper()).first()
+    if c is None or c.status == "disabled":
+        return False, "兑换码无效"
+    if c.status == "used":
+        return False, "兑换码已被使用"
+    if c.expires_at is not None and c.expires_at < datetime.utcnow():
+        return False, "兑换码已过期"
+    credit(db, user_id, c.points, REDEEM_REASON, f"兑换码 {c.code}")
+    c.status = "used"
+    c.used_by = user_id
+    c.used_at = datetime.utcnow()
+    db.flush()
+    return True, f"兑换成功，到账 {c.points} 积分"
+
+
+def create_order(db: Session, user_id: int, order_no: str, platform: str,
+                 amount_cny: float = 0, points: int = 0) -> tuple[bool, str, RechargeOrder | None]:
+    """登记爱发电订单号（待核销）。重复订单号拒绝。"""
+    if not order_no.strip():
+        return False, "订单号不能为空", None
+    exist = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no.strip()).first()
+    if exist is not None:
+        return False, "该订单号已登记", exist
+    order = RechargeOrder(
+        order_no=order_no.strip(),
+        user_id=user_id,
+        platform=platform,
+        amount_cny=amount_cny,
+        points=points,
+        status="pending",
+    )
+    db.add(order)
+    db.flush()
+    return True, "订单已登记，等待核销到账", order
+
+
+def verify_order(db: Session, order_id: int, admin_id: int, approve: bool,
+                 points: int | None = None) -> tuple[bool, str]:
+    """管理员核销订单：approve=True 且积分入账。返回 (ok, 提示)"""
+    order = db.get(RechargeOrder, order_id)
+    if order is None:
+        return False, "订单不存在"
+    if order.status != "pending":
+        return False, f"订单当前状态为 {order.status}，不可重复核销"
+    if approve:
+        pts = points if points is not None else order.points
+        if pts <= 0:
+            return False, "核销需指定大于 0 的积分数"
+        credit(db, order.user_id, pts, ORDER_REASON, f"订单 {order.order_no} 核销")
+        order.points = pts
+        order.status = "verified"
+        order.verified_at = datetime.utcnow()
+        order.verified_by = admin_id
+        db.flush()
+        return True, f"订单核销成功，用户到账 {pts} 积分"
+    order.status = "void"
+    order.verified_at = datetime.utcnow()
+    order.verified_by = admin_id
+    db.flush()
+    return True, "订单已驳回"

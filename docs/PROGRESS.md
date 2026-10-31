@@ -486,3 +486,20 @@ commit `8e849f1`，已推送 main。
 - [x] **规则开关防抖**（`AutomationTab.kt`）：乐观更新（点击立即翻转）+ `switchingIds` 请求期禁用 + 失败回滚 + `loadRules` 合并保留切换中的本地值（防止刷新覆盖造成「关了又开」）
 - [x] **versionName 修复**（`build.gradle.kts`）：0.6.4-beta → 0.6.7-beta，versionCode 10 → 11（之前几轮迭代从未更新 versionName，任何包下载都显示 0.6.4）
 - [x] **自动化执行记录二级页**（`AutomationTab.kt` + `MainScreen.kt`）：自动化 Tab 右上角「i」圆圈（MiuixIcons.Info）→ 二级页「自动化执行记录」；数据 = `Api.history` 过滤 `source=="cron"`（调度器每次执行写 StepLog，无需后端改动）；卡片分色（成功 primaryContainer / 失败 errorContainer）+ 时间 MM-dd HH:mm + 失败原因精简；空态「暂无自动化执行记录，规则到点执行后，结果会显示在这里」
+
+---
+
+## ✅ 第五轮 收官（2026-11-01 深夜，代码已完成待构建交付）
+
+> 用户硬约束：依次做完、中途不停、全部构建验证后上传 GitHub + 更新交接文档再停。本轮把「弹窗图标区 / 登录页 / 设置页 / 卡片 / 刷步按钮 / 执行记录详情 / 付费后端 / 网页端+管理后台 / 本地通知」十项全部收口。
+
+- [x] **A. 弹窗版式收尾（InstallerX 同款图标区）**：`InstallXStyleDialog` 新增 `icon: ImageVector?` 参数——标题上方渲染 56dp 圆形图标区（primaryContainer 底 + 28dp 图标），间距对齐 InstallerX（Icon 12dp/Title 12dp/Subtitle 12dp/Text 16dp）；弹窗外层 `.imePadding()` 防输入法遮挡；StepTab 添加账户传 `MiuixIcons.Contacts`、统一刷步传 `MiuixIcons.Community`、结果/详情弹窗传 `Ok/Close`（MiuixIcons.Ok/Close/Info/Community 属性写法经 javap 验证成立）
+- [x] **F. 登录页改造**：背景统一 `surface`（MainScreen 覆盖层 Box 与 LoginScreen 根 Column 不再一灰一白）；内容 `verticalArrangement = Center` 整体居中；「忘记密码」改 `body2` 小字一行放右侧（弃用 TextButton，`Arrangement.End` + `clickable`）；标题/副标题 `textAlign = Center`
+- [x] **G. 设置页去掉手动服务器地址**：删除服务器分组（GroupTitle+Card+ArrowPreference）、OverlayBottomSheet 抽屉、`baseUrlInput` 状态；`Api.kt` 业务请求固定 `STEP_BASE_URL = https://step.handemu.com`（注释写明旧 SharedPreferences 残留旧地址导致「一直弹网络错误」是历史根因，勿改回读 Store.baseUrl）
+- [x] **B. 卡片改造**：统一刷步卡去掉 More 装饰图标（3 点删掉）；账户卡第二行改 `maskAccount(account.account)`（不再显示「随机 min~max 步」）；Demo 账户卡 80dp 头像 + `Card(cornerRadius = 24.dp)`（Miuix Card 无 shape 参数已踩坑，build.gradle 报错后修正）+ 昵称 22sp Bold 上、`@username` 与 email 分两行下；账户信息卡内 邮箱/用户名/注册时间 改只读 `InfoRow()`（无箭头不可点），昵称仍 ArrowPreference 可点
+- [x] **C. 「刷步」文字/按钮遮挡**：根因 = Miuix Button 34dp 高 + 内部 padding 垂直裁字 → 刷步按钮 height 改 38dp
+- [x] **E. 执行记录详情（点开看规则/时间 + 美学）**：后端 StepLog 加 `rule_id`/`rule_name` 快照列（database.py + scheduler.py 两处写入 + steps.py history 返回 + ensure_schema ALTER 幂等补列，已部署生效）；APK LogItem 加 ruleId/ruleName；记录卡改**中性卡**（不再整卡蓝/红背景）+ 左侧 4dp 彩色状态条（成功 primary/失败 error，RoundedCornerShape 2dp）+ ChevronForward 箭头可点开；详情用 InstallXStyleDialog singleButton 弹窗 + `DetailRow(title, value)` 私有组件（状态/执行规则/账号/同步步数/执行时间 T 替换空格取 19、失败原因全文 error 色）
+- [x] **H. 付费后端部署 + 开关弹错排查**：billing.py（积分总池/绑定扣 5/前 10 天每日扣 1=25 次额度/第 11 天起 25 次内免费/超额阶梯 2-3-5/渐进式 24 次封顶）+ points.py 九路由（balance/logs/redeem/order/orders + admin codes/orders/verify）已全量部署 VPS 并 curl 冒烟（坏 token 全部返回「登录已过期」401 契约）；step_logs 迁移 rule_id/rule_name 已验证。开关弹错排查结论：后端日志无 500/异常、接口 curl 契约正常，客户端已改为乐观更新+防抖+失败回滚（新包装上后真机再验，疑旧包或网络抖动）
+- [x] **I. 网页端全新重写（Vant 4 + 管理后台）**：`web/index.html` 单文件 SPA（Vue3 + Vant4 + axios CDN），功能：登录/注册/忘记密码（发码倒计时）、积分余额卡、自动化规则（列表/开关/新建/编辑/删除/频率与步数策略表单）、Zepp 账号（绑定/单个刷步/全部刷步/解绑）、执行记录（中性卡+状态条+点开详情弹窗）、积分中心（余额/兑换码兑换/爱发电订单提交/积分流水）、**管理后台**（激活码生成[面额/数量/备注]、激活码列表+搜索[码/备注]+状态过滤+激活信息[谁/何时激活]、订单核销[待核销/已核销/驳回]）；后端补 `GET /api/admin/points/codes`（列表+搜索+激活信息）并修复 admin 接口 `request` 缺 Request 注解导致的 500；已部署上线 `https://step.handemu.com/`（FastAPI 静态托管，health 通过）
+- [x] **K. 本地通知（用户零配置）**：`StepMonitorService` 前台服务——常驻「刷步服务运行中」通知（START_STICKY 保活）+ 每 10 分钟轮询 `/api/steps/history?page=1&page_size=1`，发现新记录（id 变化）→ 本地通知「自动化执行成功/失败 · 规则名 · 步数」（高低双渠道）；Android 13+ 冷启动一次性请求 POST_NOTIFICATIONS（系统弹窗非配置）；不走推送通道（UMPush/厂商通道需开发者账号+审核，商业化再上）。Manifest 加 FOREGROUND_SERVICE + DATA_SYNC 权限与 service 声明；MainActivity 启动服务
+- [x] **L. 构建验证**：assembleDebug BUILD SUCCESSFUL（卡过 3 处：Miuix Card 无 shape 参数 → cornerRadius=24.dp；Modifier.clip/background 缺 import）→ assembleRelease 构建 + dex 中文串 + aapt badging 校验（0.6.7-beta / 11）

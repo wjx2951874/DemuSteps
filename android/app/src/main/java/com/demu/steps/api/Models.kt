@@ -113,6 +113,8 @@ data class LogItem(
     val success: Boolean,
     val source: String,
     val message: String = "",
+    @SerialName("rule_id") val ruleId: Int? = null,
+    @SerialName("rule_name") val ruleName: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
 

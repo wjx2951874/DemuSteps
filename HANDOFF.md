@@ -10,9 +10,9 @@
 DemuSteps（Demu 刷步）= **自建的 Zepp Life（原小米运动）刷步服务**，形态：自建后端 API + 网页端 + 原生 Android App（Miuix / HyperOS 风格）。**2026-10-24 晚第二轮重构后**：一个用户可绑定**多个 Zepp 账号**；手动单账号刷步 / 全部账号统一刷步；独立「自动化」规则引擎（每天/工作日/周末/自定义星期/指定日期，多账号、分账号步数策略）；APK 三 Tab「刷步 / 自动化 / 设置」，游客可进主界面、执行资格动作才弹登录。作者酷安@翰德姆。
 
 - 私有仓库：`https://github.com/wjx2951874/DemuSteps`（branch: main，私人仓库）
-- **当前版本**：后端 `0.5.0-beta`；APK **0.6.4-beta**（versionCode 10，2026-10-31 晚已构建交付：登录页 Miuix TopAppBar 二级菜单 + largeTitle、账户信息页卡式左对齐排版、弹窗贴底；见 §8 本轮记录）
+- **当前版本（2026-11-01 收官夜）**：后端 `0.5.0-beta`（已上线：StepLog 规则快照 + billing 积分计费 + points 九路由 + admin 激活码列表）；APK **0.6.7-beta（versionCode 11，构建名 `DemuSteps-0.6.7-beta-1102.apk`）**：InstallerX 同款弹窗（图标区/双按钮/居中）、登录页居中+忘记密码小字、设置页去手动服务器地址、账户卡 80dp 圆角+昵称/邮箱两行、刷步按钮 38dp、执行记录中性卡+彩色状态条+点开详情弹窗、本地通知前台服务（10 分钟轮询零配置）；**网页端已全新重写上线**（Vue3+Vant4 单文件 SPA，含管理后台：激活码生成/搜索/激活信息、订单核销），见 §8 本轮记录
 - 定位：**娱乐为主**，用户明确非欺诈用途；Zepp 侧通道受平台风控，无法绝对保证可用
-- 统一账户：**DemuAccount**（`demu-auth-worker/`，Cloudflare Workers + D1，域名 `account.handemu.com`）。刷步端不自管注册/登录，只验签 DemuAccount 签发的 JWT（同一 `DEMU_JWT_SECRET`）。**注意：含 username 双标识登录、忘记密码、token_version 强制下线、`PATCH /profile` 的新版 Worker 代码已进 main（commit `7f22833`），但线上 Worker 尚未重新部署**；详见 §8。
+- 统一账户：**DemuAccount**（`demu-auth-worker/`，Cloudflare Workers + D1，域名 `account.handemu.com`）。刷步端不自管注册/登录，只验签 DemuAccount 签发的 JWT（同一 `DEMU_JWT_SECRET`）。**线上 Worker 已部署新版**（username 双标识登录、忘记密码、token_version 强制下线、`PATCH /profile`）；详见 §8。
 
 ---
 
@@ -63,7 +63,7 @@ cd android && DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env 
 - **签名（release）**：keystore `android/demu-release.jks`（gitignore 不入库；100 年有效期，请用户务必备份此文件 + `.env` 里的 `DEMU_KEYSTORE_PASSWORD`，丢了无法升级安装）。签名配置从环境变量读取：`DEMU_KEYSTORE_PASSWORD`（密码，key 与 store 同密），可选 `DEMU_KEYSTORE_FILE`/`DEMU_KEYSTORE_ALIAS`（默认 `../demu-release.jks`/`demu`）
 - **内存注意**：本机 3.9G 内存，`gradle.properties` 已调 `-Xmx2g -XX:MaxMetaspaceSize=768m`（原 -Xmx4g 会直接 OOM 起不来）
 - App 默认业务服务器地址 `https://step.handemu.com`（`Store.kt` 的 `DEFAULT_BASE_URL`），设置页可改；认证固定走 `https://account.handemu.com`（`Api.kt` `AUTH_BASE_URL`）
-- 构建后必须做产物校验：包名 `com.demu.steps`、minSdk 33、release 签名 DN=CN=DemuSteps、dex 内同时含 `account.handemu.com` 与 `step.handemu.com`（0.6.0 在 classes2）、`versionName 0.6.4-beta / versionCode 10`
+- 构建后必须做产物校验：包名 `com.demu.steps`、minSdk 33、release 签名 DN=CN=DemuSteps、dex 内同时含 `account.handemu.com` 与 `step.handemu.com`（0.6.0 在 classes2）、`versionName 0.6.7-beta / versionCode 11`；**工具链必须 JDK21 + Gradle 9.6.0 全路径**（8.10.2/8.14.3 报 Minimum supported 9.6.0）
 
 ---
 

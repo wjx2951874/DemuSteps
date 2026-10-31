@@ -7,6 +7,7 @@ from datetime import datetime
 import pytz
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from app.billing import balance, request_due, settle_request
 from app.database import AutomationRule, SessionLocal, StepLog, ZeppAccount, load_json
 from app.security import decrypt_zepp_secret
 from app.zepp_client import submit_steps
@@ -108,10 +109,31 @@ def _tick() -> None:
                 zepp_user = decrypt_zepp_secret(account.zepp_user)
                 zepp_pwd = decrypt_zepp_secret(account.zepp_password)
                 label = mask_account(zepp_user)
+                # 积分计费预检：余额不足该账号跳过（记录失败，不阻塞其它账号/规则）
+                ok_bill, bill_msg, due = request_due(db, rule.user_id, account.id)
+                if not ok_bill:
+                    db.add(StepLog(
+                        user_id=rule.user_id,
+                        account_id=account.id,
+                        account_label=label,
+                        steps=steps,
+                        success=False,
+                        source="cron",
+                        message=bill_msg[:500],
+                        rule_id=rule.id,
+                        rule_name=rule.name or None,
+                    ))
+                    logger.warning(
+                        "rule=%s account=%s 积分不足跳过: %s",
+                        rule.id, account.id, bill_msg,
+                    )
+                    continue
                 try:
                     msg, ok = submit_steps(zepp_user, zepp_pwd, steps, timeout=40)
                 except Exception as exc:
                     msg, ok = f"自动化刷步异常：{type(exc).__name__}", False
+                if ok:
+                    settle_request(db, rule.user_id, account.id, due)
                 db.add(StepLog(
                     user_id=rule.user_id,
                     account_id=account.id,
@@ -120,10 +142,13 @@ def _tick() -> None:
                     success=ok,
                     source="cron",
                     message=msg[:500],
+                    rule_id=rule.id,
+                    rule_name=rule.name or None,
                 ))
                 logger.info(
-                    "rule=%s account=%s steps=%s ok=%s msg=%s",
+                    "rule=%s account=%s steps=%s ok=%s msg=%s points_left=%s",
                     rule.id, account.id, steps, ok, msg[:120],
+                    balance(db, rule.user_id),
                 )
 
             rule.last_run_date = today

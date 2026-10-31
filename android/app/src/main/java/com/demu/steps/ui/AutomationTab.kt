@@ -1,11 +1,15 @@
 package com.demu.steps.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +73,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Ok
@@ -459,6 +467,10 @@ fun AutomationTab(
         // 恢复底部 Tab 栏与正常 insets——之前写在 if(editorOpen) 分支里，保存后该分支销毁、
         // onSubPageChange(false) 永不触发 → 页面卡在二级页态（无 Tab 栏、触摸被吞，「没办法动了」）
         LaunchedEffect(editorOpen, recordOpen) { onSubPageChange(editorOpen || recordOpen) }
+        // 系统返回：二级页优先返回上一级（编辑器 → 列表；执行记录 → 列表），不直接退出应用
+        BackHandler(enabled = editorOpen || recordOpen) {
+            if (editorOpen) editorOpen = false else onRecordOpenChange(false)
+        }
         // 编辑器滚动状态：独立 remember（不能用 .also{} 塞 LaunchedEffect——每次重组重建收集器，
         // 滚动卡顿；且编辑器是二级页，胶囊/backdrop 不显示，不需要 ScrollTick 驱动重录）
         val editScroll = rememberScrollState()
@@ -467,6 +479,7 @@ fun AutomationTab(
         if (recordOpen) {
             var logs by remember { mutableStateOf<List<LogItem>>(emptyList()) }
             var logLoading by remember { mutableStateOf(false) }
+            var detailLog by remember { mutableStateOf<LogItem?>(null) }
             val t = currentToken
             LaunchedEffect(recordOpen, t) {
                 if (t == null) return@LaunchedEffect
@@ -538,23 +551,32 @@ fun AutomationTab(
                         }
                     } else {
                         logs.forEach { log ->
-                            // 执行记录卡片：账号 + 步数 + 时间 + 成功/失败分色（InstallerX 结果卡风格）
+                            // 执行记录卡片：中性卡（不再整卡蓝/红背景）+ 左侧 4dp 彩色状态条 + 可点开详情
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 8.dp),
-                                colors = CardColors(
-                                    color = if (log.success) MiuixTheme.colorScheme.primaryContainer
-                                    else MiuixTheme.colorScheme.errorContainer,
-                                    contentColor = if (log.success) MiuixTheme.colorScheme.onPrimaryContainer
-                                    else MiuixTheme.colorScheme.onErrorContainer,
-                                ),
+                                    .padding(bottom = 8.dp)
+                                    .clickable { detailLog = log },
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min)
+                                        .padding(start = 0.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
+                                    // 彩色状态条：成功 primary / 失败 error（InstallerX 状态条风格）
+                                    Box(
+                                        modifier = Modifier
+                                            .width(4.dp)
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
+                                            .background(
+                                                if (log.success) MiuixTheme.colorScheme.primary
+                                                else MiuixTheme.colorScheme.error,
+                                            ),
+                                    )
+                                    Spacer(Modifier.width(14.dp))
                                     Icon(
                                         imageVector = if (log.success) MiuixIcons.Ok else MiuixIcons.Close,
                                         contentDescription = null,
@@ -562,12 +584,14 @@ fun AutomationTab(
                                         else MiuixTheme.colorScheme.error,
                                         modifier = Modifier.size(20.dp),
                                     )
+                                    Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
+                                        // 规则名优先（cron 快照），无规则名回落账号名
                                         Text(
-                                            text = log.accountLabel ?: "账号",
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = if (log.success) MiuixTheme.colorScheme.onPrimaryContainer
-                                            else MiuixTheme.colorScheme.onErrorContainer,
+                                            text = log.ruleName?.takeIf { it.isNotBlank() }
+                                                ?: log.accountLabel ?: "账号",
+                                            style = MiuixTheme.textStyles.body1,
+                                            color = MiuixTheme.colorScheme.onBackground,
                                         )
                                         Text(
                                             text = buildString {
@@ -575,14 +599,53 @@ fun AutomationTab(
                                                 if (!log.success && log.message.isNotBlank()) append(" · ${shortFailReason(log.message)}")
                                             },
                                             style = MiuixTheme.textStyles.body2,
-                                            color = if (log.success) MiuixTheme.colorScheme.onPrimaryContainer
-                                            else MiuixTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f),
+                                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                                         )
                                     }
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = formatLogTime(log.createdAt),
                                         style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = MiuixIcons.ChevronForward,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // 执行记录详情弹窗：点卡片弹出（规则名 + 完整执行时间 + 账号 + 步数 + 失败原因全文）
+                    detailLog?.let { lg ->
+                        InstallXStyleDialog(
+                            show = true,
+                            title = "执行详情",
+                            icon = if (lg.success) MiuixIcons.Ok else MiuixIcons.Close,
+                            onDismiss = { detailLog = null },
+                            onConfirm = { detailLog = null },
+                            confirmText = "完成",
+                            singleButton = true,
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                DetailRow("状态", if (lg.success) "成功" else "失败")
+                                DetailRow("执行规则", lg.ruleName?.takeIf { it.isNotBlank() } ?: "未命名规则")
+                                DetailRow("账号", lg.accountLabel ?: "-")
+                                DetailRow("同步步数", "${lg.steps} 步")
+                                DetailRow(
+                                    "执行时间",
+                                    lg.createdAt?.replace("T", " ")?.take(19) ?: "-",
+                                )
+                                if (!lg.success && lg.message.isNotBlank()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = "失败原因：${lg.message}",
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.error,
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                             }
@@ -1030,5 +1093,29 @@ private fun shortFailReason(msg: String?): String {
             "账号或密码错误，刷步失败"
         m.isBlank() -> "刷步失败，请稍后重试"
         else -> m
+    }
+}
+
+/** 执行详情行：标题左、值右（Miuix 原生文字） */
+@Composable
+private fun DetailRow(title: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }

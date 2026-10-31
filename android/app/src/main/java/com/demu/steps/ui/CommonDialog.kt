@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +41,7 @@ import androidx.compose.ui.window.PopupProperties
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -300,6 +303,7 @@ fun FullScreenLoading(show: Boolean) {
 fun InstallXStyleDialog(
     show: Boolean,
     title: String,
+    icon: ImageVector? = null,
     onDismiss: () -> Unit,
     onConfirm: (() -> Unit)? = null,
     confirmText: String = "确定",
@@ -328,6 +332,8 @@ fun InstallXStyleDialog(
         ) {
             Column(
                 modifier = Modifier
+                    // 输入法弹出时整体上移避让，防止弹窗被键盘挡住（昵称编辑/密码输入等场景）
+                    .imePadding()
                     .widthIn(min = 300.dp, max = 360.dp)
                     .heightIn(max = 560.dp)
                     .clip(RoundedCornerShape(28.dp))
@@ -344,6 +350,24 @@ fun InstallXStyleDialog(
                     .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // 圆形图标区（InstallerX 弹窗 centerIcon 同款：primaryContainer 圆角底 + 图标居中）
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MiuixTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                }
                 Text(
                     text = title,
                     // Miuix 原生标题样式（不手搓字号字重）

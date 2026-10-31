@@ -1,6 +1,7 @@
 package com.demu.steps.ui
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,6 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -87,8 +87,6 @@ fun SettingsTab(
     var accountPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
-    var showServerSheet by remember { mutableStateOf(false) }
-    var baseUrlInput by remember { mutableStateOf(Store.baseUrl) }
 
     // 昵称编辑（Worker PATCH /api/auth/profile 已支持）
     var editNickname by remember { mutableStateOf(false) }
@@ -102,6 +100,11 @@ fun SettingsTab(
     // 账户信息 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
     LaunchedEffect(accountPage, crashPage) {
         onSubPageChange(accountPage || crashPage)
+    }
+    // 系统返回：账户信息/崩溃日志二级页返回列表，不直接退出应用
+    BackHandler(enabled = accountPage || crashPage) {
+        if (accountPage) accountPage = false
+        if (crashPage) crashPage = false
     }
 
     val sScroll = rememberScrollState()
@@ -197,17 +200,21 @@ fun SettingsTab(
                     .padding(16.dp),
             ) {
                 val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
-                // 账户卡：头像左 + 名称/账号右（对齐小米设置「账号」卡范式，HyperOS 原生观感，做大）
-                Card(modifier = Modifier.fillMaxWidth()) {
+                // 账户卡：加大圆滑（80dp 头像 + 24dp 内边距 + 24dp 大圆角），
+                // 昵称在上，用户名/邮箱分两行在下（用户要求；注册时间不在此展示）
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 24.dp,
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .padding(24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(72.dp)
+                                .size(80.dp)
                                 .clip(CircleShape)
                                 .background(MiuixTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center,
@@ -216,7 +223,7 @@ fun SettingsTab(
                                 imageVector = MiuixIcons.Contacts,
                                 contentDescription = null,
                                 tint = androidx.compose.ui.graphics.Color.White,
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(44.dp),
                             )
                         }
                         Spacer(Modifier.width(18.dp))
@@ -226,12 +233,15 @@ fun SettingsTab(
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(5.dp))
                             Text(
-                                text = buildString {
-                                    if (!me?.username.isNullOrBlank()) append("@${me?.username} · ")
-                                    append(me?.email ?: "")
-                                },
+                                text = "@${me?.username ?: "-"}",
+                                fontSize = 14.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = me?.email ?: "-",
                                 fontSize = 14.sp,
                                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                             )
@@ -249,13 +259,10 @@ fun SettingsTab(
                                 editNickname = true
                             },
                         )
-                        ArrowPreference(title = "邮箱", summary = me?.email ?: "-", onClick = {})
-                        ArrowPreference(title = "用户名", summary = "@${me?.username ?: "-"}", onClick = {})
-                        ArrowPreference(
-                            title = "注册时间",
-                            summary = me?.createdAt?.replace("T", " ")?.take(16) ?: "-",
-                            onClick = {},
-                        )
+                        // 以下为只读信息行：无箭头、不可点（用户要求「没法点的不要给带小箭头的感觉」）
+                        InfoRow("邮箱", me?.email ?: "-")
+                        InfoRow("用户名", "@${me?.username ?: "-"}")
+                        InfoRow("注册时间", me?.createdAt?.replace("T", " ")?.take(16) ?: "-")
                     }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -454,20 +461,6 @@ fun SettingsTab(
         }
         Spacer(Modifier.height(16.dp))
 
-        // ---------- 服务器 ----------
-        GroupTitle("服务器")
-        Card(modifier = Modifier.fillMaxWidth()) {
-            ArrowPreference(
-                title = "刷步服务器地址",
-                summary = Store.baseUrl,
-                onClick = {
-                    baseUrlInput = Store.baseUrl
-                    showServerSheet = true
-                },
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-
         // ---------- 关于 ----------
         GroupTitle("关于")
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -504,39 +497,6 @@ fun SettingsTab(
     }
     }
 
-    // ---------- 服务器地址抽屉 ----------
-    OverlayBottomSheet(
-        show = showServerSheet,
-        title = "刷步服务器地址",
-        startAction = { TextButton(text = "取消", onClick = { showServerSheet = false }) },
-        endAction = {
-            TextButton(
-                text = "保存",
-                onClick = {
-                    Store.baseUrl = baseUrlInput
-                    showServerSheet = false
-                },
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        },
-        onDismissRequest = { showServerSheet = false },
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            TextField(
-                value = baseUrlInput,
-                onValueChange = { baseUrlInput = it },
-                label = "服务器地址",
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "默认 https://step.handemu.com，一般无需修改。",
-                fontSize = 12.sp,
-            )
-        }
-    }
-
     // 昵称保存中：全屏加载（居中 64dp 大转圈）
     FullScreenLoading(show = savingNickname)
 
@@ -546,7 +506,12 @@ fun SettingsTab(
         confirmText = "退出",
         show = showLogoutConfirm,
         onDismiss = { showLogoutConfirm = false },
-        onConfirm = onLogout,
+        onConfirm = {
+            // 退出时同步关闭账户二级页：触发 LaunchedEffect(accountPage) → onSubPageChange(false)
+            // 恢复底部 Tab 栏与正常 insets，避免「退出后 Tab 消失、页面划不走」
+            accountPage = false
+            onLogout()
+        },
     )
 
     // 隐私说明弹窗：HyperFlow SettingsScreen 同款（左对齐正文 + 「知道了」大按钮），
@@ -558,4 +523,27 @@ fun SettingsTab(
             "你本人的 Zepp Life 账号，可随时在应用内删除账户与全部数据。",
         onDismiss = { showPrivacy = false },
     )
+}
+
+/** 只读信息行（Miuix 原生文字，无箭头不可点）：用于邮箱/用户名/注册时间等静态字段 */
+@Composable
+private fun InfoRow(title: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground,
+        )
+    }
 }

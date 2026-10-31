@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.billing import balance, bind_check_and_charge
 from app.config import MAX_STEPS, MIN_STEPS
 from app.database import AutomationRule, ZeppAccount, load_json
 from app.deps import CurrentUser, get_current_user, get_db
@@ -90,6 +91,11 @@ async def create_account(
     if not ok:
         raise HTTPException(status_code=422, detail=f"Zepp 验证失败：{msg}")
 
+    # 积分校验：绑定账号一次性扣 5 积分（余额不足拒绝绑定）
+    ok_bind, bind_msg = bind_check_and_charge(db, user.id)
+    if not ok_bind:
+        raise HTTPException(status_code=403, detail=bind_msg)
+
     account = ZeppAccount(
         user_id=user.id,
         note=(data.note or "").strip() or None,
@@ -101,7 +107,7 @@ async def create_account(
     db.add(account)
     db.commit()
     db.refresh(account)
-    return {"ok": True, **_to_out(account)}
+    return {"ok": True, "points_left": balance(db, user.id), **_to_out(account)}
 
 
 @router.put("/{account_id}")

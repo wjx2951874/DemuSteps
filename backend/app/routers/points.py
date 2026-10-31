@@ -1,0 +1,276 @@
+# -*- coding: utf-8 -*-
+"""Demu 刷步 - 积分 / 兑换码 / 爱发电订单（2026-11-01 新增）
+
+用户侧：
+  GET  /api/points/balance          余额 + 累计充值
+  GET  /api/points/logs             积分流水（倒序）
+  POST /api/points/redeem           兑换码兑换 {code}
+  POST /api/points/order            提交爱发电订单号登记（待核销）
+  GET  /api/points/orders           我的订单列表
+
+管理员侧（demu-auth users.is_admin）：
+  POST /api/admin/points/codes      批量生成兑换码 {points, count, note?}
+  GET  /api/admin/points/orders     待核销/全部订单
+  POST /api/admin/points/orders/{order_id}/verify  核销或驳回
+"""
+import random
+import string
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.billing import (
+    ADMIN_REASON,
+    balance,
+    credit,
+    create_order,
+    redeem_code,
+    verify_order,
+)
+from app.database import PointLog, RedeemCode, RechargeOrder
+from app.deps import CurrentUser, get_current_user, get_db
+from demu_auth.models import User
+
+router = APIRouter(tags=["points"])
+
+
+def _require_admin(request, db: Session) -> CurrentUser:
+    user = get_current_user(request)
+    u = db.query(User).filter(User.id == user.id).first()
+    if u is None or not u.is_admin:
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    return user
+
+
+class RedeemIn(BaseModel):
+    code: str = Field(min_length=4, max_length=32)
+
+
+class OrderIn(BaseModel):
+    order_no: str = Field(min_length=4, max_length=64)
+    platform: str = Field(default="afdian", max_length=16)
+    amount_cny: float = Field(default=0, ge=0)
+    points: int = Field(default=0, ge=0)
+
+
+class CodeGenIn(BaseModel):
+    points: int = Field(ge=1, le=100000)
+    count: int = Field(default=1, ge=1, le=100)
+    note: str = Field(default="", max_length=128)
+
+
+class OrderVerifyIn(BaseModel):
+    approve: bool = True
+    points: int | None = Field(default=None, ge=1)
+
+
+# ---------- 用户侧 ----------
+
+@router.get("/api/points/balance")
+def get_balance(
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.billing import get_point_account, grant_trial
+    grant_trial(db, user.id)
+    db.commit()
+    pa = get_point_account(db, user.id)
+    return {
+        "points": pa.points,
+        "total_recharged": pa.total_recharged,
+        "trial_granted": pa.trial_granted,
+    }
+
+
+@router.get("/api/points/logs")
+def get_logs(
+    limit: int = 50,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(PointLog)
+        .filter(PointLog.user_id == user.id)
+        .order_by(PointLog.id.desc())
+        .limit(min(max(limit, 1), 200))
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "delta": r.delta,
+                "reason": r.reason,
+                "ref": r.ref,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.post("/api/points/redeem")
+def redeem(
+    data: RedeemIn,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ok, msg = redeem_code(db, user.id, data.code)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    db.commit()
+    return {"ok": True, "message": msg, "points": balance(db, user.id)}
+
+
+@router.post("/api/points/order")
+def submit_order(
+    data: OrderIn,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ok, msg, order = create_order(
+        db, user.id, data.order_no, data.platform,
+        amount_cny=data.amount_cny, points=data.points,
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    db.commit()
+    return {
+        "ok": True,
+        "message": msg,
+        "order_id": order.id,
+        "status": order.status,
+    }
+
+
+@router.get("/api/points/orders")
+def my_orders(
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(RechargeOrder)
+        .filter(RechargeOrder.user_id == user.id)
+        .order_by(RechargeOrder.id.desc())
+        .limit(50)
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "order_no": r.order_no,
+                "platform": r.platform,
+                "amount_cny": r.amount_cny,
+                "points": r.points,
+                "status": r.status,
+                "remark": r.remark,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+# ---------- 管理员侧 ----------
+
+@router.post("/api/admin/points/codes")
+def gen_codes(
+    data: CodeGenIn,
+    request,
+    db: Session = Depends(get_db),
+):
+    _require_admin(request, db)
+    created = []
+    for _ in range(data.count):
+        # 兑换码：16 位大写字母数字（去易混字符）
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        code = "".join(random.choices(alphabet, k=16))
+        db.add(RedeemCode(code=code, points=data.points, status="unused", note=data.note))
+        created.append(code)
+    db.commit()
+    return {"ok": True, "codes": created, "points": data.points}
+
+
+@router.get("/api/admin/points/codes")
+def admin_codes(
+    request: Request,
+    query: str = "",
+    status: str = "",
+    page: int = 1,
+    page_size: int = 20,
+    db: Session = Depends(get_db),
+):
+    """激活码管理：列表 + 搜索（码/备注）+ 状态过滤 + 激活信息（谁在何时激活）"""
+    _require_admin(request, db)
+    q = db.query(RedeemCode)
+    if query:
+        kw = f"%{query.strip()}%"
+        q = q.filter(or_(RedeemCode.code.like(kw), RedeemCode.note.like(kw)))
+    if status in ("unused", "used", "disabled"):
+        q = q.filter(RedeemCode.status == status)
+    total = q.count()
+    rows = q.order_by(RedeemCode.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "items": [
+            {
+                "id": r.id,
+                "code": r.code,
+                "points": r.points,
+                "status": r.status,
+                "used_by": r.used_by,
+                "used_at": r.used_at.isoformat() if r.used_at else None,
+                "expires_at": r.expires_at.isoformat() if r.expires_at else None,
+                "note": r.note,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/api/admin/points/orders")
+def admin_orders(
+    request: Request,
+    status: str = "pending",
+    db: Session = Depends(get_db),
+):
+    _require_admin(request, db)
+    q = db.query(RechargeOrder)
+    if status in ("pending", "verified", "void"):
+        q = q.filter(RechargeOrder.status == status)
+    rows = q.order_by(RechargeOrder.id.desc()).limit(200).all()
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "order_no": r.order_no,
+                "user_id": r.user_id,
+                "platform": r.platform,
+                "amount_cny": r.amount_cny,
+                "points": r.points,
+                "status": r.status,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.post("/api/admin/points/orders/{order_id}/verify")
+def verify_an_order(
+    order_id: int,
+    data: OrderVerifyIn,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    admin = _require_admin(request, db)
+    ok, msg = verify_order(db, order_id, admin.id, data.approve, data.points)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    db.commit()
+    return {"ok": True, "message": msg}

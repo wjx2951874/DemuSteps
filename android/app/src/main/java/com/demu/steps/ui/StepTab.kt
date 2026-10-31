@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.icon.extended.Delete
@@ -449,6 +451,8 @@ fun StepTab(
     LaunchedEffect(editing != null) {
         onSubPageChange(editing != null)
     }
+    // 系统返回：编辑账户页返回列表，不直接退出应用
+    BackHandler(enabled = editing != null) { editingPage = null }
     if (editing != null) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -646,13 +650,6 @@ fun StepTab(
                             }
                             if (loading || busy) {
                                 CircularProgressIndicator(modifier = Modifier.size(22.dp))
-                            } else {
-                                Icon(
-                                    modifier = Modifier.size(26.dp),
-                                    imageVector = MiuixIcons.More,
-                                    tint = batchTextColor.copy(alpha = 0.6f),
-                                    contentDescription = null,
-                                )
                             }
                         }
                     }
@@ -711,8 +708,9 @@ fun StepTab(
                                         fontWeight = FontWeight.Medium,
                                     )
                                     Spacer(Modifier.height(3.dp))
+                                    // 第一页只展示：备注 + 脱敏账号 + 文字提示（随机步数不直接展示，编辑页/刷步弹窗内设置）
                                     Text(
-                                        text = "${account.account} · 随机 ${account.randomMin}~${account.randomMax} 步",
+                                        text = maskAccount(account.account),
                                         fontSize = 13.sp,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                                     )
@@ -731,7 +729,8 @@ fun StepTab(
                                     onClick = { openRun(account) },
                                     colors = ButtonDefaults.buttonColorsPrimary(),
                                     enabled = runningAccount == null,
-                                    modifier = Modifier.height(34.dp),
+                                    // 38dp：兼顾「按钮做小」与文字完整——34dp 时 Miuix Button 内 padding 会垂直裁掉「刷步」二字
+                                    modifier = Modifier.height(38.dp),
                                 ) {
                                     // 刷步进行中：按钮变「刷步中…」提示，其他账号按钮禁用防连点
                                     Text(
@@ -763,6 +762,7 @@ fun StepTab(
             InstallXStyleDialog(
                 show = showAdd,
                 title = "添加账户",
+                icon = MiuixIcons.Contacts,
                 onDismiss = { showAdd = false },
                 onConfirm = { saveAdd() },
                 confirmText = "验证并添加",
@@ -869,6 +869,7 @@ fun StepTab(
             InstallXStyleDialog(
                 show = showBatch,
                 title = "统一刷步",
+                icon = MiuixIcons.Community,
                 onDismiss = { showBatch = false },
                 onConfirm = { doBatch() },
                 confirmText = "开始刷步",

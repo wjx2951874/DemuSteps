@@ -7,7 +7,7 @@ users 表由 demu-auth 统一账户包管理；业务表继承其 Base，
 import json
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, inspect, text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, inspect, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 import app.config  # noqa: F401  # 必须先执行：注册 demu-auth 到 sys.path
@@ -48,6 +48,8 @@ class StepLog(Base):
     success: Mapped[bool] = mapped_column(Boolean, default=False)
     source: Mapped[str] = mapped_column(String(16), default="manual")  # manual / batch / cron
     message: Mapped[str] = mapped_column(Text, default="")
+    rule_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 自动化规则 ID 快照（cron 来源）
+    rule_name: Mapped[str | None] = mapped_column(String(64), nullable=True)  # 规则名快照
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
@@ -113,6 +115,10 @@ def ensure_schema() -> None:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN account_id INTEGER"))
         if "account_label" not in columns:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN account_label VARCHAR(128)"))
+        if "rule_id" not in columns:
+            conn.execute(text("ALTER TABLE step_logs ADD COLUMN rule_id INTEGER"))
+        if "rule_name" not in columns:
+            conn.execute(text("ALTER TABLE step_logs ADD COLUMN rule_name VARCHAR(64)"))
     if "zepp_accounts" in inspector.get_table_names():
         zcolumns = {c["name"] for c in inspector.get_columns("zepp_accounts")}
         with engine.begin() as conn:
@@ -123,3 +129,78 @@ def ensure_schema() -> None:
         with engine.begin() as conn:
             if "name" not in acolumns:
                 conn.execute(text("ALTER TABLE automation_rules ADD COLUMN name VARCHAR(64) DEFAULT ''"))
+    # 付费相关新表：create_all 幂等（已存在表跳过，新表创建）
+    Base.metadata.create_all(bind=engine)
+
+
+# ---------- 积分 / 付费（2026-11-01 新增） ----------
+
+class PointAccount(Base):
+    """积分账户：积分归属 Demu 账户总池，按 Zepp 账号独立计费"""
+    __tablename__ = "point_accounts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True, nullable=False)
+    points: Mapped[int] = mapped_column(Integer, default=0)            # 当前余额
+    total_recharged: Mapped[int] = mapped_column(Integer, default=0)   # 累计充值（兑换码+订单，不含试用赠送）
+    trial_granted: Mapped[bool] = mapped_column(Boolean, default=False)  # 是否已发注册试用赠送
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class PointLog(Base):
+    """积分流水（delta 正=入账 负=扣费）"""
+    __tablename__ = "point_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(16), default="")  # trial/bind/daily/overuse/redeem/order/refund/admin
+    ref: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class RedeemCode(Base):
+    """兑换码：管理员生成，用户兑换入账"""
+    __tablename__ = "redeem_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="unused")  # unused/used/disabled
+    used_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 可空=永不过期
+    note: Mapped[str] = mapped_column(String(128), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class RechargeOrder(Base):
+    """充值订单：用户提交爱发电订单号 → 待核销 → 管理员/自动核销入账"""
+    __tablename__ = "recharge_orders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_no: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)  # 爱发电订单号
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    platform: Mapped[str] = mapped_column(String(16), default="afdian")
+    amount_cny: Mapped[float] = mapped_column(Float, default=0)   # 支付金额（元）
+    points: Mapped[int] = mapped_column(Integer, default=0)       # 应入账积分（人工核销时确定）
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending/verified/void
+    remark: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    verified_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class AccountDailyUsage(Base):
+    """账号当日刷步次数与计费进度（自然日 00:00 重置）"""
+    __tablename__ = "account_daily_usage"
+    __table_args__ = (UniqueConstraint("account_id", "date", name="uq_account_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    account_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    date: Mapped[str] = mapped_column(String(10), nullable=False)  # YYYY-MM-DD
+    count: Mapped[int] = mapped_column(Integer, default=0)         # 当日成功请求次数
+    daily_charged: Mapped[bool] = mapped_column(Boolean, default=False)  # 当日日费是否已收
+    last_tier: Mapped[int] = mapped_column(Integer, default=0)     # 已收超额档位（0=未超）
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
