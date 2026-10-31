@@ -450,11 +450,12 @@ fun StepTab(
                     .verticalScroll(sScroll)
                     .padding(16.dp),
             ) {
-                // 页面大标题：Miuix 官方 title1 字阶（不自绘字号/字重，与 HyperFlow/InstallerX 同款）
+                // 页面大标题：Miuix 官方 title1 字阶（32.sp）。
+                // ⚠️ 不再额外加 FontWeight.Bold —— Miuix 源码里 Title1 的定义是
+                //    `TextStyle(fontSize = 32.sp)`，本身不带字重，加粗会偏离 HyperOS 观感。
                 Text(
                     text = "刷步",
                     style = MiuixTheme.textStyles.title1,
-                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(12.dp))
 

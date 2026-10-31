@@ -8,11 +8,15 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 崩溃栈落盘：真机闪烁退时，让用户在 App 内就能拿到崩溃栈，不依赖 adb logcat。
+ * 崩溃栈落盘：真机闪烁退时拿到崩溃栈，不依赖 adb logcat。
  *
- * 用法：MainActivity.onCreate 里 CrashLog.install(this)。崩溃发生在主线程（Compose
- * 组合/重组异常也走这里），保存后照常交给系统，App 仍会退出；下次启动在
- * 设置 → 崩溃日志 里读取。
+ * 用法：MainActivity.onCreate 里 CrashLog.install(this)。
+ *
+ * ⚠️ 取栈死锁问题：本项目「打开二级页就崩」，所以光把栈放进设置页的「崩溃日志」二级页是不够的
+ * ——用户点进去就崩，永远拿不到。因此栈会写【三处】，任一路径可用即可取到：
+ *   1. `filesDir/crash_last.txt`            —— App 内「崩溃日志」页读取（二级页能进时用）
+ *   2. `getExternalFilesDir/crash_last.txt` —— 文件管理器可访问（Android/data/... 或 root 下任意路径）
+ *   3. 下次冷启动自动复制到剪贴板 + Toast  —— **完全不依赖任何 UI 交互**，最稳路径
  */
 object CrashLog {
     private const val TAG = "DemuStepsCrash"
@@ -53,6 +57,15 @@ object CrashLog {
         }
         File(ctx.filesDir, FILE).writeText(text)
 
+        // 外部存储副本：文件管理器 / MT 管理器 / root 下可直接取，进不去 App 二级页也能拿到
+        runCatching {
+            val ext = ctx.getExternalFilesDir(null)
+            if (ext != null) {
+                ext.mkdirs()
+                File(ext, FILE).writeText(text)
+            }
+        }
+
         // 保留最近若干份，便于对比多次崩溃
         val copy = File(ctx.filesDir, "crash_${System.currentTimeMillis()}.txt")
         if (MAX_KEEP > 0) runCatching { copy.writeText(text) }
@@ -82,5 +95,38 @@ object CrashLog {
 
     fun clear(context: Context) {
         runCatching { File(context.filesDir, FILE).delete() }
+        runCatching { File(context.getExternalFilesDir(null), FILE).delete() }
+        runCatching { File(context.filesDir, "crash_notified").delete() }
+    }
+
+    /**
+     * 上次崩溃后——App 再次打开时自动调用：
+     * 把栈写进剪贴板并弹 Toast。这是**不依赖任何二级页/弹窗**的取栈路径，
+     * 专治「一点二级页就崩 → 拿不到栈」的死锁。
+     *
+     * @return 崩溃栈全文；无记录返回 null。
+     */
+    fun consumeAndCopy(context: Context): String? {
+        val file = File(context.filesDir, FILE)
+        val text = read(context) ?: return null
+        // 同一份崩溃只提示一次：记录已提示过的文件 mtime，避免每次冷启动都弹 Toast
+        val marker = File(context.filesDir, "crash_notified")
+        val mtime = runCatching { file.lastModified() }.getOrDefault(0L)
+        val notified = runCatching { marker.readText().trim().toLong() }.getOrDefault(-1L)
+        if (notified == mtime) return text
+        runCatching { marker.writeText(mtime.toString()) }
+
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("DemuSteps 崩溃栈", text))
+        }.onFailure { Log.e(TAG, "复制崩溃栈到剪贴板失败", it) }
+        runCatching {
+            android.widget.Toast.makeText(
+                context,
+                "检测到上次崩溃，栈已复制到剪贴板，请粘贴发给作者",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+        return text
     }
 }

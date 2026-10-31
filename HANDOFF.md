@@ -377,6 +377,62 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 
 ---
 
+## 8.8 第三轮：KSU 同款加号 + 大标题字重修正 + 取栈死锁破解（2026-10-31）
+
+> 用户原话："用kus那种的加号和位置，而且大标题还不对"；并反馈「点加号 / 点注册账号 / 点崩溃日志」**三个操作都闪退**。
+
+### 8.8.1 加号改成 KernelSU Manager 的 Miuix 版原样
+源码依据：`tiann/KernelSU` main 分支 `manager/app/src/main/java/me/weishu/kernelsu/ui/screen/module/ModuleMiuix.kt`
+（KSU 有 Material 与 **Miuix** 两套实现，DemuSteps 用 Miuix，取 `ModuleMiuix.kt`）：
+
+```kotlin
+FloatingActionButton(
+    modifier = Modifier
+        .padding(bottom = bottomInnerPadding + 20.dp, end = 20.dp)
+        .border(0.05.dp, colorScheme.outline.copy(alpha = 0.5f), CircleShape),
+    shadowElevation = 0.dp,                       // ← 关键：无阴影
+    onClick = { ... },
+    content = { Icon(Add, ..., Modifier.size(40.dp), tint = colorScheme.onPrimary) },
+)
+```
+
+与「Miuix 默认值」的三处差异（**这就是所谓「原生观感」**）：
+| 项 | Miuix 默认 | KSU 实际用法 |
+|---|---|---|
+| `shadowElevation` | 4.dp | **0.dp**（HyperOS 不堆重阴影） |
+| 描边 | 无 | `.border(0.05.dp, outline @ 50%, CircleShape)`——靠描边描轮廓而非投影 |
+| 图标 | 24.dp（默认） | **40.dp**（本体 60.dp），`tint = onPrimary` |
+
+Miuix 的 `ColorScheme` **确实有 `outline` 字段**（浅色 `0xFFD9D9D9` / 深色 `0xFF404040`），可直接照抄。
+FAB 本体尺寸 `FloatingActionButtonDefaults.MinWidth/MinHeight = 60.dp`，Scaffold 的 `FabSpacing = 12.dp`。
+
+### 8.8.2 大标题：去掉多余的 `FontWeight.Bold`
+Miuix 源码 `theme/TextStyles.kt` 的字阶定义（硬证据）：
+```kotlin
+private val Title1: TextStyle get() = TextStyle(fontSize = 32.sp)      // ← 不带 fontWeight
+private val Title2: TextStyle get() = TextStyle(fontSize = 24.sp)
+private val Title3: TextStyle get() = TextStyle(fontSize = 20.sp)
+private val Subtitle: TextStyle get() = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+```
+**`title1 = 32.sp 且本身不带字重`**，我之前额外加的 `FontWeight.Bold` 是画蛇添足 → 三个 Tab 全部去掉。
+（Miuix `TopAppBar.kt` 内部也只用 `textStyles.title1.fontSize`，没有任何地方配 Bold。）
+
+⚠️ 若用户仍说不对，下一步应改成 **KSU/HyperFlow 的 `Scaffold(topBar = { TopAppBar(title = ...) })`**
+——KSU 的页面标题在**顶栏里**，不是页面内容里自绘。注意那会引出「二级页双顶栏」问题，需一并处理。
+
+### 8.8.3 破解取栈死锁（本轮最重要）
+**问题：用户点「崩溃日志」二级页也闪退 → 永远拿不到栈。**
+栈现在写【三处】，任一路径可用即可取到：
+1. `filesDir/crash_last.txt` —— App 内「崩溃日志」页（二级页能进时）
+2. **`getExternalFilesDir/crash_last.txt`** —— 文件管理器 / MT 管理器 / root 下直接取（`/sdcard/Android/data/com.demu.steps/files/`）
+3. **下次冷启动自动复制到剪贴板 + Toast** —— 完全不依赖任何二级页/弹窗，最稳路径
+   （`CrashLog.consumeAndCopy(context)` 在 `MainActivity.onCreate` 调用；
+   用 `crash_notified` 记录已提示过的文件 mtime，同一份崩溃只提示一次，避免每次开 App 都弹 Toast）
+
+**用户取栈流程**：崩溃 → 重新打开 App → 直接弹 Toast，栈已在剪贴板 → 粘贴发给作者。
+
+---
+
 ## 8.7 第二轮：外观 / 液态玻璃与 HyperFlow 逐项对齐（2026-10-31，新 AI 已完成）
 
 > 用户原话："另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果"

@@ -22,6 +22,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Store.init(this)
         CrashLog.install(this)
+        // 上次崩溃过 → 冷启动即把栈复制到剪贴板并 Toast。
+        // 这是不依赖任何二级页/弹窗的取栈路径（本项目「点二级页就崩」，进设置页取栈会死锁）
+        CrashLog.consumeAndCopy(this)
         enableEdgeToEdge()
         setContent {
             DemuApp()

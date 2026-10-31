@@ -249,11 +249,10 @@ fun SettingsTab(
             .verticalScroll(sScroll)
             .padding(16.dp),
     ) {
-        // 页面大标题：Miuix 官方 title1 字阶（不自绘字号）
+        // 页面大标题：Miuix 官方 title1 字阶（32.sp，本身不带字重，勿再加 Bold）
         Text(
             text = "设置",
             style = MiuixTheme.textStyles.title1,
-            fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(12.dp))
         // ---------- Demu 账户（小米设置账号卡样式：头像 + 昵称 + 副标题，整卡可点进二级页） ----------

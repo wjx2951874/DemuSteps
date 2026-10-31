@@ -696,11 +696,10 @@ fun AutomationTab(
                     })
                     .padding(16.dp),
             ) {
-                // 页面大标题：Miuix 官方 title1 字阶（不自绘字号）
+                // 页面大标题：Miuix 官方 title1 字阶（32.sp，本身不带字重，勿再加 Bold）
                 Text(
                     text = "自动化",
                     style = MiuixTheme.textStyles.title1,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 )
                 Spacer(Modifier.height(12.dp))
                 SmallTitle(text = "自动化规则")
