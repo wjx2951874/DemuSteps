@@ -451,6 +451,8 @@ fun AutomationTab(
                     }
                     Spacer(Modifier.height(16.dp))
 
+                    // 触发条件：什么时候执行（学米家场景「条件」段）
+                    GroupTitle("触发条件")
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
                             RadioButtonPreference(
@@ -573,6 +575,8 @@ fun AutomationTab(
                     }
                     Spacer(Modifier.height(16.dp))
 
+                    // 执行动作：对哪些账号做什么（学米家场景「动作」段）
+                    GroupTitle("执行动作")
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
                             Text(
