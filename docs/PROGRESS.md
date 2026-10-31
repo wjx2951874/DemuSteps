@@ -456,3 +456,17 @@ commit `8e849f1`，已推送 main。
 - [x] **刷步按钮字号**（`StepTab.kt`）：去掉 `style = textStyles.button` 与 fontSize 混用（字号打架），改 `Text("刷步", fontSize = 13.sp, fontWeight = Medium)`，与 34dp 按钮比例协调
 - [x] **网络容错**（`Api.kt`）：connectTimeout 10→25s（香港跨境 + 用户 VPN 延迟高）；服务器实测健康（load 0.03、内存充裕、step.handemu.com 全 200，caddy 错误均为另一个域名 root.handemu.com 的扫描流量，与刷步服务无关）
 - [x] 修复局部函数前向引用（saveRule 提到 requestSave 前）；debug 编译 BUILD SUCCESSFUL；commit 67985d6 已 push
+
+---
+
+## ✅ 第三轮验收反馈修复（2026-10-31 深夜，commit fdf94b3）
+
+> 用户：①一直弹「网络错误，无法连接服务器」（自动化页）；②弹窗背景「半虚化灰成灰的」；③退出重进时不时「提示未登录」，数据加载慢、要求数据落本地；④刷步不要全屏加载，要「带进度条的持续框」。
+
+- [x] **网络错误根治**（`Api.kt`）：根因 = 业务请求默认 base 读 `Store.baseUrl`（SharedPreferences 持久化）——用户早期换服务器/CF 隧道时写入过旧地址，升级后残留 → 业务请求（规则/账号/刷步）全走旧地址反复失败；登录走固定 AUTH_BASE_URL 正常造成「能登录但一直弹网络错误」的假象。修复：业务请求固定 `STEP_BASE_URL = "https://step.handemu.com"`，不再读本地残留；`Store.baseUrl` getter 加回退校验（非官方域名一律回退默认）
+- [x] **遮罩调淡**（`CommonDialog.kt`）：HyperDialog 背景 0.35 → 0.2（用户嫌「一弹窗背景就灰成灰的」，其他 App 更淡）
+- [x] **本地缓存**（`Store.kt` + StepTab/AutomationTab）：账号列表/自动化规则 JSON 落 SharedPreferences；启动先渲染缓存（跨境慢/断网不白屏不弹错），网络成功静默刷新覆盖缓存；请求失败且无缓存才弹错误（有缓存静默保持）
+- [x] **刷步进度框**（`StepTab.kt` 新增 `ProgressSheet`）：单刷/统一刷步不再盖全屏 → 贴底 OverlayBottomSheet + Miuix `LinearProgressIndicator`（不确定滚动条）+ 提示语（「账号 134****8658，正在同步步数，请稍候…」/「共 N 个账号，正在逐账号同步步数，请稍候…」），完成后自动关闭弹结果
+- [x] **卡片刷步按钮**：刷步进行中变「刷步中…」+ 其他账号按钮禁用防连点；统一刷步卡片副标题显示「正在为 N 个账号刷步，请稍候…」+ 右侧转圈
+- [x] 全屏加载保留场景：加载账户（无缓存首载）、添加账户验证、保存规则、登录提交、保存昵称
+- [x] debug 编译 BUILD SUCCESSFUL；release 23:45 构建完成，dex 校验全部进包；commit fdf94b3 已 push
