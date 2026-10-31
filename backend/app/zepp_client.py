@@ -25,6 +25,15 @@ class ZeppError(Exception):
     pass
 
 
+def _normalize_zepp_user(user: str) -> str:
+    """Zepp 登录要求手机号带 +86 国际前缀（mimotion 刷步路径会自动加，
+    但 APK 添加账户的验证接口是直连登录，这里补上，否则返回 401）。"""
+    u = (user or "").strip()
+    if u.isdigit() and len(u) == 11 and not u.startswith("+86"):
+        return "+86" + u
+    return u
+
+
 def verify_zepp(zepp_user: str, zepp_password: str, timeout: float = 15.0) -> tuple[str, bool]:
     """验证 Zepp Life 凭据：只走密码登录换取 access_token，不刷步、不碰 token 缓存。
 
@@ -34,6 +43,7 @@ def verify_zepp(zepp_user: str, zepp_password: str, timeout: float = 15.0) -> tu
     """
     from util import zepp_helper
 
+    zepp_user = _normalize_zepp_user(zepp_user)
     if not zepp_user.strip() or not zepp_password:
         return "请填写 Zepp Life 账号和密码", False
     try:
