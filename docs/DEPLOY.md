@@ -63,7 +63,8 @@ curl https://account.handemu.com/api/auth/send-code -X POST -H "Content-Type: ap
 
 **备份链路**（已在服务器配置好，无需干预）：
 - `scripts/backup.sh`：容器内在线安全导出 SQLite（Python backup API，避免直接拷文件损坏）→ 连同 `.env` 打包 → **AES-256-CBC 加密**（密码 `/root/.backup_pass`，0600）→ push 到私有备份仓库，本地保留最近 30 份
-- cron：`*/15 * * * * /root/demusteps/scripts/backup.sh`（丢失窗口 ≤ 15 分钟）
+- `scripts/backup_d1.sh`：**DemuAccount（CF D1）全量导出备份**——走 CF export API（file 模式返回签名下载链接，纯 curl，无需 node/wrangler）→ 同样 AES-256 加密（`/root/.cf_d1_token` 持 CF API Token，0600）→ push 同一仓库 `demu-account-*.enc`。用户账户表（邮箱/昵称/密码哈希/验证码）不随服务器丢，CF 侧数据同样防误删/封号
+- cron：`*/15 * * * * /root/demusteps/scripts/backup.sh` + `*/15 * * * * /root/demusteps/scripts/backup_d1.sh`（丢失窗口 ≤ 15 分钟，日志 `/var/log/demusteps_backup.log`）
 
 **一键恢复**（新服务器/跑路后）：
 ```bash

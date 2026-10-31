@@ -12,6 +12,7 @@
 - [x] **Docker + Compose 部署**：`backend + caddy` 双容器（compose 弃 cloudflared）；backend 容器内监听 0.0.0.0:3210，Caddy 反代 + Let's Encrypt 自动 HTTPS（Caddyfile：`step.handemu.com → backend:3210`）
 - [x] **数据直搬**：本地 `data/demu.db`（45KB）+ `.env`（全部键）原样迁移；容器内 health `{"status":"ok"}` 实测通过
 - [x] **自动备份防跑路**：`scripts/backup.sh`（容器内在线 SQLite backup → 连 .env 打包 → AES-256-CBC 加密 → push 私有仓库 `wjx2951874/demu-steps-backup`，本地留 30 份）+ cron 每 15 分钟；`scripts/restore.sh` 一键恢复；已实测：GitHub 仓库 2 份加密备份 + 解密出 `demu.db/.env` 全链路通过
+- [x] **DemuAccount（CF D1）同步备份**：`scripts/backup_d1.sh`（CF export API 纯 curl → AES 加密 → 同仓库 `demu-account-*.enc`，cron 并跑每 15 分钟）；已实测：D1 导出→加密→推送→解密出完整 `demu-account.sql` ✅（用户账户表不随服务器丢，CF 侧同样防丢）
 - [x] 备份加密密码在服务器 `/root/.backup_pass`（0600）与 DEPLOY.md（作者保管）
 - ⏳ **待办：域名 DNS**——`step.handemu.com` A 记录需指向 `103.119.1.178`（用户在域名商/CF 控制台操作），生效后 Caddy 自动签发证书，公网验证 https 访问
 
