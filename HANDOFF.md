@@ -396,8 +396,14 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 | — | **「悬浮导航栏」** SwitchPreference，summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」 |
 | — | **「液态玻璃」** SwitchPreference，**仅悬浮开启时才显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」 |
 
-内部状态仍是 `barStyle: Int`（0=标准 1=悬浮 2=液态），与 HyperFlow 的两个独立布尔
-（`nav_float` + `glass_effect`）一一对应，无需改存储层。
+存储层改造（`data/Store.kt` + `MainActivity.kt`）：
+- 原先用单个 `barStyle: Int` 同时表达「悬浮」和「液态玻璃」，关掉悬浮再打开会**丢掉液态玻璃的开关状态**，
+  而 HyperFlow 是 `nav_float` / `glass_effect` 两个独立布尔
+- 新增独立意图位 `Store.glassOn`（`glass_on`，默认 true），与 `barStyle` 并存：
+  - 液态玻璃开关 → 写 `glassOn` + 写 `barStyle`（2/1）
+  - 悬浮开关关闭 → 只写 `barStyle = 0`，**不动 `glassOn`**
+  - 悬浮开关重新打开 → `barStyle = if (glassOn) 2 else 1`，恢复上次状态
+  - `onBarStyleChange` 里 `if (style != 0) Store.glassOn = (style == 2)`
 
 ### 8.7.3 液态玻璃接线改成与 HyperFlow `MainActivity` 一致（`ui/MainScreen.kt`）
 | 项 | 改前 | 改后（= HyperFlow） |
@@ -412,8 +418,11 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 放容器内会被 `recordLayer` 重放 `drawContent()` 时卷进录制层，胶囊又采样同一 layer → **递归记录 → 闪退**。
 
 ### 8.7.4 验证
-`gradle assembleDebug` **BUILD SUCCESSFUL（28s，增量）**，仅 3 条无害 deprecation 警告
-（`DirectionsRun` 非 AutoMirrored、`LocalClipboardManager` 过期、`StepTab.kt:257` 多余 `!!`），**无新增错误**。
+`gradle assembleDebug` **BUILD SUCCESSFUL**（首轮 28s 增量、补齐存储层后 7s 增量）。
+残留 3 条无害 deprecation 警告（`DirectionsRun` 非 AutoMirrored、`LocalClipboardManager` 过期、
+`StepTab.kt:257` 多余 `!!`），**无新增错误、无 `e:` 级错误**。
+
+产物：`dist/DemuSteps-0.6.2-debug-外观液态玻璃对齐版.apk`（66,248,214 B）。
 
 ### 8.7.5 后续接手可直接复用
 - 环境路径见 §8.6.1；本仓库**没有 gradlew wrapper**，直接用 `/opt/gradle/gradle-8.14.3/bin/gradle`

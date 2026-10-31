@@ -366,7 +366,8 @@ fun SettingsTab(
                     title = "悬浮导航栏",
                     summary = if (barStyle != 0) "已开启悬浮导航栏" else "关闭后使用系统导航栏",
                     checked = barStyle != 0,
-                    onCheckedChange = { onBarStyleChange(if (it) 1 else 0) },
+                    // 重新开启时恢复上一次的液态玻璃开关状态（HyperFlow nav_float/glass_effect 同构）
+                    onCheckedChange = { onBarStyleChange(if (it && Store.glassOn) 2 else if (it) 1 else 0) },
                 )
                 if (barStyle != 0) {
                     SwitchPreference(

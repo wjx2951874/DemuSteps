@@ -20,6 +20,7 @@
 - [x] **「深色模式」** ArrowPreference 循环 system→light→dark，summary 只显示「跟随系统」/「浅色」/「深色」，**不写「当前：」**
 - [x] **「悬浮导航栏」** SwitchPreference（`barStyle != 0`），summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」
 - [x] **「液态玻璃」** SwitchPreference，**仅悬浮开启时显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」
+- [x] **补存储层**（`data/Store.kt` + `MainActivity.kt`）：原先用单个 `barStyle: Int` 同时表达「悬浮」+「液态玻璃」，关掉悬浮再打开会丢掉玻璃开关状态，与 HyperFlow 的 `nav_float`/`glass_effect` 两个独立布尔不同构。新增独立意图位 `Store.glassOn`（默认 true）：关悬浮只写 `barStyle=0` 不动意图；重新开悬浮按 `glassOn` 恢复到 2 或 1
 
 ### 液态玻璃接线 → HyperFlow `MainActivity` 同款（`ui/MainScreen.kt`）
 - [x] `glassBackdrop` 由「条件内 `rememberLayerBackdrop`」改为**无条件创建**（条件内 remember 会错乱 slot table；且必须先 `drawRect(surface)` 再 `drawContent()`，否则内容下方空白区采样为透明 → 玻璃发黑）

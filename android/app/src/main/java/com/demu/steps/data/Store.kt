@@ -12,6 +12,7 @@ object Store {
     private const val KEY_BASE_URL = "base_url"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_BAR_STYLE = "bar_style"
+    private const val KEY_GLASS_ON = "glass_on"
     const val DEFAULT_BASE_URL = "https://step.handemu.com"
 
     private lateinit var sp: SharedPreferences
@@ -44,6 +45,17 @@ object Store {
         get() = sp.getInt(KEY_BAR_STYLE, 2)
         set(value) {
             sp.edit().putInt(KEY_BAR_STYLE, value).apply()
+        }
+
+    /**
+     * 「液态玻璃」开关的独立用户意图（默认开）。
+     * 与 HyperFlow 的 `nav_float` / `glass_effect` 两个独立布尔同构：
+     * 关掉「悬浮导航栏」时不清掉玻璃意图，重新打开悬浮时恢复上一次的液态玻璃开关状态。
+     */
+    var glassOn: Boolean
+        get() = sp.getBoolean(KEY_GLASS_ON, true)
+        set(value) {
+            sp.edit().putBoolean(KEY_GLASS_ON, value).apply()
         }
 
     val isLoggedIn: Boolean
