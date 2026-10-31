@@ -14,7 +14,7 @@
 - [x] **自动备份防跑路**：`scripts/backup.sh`（容器内在线 SQLite backup → 连 .env 打包 → AES-256-CBC 加密 → push 私有仓库 `wjx2951874/demu-steps-backup`，本地留 30 份）+ cron 每 15 分钟；`scripts/restore.sh` 一键恢复；已实测：GitHub 仓库 2 份加密备份 + 解密出 `demu.db/.env` 全链路通过
 - [x] **DemuAccount（CF D1）同步备份**：`scripts/backup_d1.sh`（CF export API 纯 curl → AES 加密 → 同仓库 `demu-account-*.enc`，cron 并跑每 15 分钟）；已实测：D1 导出→加密→推送→解密出完整 `demu-account.sql` ✅（用户账户表不随服务器丢，CF 侧同样防丢）
 - [x] 备份加密密码在服务器 `/root/.backup_pass`（0600）与 DEPLOY.md（作者保管）
-- ⏳ **待办：域名 DNS**——`step.handemu.com` A 记录需指向 `103.119.1.178`（用户在域名商/CF 控制台操作），生效后 Caddy 自动签发证书，公网验证 https 访问
+- [x] **公网已通（2026-10-31 20:23）**：`step.handemu.com` A 记录由作者经 CF API 改为 `103.119.1.178`（**DNS only，关橙云**，删掉废弃 cfargotunnel CNAME）→ Let's Encrypt 证书签发成功 → 公网 `https://step.handemu.com/api/health` = `{"status":"ok"}` ✅
 
 ---
 

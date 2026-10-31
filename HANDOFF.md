@@ -312,7 +312,7 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 ### 8.5.5 长期待办（用户已确认方向，等时机）
 - **付费实现**：积分归属 Demu 账户、按 Zepp 账号计费；绑定 5 积分；前 10 天每天 1 积分（买当日 25 次额度）；第 11 天起每日 25 次内免费（文案不写永久）；超额每 25 次额外扣（建议 5 积分重罚）；「次」= 每小时增量写入请求；试用 = 注册赠送积分；充值走爱发电（Webhook/人工核销）。
 - **自动化增强**：渐进式多时段刷步（例：8 点 200 → 9 点 400 → 10 点 1000 → 11 点 1400）+ 多账户共用规则——用户后续细说再实现。
-- **服务器**：~~用户原计划抢腾讯轻量→放弃（PayPal/手机号问题）~~ **✅ 已落地（2026-10-31 晚）**：Cloudie 香港 VPS `103.119.1.178:5460`（root，Debian 13 / 2核2G / 50G），Docker `backend + caddy` 双容器直连部署完成，弃 Cloudflare 隧道（Caddyfile 自动 HTTPS）；**自动备份已上线（双链路）**：`scripts/backup.sh`（刷步 SQLite+.env）+ `scripts/backup_d1.sh`（DemuAccount D1 全量）双双 cron 每 15 分钟 → AES-256 加密 push 私有仓库 `wjx2951874/demu-steps-backup`，`scripts/restore.sh` 一键恢复（加密密码 `/root/.backup_pass`、CF Token `/root/.cf_d1_token`，均 0600）。**待办：域名 A 记录指向 103.119.1.178（用户操作），生效后证书自动签发**。原推荐（阿里云香港 24 元/月/腾讯云香港）可作后续稳定迁移目标；**AI 禁止安装 cloudflared**（安全规则）。
+- **服务器**：~~用户原计划抢腾讯轻量→放弃（PayPal/手机号问题）~~ **✅ 已落地（2026-10-31 晚）**：Cloudie 香港 VPS `103.119.1.178:5460`（root，Debian 13 / 2核2G / 50G），Docker `backend + caddy` 双容器直连部署完成，弃 Cloudflare 隧道（Caddyfile 自动 HTTPS）；**自动备份已上线（双链路）**：`scripts/backup.sh`（刷步 SQLite+.env）+ `scripts/backup_d1.sh`（DemuAccount D1 全量）双双 cron 每 15 分钟 → AES-256 加密 push 私有仓库 `wjx2951874/demu-steps-backup`，`scripts/restore.sh` 一键恢复（加密密码 `/root/.backup_pass`、CF Token `/root/.cf_d1_token`，均 0600）。**✅ 公网已通（20:23）：A 记录已改 `103.119.1.178`（DNS only）→ 证书已签发 → `https://step.handemu.com/api/health` 200**。原推荐（阿里云香港 24 元/月/腾讯云香港）可作后续稳定迁移目标；**AI 禁止安装 cloudflared**（安全规则）。
 - **网页端**：`web/index.html` 仍调旧 `/api/zepp`、`/api/cron`，任务 #22 暂缓，等迁移新契约。
 
 ---
