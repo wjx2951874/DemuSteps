@@ -184,40 +184,48 @@ fun SettingsTab(
                     .padding(16.dp),
             ) {
                 val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Contacts,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp),
-                    )
+                // 账户卡：头像左 + 名称/账号右（对齐小米设置「账号」卡范式，HyperOS 原生观感）
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Contacts,
+                                contentDescription = null,
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(34.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = displayName,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = buildString {
+                                    if (!me?.username.isNullOrBlank()) append("@${me?.username} · ")
+                                    append(me?.email ?: "")
+                                },
+                                fontSize = 13.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = displayName,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = buildString {
-                        if (!me?.username.isNullOrBlank()) append("@${me?.username} · ")
-                        append(me?.email ?: "")
-                    },
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(16.dp))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
                         ArrowPreference(title = "邮箱", summary = me?.email ?: "-", onClick = {})

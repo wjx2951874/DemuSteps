@@ -10,7 +10,7 @@
 DemuSteps（Demu 刷步）= **自建的 Zepp Life（原小米运动）刷步服务**，形态：自建后端 API + 网页端 + 原生 Android App（Miuix / HyperOS 风格）。**2026-10-24 晚第二轮重构后**：一个用户可绑定**多个 Zepp 账号**；手动单账号刷步 / 全部账号统一刷步；独立「自动化」规则引擎（每天/工作日/周末/自定义星期/指定日期，多账号、分账号步数策略）；APK 三 Tab「刷步 / 自动化 / 设置」，游客可进主界面、执行资格动作才弹登录。作者酷安@翰德姆。
 
 - 私有仓库：`https://github.com/wjx2951874/DemuSteps`（branch: main，私人仓库）
-- **当前版本**：后端 `0.5.0-beta`；APK **0.6.1-beta**（versionCode 7，2026-10-31 已构建交付：InstallerX 贴底弹窗 + 编辑二级页 + 账号大卡片 + Zepp 凭据验证链，见 §8.3）
+- **当前版本**：后端 `0.5.0-beta`；APK **0.6.4-beta**（versionCode 10，2026-10-31 晚已构建交付：登录页 Miuix TopAppBar 二级菜单 + largeTitle、账户信息页卡式左对齐排版、弹窗贴底；见 §8 本轮记录）
 - 定位：**娱乐为主**，用户明确非欺诈用途；Zepp 侧通道受平台风控，无法绝对保证可用
 - 统一账户：**DemuAccount**（`demu-auth-worker/`，Cloudflare Workers + D1，域名 `account.handemu.com`）。刷步端不自管注册/登录，只验签 DemuAccount 签发的 JWT（同一 `DEMU_JWT_SECRET`）。**注意：含 username 双标识登录、忘记密码、token_version 强制下线、`PATCH /profile` 的新版 Worker 代码已进 main（commit `7f22833`），但线上 Worker 尚未重新部署**；详见 §8。
 
@@ -53,15 +53,17 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # 首次
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/opt/android-sdk
 export GRADLE_OPTS="-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
-cd android && DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env | cut -d= -f2-)" /opt/gradle/current/bin/gradle :app:assembleRelease --no-daemon
+cd android && DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env | cut -d= -f2-)" /home/user/.doubao_tools/gradle-9.6.0/bin/gradle :app:assembleRelease --no-daemon
 # 产物：android/app/build/outputs/apk/release/app-release.apk
 ```
 
-- 工具链版本（历史已构建成功）：Gradle 8.14.3 / AGP 8.5.2 / Kotlin 2.4.0 / Miuix 0.9.2 / compileSdk&targetSdk 35 / minSdk 33
+> ⚠️ **工具链（2026-10-31 晚最新）**：项目已升级 **AGP 9.4.1 → 必须 Gradle ≥9.6.0 + JDK 21**。历史记录里的 Gradle 8.14.3（/opt/gradle/current）/ 8.10.2 均已不可用（报 `Minimum supported Gradle version is 9.6.0`）；JDK17 会报 `invalid source release: 21`。本机可用：
+> - Gradle：`/home/user/.doubao_tools/gradle-9.6.0/bin/gradle`；JDK：`/home/user/.doubao_tools/jdk-21.0.12.1+1`；SDK：`/home/user/.doubao_tools/android-sdk`（build-tools 36.0.0）
+> - 当前组合：AGP 9.4.1 / Kotlin 2.4.x / compileSdk 37 / targetSdk 35 / minSdk 33 / Miuix 0.9.x
 - **签名（release）**：keystore `android/demu-release.jks`（gitignore 不入库；100 年有效期，请用户务必备份此文件 + `.env` 里的 `DEMU_KEYSTORE_PASSWORD`，丢了无法升级安装）。签名配置从环境变量读取：`DEMU_KEYSTORE_PASSWORD`（密码，key 与 store 同密），可选 `DEMU_KEYSTORE_FILE`/`DEMU_KEYSTORE_ALIAS`（默认 `../demu-release.jks`/`demu`）
 - **内存注意**：本机 3.9G 内存，`gradle.properties` 已调 `-Xmx2g -XX:MaxMetaspaceSize=768m`（原 -Xmx4g 会直接 OOM 起不来）
 - App 默认业务服务器地址 `https://step.handemu.com`（`Store.kt` 的 `DEFAULT_BASE_URL`），设置页可改；认证固定走 `https://account.handemu.com`（`Api.kt` `AUTH_BASE_URL`）
-- 构建后必须做产物校验：包名 `com.demu.steps`、minSdk 33、release 签名 DN=CN=DemuSteps、dex 内同时含 `account.handemu.com` 与 `step.handemu.com`（0.6.0 在 classes2）、`versionName 0.6.0-beta / versionCode 6`
+- 构建后必须做产物校验：包名 `com.demu.steps`、minSdk 33、release 签名 DN=CN=DemuSteps、dex 内同时含 `account.handemu.com` 与 `step.handemu.com`（0.6.0 在 classes2）、`versionName 0.6.4-beta / versionCode 10`
 
 ---
 

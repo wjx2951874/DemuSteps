@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,9 +50,11 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
@@ -200,71 +203,36 @@ fun LoginScreen(
     }
 
     val isLogin = mode == 0
-    val sysTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.background)
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .background(MiuixTheme.colorScheme.background),
     ) {
-        // ---------- 顶部：右侧关闭（避让状态栏）----------
-        Row(
+        // ---------- 二级菜单形态：Miuix TopAppBar（刷步页同款 largeTitle，随滚动折叠）----------
+        val topBarScroll = MiuixScrollBehavior()
+        TopAppBar(
+            title = "Demu 账户",
+            largeTitle = if (isLogin) "登录你的 Demu 账户" else "注册你的 Demu 账户",
+            navigationIcon = { MiuixBackButton(onClick = onClose) },
+            scrollBehavior = topBarScroll,
+        )
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = sysTop + 4.dp),
-            horizontalArrangement = Arrangement.End,
+                .weight(1f)
+                .nestedScroll(topBarScroll.nestedScrollConnection)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            IconButton(onClick = onClose) {
-                Text("关闭", fontSize = 15.sp, color = MiuixTheme.colorScheme.primary)
-            }
-        }
+            Spacer(Modifier.height(8.dp))
 
-        Spacer(Modifier.height(8.dp))
-
-        // ---------- 品牌行：小 Logo + 应用名，一行 ----------
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DirectionsRun,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Demu 刷步",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        // ---------- 大标题（两态同基线，切换不跳动）----------
+        // ---------- 副标题行：白色说明（大标题已走 TopAppBar largeTitle，不再手搓）----------
         Text(
-            text = if (isLogin) "登录" else "注册",
-            style = MiuixTheme.textStyles.title1,
-            color = MiuixTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = if (isLogin) "登录后可在多台设备间同步账户与刷步配置" else "使用邮箱注册，验证码 10 分钟内有效",
+            text = if (isLogin) "登录后才能同步 Zepp 步数与使用自动化" else "使用邮箱注册，验证码 10 分钟内有效",
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
             modifier = Modifier.fillMaxWidth(),
@@ -306,7 +274,7 @@ fun LoginScreen(
             TextButton(
                 text = "没有账户？注册一个",
                 onClick = { mode = 1 },
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                colors = ButtonDefaults.textButtonColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
@@ -393,12 +361,13 @@ fun LoginScreen(
             TextButton(
                 text = "已有账户？直接登录",
                 onClick = { mode = 0 },
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                colors = ButtonDefaults.textButtonColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(48.dp))
+        }
     }
 
     InfoDialog(

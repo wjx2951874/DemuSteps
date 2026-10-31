@@ -1,7 +1,20 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-31（**香港服务器部署 + Caddy 直连 + 自动备份上线**；APK 0.6.2-beta v8 R8 3.4MB 已交付；弹窗闪退已根治）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-31（**APK 登录/账户页 UI 精修交付 0.6.4-beta**；香港服务器 + Caddy 直连 + 双链路自动备份稳定运行）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
+
+---
+
+## ✅ 当前主线：APK 登录/账户页 UI 精修（2026-10-31 晚，最新一轮）
+
+> 用户逐屏截图反馈：登录页应是「二级菜单形态」、账户信息页不该出现「设置」标题、报错弹窗应贴底。全部走 Miuix 原生组件、严禁自绘。
+
+- [x] **登录页改 Miuix TopAppBar 二级菜单形态**（`ui/LoginScreen.kt`）：标题「Demu 账户」+ `MiuixBackButton` 返回箭头（不再有「设置」/右上关闭叉）；**大标题走 `largeTitle` 槽**（刷步 Tab 同款范式，随滚动折叠）：登录态「登录你的 Demu 账户」/ 注册态「注册你的 Demu 账户」；副标题白字「登录后才能同步 Zepp 步数与使用自动化」；删除「Demu 刷步」品牌行 + 底部「刷步仅供娱乐」行；登录/注册 TextButton 颜色 primary 蓝 → 默认灰（用户批「啥鬼」）
+- [x] **账户信息页**（`ui/SettingsTab.kt`）：顶栏标题即为「账户信息」+ 左上返回箭头（用户截图里的「设置」大标题是旧包产物）；账户卡从「居中头像+居中文本」改为 **小米设置「账号」卡范式**——Card 内头像左 + 名称/账号右左对齐，头像实心 primary + 白色图标
+- [x] **弹窗贴底**：`InfoDialog` 走 `HyperDialog` 默认 **BottomCenter 贴底**（smartInset：固定栏 20dp / 悬浮 88dp）。用户截图居中的「HTTP 1033」弹窗是旧包 + 旧 CF 隧道所致，香港服务器上线后不再出现；新包即贴底
+- [x] **工具链（重要变更）**：项目已升级 **AGP 9.4.1 → 必须 Gradle ≥9.6.0 + JDK 21**。本机可用：`~/.doubao_tools/gradle-9.6.0/bin/gradle` + `~/.doubao_tools/jdk-21.0.12.1+1`（旧 8.10.2 / 8.14.3 全部不可用；JDK17 报 `invalid source release: 21`）
+- [x] 构建：`assembleRelease` R8 成功 → **0.6.4-beta / versionCode 10**，3.4MB，签名 CN=DemuSteps，dex 含 `step.handemu.com` + `account.handemu.com` 校验通过
+- [x] 文档同步 + commit + push main
 
 ---
 
