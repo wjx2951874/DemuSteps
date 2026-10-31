@@ -1,46 +1,47 @@
-# DemuSteps 部署文档（Docker + Cloudflare）
+# DemuSteps 部署文档（Docker + Caddy 香港直连）
 
-> 目标：**不依赖豆包工作环境**，后端常驻你自己的机器（Linux 电脑 / VPS / 任何 24h 开机的 x86_64 设备），`step.handemu.com` 由该机器的 Docker 容器对外服务。豆包工作环境从此只做开发，可随时关闭。
+> 目标：**不依赖豆包工作环境**，后端常驻你自己的香港 VPS（Linux / 任何 24h 开机的 x86_64 设备），`step.handemu.com` 由该机器的 Docker 容器对外服务。豆包工作环境从此只做开发，可随时关闭。
+> **2026-10-31 起弃用 Cloudflare 隧道**：香港直连 IP 延迟 30–80ms（CF 隧道绕行 150–250ms+），Caddy 自动 HTTPS（Let's Encrypt 免费证书自动续期）。
 
-## 架构说明（为什么"靠 CF 就行"不成立）
+## 架构说明
 
 - `account.handemu.com`（DemuAccount Worker）→ 纯 Cloudflare Workers 云端，无需本地 ✅
-- `step.handemu.com`（刷步业务 FastAPI）→ Python + SQLite + mimotion 协议，**不能**跑在 CF Workers 上；必须有一台常驻机器跑 Docker，cloudflared 隧道容器负责把公网域名转回本机 ✅ 本文档解决的就是这台机器
+- `step.handemu.com`（刷步业务 FastAPI）→ Python + SQLite + mimotion 协议，跑在香港 VPS 的 Docker 上，**Caddy 容器**负责公网 443 → 容器内 3210 反代 + 自动 HTTPS ✅
 
-## 国内低价 VPS 购买建议（免备案 ✅）
+## 服务器选择（免备案 ✅）
 
-- **渠道**：腾讯云/阿里云「轻量应用服务器」，新用户优惠通常 99 元/年（2C2G），偶尔有更低的 1C1G 档——**建议 2C2G**（Docker 构建镜像需要内存，1G 会吃力）
-- **系统**：选 **Ubuntu 22.04/24.04**（或 Debian 12），Docker 安装最顺
-- **免备案**：域名 DNS 在 Cloudflare，公网流量到 CF 边缘，服务器只是**主动出站**连隧道——域名解析不指向大陆 IP，**不需要 ICP 备案**。安全组/防火墙**无需开放任何公网入站端口**（连 SSH 22 都不用对外，用服务器商控制台的网页终端操作即可）
-- 地区就近：选离山东近的（华北/华东可用区），延迟低
+- **香港轻量**：阿里云香港轻量 2核1G 月付 24 元起（30M 带宽 / 40G 盘 / 不限流量，支付宝直付）；腾讯云香港 2核2G 类似价位。香港免备案、大陆直连延迟 30–80ms。
+- 系统选 **Debian 12/13 或 Ubuntu 22.04+**（Docker 安装最顺）。
+- 防火墙/安全组**放行 80、443**（Caddy 签发证书与对外服务需要）；SSH 端口可自定义（示例用 5460）。
 
 ## 前置
 
-- 一台常开机器：x86_64 Linux（你自己的电脑 / 树莓派 / 任何 VPS），已装 **Docker + Docker Compose**（`docker compose version` 可验证）
-- 整个 `demu-steps/` 工程拷到该机器（可用 `git clone` 私有仓库）
+- 一台香港常开机器（x86_64 Linux），已装 **Docker + Docker Compose**（`docker compose version` 可验证）
+- 整个工程拷到该机器（可用 `git clone` 私有仓库，或直接 `scp` 打包目录）
+- 域名 `step.handemu.com` 的 **A 记录指向该机器公网 IP**（在域名 DNS 控制台改，生效后 Caddy 才能签发证书）
 
-## 部署步骤（在这台常开机器上执行）
+## 部署步骤（在这台香港机器上执行）
 
 ```bash
-# 0. 首次安装 Docker（Ubuntu 一键脚本）
+# 0. 首次安装 Docker（Debian/Ubuntu 一键脚本）
 curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER && newgrp docker   # 免 sudo（或继续用 sudo 也行）
 
-# 1. 拉工程（私有仓库，需要 GitHub 凭据）
+# 1. 拉工程（私有仓库，需要 GitHub 凭据；或 scp 打包上传）
 git clone https://github.com/wjx2951874/DemuSteps.git
 cd DemuSteps
 
-# 2. 生成 .env 并填写三个必填项
-cp .env.example .env
-nano .env
+# 2. 放好 .env（从旧环境整体复制，含全部键；关键三个值必须一致）
 #   - DEMU_JWT_SECRET：必须与 DemuAccount Worker 线上 secrets 同值（JWT 互信硬前提）
-#   - DEMU_ZEPP_ENC_KEY：16/24/32 字符随机串（Zepp 凭据加密，务必改掉默认值）
-#   - CLOUDFLARE_TUNNEL_TOKEN：Cloudflare 远程隧道 token（eyJ 开头长串，在 Cloudflare 控制台 Zero Trust → Networks → Tunnels 里复制）
+#   - DEMU_ZEPP_ENC_KEY：Zepp 凭据加密 key，与旧环境相同才能解密库内账号
+#   - DEMU_KEYSTORE_PASSWORD：APK 签名密码（仅构建 APK 用，部署机可留默认占位）
+#   首次全新部署则 cp .env.example .env 后逐项填写
 
-# 3. 启动
+# 3. 放好数据（迁移场景）：把旧机 data/demu.db 拷到本机 data/ 目录
+
+# 4. 启动
 docker compose up -d --build
 
-# 4. 验证
+# 5. 验证
 curl https://step.handemu.com/api/health   # 期望 {"status":"ok","service":"demu-steps"}
 curl https://account.handemu.com/api/auth/send-code -X POST -H "Content-Type: application/json" -d '{"email":"bad"}'
 # 期望 422 {"detail":"邮箱格式不正确"}（Worker 在线）
@@ -54,14 +55,40 @@ curl https://account.handemu.com/api/auth/send-code -X POST -H "Content-Type: ap
 | 重启 | `docker compose restart` |
 | 升级代码 | `git pull && docker compose up -d --build` |
 | 备份数据 | 备份 `data/` 目录（SQLite 含加密 Zepp 凭据，**加密后仍属敏感数据**，妥善保管） |
+| 证书续期 | 无需操作（Caddy 自动续期；卷 `caddy_data` 保存证书，勿删） |
 
-## 迁移注意（从豆包工作环境搬过来时）
+## 自动备份与恢复（防小鸡跑路，务必落实）
 
-1. **数据**：把旧机的 `data/demu.db` 拷到新机 `data/`（首次启动前放好）
+> 服务器可能随时消失（小厂 VPS）。**代码不怕丢（GitHub），真正怕丢的是 `data/demu.db`（账号/规则/日志）与 `.env`（密钥）**。以下方案把这两个文件**每 15 分钟自动加密备份到 GitHub 私有仓库** `wjx2951874/demu-steps-backup`，换机/跑路后一条命令全量恢复。
+
+**备份链路**（已在服务器配置好，无需干预）：
+- `scripts/backup.sh`：容器内在线安全导出 SQLite（Python backup API，避免直接拷文件损坏）→ 连同 `.env` 打包 → **AES-256-CBC 加密**（密码 `/root/.backup_pass`，0600）→ push 到私有备份仓库，本地保留最近 30 份
+- cron：`*/15 * * * * /root/demusteps/scripts/backup.sh`（丢失窗口 ≤ 15 分钟）
+
+**一键恢复**（新服务器/跑路后）：
+```bash
+# 1. 部署工程（同「部署步骤」0-3，可先只放脚本）
+# 2. 把备份密码写入 /root/.backup_pass（chmod 600）——密码丢失则备份无法解密！
+# 3. 拉取备份并恢复：
+cd /root/demusteps && bash scripts/restore.sh
+# 输出 RESTORE_OK 即数据已放回、服务已启动
+```
+
+**⚠️ 备份密码（作者保管，恢复的唯一钥匙，丢了=备份作废）**：
+`0fc39cd3e84e13e022122796193bf3f9`（服务器 `/root/.backup_pass` 同步存在）
+
+**安全说明**：备份是加密后入库，GitHub 仓库本身私有；即使仓库/凭据泄露，无密码也解不开 `.env` 与库内数据。
+
+## 迁移注意（换机/从旧环境搬过来时）
+
+1. **数据**：把旧机的 `data/demu.db` 拷到新机 `data/`（首次启动前放好）——迁移的全部成本
 2. **密钥一致**：`DEMU_JWT_SECRET` 必须与 Worker secrets 相同，否则 APK 登录成功但业务接口 401「登录已过期」
-3. **Zepp 凭据**：若 `DEMU_ZEPP_ENC_KEY` 与旧机不同，库内加密凭据无法解密 → 用户在 App 里重新绑定 Zepp 账号即可
-4. **release keystore**：`demu-release.jks` 只用于构建 APK，不在部署机
+3. **Zepp 凭据**：若 `DEMU_ZEPP_ENC_KEY` 与新机不同，库内加密凭据无法解密 → 用户在 App 里重新绑定 Zepp 账号即可
+4. **域名**：A 记录改指新机 IP（DNS 生效前可用 `curl --resolve step.handemu.com:443:新IP https://step.handemu.com/api/health` 提前验证）
+5. **release keystore**：`demu-release.jks` 只用于构建 APK，不在部署机
 
-## 换海外服务器
+## 弃用 Cloudflare 隧道说明（2026-10-31 起）
 
-同上步骤即可，域名不变（DNS 在 Cloudflare，tunnel 配置不变），迁移成本仅数据 + .env。
+- 旧方案 `docker-compose.yml` 含 `cloudflared` 服务（CF 远程隧道，域名无需 A 记录、服务器只需主动出站）。
+- 新方案：Caddy 容器反代 + Let's Encrypt 自动证书，**域名必须 A 记录指向本机 IP，防火墙放行 80/443**。
+- 不再需要 `CLOUDFLARE_TUNNEL_TOKEN`（.env 中可保留，不参与启动）。

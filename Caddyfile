@@ -1,0 +1,5 @@
+# DemuSteps 香港直连：Caddy 自动 HTTPS（Let's Encrypt 免费证书，自动续期）
+# 域名 A 记录需指向本机公网 IP（103.119.1.178），80/443 对外开放
+step.handemu.com {
+    reverse_proxy backend:3210
+}

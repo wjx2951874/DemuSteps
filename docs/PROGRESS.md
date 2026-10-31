@@ -1,7 +1,19 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-31（APK 0.6.1-beta：InstallerX 贴底弹窗 + 编辑二级页 + 账号大卡片，已构建交付）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-31（**香港服务器已部署 + Caddy 直连 + 自动备份上线**；APK 0.6.1-beta R8 版 3.5MB 已交付）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
+
+---
+
+## ✅ 当前主线：香港服务器部署 + Caddy 直连 + 自动备份（2026-10-31 晚）
+
+> 用户决定弃 Cloudflare 隧道（国内绕行慢），购买 Cloudie 香港 VPS（103.119.1.178:5460，Debian 13 / 2核2G / 50G）直连部署。已上线：
+
+- [x] **Docker + Compose 部署**：`backend + caddy` 双容器（compose 弃 cloudflared）；backend 容器内监听 0.0.0.0:3210，Caddy 反代 + Let's Encrypt 自动 HTTPS（Caddyfile：`step.handemu.com → backend:3210`）
+- [x] **数据直搬**：本地 `data/demu.db`（45KB）+ `.env`（全部键）原样迁移；容器内 health `{"status":"ok"}` 实测通过
+- [x] **自动备份防跑路**：`scripts/backup.sh`（容器内在线 SQLite backup → 连 .env 打包 → AES-256-CBC 加密 → push 私有仓库 `wjx2951874/demu-steps-backup`，本地留 30 份）+ cron 每 15 分钟；`scripts/restore.sh` 一键恢复；已实测：GitHub 仓库 2 份加密备份 + 解密出 `demu.db/.env` 全链路通过
+- [x] 备份加密密码在服务器 `/root/.backup_pass`（0600）与 DEPLOY.md（作者保管）
+- ⏳ **待办：域名 DNS**——`step.handemu.com` A 记录需指向 `103.119.1.178`（用户在域名商/CF 控制台操作），生效后 Caddy 自动签发证书，公网验证 https 访问
 
 ---
 

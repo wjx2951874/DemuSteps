@@ -1,6 +1,7 @@
-# DemuSteps 一键部署：backend + cloudflared（CF 隧道容器）
-# 使用：复制 .env.example 为 .env 并填好（DEMU_JWT_SECRET / DEMU_ZEPP_ENC_KEY / CLOUDFLARE_TUNNEL_TOKEN）
+# DemuSteps 一键部署：backend + caddy（香港直连，弃 Cloudflare 隧道，延迟更低）
+# 使用：复制 .env.example 为 .env 并填好（DEMU_JWT_SECRET / DEMU_ZEPP_ENC_KEY / DEMU_SMTP_*）
 #       docker compose up -d --build
+# 前置：域名 step.handemu.com 的 A 记录指向本机公网 IP；防火墙放行 80/443
 # 验证：curl https://step.handemu.com/api/health
 services:
   backend:
@@ -8,7 +9,7 @@ services:
     container_name: demu-steps
     env_file: .env
     environment:
-      # 容器内监听 0.0.0.0，供 cloudflared 共享网络命名空间访问
+      # 容器内监听 0.0.0.0，供 caddy 反向代理访问
       DEMU_HOST: 0.0.0.0
       DEMU_PORT: "3210"
     volumes:
@@ -16,12 +17,20 @@ services:
       - ./data:/app/data
     restart: unless-stopped
 
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: demu-steps-cf
-    # 共享 backend 网络命名空间：Cloudflare 侧隧道配置的 localhost:3210 即指向 backend
-    network_mode: "service:backend"
-    command: tunnel run --token ${CLOUDFLARE_TUNNEL_TOKEN}
-    restart: unless-stopped
+  caddy:
+    image: caddy:2-alpine
+    container_name: demu-steps-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     depends_on:
       - backend
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
