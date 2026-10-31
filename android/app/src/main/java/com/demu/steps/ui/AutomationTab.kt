@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
+import com.demu.steps.api.LogItem
 import com.demu.steps.api.RuleOut
 import com.demu.steps.api.unauthorized
 import com.demu.steps.data.Store
@@ -49,6 +51,8 @@ import kotlinx.serialization.json.putJsonObject
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardColors
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -63,6 +67,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
@@ -97,6 +102,9 @@ fun AutomationTab(
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
     onSubPageChange: (Boolean) -> Unit,
+    // 执行记录二级页：MainScreen 右上角「i」圆圈进入
+    recordOpen: Boolean = false,
+    onRecordOpenChange: (Boolean) -> Unit = {},
 ) {
     var rules by remember { mutableStateOf<List<RuleOut>>(emptyList()) }
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
@@ -123,6 +131,8 @@ fun AutomationTab(
     // ---------- 编辑器状态 ----------
     var editorOpen by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Int?>(null) }
+    // 开关请求进行中的规则 id 集合（防抖 + 视觉禁用，解决「点了又跳回去」的抖动）
+    var switchingIds by remember { mutableStateOf(setOf<Int>()) }
     var ruleName by remember { mutableStateOf("") }
     var enabled by remember { mutableStateOf(true) }
     var frequency by remember { mutableStateOf("daily") }
@@ -161,7 +171,11 @@ fun AutomationTab(
             try {
                 val rs = Api.listRules(t).items
                 val accs = Api.listAccounts(t).items
-                rules = rs
+                // 合并：切换请求进行中的规则保留本地乐观值，防止服务器旧值覆盖导致开关「点了又跳回去」
+                val localEnabled = rules.associate { it.id to it.enabled }
+                rules = rs.map { r ->
+                    if (r.id in switchingIds && r.id in localEnabled) r.copy(enabled = localEnabled.getValue(r.id)) else r
+                }
                 accounts = accs
                 runCatching {
                     Store.rulesCache = cacheJson.encodeToString(ListSerializer(RuleOut.serializer()), rs)
@@ -379,14 +393,23 @@ fun AutomationTab(
 
     fun toggleRule(rule: RuleOut, on: Boolean) {
         val t = currentToken ?: return
+        // 请求进行中：忽略重复点击（防抖），避免开关来回跳
+        if (rule.id in switchingIds) return
+        // 乐观更新：本地立即翻转，视觉不抖；失败再回滚
+        switchingIds = switchingIds + rule.id
+        rules = rules.map { if (it.id == rule.id) it.copy(enabled = on) else it }
         scope.launch {
             try {
                 Api.updateRule(t, rule.id, buildToggleBody(rule, on))
-                rules = rules.map { if (it.id == rule.id) it.copy(enabled = on) else it }
             } catch (e: ApiException) {
+                // 失败回滚到点击前状态 + 提示
+                rules = rules.map { if (it.id == rule.id) it.copy(enabled = rule.enabled) else it }
                 if (e.unauthorized) onSessionExpired() else onError("操作失败", e.message ?: "切换失败，请稍后重试")
             } catch (e: Exception) {
+                rules = rules.map { if (it.id == rule.id) it.copy(enabled = rule.enabled) else it }
                 onError("网络错误", "无法连接服务器，请检查网络后重试")
+            } finally {
+                switchingIds = switchingIds - rule.id
             }
         }
     }
@@ -432,9 +455,146 @@ fun AutomationTab(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // 二级页开关必须无条件监听：editorOpen/recordOpen true→false（保存/返回）时也要通知 MainScreen
+        // 恢复底部 Tab 栏与正常 insets——之前写在 if(editorOpen) 分支里，保存后该分支销毁、
+        // onSubPageChange(false) 永不触发 → 页面卡在二级页态（无 Tab 栏、触摸被吞，「没办法动了」）
+        LaunchedEffect(editorOpen, recordOpen) { onSubPageChange(editorOpen || recordOpen) }
+        // 编辑器滚动状态：独立 remember（不能用 .also{} 塞 LaunchedEffect——每次重组重建收集器，
+        // 滚动卡顿；且编辑器是二级页，胶囊/backdrop 不显示，不需要 ScrollTick 驱动重录）
+        val editScroll = rememberScrollState()
+
+        // ---------- 自动化执行记录二级页（右上角「i」进入，拉云端 cron 执行记录） ----------
+        if (recordOpen) {
+            var logs by remember { mutableStateOf<List<LogItem>>(emptyList()) }
+            var logLoading by remember { mutableStateOf(false) }
+            val t = currentToken
+            LaunchedEffect(recordOpen, t) {
+                if (t == null) return@LaunchedEffect
+                logLoading = true
+                try {
+                    // 执行记录 = 刷步历史里 source=cron 的条目（调度器每次自动化执行都会写 StepLog）
+                    val h = Api.history(t, page = 1, pageSize = 50)
+                    logs = h.items.filter { it.source == "cron" }
+                } catch (e: ApiException) {
+                    if (e.unauthorized) onSessionExpired() else if (logs.isEmpty()) onError("加载失败", e.message ?: "无法获取执行记录")
+                } catch (e: Exception) {
+                    if (logs.isEmpty()) onError("网络错误", "网络异常，请检查网络")
+                }
+                logLoading = false
+            }
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    TopAppBar(
+                        title = "自动化执行记录",
+                        navigationIcon = { MiuixBackButton(onClick = { onRecordOpenChange(false) }) },
+                    )
+                },
+            ) { paddingValues ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(paddingValues)
+                        .padding(16.dp),
+                ) {
+                    if (logLoading && logs.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 60.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                        }
+                    } else if (logs.isEmpty()) {
+                        // Miuix 空态
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 80.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = MiuixIcons.Info,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+                                    modifier = Modifier.size(48.dp),
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = "暂无自动化执行记录",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "规则到点执行后，结果会显示在这里",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+                                )
+                            }
+                        }
+                    } else {
+                        logs.forEach { log ->
+                            // 执行记录卡片：账号 + 步数 + 时间 + 成功/失败分色（InstallerX 结果卡风格）
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                colors = CardColors(
+                                    color = if (log.success) MiuixTheme.colorScheme.primaryContainer
+                                    else MiuixTheme.colorScheme.errorContainer,
+                                    contentColor = if (log.success) MiuixTheme.colorScheme.onPrimaryContainer
+                                    else MiuixTheme.colorScheme.onErrorContainer,
+                                ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (log.success) MiuixIcons.Ok else MiuixIcons.Close,
+                                        contentDescription = null,
+                                        tint = if (log.success) MiuixTheme.colorScheme.primary
+                                        else MiuixTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = log.accountLabel ?: "账号",
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = if (log.success) MiuixTheme.colorScheme.onPrimaryContainer
+                                            else MiuixTheme.colorScheme.onErrorContainer,
+                                        )
+                                        Text(
+                                            text = buildString {
+                                                append("已同步 ${log.steps} 步")
+                                                if (!log.success && log.message.isNotBlank()) append(" · ${shortFailReason(log.message)}")
+                                            },
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = if (log.success) MiuixTheme.colorScheme.onPrimaryContainer
+                                            else MiuixTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f),
+                                        )
+                                    }
+                                    Text(
+                                        text = formatLogTime(log.createdAt),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return@Box
+        }
+
         if (editorOpen) {
             // 二级页打开：通知 MainScreen 隐藏底部 Tab 与顶栏（用户统一改造要求）
-            LaunchedEffect(editorOpen) { onSubPageChange(editorOpen) }
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
@@ -457,12 +617,8 @@ fun AutomationTab(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState().also { s ->
-                            // 编辑器滚动：驱动液态玻璃 backdrop 重录
-                            LaunchedEffect(s) {
-                                androidx.compose.runtime.snapshotFlow { s.value }.collect { ScrollTick.value++ }
-                            }
-                        })
+                        // 编辑器二级页：胶囊/backdrop 不显示，滚动不驱动 ScrollTick（每像素全局重绘会卡死滚动）
+                        .verticalScroll(editScroll)
                         .padding(paddingValues)
                         .padding(horizontal = 16.dp),
                 ) {
@@ -748,15 +904,15 @@ fun AutomationTab(
                 }
             }
         } else {
+            // 规则列表滚动状态：顶层 remember + LaunchedEffect（非二级页，backdrop 需要 tick 驱动重录）
+            val listScroll = rememberScrollState()
+            LaunchedEffect(listScroll) {
+                androidx.compose.runtime.snapshotFlow { listScroll.value }.collect { ScrollTick.value++ }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState().also { s ->
-                        // 规则列表滚动：驱动液态玻璃 backdrop 重录
-                        LaunchedEffect(s) {
-                            androidx.compose.runtime.snapshotFlow { s.value }.collect { ScrollTick.value++ }
-                        }
-                    })
+                    .verticalScroll(listScroll)
                     .padding(16.dp),
             ) {
                 // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle），见 StepTab 同款注释。
@@ -811,6 +967,8 @@ fun AutomationTab(
                                 Switch(
                                     checked = rule.enabled,
                                     onCheckedChange = { toggleRule(rule, it) },
+                                    // 请求进行中禁用该行，防止重复点击来回跳
+                                    enabled = rule.id !in switchingIds,
                                 )
                             }
                         }
@@ -852,4 +1010,25 @@ fun AutomationTab(
         onDismiss = { confirmVisible = false },
         onConfirm = { confirmAction?.invoke() },
     )
+}
+
+/** 执行记录时间：ISO → MM-dd HH:mm（本地时区） */
+private fun formatLogTime(iso: String?): String {
+    if (iso.isNullOrBlank()) return ""
+    return runCatching {
+        java.time.OffsetDateTime.parse(iso)
+            .atZoneSameInstant(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm"))
+    }.getOrDefault("")
+}
+
+/** 失败原因精简（用户要求：别废话，直接「账号或密码错误，刷步失败」级别） */
+private fun shortFailReason(msg: String?): String {
+    val m = msg ?: return "刷步失败，请稍后重试"
+    return when {
+        m.contains("401") || m.contains("accessToken") || m.contains("token") ->
+            "账号或密码错误，刷步失败"
+        m.isBlank() -> "刷步失败，请稍后重试"
+        else -> m
+    }
 }

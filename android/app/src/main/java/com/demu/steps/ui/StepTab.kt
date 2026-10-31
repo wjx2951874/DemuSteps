@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
@@ -50,6 +51,7 @@ import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
@@ -61,6 +63,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.More
@@ -82,6 +85,23 @@ private fun maskAccount(raw: String): String {
     val prefix = raw.take(3)
     val suffix = raw.takeLast(4)
     return "$prefix****$suffix"
+}
+
+/** 刷步结果弹窗条目（复刻 InstallerX 安装完成弹窗的结果卡：成功/失败） */
+data class RunResultItem(val label: String, val ok: Boolean, val detail: String = "")
+
+/** 刷步结果弹窗状态：标题 + 可选副标题（成功 X 失败 Y）+ 每账号结果卡 */
+data class RunResultState(val title: String, val subtitle: String?, val items: List<RunResultItem>)
+
+/** 失败原因精简（用户要求：别废话，直接「账号或密码错误，刷步失败」级别） */
+private fun shortFailReason(msg: String?): String {
+    val m = msg ?: return "刷步失败，请稍后重试"
+    return when {
+        m.contains("401") || m.contains("accessToken") || m.contains("token") ->
+            "账号或密码错误，刷步失败"
+        m.isBlank() -> "刷步失败，请稍后重试"
+        else -> m
+    }
 }
 
 /** 刷步进行中的持续进度框：贴底弹出 + Miuix 线性进度条（不确定模式）+ 提示文案，刷完自动关闭 */
@@ -138,6 +158,8 @@ fun StepTab(
     var progressVisible by remember { mutableStateOf(false) }
     var progressTitle by remember { mutableStateOf("正在刷步") }
     var progressMessage by remember { mutableStateOf("") }
+    // 刷步完成后的结果弹窗（InstallerX 安装完成弹窗同款：账号结果卡 + 完成按钮）
+    var resultState by remember { mutableStateOf<RunResultState?>(null) }
     val currentToken by rememberUpdatedState(token)
     val scope = rememberCoroutineScope()
 
@@ -361,7 +383,18 @@ fun StepTab(
                 busy = false
                 progressVisible = false
                 showRun = false
-                showInfo(if (res.ok) "刷步成功" else "刷步失败", res.message)
+                // 结果弹窗：InstallerX 安装完成同款（标题 + 结果卡 + 完成按钮）
+                resultState = RunResultState(
+                    title = if (res.ok) "刷步完成" else "刷步失败",
+                    subtitle = null,
+                    items = listOf(
+                        RunResultItem(
+                            label = maskAccount(account.account),
+                            ok = res.ok,
+                            detail = if (res.ok) "已同步 ${if (runMode == "fixed") steps else "随机"} 步" else shortFailReason(res.message),
+                        )
+                    ),
+                )
             } catch (e: ApiException) {
                 busy = false
                 progressVisible = false
@@ -386,13 +419,18 @@ fun StepTab(
                 busy = false
                 progressVisible = false
                 showBatch = false
-                val summary = if (res.failCount == 0) {
-                    "全部 ${res.okCount} 个账号刷步成功"
-                } else {
-                    val failed = res.results.filter { !it.ok }.joinToString("\n") { "· ${it.account}：${it.message}" }
-                    "成功 ${res.okCount} 个，失败 ${res.failCount} 个\n$failed"
-                }
-                showInfo(if (res.failCount == 0) "统一刷步完成" else "部分账号失败", summary)
+                // 结果弹窗：InstallerX 安装完成同款（标题 + 成功/失败计数副标题 + 每账号结果卡 + 完成按钮）
+                resultState = RunResultState(
+                    title = if (res.failCount == 0) "统一刷步完成" else "部分账号失败",
+                    subtitle = "成功 ${res.okCount} 个，失败 ${res.failCount} 个",
+                    items = res.results.map { r ->
+                        RunResultItem(
+                            label = maskAccount(r.account),
+                            ok = r.ok,
+                            detail = if (r.ok) "已同步 ${batchSteps.toInt()} 步" else shortFailReason(r.message),
+                        )
+                    },
+                )
             } catch (e: ApiException) {
                 busy = false
                 progressVisible = false
@@ -721,210 +759,173 @@ fun StepTab(
                 },
             )
 
-            // ---------- 添加账号（InstallerX 贴底弹窗，无取消按钮/无加号图标） ----------
-            OverlayBottomSheet(
+            // ---------- 添加账号（InstallerX Revi 同款居中弹窗：表单可滚动 + 取消/验证双按钮） ----------
+            InstallXStyleDialog(
                 show = showAdd,
                 title = "添加账户",
-                onDismissRequest = { showAdd = false },
+                onDismiss = { showAdd = false },
+                onConfirm = { saveAdd() },
+                confirmText = "验证并添加",
+                enabled = !adding,
             ) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    Text(
-                        text = "添加账户",
-                        style = MiuixTheme.textStyles.title3,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "输入 Zepp Life 账号与密码，验证通过后才会保存",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    TextField(
-                        value = addNote,
-                        onValueChange = { addNote = it },
-                        label = "账户名（备注，可不填）",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = addUser,
-                        onValueChange = { addUser = it },
-                        label = "Zepp Life 账号（手机号 / 邮箱）",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = addPass,
-                        onValueChange = { addPass = it },
-                        label = "Zepp Life 密码",
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    SliderPreference(
-                        value = addMin,
-                        onValueChange = { addMin = it },
-                        title = "随机步数下限",
-                        valueText = addMin.toInt().toString(),
-                        valueRange = 1000f..98800f,
-                        steps = 977,
-                    )
-                    SliderPreference(
-                        value = addMax,
-                        onValueChange = { addMax = it },
-                        title = "随机步数上限",
-                        valueText = addMax.toInt().toString(),
-                        valueRange = 1000f..98800f,
-                        steps = 977,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    MiuixTipCard("添加前将验证 Zepp 账号与密码，验证通过才会保存")
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = { saveAdd() },
-                        enabled = !adding,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        if (adding) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("正在验证并添加…")
-                        } else {
-                            Text("验证并添加")
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
+                Text(
+                    text = "输入 Zepp Life 账号与密码，验证通过后才会保存",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                )
+                Spacer(Modifier.height(20.dp))
+                TextField(
+                    value = addNote,
+                    onValueChange = { addNote = it },
+                    label = "账户名（备注，可不填）",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                TextField(
+                    value = addUser,
+                    onValueChange = { addUser = it },
+                    label = "Zepp Life 账号（手机号 / 邮箱）",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                TextField(
+                    value = addPass,
+                    onValueChange = { addPass = it },
+                    label = "Zepp Life 密码",
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                SliderPreference(
+                    value = addMin,
+                    onValueChange = { addMin = it },
+                    title = "随机步数下限",
+                    valueText = addMin.toInt().toString(),
+                    valueRange = 1000f..98800f,
+                    steps = 977,
+                )
+                SliderPreference(
+                    value = addMax,
+                    onValueChange = { addMax = it },
+                    title = "随机步数上限",
+                    valueText = addMax.toInt().toString(),
+                    valueRange = 1000f..98800f,
+                    steps = 977,
+                )
+                Spacer(Modifier.height(8.dp))
+                MiuixTipCard("添加前将验证 Zepp 账号与密码，验证通过才会保存")
             }
 
-            // ---------- 单账号刷步（InstallerX 贴底弹窗） ----------
-            OverlayBottomSheet(
+            // ---------- 单账号刷步（InstallerX Revi 安装弹窗同款：屏幕居中、双按钮、圆框单选） ----------
+            InstallXStyleDialog(
                 show = showRun,
                 title = "刷步",
-                startAction = {
-                    TextButton(text = "取消", onClick = { showRun = false })
-                },
-                onDismissRequest = { showRun = false },
+                onDismiss = { showRun = false },
+                onConfirm = { doRunSingle() },
+                confirmText = "确认刷步",
             ) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    MiuixSheetHeader(
-                        imageVector = MiuixIcons.Contacts,
-                        title = runningAccount?.note?.takeIf { it.isNotBlank() } ?: runningAccount?.account ?: "刷步",
-                        subtitle = runningAccount?.account,
-                    )
-                    RadioButtonPreference(
-                        title = "自定义步数",
-                        selected = runMode == "fixed",
-                        onClick = { runMode = "fixed" },
-                    )
-                    if (runMode == "fixed") {
-                        TextField(
-                            value = runStepsText,
-                            onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
-                            label = "目标步数（1000 ~ 98800）",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    RadioButtonPreference(
-                        title = "使用随机规则",
-                        selected = runMode == "random",
-                        onClick = { runMode = "random" },
-                    )
-                    if (runMode == "random") {
-                        MiuixTipCard(
-                            "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 之间随机生成步数",
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = { doRunSingle() },
-                        colors = ButtonDefaults.buttonColorsPrimary(),
+                MiuixSheetHeader(
+                    imageVector = MiuixIcons.Contacts,
+                    title = runningAccount?.note?.takeIf { it.isNotBlank() } ?: runningAccount?.account ?: "刷步",
+                    subtitle = runningAccount?.account,
+                )
+                Spacer(Modifier.height(10.dp))
+                // Miuix 原生圆框单选（HyperOS 协议勾选同款）
+                RadioButtonPreference(
+                    title = "自定义步数",
+                    selected = runMode == "fixed",
+                    onClick = { runMode = "fixed" },
+                )
+                if (runMode == "fixed") {
+                    Spacer(Modifier.height(4.dp))
+                    TextField(
+                        value = runStepsText,
+                        onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
+                        label = "目标步数（1000 ~ 98800）",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("确定刷步") }
-                    Spacer(Modifier.height(12.dp))
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                RadioButtonPreference(
+                    title = "使用随机规则",
+                    selected = runMode == "random",
+                    onClick = { runMode = "random" },
+                )
+                if (runMode == "random") {
+                    Spacer(Modifier.height(4.dp))
+                    MiuixTipCard(
+                        "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 之间随机生成步数",
+                    )
                 }
             }
 
-            // ---------- 统一刷步 ----------
-            OverlayBottomSheet(
+            // ---------- 统一刷步（InstallerX Revi 同款居中弹窗：双按钮均分） ----------
+            InstallXStyleDialog(
                 show = showBatch,
                 title = "统一刷步",
-                startAction = {
-                    TextButton(text = "取消", onClick = { showBatch = false })
-                },
-                endAction = {
-                    TextButton(
-                        text = "开始刷步",
-                        onClick = { doBatch() },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                },
-                onDismissRequest = { showBatch = false },
+                onDismiss = { showBatch = false },
+                onConfirm = { doBatch() },
+                confirmText = "开始刷步",
             ) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    MiuixSheetHeader(
-                        imageVector = MiuixIcons.Refresh,
-                        title = "统一刷步",
-                        subtitle = "${accounts.size} 个账号 · 相同步数",
-                    )
-                    // 账号头像群
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        accounts.take(5).forEach { acc ->
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = (acc.note?.takeIf { it.isNotBlank() } ?: acc.account).takeLast(4),
-                                    fontSize = 10.sp,
-                                    color = MiuixTheme.colorScheme.primary,
-                                )
-                            }
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        if (accounts.size > 5) {
+                Text(
+                    text = "${accounts.size} 个账号 · 相同步数",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                )
+                Spacer(Modifier.height(10.dp))
+                // 账号头像群
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    accounts.take(5).forEach { acc ->
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                text = "+${accounts.size - 5}",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                text = (acc.note?.takeIf { it.isNotBlank() } ?: acc.account).takeLast(4),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.primary,
                             )
-                            Spacer(Modifier.width(8.dp))
                         }
-                        Text(
-                            text = "${accounts.size} 个账号",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                        )
+                        Spacer(Modifier.width(6.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
+                    if (accounts.size > 5) {
+                        Text(
+                            text = "+${accounts.size - 5}",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
-                        text = "将为全部账号统一写入 ${batchSteps.toInt()} 步。",
-                        fontSize = 13.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    SliderPreference(
-                        value = batchSteps,
-                        onValueChange = { batchSteps = it },
-                        title = "目标步数",
-                        valueText = batchSteps.toInt().toString(),
-                        valueRange = 1000f..98800f,
-                        steps = 977,
+                        text = "${accounts.size} 个账号",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "将为全部账号统一写入 ${batchSteps.toInt()} 步。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                )
+                Spacer(Modifier.height(8.dp))
+                SliderPreference(
+                    value = batchSteps,
+                    onValueChange = { batchSteps = it },
+                    title = "目标步数",
+                    valueText = batchSteps.toInt().toString(),
+                    valueRange = 1000f..98800f,
+                    steps = 977,
+                )
             }
         }
     }
@@ -934,6 +935,79 @@ fun StepTab(
 
     // 刷步进行中：贴底进度框（线性进度条 + 提示语，用户要求不盖全屏）
     ProgressSheet(show = progressVisible, title = progressTitle, message = progressMessage)
+
+    // 刷步完成结果弹窗（InstallerX 安装完成弹窗同款：标题 + 计数副标题 + 成功/失败账号卡 + 完成按钮）
+    resultState?.let { st ->
+        InstallXStyleDialog(
+            show = true,
+            title = st.title,
+            onDismiss = { resultState = null },
+            onConfirm = { resultState = null },
+            confirmText = "完成",
+            singleButton = true,
+        ) {
+            st.subtitle?.let { sub ->
+                Text(
+                    text = sub,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            st.items.forEach { item ->
+                // 成功卡：primaryContainer 底 + 对勾；失败卡：errorContainer 底 + 错误图标（InstallerX 同款分色）
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    colors = CardColors(
+                        color = if (item.ok) MiuixTheme.colorScheme.primaryContainer
+                        else MiuixTheme.colorScheme.errorContainer,
+                        contentColor = if (item.ok) MiuixTheme.colorScheme.onPrimaryContainer
+                        else MiuixTheme.colorScheme.onErrorContainer,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Ok,
+                            contentDescription = null,
+                            tint = if (item.ok) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column {
+                            Text(
+                                text = item.label,
+                                style = MiuixTheme.textStyles.body2,
+                                color = if (item.ok) MiuixTheme.colorScheme.onPrimaryContainer
+                                else MiuixTheme.colorScheme.onErrorContainer,
+                            )
+                            Text(
+                                text = if (item.ok) "刷步成功" else "刷步失败",
+                                style = MiuixTheme.textStyles.body2,
+                                color = if (item.ok) MiuixTheme.colorScheme.onPrimaryContainer
+                                else MiuixTheme.colorScheme.onErrorContainer,
+                            )
+                            if (!item.ok && item.detail.isNotBlank()) {
+                                Text(
+                                    text = item.detail,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = if (item.ok) MiuixTheme.colorScheme.onPrimaryContainer
+                                    else MiuixTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     InfoDialog(
         title = infoTitle,

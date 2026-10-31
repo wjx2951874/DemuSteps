@@ -3,6 +3,7 @@ package com.demu.steps.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,9 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -278,6 +283,126 @@ fun FullScreenLoading(show: Boolean) {
             contentAlignment = Alignment.Center,
         ) {
             CircularProgressIndicator(modifier = Modifier.size(64.dp))
+        }
+    }
+}
+
+/**
+ * InstallerX Revi 安装弹窗同款居中对话框（位置/尺寸/按钮/圆角逐项对齐）：
+ *
+ * - **屏幕居中**：不再贴底偏下（用户截图对比 InstallerX 安装弹窗后打回）
+ * - **遮罩 0.16**：淡，弹窗不再把背景压成一片灰
+ * - **圆角 28dp、宽 ≤360dp、高 ≤560dp**：舒适宽度，不再窄长挤压
+ * - **内容区可滚动**：超高内容（如添加账户表单）内部滚动，按钮永远固定可见
+ * - **底部双按钮**：取消（次要灰）+ 确认（主蓝），权重均分 —— InstallerX「取消/重新安装」同款
+ */
+@Composable
+fun InstallXStyleDialog(
+    show: Boolean,
+    title: String,
+    onDismiss: () -> Unit,
+    onConfirm: (() -> Unit)? = null,
+    confirmText: String = "确定",
+    cancelText: String = "取消",
+    enabled: Boolean = true,
+    singleButton: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+    if (!show) return
+    Popup(
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, excludeFromSystemGesture = true),
+    ) {
+        val config = LocalConfiguration.current
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
+                // 遮罩 0.16：InstallerX 同款淡遮罩，避免「一弹窗背景就灰成灰的」
+                .background(Color.Black.copy(alpha = 0.16f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onDismiss() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 300.dp, max = 360.dp)
+                    .heightIn(max = 560.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(
+                        if (MiuixTheme.colorScheme.background.luminance() < 0.5f)
+                            Color(0xFF262626)
+                        else MiuixTheme.colorScheme.surface,
+                    )
+                    // 消费卡片内点击，防止冒泡到遮罩误关
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {}
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = title,
+                    // Miuix 原生标题样式（不手搓字号字重）
+                    style = MiuixTheme.textStyles.title3,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(18.dp))
+
+                // 内容区：超高内部滚动，按钮固定可见
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    content()
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                // 底部按钮：默认取消（次要灰）+ 确认（主蓝）均分权重（InstallerX 同款）；
+                // singleButton=true 时只渲染一个全宽主按钮（结果弹窗「完成」同款）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (singleButton) {
+                        if (onConfirm != null) {
+                            Button(
+                                onClick = onConfirm,
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                enabled = enabled,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                            ) { Text(confirmText) }
+                        }
+                    } else {
+                        Button(
+                            onClick = onDismiss,
+                            colors = ButtonDefaults.buttonColors(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                        ) { Text(cancelText) }
+                        if (onConfirm != null) {
+                            Button(
+                                onClick = onConfirm,
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                enabled = enabled,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                            ) { Text(confirmText) }
+                        }
+                    }
+                }
+            }
         }
     }
 }

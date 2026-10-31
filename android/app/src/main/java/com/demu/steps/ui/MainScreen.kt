@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -28,6 +30,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -72,6 +75,8 @@ fun MainScreen(
     // 二级页打开时（编辑账户/编辑规则/账户信息等）：隐藏 MainScreen 顶栏与底部 Tab，
     // 页面由各 Tab 自己的 Scaffold 顶栏接管（用户要求：打开二级页后底部 Tab 应取消）
     var subPageVisible by remember { mutableStateOf(false) }
+    // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
+    var autoRecordOpen by remember { mutableStateOf(false) }
     val items = remember {
         listOf(
             // 跑步图标：Miuix icons 0.9.4 extended 无步数/跑步类图标，改用 material 扩展图标
@@ -122,6 +127,18 @@ fun MainScreen(
                     titleColor = MiuixTheme.colorScheme.onSurface,
                     largeTitleColor = MiuixTheme.colorScheme.onSurface,
                     scrollBehavior = topBarScroll,
+                    actions = {
+                        // 自动化页右上角「i」圆圈：进入自动化执行记录二级页
+                        if (selected == 1) {
+                            IconButton(onClick = { autoRecordOpen = true }) {
+                                Icon(
+                                    imageVector = MiuixIcons.Info,
+                                    contentDescription = "执行记录",
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    },
                 )
             }
         },
@@ -175,6 +192,8 @@ fun MainScreen(
                         onSessionExpired = onSessionExpired,
                         onError = onError,
                         onSubPageChange = { subPageVisible = it },
+                        recordOpen = autoRecordOpen,
+                        onRecordOpenChange = { autoRecordOpen = it },
                     )
 
                     else -> SettingsTab(

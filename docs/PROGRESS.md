@@ -470,3 +470,19 @@ commit `8e849f1`，已推送 main。
 - [x] **卡片刷步按钮**：刷步进行中变「刷步中…」+ 其他账号按钮禁用防连点；统一刷步卡片副标题显示「正在为 N 个账号刷步，请稍候…」+ 右侧转圈
 - [x] 全屏加载保留场景：加载账户（无缓存首载）、添加账户验证、保存规则、登录提交、保存昵称
 - [x] debug 编译 BUILD SUCCESSFUL；release 23:45 构建完成，dex 校验全部进包；commit fdf94b3 已 push
+
+---
+
+## ✅ 第四轮 UI 收尾修复（2026-11-01，代码改动待 commit；0.6.7-beta 已交付 23:45 构建）
+
+> 用户逐条验收打回：①弹窗「偏下、无取消按钮」，要求复刻 InstallerX Revi 安装弹窗（居中、尺寸/圆角/字体、双按钮）；②自动化编辑保存后「退到二级页残留态、没法操作」；③自动化编辑器滚动卡顿/滚不动；④规则开关「点了又跳回去、过一会儿又关」；⑤下载的包显示 0.6.4（versionName 从未更新）；⑥自动化执行没有任何记录/提醒 → 先做「执行记录二级页」。
+
+- [x] **InstallerX 同款居中弹窗**（`CommonDialog.kt` 新增 `InstallXStyleDialog`）：屏幕居中（不再贴底偏下）、遮罩 0.16（对齐 InstallerX 淡遮罩）、圆角 28dp、宽 ≤360dp / 高 ≤560dp、内容区内部滚动按钮固定、底部双按钮（取消=次要灰 + 确认=主蓝，均分权重，高 44dp）、支持 `singleButton`（结果弹窗「完成」全宽主按钮）、`enabled`（请求期禁用）
+- [x] **三个贴底 sheet 全部替换**（`StepTab.kt`）：单账号刷步 / 统一刷步 / 添加账户 → InstallXStyleDialog 居中；单刷选项保留 Miuix `RadioButtonPreference`（HyperOS 协议圆框单选）+ 间距拉开；添加账户表单可滚动 + 新增「取消」按钮
+- [x] **刷步完成结果弹窗**（`StepTab.kt`）：InstallerX 安装完成同款——标题「刷步完成/统一刷步完成」+ 副标题「成功 X 个，失败 Y 个」+ 每账号一张结果卡（成功=primaryContainer+对勾 / 失败=errorContainer+错误图标）+ 底部「完成」；失败文案按用户要求精简（401/token → 「账号或密码错误，刷步失败」）
+- [x] **文字全部 Miuix 原生**（`CommonDialog.kt`）：弹窗标题手搓 fontSize/fontWeight 改 `MiuixTheme.textStyles.title3`；卡片内文字统一 body2，不再自绘字号
+- [x] **自动化保存后卡死根治**（`AutomationTab.kt`）：根因 = `LaunchedEffect(editorOpen)` 写在 `if(editorOpen)` 分支内，editorOpen→false 时分支销毁、`onSubPageChange(false)` 永不触发 → MainScreen 停留在二级页态（无 Tab 栏、触摸被吞）。修复：LaunchedEffect 移到无条件层监听 `editorOpen||recordOpen`
+- [x] **编辑器/列表滚动修复**（`AutomationTab.kt`）：根因 = `rememberScrollState().also{ LaunchedEffect... }` 把收集器塞进 modifier 链（每次重组重建）+ 每像素 `ScrollTick.value++` 触发全局 graphicsLayer 重绘（编辑二级页胶囊/backdrop 根本不显示，纯开销）→ 滚动卡死。修复：编辑器用独立 `editScroll` 且不驱动 ScrollTick；列表页改顶层 remember + LaunchedEffect 正确姿势
+- [x] **规则开关防抖**（`AutomationTab.kt`）：乐观更新（点击立即翻转）+ `switchingIds` 请求期禁用 + 失败回滚 + `loadRules` 合并保留切换中的本地值（防止刷新覆盖造成「关了又开」）
+- [x] **versionName 修复**（`build.gradle.kts`）：0.6.4-beta → 0.6.7-beta，versionCode 10 → 11（之前几轮迭代从未更新 versionName，任何包下载都显示 0.6.4）
+- [x] **自动化执行记录二级页**（`AutomationTab.kt` + `MainScreen.kt`）：自动化 Tab 右上角「i」圆圈（MiuixIcons.Info）→ 二级页「自动化执行记录」；数据 = `Api.history` 过滤 `source=="cron"`（调度器每次执行写 StepLog，无需后端改动）；卡片分色（成功 primaryContainer / 失败 errorContainer）+ 时间 MM-dd HH:mm + 失败原因精简；空态「暂无自动化执行记录，规则到点执行后，结果会显示在这里」
