@@ -26,8 +26,16 @@
 - [x] **第 5 条 · 未登录账户卡去掉 More**：`SettingsTab` 未登录态账户卡删除右侧 `MiuixIcons.More`（登录后才显示箭头进二级页）
 - [x] 顺带修正：FAB 未登录时改为 `onNeedLogin { openAdd() }` / `onNeedLogin { openNew() }`——登录成功后自动继续原动作（原来是 `onNeedLogin { }` 空动作，登录后什么都不发生）
 
+### 🔄 新增：崩溃栈落盘 + App 内查看（2026-10-31 二轮）
+> 用户补充关键线索：**"点加号、点账户登录都会弹、都会闪退""可能就是打开二级页就退"**——说明崩溃面不是 LoginScreen 一个点，而是**任何弹窗/二级页**都会崩。据此放弃继续静态猜测，先做取栈工具。
+- [x] `data/CrashLog.kt`：全局 `UncaughtExceptionHandler`，崩溃时把**完整栈 + cause 链 + 设备/版本信息**写到 `filesDir/crash_last.txt`，同时 `Log.e("DemuStepsCrash")`（便于 `adb logcat -s DemuStepsCrash`）；保留最近 5 份历史
+- [x] `MainActivity.onCreate` 里 `CrashLog.install(this)`
+- [x] 设置 → 关于 → **「崩溃日志」**（仅当存在记录时才显示入口）→ 二级页展示全文 + 「复制全部」到剪贴板 + 「清除」
+- [x] `assembleDebug` BUILD SUCCESSFUL（41s 增量）
+
 ### ⏳ 待办（阻塞在用户）
-- [ ] **登录闪退根因**：需用户用 debug 包复现并回传 logcat（R8 版栈被混淆且 `mapping.txt` 不在库里，读不了）。已交付未混淆 debug 包
+- [ ] **取崩溃栈**：装「抓栈版」debug 包 → 复现闪退 → **下次打开 App → 设置 → 崩溃日志 → 复制全部**发给作者（不需要 adb）
+- [ ] **零成本自查**（不用装新包也能做）：设置 → 主题 → 底栏形态 → 切到「固定导航栏」→ 再试点加号/登录。若不崩了，即可锁定是液态玻璃 backdrop 那条链路
 - [ ] 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后构建**未混淆的签名 release 包**（可直接覆盖安装 + 栈可读），定位后再出正式 R8 包
 
 ### 本轮查证（写死，勿重复排查）
@@ -36,6 +44,9 @@
   - `window.WindowBottomSheet` / `WindowDialog` → `androidx.compose.ui.window.AndroidDialog` → **系统 Dialog**，Root/KernelSU 有闪退风险
   - 现有代码（StepTab 3 处 / SettingsTab 1 处 / AutomationTab 1 处）全部走 `OverlayBottomSheet`，**是安全的那一支**，不需要迁移
 - 登录闪退：0.6.0 时登录**是成功的**（用户反馈的是"登录后刷步首页闪退"），`LoginScreen.kt` 自 0.5.0 起零改动；0.6.1 起变"打开就崩"。差异面只有 `CommonDialog.kt`（`OverlayDialog` → 自建 `Popup`）、`compileSdk 35→36`、R8。非 R8 包同样复现，故 R8 排除
+- **`ScrollTick` 是死代码**：4 处 `ScrollTick.value++` 写入（StepTab/AutomationTab×2/SettingsTab），**全项目零处读取**。不是崩溃源，但白跑 4 个常驻协程（每滚动帧 +1），后续可清理
+- **液态玻璃并发录制（首要嫌疑，待栈确认）**：`MainScreen` 页面级 backdrop + `LiquidNavBar` 内 `bd` + `FloatingBottomBar` 内 `tabsBackdrop` 共 3 处 `rememberLayerBackdrop`/`layerBackdrop` 同时存在，任何内容变化（开弹窗/开二级页）都会触发全屏重录。Miuix blur 底层是 Compose `GraphicsLayer.record()`
+- **范围已收窄到可自测**：崩溃面 = 任何弹窗 + 任何二级页（用户原话），不是某个具体页面
 
 ---
 

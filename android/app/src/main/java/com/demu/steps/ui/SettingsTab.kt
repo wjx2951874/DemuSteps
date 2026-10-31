@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -24,7 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +36,7 @@ import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.MeOut
 import com.demu.steps.api.unauthorized
+import com.demu.steps.data.CrashLog
 import com.demu.steps.data.Store
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -80,6 +84,11 @@ fun SettingsTab(
     var showServerSheet by remember { mutableStateOf(false) }
     var baseUrlInput by remember { mutableStateOf(Store.baseUrl) }
 
+    // 崩溃日志（存在时设置页才显示入口）
+    var crashPage by remember { mutableStateOf(false) }
+    var crashText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { crashText = CrashLog.read(context) }
+
     val sScroll = rememberScrollState()
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
     LaunchedEffect(sScroll) {
@@ -118,8 +127,57 @@ fun SettingsTab(
         else -> "液态玻璃悬浮"
     }
 
-    // ---------- 账户信息二级页（点击 Demu 账户卡进入） ----------
-    if (accountPage && token != null && me != null) {
+    // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
+    if (crashPage) {
+        val clipboard = LocalClipboardManager.current
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = "崩溃日志",
+                    navigationIcon = { MiuixBackButton(onClick = { crashPage = false }) },
+                )
+            },
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp),
+            ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(360.dp)
+                            .verticalScroll(rememberScrollState())
+                            .horizontalScroll(rememberScrollState())
+                            .padding(12.dp),
+                    ) {
+                        Text(text = crashText ?: "暂无崩溃记录", fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { clipboard.setText(AnnotatedString(crashText.orEmpty())) },
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("复制全部") }
+                    Spacer(Modifier.width(12.dp))
+                    Button(
+                        onClick = {
+                            CrashLog.clear(context)
+                            crashText = null
+                            crashPage = false
+                        },
+                        colors = ButtonDefaults.buttonColors(),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("清除") }
+                }
+            }
+        }
+    } else if (accountPage && token != null && me != null) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
@@ -354,6 +412,13 @@ fun SettingsTab(
                 title = "隐私说明",
                 onClick = { showPrivacy = true },
             )
+            if (crashText != null) {
+                ArrowPreference(
+                    title = "崩溃日志",
+                    summary = "上次崩溃的堆栈，点开可复制发给作者",
+                    onClick = { crashPage = true },
+                )
+            }
         }
         Spacer(Modifier.height(24.dp))
 

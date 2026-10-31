@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.demu.steps.data.CrashLog
 import com.demu.steps.data.Store
 import com.demu.steps.ui.MainScreen
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
+        CrashLog.install(this)
         enableEdgeToEdge()
         setContent {
             DemuApp()

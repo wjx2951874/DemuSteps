@@ -349,4 +349,22 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 1. 用户用 `dist/DemuSteps-0.6.2-debug-unobfuscated.apk` 复现登录闪退 → 回传 logcat → 定位根因
 2. 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` → 构建**未混淆的签名 release**（`isMinifyEnabled=false`）供覆盖安装复现
 3. 修好后出正式 R8 release，进付费实现（§8.0 积分模型）
+
+### 8.6.5 用户补充的关键线索（2026-10-31）
+> 用户原话："那些弹窗，我觉得基本就是点到某一个地方，比如说点那些加号、点账户登录，都会弹，都会闪退。可能就是没写好的问题，可能就是打开二级页就退"
+
+**崩溃面不是 LoginScreen 一个点，而是「任何弹窗 + 任何二级页」都会崩。** 据此已放弃逐页面静态猜测，改为先做取栈工具（`data/CrashLog.kt` + 设置页「崩溃日志」入口）。
+
+**零成本自查路径（用户不用装任何新包就能缩小范围）**：
+> 设置 → 主题 → 「底栏形态」→ 循环切到 **固定导航栏**（barStyle 0）→ 再试点加号 / 点账户登录
+> - 若**不崩了** → 锁定液态玻璃链路（见 8.6.3 的并发 backdrop 录制），改默认或去掉页面级 backdrop 即可
+> - 若**还崩** → 排除底栏，看崩溃栈
+
+**首要嫌疑（待栈确认）**：`MainScreen` 页面级 `glassBackdrop` + `LiquidNavBar` 内 `bd` + `FloatingBottomBar` 内 `tabsBackdrop`——3 处 `rememberLayerBackdrop`/`layerBackdrop` 并发录制，开弹窗/二级页即触发全屏重录。Miuix blur 底层为 Compose `GraphicsLayer.record()`。
+
+**已排除**：
+- R8（非 R8 的 47MB 包同样复现）
+- `ScrollTick`（4 处写入、**零处读取**的死代码，不是崩溃源）
+- `OverlayBottomSheet`（走 Popup 路线，Root 安全；反倒是 `Window*` 系列才是系统 Dialog）
+- `MiuixBackButton`（IconButton + Icon，用法正确）
 - **公网联调**：任务 #21（隧道恢复后全链路）——隧道已由用户手动恢复（任务 #2 completed）。
