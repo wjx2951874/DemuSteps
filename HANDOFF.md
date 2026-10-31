@@ -657,3 +657,48 @@ dexdump -d out/classes.dex | grep -c "typeSwitch"   # → 0，已脱糖
 1. 让用户装 `versionCode 8` 的包实测：任意点击/切换是否还闪退
 2. 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后出 R8 release 包（debug 包仍 ~65MB，无 R8）
 3. release 通过后继续 §8.0 的积分/支付（积分表 + 扣费中间件 + 爱发电）
+
+---
+
+## 8.10 正式签名 release 包（2026-10-31，v8 / 0.6.2-beta）
+
+keystore 与密码已由用户提供（**密钥与密码只走环境变量 / `.env`，绝不入库、绝不写进文档**）。
+
+### 8.10.1 keystore 实况（已用 keytool 核实）
+- 文件：`android/demu-release.jks`（PKCS12 格式，2.7KB）
+- 别名 `demu` · Owner `CN=DemuSteps, OU=Demu, O=handemu, L=Rizhao, ST=Shandong, C=CN`
+- 有效期至 **2126-09-30**（100 年）
+- ⚠️ 第一次用户把文件从资料库贴过来时，`/root/uploads/` 里拿到的是**资料库页面 HTML**（11KB），
+  不是 keystore 二进制。必须用资料库节点的**下载链接**取原件：
+  `library/drive/get_download_link.py --node-id <id>` → curl 落地，再 `file` 确认是 `data` 而非 `HTML document`。
+
+### 8.10.2 密码的正确用法（用户硬要求：走环境变量，不要贴进聊天/文档）
+```bash
+cd /workspace/DemuSteps/android && \
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/opt/android-sdk \
+DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env | cut -d= -f2-)" \
+/opt/gradle/gradle-9.6.0/bin/gradle :app:assembleRelease --no-daemon --no-watch-fs
+```
+`app/build.gradle.kts` 已支持：`DEMU_KEYSTORE_PASSWORD`（必填）、
+`DEMU_KEYSTORE_FILE`（默认 `../demu-release.jks`）、`DEMU_KEYSTORE_ALIAS`（默认 `demu`）。
+
+**排障小贴士**：密码含非 ASCII 时 `keytool` 会报
+`failed to decrypt safe contents entry: ... Password is not ASCII`——
+这是"密码本身不对/是占位符"，不是 keystore 坏了。
+
+### 8.10.3 产物校验（全绿）
+| 项 | 结果 |
+|---|---|
+| 体积 | **3.40 MB**（65.8MB debug → R8 后 3.4MB） |
+| 签名 | `CN=DemuSteps, OU=Demu, O=handemu` ✅ |
+| 包名 / 版本 | `com.demu.steps` · versionCode **8** · versionName **0.6.2-beta** ✅ |
+| minSdk / targetSdk | 33 / 35 ✅ |
+| dex | **单 dex**（R8 压缩后仅 `classes.dex`） |
+| typeSwitch 残留 | **0**（§8.9 的崩溃源已彻底消除）✅ |
+| 双域名 | 同一个 `classes.dex` 内同时含 `account.handemu.com` + `step.handemu.com` ✅ |
+
+产物：`dist/DemuSteps-0.6.2-beta-v8-release-正式签名.apk`
+
+### 8.10.4 下一步
+用户真机覆盖安装验证（release 与之前的 debug 签名不同，**需先卸载旧包**再装，或确认旧包也是同一把 key）。
+若真机验证通过 → 进入 §8.0 的积分 / 支付（积分表 + 扣费中间件 + 爱发电）。
