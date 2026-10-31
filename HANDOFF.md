@@ -284,7 +284,7 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 4. **刷步 Tab 图标用了闹钟**：MainScreen.kt:66 `NavigationItem("刷步", MiuixIcons.Alarm)`——用户要**跑步图标**。Miuix icons 0.9.4 extended **无跑步类图标**（已核实），改用 material-icons-extended 的 `Icons.Rounded.DirectionsRun`（依赖已在）。LoginScreen 登录页 Logo（LoginScreen.kt:237 `MiuixIcons.Alarm`）同样换。
 5. **未登录时账户卡显示 3 个点**：SettingsTab Demu 账户卡未登录态右侧 `MiuixIcons.More` 不合理——未登录应直接是「使用 Demu 统一账户登录」入口样式，去掉 More 箭头；登录后才显示 More/箭头进二级页。
 6. **Zepp Life 账户「登录」入口删掉**：StepTab 在 `token == null` 时显示「登录后添加并管理…」登录卡（StepTab.kt:462-475）——**用户说「我不是有加号了吗」，删掉该登录卡**；无账户时改为空态提示 **「暂无登录账户，请点击右下角加号添加」**（用户原话措辞），点击加号再走 `onNeedLogin` 登录拦截。AutomationTab 空态同理（改为类似措辞 + 右下角加号引导）。
-7. **卡片蓝色「刷步」按钮是自绘文本**：StepTab.kt:609 `Button { Text("刷步", fontSize=14.sp) }` 应改 `Button(text = "刷步", ...)` 原生 text 参数（用户讨厌自绘，组件原生支持就传 text）。
+7. **卡片蓝色「刷步」按钮是自绘文本**：StepTab.kt:609 `Button { Text("刷步", fontSize=14.sp) }` 应改原生字阶。⚠️ **原文"改 `Button(text = "刷步")` "是错的——Miuix `Button` 没有 `text` 参数**（javap 核实 0.9.4 AAR 签名），只有 `TextButton` 有；正确改法见 §8.6。
 8. **自动化 Tab**：空态文案同步改；编辑器/列表结构用户本轮没再提新问题（保留）。
 
 ### 8.5.3 已排查结论（省时间，勿重复排查）
@@ -314,4 +314,39 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 - **自动化增强**：渐进式多时段刷步（例：8 点 200 → 9 点 400 → 10 点 1000 → 11 点 1400）+ 多账户共用规则——用户后续细说再实现。
 - **服务器**：用户原计划抢腾讯轻量→放弃（PayPal/手机号问题）；推荐阿里云国内站香港轻量 2核2G ≈288 元/年（支付宝免备案）或 Vultr 香港；**未拍板**。拍板后按 `docs/DEPLOY.md` Docker 化迁移弃 CF（`data/demu.db` 直搬 + .env 三不变）；**AI 禁止安装 cloudflared**（安全规则，引导用户手动）。
 - **网页端**：`web/index.html` 仍调旧 `/api/zepp`、`/api/cron`，任务 #22 暂缓，等迁移新契约。
+
+---
+
+## 8.6 接手后第一轮（2026-10-31，新 AI 已完成）
+
+> 对应 §8.5.4 接手步骤的第 2/3/4 步（UI 修复）。工具链重建 + UI 六项修复 + debug 包交付；第 1 步（抓 logcat）与第 5 步（签名 release）阻塞在用户。
+
+### 8.6.1 环境重建（本机从零，下次可直接复用）
+- JDK 17.0.20.1 → `/usr/lib/jvm/java-17-openjdk-amd64`（`apt install openjdk-17-jdk-headless`）
+- Gradle 8.14.3 → `/opt/gradle/current`。**坑：`services.gradle.org` 会 302 跳到 `github.com`，本环境连不通 GitHub**；改用华为镜像 `https://mirrors.huaweicloud.com/gradle/gradle-8.14.3-bin.zip`
+- Android SDK `/opt/android-sdk`：cmdline-tools(`commandlinetools-linux-11076708_latest.zip`) + platform-tools + `platforms;android-36` + `build-tools;36.0.0` + 手写 licenses（`24333f8a63b6825ea9c5514f83c2829b004d1fee`）
+- **`local.properties`**：`sdk.dir=/opt/android-sdk`（gitignore，环境重置后要重写）
+- **坑（新增，必看）：`/root/.gradle/init.gradle` 若存在残留且语法错误，任何 Gradle 构建都会在初始化阶段失败**（报 "Could not compile initialization script ... Unexpected input"）。本轮遇到的残留内容是缺引号的 `url https://mirrors.tencent.com/...` 和拼错的 `mavelCentral()`。已备份 `init.gradle.bak` 并删除；仓库 `settings.gradle.kts` 自带 google()/mavenCentral()，直连可用
+- `~/.gradle/caches` 从零下载约 740MB，首次构建约 10 分钟
+
+### 8.6.2 UI 六项修复（对应 §8.5.2 第 1/2/4/5/6/7 条）
+- **第 2 条**：三个 Tab 大标题 `Text(fontSize=28.sp)` → `Text(style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Bold)`（javap 核实：Miuix 0.9.4 无 `Title` 组件，`TextStyles` 有 `title1`）
+- **第 6 条**：`StepTab` / `AutomationTab` 的「去登录」卡整块删除；空态文案改「暂无登录账户，请点击右下角加号添加」/「暂无自动化规则，请点击右下角加号新建」；`StepTab`「统一刷步」卡改仅登录态展示
+- **第 7 条**：`Button { Text("刷步") }` → `Text("刷步", style = MiuixTheme.textStyles.button)`（**不能传 `text=`，`Button` 无此参数**）
+- **第 1 条**：新增 `ui/DemuFab.kt`（`BoxScope` 扩展）统一 FAB 位置——抬到悬浮胶囊之上（胶囊离底 28dp / 有导航条时 8dp+inset，胶囊高 64dp，FAB 底 = 胶囊底 + 64dp + 12dp）；固定底栏保持 16dp；右侧 20dp。`barStyle` 已由 `MainScreen` 下传给 `StepTab` / `AutomationTab`
+- **第 4 条**：底栏刷步图标 + 登录页 Logo → `Icons.Rounded.DirectionsRun`
+- **第 5 条**：`SettingsTab` 未登录态账户卡删除右侧 `More`
+- 附带修正：FAB 未登录时挂 `onNeedLogin { openAdd() }` / `{ openNew() }`，登录成功后自动继续原动作（原为空动作）
+
+### 8.6.3 本轮查证结论（写死，勿重复排查）
+- **Miuix 弹窗底层路线与旧文档记载相反，以字节码为准**：
+  - `overlay.OverlayBottomSheet` / `OverlayDialog` → `MiuixPopupUtils.MiuixPopup` → **Popup 路线**，Root 安全
+  - `window.WindowBottomSheet` / `WindowDialog` → `androidx.compose.ui.window.AndroidDialog` → **系统 Dialog**，Root/KernelSU 有闪退风险
+  - 本项目现有 5 处底栏弹窗全部用 `OverlayBottomSheet`，**是安全的那一支，不要"迁移"到 Window***（那反而会引入闪退）
+- 登录闪退线索：0.6.0 时登录**能成功**（用户原话是"登录后刷步首页闪退"），`LoginScreen.kt` 自 0.5.0 零改动；0.6.1 变成"打开就崩"。差异面收窄到：`CommonDialog.kt`（`OverlayDialog` → 自建 `Popup`）、`compileSdk 35→36`、R8。**非 R8 包同样复现，排除 R8**
+
+### 8.6.4 接手下一步
+1. 用户用 `dist/DemuSteps-0.6.2-debug-unobfuscated.apk` 复现登录闪退 → 回传 logcat → 定位根因
+2. 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` → 构建**未混淆的签名 release**（`isMinifyEnabled=false`）供覆盖安装复现
+3. 修好后出正式 R8 release，进付费实现（§8.0 积分模型）
 - **公网联调**：任务 #21（隧道恢复后全链路）——隧道已由用户手动恢复（任务 #2 completed）。

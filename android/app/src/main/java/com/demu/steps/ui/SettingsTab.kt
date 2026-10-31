@@ -201,11 +201,11 @@ fun SettingsTab(
             .verticalScroll(sScroll)
             .padding(16.dp),
     ) {
-        // 页面大标题（与 Tab 同名）
+        // 页面大标题：Miuix 官方 title1 字阶（不自绘字号）
         Text(
             text = "设置",
-            fontSize = 28.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            style = MiuixTheme.textStyles.title1,
+            fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(12.dp))
         // ---------- Demu 账户（小米设置账号卡样式：头像 + 昵称 + 副标题，整卡可点进二级页） ----------
@@ -245,12 +245,7 @@ fun SettingsTab(
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
                     }
-                    Icon(
-                        imageVector = MiuixIcons.More,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                        modifier = Modifier.size(20.dp),
-                    )
+                    // 未登录态：整卡就是登录入口，不再显示 More 箭头（登录后才进二级页）
                 }
             }
         } else {

@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -19,7 +21,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Alarm
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -63,7 +64,8 @@ fun MainScreen(
     var selected by remember { mutableIntStateOf(0) }
     val items = remember {
         listOf(
-            NavigationItem("刷步", MiuixIcons.Alarm),
+            // 跑步图标：Miuix icons 0.9.4 extended 无步数/跑步类图标，改用 material 扩展图标
+            NavigationItem("刷步", Icons.Rounded.DirectionsRun),
             NavigationItem("自动化", MiuixIcons.Timer),
             NavigationItem("设置", MiuixIcons.Settings),
         )
@@ -113,6 +115,7 @@ fun MainScreen(
                 when (selected) {
                     0 -> StepTab(
                         token = token,
+                        barStyle = barStyle,
                         onNeedLogin = onNeedLogin,
                         onSessionExpired = onSessionExpired,
                         onError = onError,
@@ -120,6 +123,7 @@ fun MainScreen(
 
                     1 -> AutomationTab(
                         token = token,
+                        barStyle = barStyle,
                         onNeedLogin = onNeedLogin,
                         onSessionExpired = onSessionExpired,
                         onError = onError,

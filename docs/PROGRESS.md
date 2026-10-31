@@ -1,11 +1,45 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-31（APK 0.6.1-beta：InstallerX 贴底弹窗 + 编辑二级页 + 账号大卡片，已构建交付）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-31（换 AI 接手：真机反馈 UI 六项修复 + 构建工具链重建 + debug 包交付待抓 logcat）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
 
-## ✅ 当前主线：APK 0.6.1-beta 界面全面打磨 + 后端验证链（2026-10-31）
+## 🔄 当前主线：真机反馈 UI 修复（2026-10-31，接手后第一轮）
+
+> 依据 `HANDOFF.md` §8.5.2 的 8 条真机反馈逐项修。工具链在本机从零重建（JDK17 + Gradle 8.14.3 + SDK 36），`assembleDebug` **BUILD SUCCESSFUL**（65MB 未混淆包，已交付用户抓登录闪退 logcat）。
+
+### 环境重建（本机从零，可复用）
+- [x] JDK 17.0.20.1（`apt install openjdk-17-jdk-headless`，`/usr/lib/jvm/java-17-openjdk-amd64`）
+- [x] Gradle 8.14.3 → `/opt/gradle/current`。**注意：`services.gradle.org` 会 302 到 `github.com`，本环境连不通 GitHub**；改用华为镜像 `https://mirrors.huaweicloud.com/gradle/gradle-8.14.3-bin.zip`
+- [x] Android SDK `/opt/android-sdk`：cmdline-tools + platform-tools + `platforms;android-36` + `build-tools;36.0.0` + 手写 licenses
+- [x] **坑：`/root/.gradle/init.gradle` 残留且语法错误**（`url` 缺引号 + `mavelCentral()` 拼写错），导致任何 Gradle 构建在初始化阶段就失败。已备份为 `init.gradle.bak` 并移除；仓库自己在 `settings.gradle.kts` 声明了 google()/mavenCentral()，直连可用
+- [x] debug 构建命令见 `HANDOFF.md` §2（把 `assembleRelease` 换成 `assembleDebug` 即可，debug 不需要 keystore）
+
+### UI 修复（对应 §8.5.2 第 1/2/4/5/6/7 条）
+- [x] **第 2 条 · 三 Tab 大标题改用 Miuix 官方字阶**：`StepTab`/`AutomationTab`/`SettingsTab` 的 `Text(fontSize = 28.sp)` 自绘 → `Text(style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Bold)`（已用 javap 核实 AAR：Miuix 0.9.4 **无 `Title` 组件**，只有 `SmallTitle` + `TopAppBar`；`TextStyles` 确有 `title1`）
+- [x] **第 6 条 · 删掉「去登录」登录卡**：`StepTab` 未登录时的登录卡整块删除；`AutomationTab` 同款登录卡删除；无内容时统一空态文案 **「暂无登录账户，请点击右下角加号添加」**（刷步）/「暂无自动化规则，请点击右下角加号新建」（自动化）。`StepTab` 的「统一刷步」卡改为仅登录态展示
+- [x] **第 7 条 · 刷步按钮文字**：`Button { Text("刷步", fontSize = 14.sp) }` → `Text("刷步", style = MiuixTheme.textStyles.button)`
+  - ⚠️ **交接文档 §8.5.2 第 7 条原文有误**：Miuix `Button` **没有 `text` 参数**（javap 核实签名只有 `onClick/modifier/enabled/cornerRadius/minWidth/minHeight/colors/content`），只有 `TextButton` 才有 `text`。故改用官方 `textStyles.button` 字阶，而非传 `text=`
+- [x] **第 1 条 · 加号位置**：新增 `ui/DemuFab.kt`（`BoxScope` 扩展），把 FAB 抬到悬浮底栏之上——胶囊离底 28dp（有导航条时 8dp+inset）、胶囊高 64dp，FAB 底部 = 胶囊底 + 64dp + 12dp；固定底栏（barStyle 0）保持 16dp。右侧统一 20dp
+- [x] **第 4 条 · 刷步图标换跑步**：底栏 `NavigationItem("刷步", Icons.Rounded.DirectionsRun)` + 登录页 Logo 同步换（Miuix icons 0.9.4 extended 确无跑步/步数类图标）
+- [x] **第 5 条 · 未登录账户卡去掉 More**：`SettingsTab` 未登录态账户卡删除右侧 `MiuixIcons.More`（登录后才显示箭头进二级页）
+- [x] 顺带修正：FAB 未登录时改为 `onNeedLogin { openAdd() }` / `onNeedLogin { openNew() }`——登录成功后自动继续原动作（原来是 `onNeedLogin { }` 空动作，登录后什么都不发生）
+
+### ⏳ 待办（阻塞在用户）
+- [ ] **登录闪退根因**：需用户用 debug 包复现并回传 logcat（R8 版栈被混淆且 `mapping.txt` 不在库里，读不了）。已交付未混淆 debug 包
+- [ ] 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后构建**未混淆的签名 release 包**（可直接覆盖安装 + 栈可读），定位后再出正式 R8 包
+
+### 本轮查证（写死，勿重复排查）
+- **Miuix 弹窗底层路线（与旧交接文档记载相反，以字节码为准）**：
+  - `overlay.OverlayBottomSheet` / `OverlayDialog` → `MiuixPopupUtils.MiuixPopup` → **Popup 路线**，Root 设备安全
+  - `window.WindowBottomSheet` / `WindowDialog` → `androidx.compose.ui.window.AndroidDialog` → **系统 Dialog**，Root/KernelSU 有闪退风险
+  - 现有代码（StepTab 3 处 / SettingsTab 1 处 / AutomationTab 1 处）全部走 `OverlayBottomSheet`，**是安全的那一支**，不需要迁移
+- 登录闪退：0.6.0 时登录**是成功的**（用户反馈的是"登录后刷步首页闪退"），`LoginScreen.kt` 自 0.5.0 起零改动；0.6.1 起变"打开就崩"。差异面只有 `CommonDialog.kt`（`OverlayDialog` → 自建 `Popup`）、`compileSdk 35→36`、R8。非 R8 包同样复现，故 R8 排除
+
+---
+
+## ✅ 上一主线：APK 0.6.1-beta 界面全面打磨 + 后端验证链（2026-10-31）
 
 > 用户深夜下发细化需求并逐项确认交互：「启动直进刷步 Tab」「刷步页大标题下加『Zepp Life 账户』小字分组」「右下角加号（MiuixIcons.Add，KSU 风格）→ 弹贴底安装确认弹窗（备注选填引导填 + Zepp 账号密码，提交前先调 mimotion 验证，验证通过才落库，失败弹错不落库）」「卡片右侧蓝色小按钮白字『刷步』→ 同款贴底弹窗（显示备注/脱敏账号 + 自定义步数/使用随机规则两选，确定即刷并落云端记录）」「点卡片主体 → 账户编辑二级页（改备注+密码，密码不回显、更新后立即验证，账号不可改）」。全部完成并构建交付。
 
