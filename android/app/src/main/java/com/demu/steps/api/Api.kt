@@ -21,6 +21,10 @@ val ApiException.unauthorized: Boolean get() = status == 401
 object Api {
     /** 账户服务（DemuAccount）独立于刷步业务服务，认证接口走它 */
     private const val AUTH_BASE_URL = "https://account.handemu.com"
+    /** 刷步业务服务：固定官方域名，不再读本地 Store.baseUrl——
+     *  旧版本 SharedPreferences 残留旧服务器地址（CF 隧道等），升级后业务请求全走旧地址，
+     *  导致「一直弹网络错误」（登录走 AUTH 固定域名正常，业务全挂）。 */
+    private const val STEP_BASE_URL = "https://step.handemu.com"
 
     private val json = Json { ignoreUnknownKeys = true }
     private val client = OkHttpClient.Builder()
@@ -44,7 +48,7 @@ object Api {
         path: String,
         body: JsonObject? = null,
         token: String? = null,
-        base: String = Store.baseUrl,
+        base: String = STEP_BASE_URL,
     ): String = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(base + path)
         if (token != null) builder.header("Authorization", "Bearer $token")

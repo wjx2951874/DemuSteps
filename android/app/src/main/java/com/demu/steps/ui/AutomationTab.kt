@@ -35,7 +35,11 @@ import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.RuleOut
 import com.demu.steps.api.unauthorized
+import com.demu.steps.data.Store
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -69,6 +73,9 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 private const val WEEKDAY_LABELS = "周一,周二,周三,周四,周五,周六,周日"
 private val DATE_RE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
+
+/** 本地缓存 JSON：与 Api 同容错（忽略未知字段），兼容前后端字段演进 */
+private val cacheJson = Json { ignoreUnknownKeys = true }
 
 private data class PerAccountEdit(
     val mode: String = "fixed",
@@ -133,15 +140,39 @@ fun AutomationTab(
 
     fun loadRules() {
         val t = currentToken ?: return
-        loading = true
+        // 本地缓存兜底：跨境链路慢/断网时先渲染上次数据（用户要求数据落本地）
+        if (rules.isEmpty()) {
+            Store.rulesCache?.let { cached ->
+                runCatching {
+                    rules = cacheJson.decodeFromString(ListSerializer(RuleOut.serializer()), cached)
+                }
+            }
+        }
+        if (accounts.isEmpty()) {
+            Store.accountsCache?.let { cached ->
+                runCatching {
+                    accounts = cacheJson.decodeFromString(ListSerializer(AccountOut.serializer()), cached)
+                }
+            }
+        }
+        // 无缓存才全屏转圈；有缓存静默后台刷新
+        loading = rules.isEmpty()
         scope.launch {
             try {
-                rules = Api.listRules(t).items
-                accounts = Api.listAccounts(t).items
+                val rs = Api.listRules(t).items
+                val accs = Api.listAccounts(t).items
+                rules = rs
+                accounts = accs
+                runCatching {
+                    Store.rulesCache = cacheJson.encodeToString(ListSerializer(RuleOut.serializer()), rs)
+                    Store.accountsCache = cacheJson.encodeToString(ListSerializer(AccountOut.serializer()), accs)
+                }
             } catch (e: ApiException) {
-                if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取规则列表")
+                if (e.unauthorized) onSessionExpired()
+                else if (rules.isEmpty()) onError("加载失败", e.message ?: "无法获取规则列表")
+                // 有缓存：静默保持展示，不弹错误打扰
             } catch (e: Exception) {
-                onError("网络错误", "无法连接服务器，请检查网络后重试")
+                if (rules.isEmpty()) onError("网络错误", "网络异常，请检查网络")
             }
             loading = false
         }

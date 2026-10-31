@@ -91,7 +91,8 @@ fun HyperDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
-                .background(Color.Black.copy(alpha = 0.35f))
+                // 遮罩用 0.2：0.35 太重，用户实测「一弹窗背景就灰成灰的」（其他 App 弹窗更淡）
+                .background(Color.Black.copy(alpha = 0.2f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

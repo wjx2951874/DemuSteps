@@ -42,13 +42,18 @@ import com.demu.steps.api.AccountOut
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.unauthorized
+import com.demu.steps.data.Store
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -67,6 +72,48 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
+
+/** 本地缓存 JSON：与 Api 同容错（忽略未知字段），兼容前后端字段演进 */
+private val cacheJson = Json { ignoreUnknownKeys = true }
+
+/** 账号脱敏：13468328658 → 134****8658（进度框文案用，不暴露完整手机号） */
+private fun maskAccount(raw: String): String {
+    if (raw.length < 7) return raw
+    val prefix = raw.take(3)
+    val suffix = raw.takeLast(4)
+    return "$prefix****$suffix"
+}
+
+/** 刷步进行中的持续进度框：贴底弹出 + Miuix 线性进度条（不确定模式）+ 提示文案，刷完自动关闭 */
+@Composable
+fun ProgressSheet(show: Boolean, title: String, message: String) {
+    if (!show) return
+    OverlayBottomSheet(
+        show = show,
+        onDismissRequest = {},
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(16.dp))
+            // 不确定模式：刷步是单次请求，无真实百分比，滚动条表达「进行中」
+            LinearProgressIndicator()
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = message,
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+            )
+        }
+    }
+}
 
 /**
  * 刷步 Tab：多 Zepp 账号卡片管理（InstallerX Miuix 弹窗范式）。
@@ -87,6 +134,10 @@ fun StepTab(
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // 刷步进行中的进度框（用户要求：带进度条的持续框，不盖全屏）
+    var progressVisible by remember { mutableStateOf(false) }
+    var progressTitle by remember { mutableStateOf("正在刷步") }
+    var progressMessage by remember { mutableStateOf("") }
     val currentToken by rememberUpdatedState(token)
     val scope = rememberCoroutineScope()
 
@@ -140,14 +191,29 @@ fun StepTab(
 
     fun loadAccounts() {
         val t = currentToken ?: return
-        loading = true
+        // 本地缓存兜底：跨境链路慢/断网时先渲染上次数据，不白屏（用户要求数据落本地）
+        if (accounts.isEmpty()) {
+            Store.accountsCache?.let { cached ->
+                runCatching {
+                    accounts = cacheJson.decodeFromString(ListSerializer(AccountOut.serializer()), cached)
+                }
+            }
+        }
+        // 无缓存才全屏转圈；有缓存时静默后台刷新
+        loading = accounts.isEmpty()
         scope.launch {
             try {
-                accounts = Api.listAccounts(t).items
+                val items = Api.listAccounts(t).items
+                accounts = items
+                runCatching {
+                    Store.accountsCache = cacheJson.encodeToString(ListSerializer(AccountOut.serializer()), items)
+                }
             } catch (e: ApiException) {
-                if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取账号列表")
+                if (e.unauthorized) onSessionExpired()
+                else if (accounts.isEmpty()) onError("加载失败", e.message ?: "无法获取账号列表")
+                // 有缓存：静默保持展示，不弹错误打扰
             } catch (e: Exception) {
-                onError("网络错误", "无法连接服务器，请检查网络后重试")
+                if (accounts.isEmpty()) onError("网络错误", "网络异常，请检查网络")
             }
             loading = false
         }
@@ -284,19 +350,25 @@ fun StepTab(
         scope.launch {
             try {
                 busy = true
+                progressTitle = "正在刷步"
+                progressMessage = "账号 ${maskAccount(account.account)}，正在同步步数，请稍候…"
+                progressVisible = true
                 val res = Api.runSingle(
                     t, account.id,
                     mode = runMode,
                     steps = if (runMode == "fixed") steps else null,
                 )
                 busy = false
+                progressVisible = false
                 showRun = false
                 showInfo(if (res.ok) "刷步成功" else "刷步失败", res.message)
             } catch (e: ApiException) {
                 busy = false
+                progressVisible = false
                 if (e.unauthorized) onSessionExpired() else showInfo("刷步失败", e.message ?: "操作失败，请稍后重试")
             } catch (e: Exception) {
                 busy = false
+                progressVisible = false
                 showInfo("网络错误", "网络异常，请检查网络")
             }
         }
@@ -307,8 +379,12 @@ fun StepTab(
         scope.launch {
             try {
                 busy = true
+                progressTitle = "正在统一刷步"
+                progressMessage = "共 ${accounts.size} 个账号，正在逐账号同步步数，请稍候…"
+                progressVisible = true
                 val res = Api.runBatch(t, batchSteps.toInt())
                 busy = false
+                progressVisible = false
                 showBatch = false
                 val summary = if (res.failCount == 0) {
                     "全部 ${res.okCount} 个账号刷步成功"
@@ -319,9 +395,11 @@ fun StepTab(
                 showInfo(if (res.failCount == 0) "统一刷步完成" else "部分账号失败", summary)
             } catch (e: ApiException) {
                 busy = false
+                progressVisible = false
                 if (e.unauthorized) onSessionExpired() else showInfo("统一刷步失败", e.message ?: "操作失败，请稍后重试")
             } catch (e: Exception) {
                 busy = false
+                progressVisible = false
                 showInfo("网络错误", "网络异常，请检查网络")
             }
         }
@@ -519,12 +597,16 @@ fun StepTab(
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = if (loading) "正在加载账号…" else "为全部 ${accounts.size} 个账号刷相同步数，点击开始",
+                                    text = when {
+                                        loading -> "正在加载账号…"
+                                        busy -> "正在为全部 ${accounts.size} 个账号刷步，请稍候…"
+                                        else -> "为全部 ${accounts.size} 个账号刷相同步数，点击开始"
+                                    },
                                     fontSize = 13.sp,
                                     color = batchTextColor.copy(alpha = 0.8f),
                                 )
                             }
-                            if (loading) {
+                            if (loading || busy) {
                                 CircularProgressIndicator(modifier = Modifier.size(22.dp))
                             } else {
                                 Icon(
@@ -610,9 +692,15 @@ fun StepTab(
                                 Button(
                                     onClick = { openRun(account) },
                                     colors = ButtonDefaults.buttonColorsPrimary(),
+                                    enabled = runningAccount == null,
                                     modifier = Modifier.height(34.dp),
                                 ) {
-                                    Text("刷步", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    // 刷步进行中：按钮变「刷步中…」提示，其他账号按钮禁用防连点
+                                    Text(
+                                        if (runningAccount?.id == account.id) "刷步中…" else "刷步",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
                                 }
                             }
                         }
@@ -841,8 +929,11 @@ fun StepTab(
         }
     }
 
-    // 刷步/添加验证等耗时操作：全屏加载覆盖（居中 64dp 大转圈，用户要求覆盖全屏）
-    FullScreenLoading(show = adding || busy)
+    // 添加账户验证：全屏加载（盖住输入弹窗）；刷步不盖全屏，走进度框 + 卡片「刷步中…」局部提示
+    FullScreenLoading(show = adding)
+
+    // 刷步进行中：贴底进度框（线性进度条 + 提示语，用户要求不盖全屏）
+    ProgressSheet(show = progressVisible, title = progressTitle, message = progressMessage)
 
     InfoDialog(
         title = infoTitle,
