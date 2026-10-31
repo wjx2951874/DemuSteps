@@ -346,3 +346,45 @@
 
 - 本地 `users` 表不再作为认证源（注册/登录全部走 DemuAccount 的 D1）；`testuser1` 等旧测试账号仅存在于历史库结构，不再参与认证。
 - DemuAccount 的用户数据在 Worker 的 D1（`demu-auth-db`），部署后从 `account.handemu.com` 注册。
+
+## 2026-10-31（第四轮）：全屏触摸崩溃 BootstrapMethodError 根治
+
+**用户报的崩溃栈**
+```
+java.lang.BootstrapMethodError: Exception from call site #1 bootstrap method
+Caused by: java.lang.ClassCastException: java.lang.Class cannot be cast to java.lang.Object
+    at top.yukonga.miuix.kmp.utils.MiuixIndication$MiuixIndicationInstance$onAttach$1$1.emit(MiuixIndication.kt:102)
+```
+外加"切换也会卡住"。用户提示 HyperFlow 曾遇到并解决过。
+
+**排查过程（实证，非猜测）**
+1. 拉取 HyperFlow `beta` 分支全量源码（37 个 .kt/.kts）+ 全部文档（26 个 .md/.pro），
+   扫 `BootstrapMethod / ClassCastException / typeSwitch / lambda / compileSdk / desugar` → **0 命中**。
+   → HyperFlow 没有留下文字注释，它的解法体现在**构建配置**里。
+2. 对比 beta66 `hyperflow-miuix/app/build.gradle.kts`，差异全在工具链（见 HANDOFF §8.9.0 表）。
+3. `dexdump` 我们崩溃的 APK → `classes9.dex` 里
+   `3f542a: invoke-custom {v9, v4}, call_site@0001`，bootstrap 为
+   **`java/lang/runtime/SwitchBootstraps.typeSwitch`**，参数是 8 个 `Class` → 与"call site #1"精确吻合。
+4. `javap -v` Miuix 0.9.4 AAR → **major version 65（Java 21）**，确认 typeSwitch 来自 AAR 本身。
+5. 拿 AAR 的 `classes.jar` 单独跑 build-tools 36 的 D8 8.10.9 → 输出 dex **`typeSwitch` 计数 0**，
+   生成 `$$ExternalSyntheticTypeSwitch0` 合成类 → **新版 D8 会脱糖，旧 AGP 才是病根**。
+
+**修复（工具链升级，业务代码零改动）**
+| 项 | 前 | 后 |
+|---|---|---|
+| AGP | 8.5.2 | 9.4.1 |
+| Gradle | 8.14.3 | 9.6.0 |
+| JDK / jvmTarget | 17 / 17 | 21 / 21 |
+| Kotlin | 2.4.0 | 2.4.20 |
+| compileSdk | 36 | 37 |
+| Compose BOM | 2024.10.01 | 2025.06.01 |
+| CheckAarMetadataTask disable hack | 有 | 已删除 |
+| `org.jetbrains.kotlin.android` 插件 | 有 | 已删除（AGP 9 内置 Kotlin） |
+| versionCode / versionName | 7 / 0.6.1-beta | 8 / 0.6.2-beta |
+
+**验证**：BUILD SUCCESSFUL；新 APK 10 个 dex 的 `typeSwitch|SwitchBootstraps` 计数**全为 0**，
+并出现 17 个 `$$ExternalSyntheticTypeSwitch*` 脱糖合成类。
+产物 `dist/DemuSteps-0.6.2-beta-v8-修复触摸崩溃(typeSwitch脱糖).apk`。
+commit `8e849f1`，已推送 main。
+
+**待用户实测**：装 v8 包，验证任意点击（加号 / 注册账号 / 崩溃日志页）和开关切换是否还闪退。
