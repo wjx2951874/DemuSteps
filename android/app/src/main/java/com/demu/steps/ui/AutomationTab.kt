@@ -681,7 +681,7 @@ fun AutomationTab(
                             Spacer(Modifier.height(10.dp))
                         }
                     }
-                    Spacer(Modifier.height(96.dp))
+                    Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
                 }
             }
         } else {
@@ -753,7 +753,7 @@ fun AutomationTab(
                         Spacer(Modifier.height(10.dp))
                     }
                 }
-                Spacer(Modifier.height(96.dp))
+                Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
             }
 
             // 右下角加号：抬到悬浮底栏之上，不贴边（未登录时先弹登录，登录后自动继续新建）

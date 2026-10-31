@@ -595,7 +595,8 @@ fun StepTab(
                         Spacer(Modifier.height(10.dp))
                     }
                 }
-                Spacer(Modifier.height(96.dp))
+                // v0.5.12 同款：悬浮/液态时尾部留 96dp 让最后一行可滚到胶囊上沿；标准导航栏贴底不留白
+                Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
             }
 
             // 右下角加号：抬到悬浮底栏之上，不贴边（未登录时先弹登录，登录后自动继续添加）

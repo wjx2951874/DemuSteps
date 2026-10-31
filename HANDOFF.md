@@ -356,15 +356,68 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 **崩溃面不是 LoginScreen 一个点，而是「任何弹窗 + 任何二级页」都会崩。** 据此已放弃逐页面静态猜测，改为先做取栈工具（`data/CrashLog.kt` + 设置页「崩溃日志」入口）。
 
 **零成本自查路径（用户不用装任何新包就能缩小范围）**：
-> 设置 → 主题 → 「底栏形态」→ 循环切到 **固定导航栏**（barStyle 0）→ 再试点加号 / 点账户登录
+> 设置 → **外观** → 关掉「液态玻璃」→ 再关掉「悬浮导航栏」→ 再试点加号 / 点账户登录
 > - 若**不崩了** → 锁定液态玻璃链路（见 8.6.3 的并发 backdrop 录制），改默认或去掉页面级 backdrop 即可
 > - 若**还崩** → 排除底栏，看崩溃栈
+>
+> （§8.7 已把三态循环的「底栏形态」条目换成 HyperFlow 同款的两个独立开关，路径随之变更）
 
 **首要嫌疑（待栈确认）**：`MainScreen` 页面级 `glassBackdrop` + `LiquidNavBar` 内 `bd` + `FloatingBottomBar` 内 `tabsBackdrop`——3 处 `rememberLayerBackdrop`/`layerBackdrop` 并发录制，开弹窗/二级页即触发全屏重录。Miuix blur 底层为 Compose `GraphicsLayer.record()`。
 
 **已排除**：
 - R8（非 R8 的 47MB 包同样复现）
-- `ScrollTick`（4 处写入、**零处读取**的死代码，不是崩溃源）
+- `ScrollTick`（当时 4 处写入、**零处读取**的死代码，不是崩溃源；§8.7 已补上读取侧）
 - `OverlayBottomSheet`（走 Popup 路线，Root 安全；反倒是 `Window*` 系列才是系统 Dialog）
 - `MiuixBackButton`（IconButton + Icon，用法正确）
 - **公网联调**：任务 #21（隧道恢复后全链路）——隧道已由用户手动恢复（任务 #2 completed）。
+
+---
+
+## 8.7 第二轮：外观 / 液态玻璃与 HyperFlow 逐项对齐（2026-10-31，新 AI 已完成）
+
+> 用户原话："另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果"
+> 说明：HyperFlow 里**没有「柔光玻璃」这个名词**（源码全量搜 `柔光` 命中 0），用户指的是 **液态玻璃**。
+
+### 8.7.1 关键查证结论（决定改法，勿重复排查）
+对 HyperFlow beta 分支 13 个源文件做逐行比对后确认：
+
+- **液态玻璃组件本身已是同一套、逐字节相同（0 处 diff）**：
+  `LiquidNavBar` / `FloatingBottomBar` / `Lens` / `Vibrancy` / `CombinedBackdrop` / `InnerShadow`
+  → **改组件是白费工，差异全部在 MainScreen 的调用接线**
+- **HyperFlow 源码取法**：codeload 的 tarball 在本环境下载不动，改用 GitHub API
+  `contents`/`blobs` 端点逐个拉（脚本思路见 §8.7.5），落 `/tmp/hf/src/`
+
+### 8.7.2 外观设置项改成 HyperFlow `ThemeSettingsScreen` 同款（`ui/SettingsTab.kt`）
+| 改前（DemuSteps） | 改后（= HyperFlow） |
+|---|---|
+| 「底栏形态」单一 ArrowPreference，**三态循环**，summary 写「当前：…（点击切换）」 | 删除该条目 |
+| 「主题」分组标题 | 分组标题改 **「外观」**，与 HyperFlow `SmallTitle("外观")` 同名 |
+| — | **「深色模式」** ArrowPreference，循环 system→light→dark，summary 只显示当前值（「跟随系统」/「浅色」/「深色」），**不写「当前：」** |
+| — | **「悬浮导航栏」** SwitchPreference，summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」 |
+| — | **「液态玻璃」** SwitchPreference，**仅悬浮开启时才显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」 |
+
+内部状态仍是 `barStyle: Int`（0=标准 1=悬浮 2=液态），与 HyperFlow 的两个独立布尔
+（`nav_float` + `glass_effect`）一一对应，无需改存储层。
+
+### 8.7.3 液态玻璃接线改成与 HyperFlow `MainActivity` 一致（`ui/MainScreen.kt`）
+| 项 | 改前 | 改后（= HyperFlow） |
+|---|---|---|
+| `glassBackdrop` 创建 | **条件内** `rememberLayerBackdrop`（只在 barStyle==2 时） | **无条件创建**（条件内 remember 会错乱 slot table；且必须先 `drawRect(surface)` 再 `drawContent()`，否则页面内容下方空白区采样透明 → 玻璃发黑） |
+| 滚动重录 | 无 —— `ScrollTick` 有 4 处写入、**0 处读取**（真死代码） | 录制容器挂 `.graphicsLayer { ScrollTick.value }`，**建立读取依赖**：页面滚动 → 本节点重绘 → `recordLayer` 重录 → 胶囊不再采到滚动前的旧帧（根治滚动时折射错位/黑块） |
+| 胶囊 backdrop | 无条件传 `glassBackdrop` | `backdrop = if (barStyle == 2) glassBackdrop else null`（非液态时传 null，胶囊内部自建空 backdrop 走普通绘制） |
+| 内容区底部留白 | 四个页面写死 `Spacer(Modifier.height(96.dp))` | 改成 `Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))`，对应 HyperFlow `MainHolder.bottomPad = if (bottomBarStyle != "standard") 96.dp else 0.dp`（`StepTab.kt:598` / `AutomationTab.kt:684,756` / `SettingsTab.kt:433`） |
+
+结构层（与 HyperFlow 逐行对应，本轮已一致）：标准态胶囊走 `Scaffold` 的 `bottomBar` 槽；
+悬浮/液态时胶囊放在**录制容器之外**的 overlay（`contentAlignment = BottomCenter`）——
+放容器内会被 `recordLayer` 重放 `drawContent()` 时卷进录制层，胶囊又采样同一 layer → **递归记录 → 闪退**。
+
+### 8.7.4 验证
+`gradle assembleDebug` **BUILD SUCCESSFUL（28s，增量）**，仅 3 条无害 deprecation 警告
+（`DirectionsRun` 非 AutoMirrored、`LocalClipboardManager` 过期、`StepTab.kt:257` 多余 `!!`），**无新增错误**。
+
+### 8.7.5 后续接手可直接复用
+- 环境路径见 §8.6.1；本仓库**没有 gradlew wrapper**，直接用 `/opt/gradle/gradle-8.14.3/bin/gradle`
+- 取 HyperFlow 源码：走 GitHub API `https://api.github.com/repos/<owner>/<repo>/contents/<path>?ref=beta`
+  拿 `download_url`/`git blob`，不要用 codeload tarball（本环境必超时）
+- **默认 `barStyle = 2`（液态玻璃）**，见 `data/Store.kt` 的 `KEY_BAR_STYLE`；
+  HyperFlow 默认是 standard。**有意保留差异**——用户要的就是默认看到液态玻璃效果

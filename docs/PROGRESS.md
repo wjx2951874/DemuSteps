@@ -1,11 +1,39 @@
 # DemuSteps 进度文档
 
-> 更新时间：2026-10-31（换 AI 接手：真机反馈 UI 六项修复 + 构建工具链重建 + debug 包交付待抓 logcat）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
+> 更新时间：2026-10-31（换 AI 接手：真机反馈 UI 六项修复 → 崩溃栈落盘 → **外观/液态玻璃与 HyperFlow 逐项对齐**）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞
 > 交接时以本文件为准；涉及凭据一律不写原文（见 `HANDOFF.md` §6）。
 
 ---
 
-## 🔄 当前主线：真机反馈 UI 修复（2026-10-31，接手后第一轮）
+## ✅ 当前主线：外观 / 液态玻璃与 HyperFlow 逐项对齐（2026-10-31，接手后第二轮）
+
+> 用户原话：「另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果」。
+> 先澄清名词：HyperFlow 源码全量搜「柔光」**命中 0**，用户指的是 **液态玻璃**。
+
+### 关键查证（决定改法，勿重复排查）
+- [x] **液态玻璃 6 个组件与 HyperFlow 逐字节相同，0 处 diff**（`LiquidNavBar` / `FloatingBottomBar` / `Lens` / `Vibrancy` / `CombinedBackdrop` / `InnerShadow`）→ 改组件是白费工，**差异全在 `MainScreen` 的调用接线**
+- [x] HyperFlow beta 源码取法：codeload tarball 在本环境必超时，改走 GitHub API `contents`/`blobs` 端点逐个拉，落到 `/tmp/hf/src/`（13 个文件）
+
+### 外观设置项 → HyperFlow `ThemeSettingsScreen` 同款（`ui/SettingsTab.kt`）
+- [x] 删除原「底栏形态」三态循环 ArrowPreference（含「当前：…（点击切换）」summary）
+- [x] 分组标题「主题」→ **「外观」**（与 HyperFlow `SmallTitle("外观")` 同名）
+- [x] **「深色模式」** ArrowPreference 循环 system→light→dark，summary 只显示「跟随系统」/「浅色」/「深色」，**不写「当前：」**
+- [x] **「悬浮导航栏」** SwitchPreference（`barStyle != 0`），summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」
+- [x] **「液态玻璃」** SwitchPreference，**仅悬浮开启时显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」
+
+### 液态玻璃接线 → HyperFlow `MainActivity` 同款（`ui/MainScreen.kt`）
+- [x] `glassBackdrop` 由「条件内 `rememberLayerBackdrop`」改为**无条件创建**（条件内 remember 会错乱 slot table；且必须先 `drawRect(surface)` 再 `drawContent()`，否则内容下方空白区采样为透明 → 玻璃发黑）
+- [x] 录制容器挂 `.graphicsLayer { ScrollTick.value }`——**补上读取侧**。此前 `ScrollTick` 是 4 处写入、**0 处读取**的真死代码；滚动时滚动容器只 invalidate 自身（graphicsLayer 平移），父节点不重绘 → `recordLayer` 不重录 → 胶囊采到滚动前旧帧 → 折射错位/黑块
+- [x] 胶囊 `backdrop = if (barStyle == 2) glassBackdrop else null`（非液态时传 null，胶囊内部自建空 backdrop 走普通绘制）
+- [x] 四个页面写死的 `Spacer(Modifier.height(96.dp))` → `if (barStyle != 0) 96.dp else 0.dp`，对应 HyperFlow `MainHolder.bottomPad`（`StepTab.kt` / `AutomationTab.kt` ×2 / `SettingsTab.kt`）
+- [x] 结构层本就已对齐：标准态胶囊走 `Scaffold` 的 `bottomBar` 槽；悬浮/液态时胶囊放**录制容器之外**的 overlay（`BottomCenter`）。放容器内会被 `recordLayer` 重放 `drawContent()` 时卷进录制层 → 胶囊又采样同一 layer → **递归记录 → 闪退**
+- [x] `gradle assembleDebug` **BUILD SUCCESSFUL**（28s 增量），仅 3 条无害 deprecation，无新增错误
+
+> ⚠️ **有意保留的唯一差异**：默认 `barStyle = 2`（液态玻璃，见 `data/Store.kt` 的 `KEY_BAR_STYLE`），而 HyperFlow 默认是 standard。保留原因：用户要的就是默认看到液态玻璃效果。
+
+---
+
+## ✅ 上一主线：真机反馈 UI 修复（2026-10-31，接手后第一轮）
 
 > 依据 `HANDOFF.md` §8.5.2 的 8 条真机反馈逐项修。工具链在本机从零重建（JDK17 + Gradle 8.14.3 + SDK 36），`assembleDebug` **BUILD SUCCESSFUL**（65MB 未混淆包，已交付用户抓登录闪退 logcat）。
 
@@ -35,7 +63,7 @@
 
 ### ⏳ 待办（阻塞在用户）
 - [ ] **取崩溃栈**：装「抓栈版」debug 包 → 复现闪退 → **下次打开 App → 设置 → 崩溃日志 → 复制全部**发给作者（不需要 adb）
-- [ ] **零成本自查**（不用装新包也能做）：设置 → 主题 → 底栏形态 → 切到「固定导航栏」→ 再试点加号/登录。若不崩了，即可锁定是液态玻璃 backdrop 那条链路
+- [ ] **零成本自查**（不用装新包也能做）：设置 → **外观** → 先关「液态玻璃」、再关「悬浮导航栏」→ 再试点加号/登录。若不崩了，即可锁定是液态玻璃 backdrop 那条链路（§8.7 后「底栏形态」条目已换成两个独立开关，路径随之变更）
 - [ ] 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后构建**未混淆的签名 release 包**（可直接覆盖安装 + 栈可读），定位后再出正式 R8 包
 
 ### 本轮查证（写死，勿重复排查）
@@ -44,7 +72,7 @@
   - `window.WindowBottomSheet` / `WindowDialog` → `androidx.compose.ui.window.AndroidDialog` → **系统 Dialog**，Root/KernelSU 有闪退风险
   - 现有代码（StepTab 3 处 / SettingsTab 1 处 / AutomationTab 1 处）全部走 `OverlayBottomSheet`，**是安全的那一支**，不需要迁移
 - 登录闪退：0.6.0 时登录**是成功的**（用户反馈的是"登录后刷步首页闪退"），`LoginScreen.kt` 自 0.5.0 起零改动；0.6.1 起变"打开就崩"。差异面只有 `CommonDialog.kt`（`OverlayDialog` → 自建 `Popup`）、`compileSdk 35→36`、R8。非 R8 包同样复现，故 R8 排除
-- **`ScrollTick` 是死代码**：4 处 `ScrollTick.value++` 写入（StepTab/AutomationTab×2/SettingsTab），**全项目零处读取**。不是崩溃源，但白跑 4 个常驻协程（每滚动帧 +1），后续可清理
+- **`ScrollTick` 当时是死代码**：4 处 `ScrollTick.value++` 写入（StepTab/AutomationTab×2/SettingsTab），**全项目零处读取**。本身不是崩溃源；§8.7 已在 `MainScreen` 的 `.graphicsLayer { ScrollTick.value }` 补上读取侧，转为有效机制（滚动即重录）
 - **液态玻璃并发录制（首要嫌疑，待栈确认）**：`MainScreen` 页面级 backdrop + `LiquidNavBar` 内 `bd` + `FloatingBottomBar` 内 `tabsBackdrop` 共 3 处 `rememberLayerBackdrop`/`layerBackdrop` 同时存在，任何内容变化（开弹窗/开二级页）都会触发全屏重录。Miuix blur 底层是 Compose `GraphicsLayer.record()`
 - **范围已收窄到可自测**：崩溃面 = 任何弹窗 + 任何二级页（用户原话），不是某个具体页面
 

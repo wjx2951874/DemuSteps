@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.NavigationItem
@@ -73,14 +74,12 @@ fun MainScreen(
     val navItems: List<Pair<ImageVector, String>> = remember { items.map { it.icon to it.label } }
 
     val surface = MiuixTheme.colorScheme.surface
-    // 液态玻璃 backdrop：捕获页面内容供悬浮胶囊折射（仅液态模式创建；普通/悬浮走空 backdrop）
-    val glassBackdrop = if (barStyle == 2) {
-        rememberLayerBackdrop {
-            drawRect(surface)
-            drawContent()
-        }
-    } else {
-        null
+    // 液态玻璃 backdrop：捕获页面内容供悬浮胶囊折射。
+    // 与 HyperFlow beta 一致【无条件创建】——条件内 remember 会在底栏形态切换时错乱 slot table，
+    // 且必须先铺 surface 底色再录内容，否则页面内容下方空白区采样为透明 → 玻璃变黑。
+    val glassBackdrop = rememberLayerBackdrop {
+        drawRect(surface)
+        drawContent()
     }
 
     Scaffold(
@@ -108,8 +107,13 @@ fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(surface)
+                    // 滚动即重录（HyperFlow v0.5.12 同款机制，本轮补齐）：
+                    // 滚动容器只 invalidate 自身（graphicsLayer 平移），父节点不重绘 →
+                    // recordLayer 不重录 → 胶囊采到滚动前的旧帧 → 折射错位/黑块。
+                    // 在 DrawScope 建立对全局滚动 tick 的读取依赖，滚动即本节点重绘 → backdrop 重录。
+                    .graphicsLayer { ScrollTick.value }
                     .then(
-                        if (barStyle == 2) Modifier.layerBackdrop(glassBackdrop!!) else Modifier,
+                        if (barStyle == 2) Modifier.layerBackdrop(glassBackdrop) else Modifier,
                     ),
             ) {
                 when (selected) {
@@ -155,7 +159,8 @@ fun MainScreen(
                         items = navItems,
                         floatEnabled = true,
                         glassEnabled = barStyle == 2,
-                        backdrop = glassBackdrop,
+                        // 与 HyperFlow 一致：非液态（仅悬浮）时传 null，胶囊内部自建空 backdrop 走普通绘制
+                        backdrop = if (barStyle == 2) glassBackdrop else null,
                     )
                 }
             }

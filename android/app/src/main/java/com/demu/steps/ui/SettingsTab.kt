@@ -60,7 +60,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 设置 Tab，分四组（HyperFlow beta 风格：全部用 ArrowPreference 循环切换 / SwitchPreference，
  * 废弃 OverlaySpinnerPreference 下拉选择器——点击即生效 + summary 实时可视化）：
  * - Demu 账户：登录/注册、账户信息、退出登录
- * - 主题：外观（跟随系统→浅色→深色 循环）、底栏形态（默认→悬浮→液态玻璃 循环）
+ * - 外观：深色模式（跟随系统→浅色→深色 循环）、悬浮导航栏（Switch）、
+ *        液态玻璃（Switch，仅悬浮开启时显示）——与 HyperFlow beta ThemeSettingsScreen 逐项一致
  * - 服务器：刷步服务器地址
  * - 关于：版本、作者、源代码、隐私说明
  */
@@ -113,18 +114,12 @@ fun SettingsTab(
         context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
     }
 
-    // 外观：0=跟随系统 1=浅色 2=深色（循环切换，HyperFlow Theme 同款交互）
+    // 外观：0=跟随系统 1=浅色 2=深色（循环切换，与 HyperFlow beta 一致：
+    // 条目名「深色模式」，summary 只显示当前值，不写「当前：…（点击切换）」）
     val themeSummary = when (themeMode) {
         1 -> "浅色"
         2 -> "深色"
         else -> "跟随系统"
-    }
-
-    // 底栏形态：0=默认 1=悬浮 2=液态玻璃（循环切换）
-    val barStyleSummary = when (barStyle) {
-        0 -> "固定导航栏"
-        1 -> "悬浮胶囊"
-        else -> "液态玻璃悬浮"
     }
 
     // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
@@ -353,25 +348,34 @@ fun SettingsTab(
         }
         Spacer(Modifier.height(16.dp))
 
-        // ---------- 主题 ----------
-        SmallTitle(text = "主题")
+        // ---------- 外观（与 HyperFlow beta ThemeSettingsScreen 同名同结构） ----------
+        SmallTitle(text = "外观")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column {
-                // HyperFlow ThemeSettings 同款：点击循环切换，summary 实时显示当前值
+                // 与 HyperFlow beta ThemeSettingsScreen 逐项对齐：
+                // 深色模式 = ArrowPreference 循环切换；悬浮 / 液态玻璃 = 两个独立 Switch，
+                // 且「液态玻璃」仅在悬浮开启时才出现（HyperFlow 同款条件显示）
                 ArrowPreference(
-                    title = "外观",
-                    summary = "当前：$themeSummary（点击切换）",
+                    title = "深色模式",
+                    summary = themeSummary,
                     onClick = {
                         onThemeModeChange((themeMode + 1) % 3)
                     },
                 )
-                ArrowPreference(
-                    title = "底栏形态",
-                    summary = "当前：$barStyleSummary（点击切换）",
-                    onClick = {
-                        onBarStyleChange((barStyle + 1) % 3)
-                    },
+                SwitchPreference(
+                    title = "悬浮导航栏",
+                    summary = if (barStyle != 0) "已开启悬浮导航栏" else "关闭后使用系统导航栏",
+                    checked = barStyle != 0,
+                    onCheckedChange = { onBarStyleChange(if (it) 1 else 0) },
                 )
+                if (barStyle != 0) {
+                    SwitchPreference(
+                        title = "液态玻璃",
+                        summary = if (barStyle == 2) "已开启系统级液态玻璃" else "关闭后使用系统默认外观",
+                        checked = barStyle == 2,
+                        onCheckedChange = { onBarStyleChange(if (it) 2 else 1) },
+                    )
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -427,7 +431,7 @@ fun SettingsTab(
             fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(96.dp))
+        Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
     }
     }
 
