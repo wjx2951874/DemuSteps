@@ -31,14 +31,13 @@ tar czf "$TMP/demu-backup.tar.gz" -C "$TMP" demu.db .env
 openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:/root/.backup_pass \
     -in "$TMP/demu-backup.tar.gz" -out "$BACKUP_DIR/demu-backup-$STAMP.tar.gz.enc"
 
-# 4. push 到私有备份仓库
+# 4. 保留最近 30 份：删除过期文件后再 commit+push，本地与 GitHub 远端同步清理（否则远端无限膨胀）
+ls -1t demu-backup-*.enc 2>/dev/null | tail -n +31 | xargs -r rm -f
+
 cd "$BACKUP_DIR"
 git add -A
 git -c user.name=handemu -c user.email=wjx2951874@users.noreply.github.com \
     commit -m "backup $STAMP" --allow-empty -q || true
 git push -q origin HEAD:main
-
-# 5. 本地只留最近 30 份加密备份
-ls -1t demu-backup-*.enc 2>/dev/null | tail -n +31 | xargs -r rm -f
 
 echo "BACKUP_OK $STAMP $(stat -c%s demu-backup-$STAMP.tar.gz.enc)B"
