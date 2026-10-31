@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
@@ -66,6 +67,9 @@ fun MainScreen(
     onErrorDismiss: () -> Unit,
 ) {
     var selected by remember { mutableIntStateOf(0) }
+    // 二级页打开时（编辑账户/编辑规则/账户信息等）：隐藏 MainScreen 顶栏与底部 Tab，
+    // 页面由各 Tab 自己的 Scaffold 顶栏接管（用户要求：打开二级页后底部 Tab 应取消）
+    var subPageVisible by remember { mutableStateOf(false) }
     val items = remember {
         listOf(
             // 跑步图标：Miuix icons 0.9.4 extended 无步数/跑步类图标，改用 material 扩展图标
@@ -97,24 +101,27 @@ fun MainScreen(
     // 固定导航栏时贴底，仅留 20dp 安全边距。
     smartInset = if (barStyle != 0) 88.dp else 20.dp
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = surface,
         // 不显式传 popupHost：回落 Scaffold 默认 popup/overlay 宿主（HyperFlow/InstallerX 同款），
         // 空 { } 会顶掉默认宿主导致 Overlay 菜单找不到宿主而崩
         modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = title,
-                largeTitle = title,
-                color = MiuixTheme.colorScheme.surface,
-                titleColor = MiuixTheme.colorScheme.onSurface,
-                largeTitleColor = MiuixTheme.colorScheme.onSurface,
-                scrollBehavior = topBarScroll,
-            )
+            if (!subPageVisible) {
+                TopAppBar(
+                    title = title,
+                    largeTitle = title,
+                    color = MiuixTheme.colorScheme.surface,
+                    titleColor = MiuixTheme.colorScheme.onSurface,
+                    largeTitleColor = MiuixTheme.colorScheme.onSurface,
+                    scrollBehavior = topBarScroll,
+                )
+            }
         },
         bottomBar = {
-            // 普通模式：固定导航栏走槽（内容自动避让）
-            if (barStyle == 0) {
+            // 普通模式：固定导航栏走槽（内容自动避让）；二级页打开时不显示
+            if (!subPageVisible && barStyle == 0) {
                 LiquidNavBar(
                     selectedTabIndex = selected,
                     onTabSelected = { selected = it },
@@ -152,6 +159,7 @@ fun MainScreen(
                         onNeedLogin = onNeedLogin,
                         onSessionExpired = onSessionExpired,
                         onError = onError,
+                        onSubPageChange = { subPageVisible = it },
                     )
 
                     1 -> AutomationTab(
@@ -160,6 +168,7 @@ fun MainScreen(
                         onNeedLogin = onNeedLogin,
                         onSessionExpired = onSessionExpired,
                         onError = onError,
+                        onSubPageChange = { subPageVisible = it },
                     )
 
                     else -> SettingsTab(
@@ -172,12 +181,14 @@ fun MainScreen(
                         onLogout = onLogout,
                         onSessionExpired = onSessionExpired,
                         onError = onError,
+                        onSubPageChange = { subPageVisible = it },
                     )
                 }
             }
 
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
-            if (barStyle != 0) {
+            // 二级页打开时不显示（用户要求：二级页底部 Tab 取消）
+            if (!subPageVisible && barStyle != 0) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
@@ -194,26 +205,27 @@ fun MainScreen(
                 }
             }
 
-            // 登录/注册全屏覆盖层（覆盖底部导航，游客主动或被拦截时弹出）
-            if (authVisible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MiuixTheme.colorScheme.surface),
-                ) {
-                    LoginScreen(
-                        onClose = onAuthDismiss,
-                        onLoggedIn = onLoggedIn,
-                    )
-                }
-            }
-
             // 全局错误弹窗宿主（OverlayDialog 依赖本 Scaffold 的弹窗宿主）
             InfoDialog(
                 title = errorTitle,
                 message = errorMessage,
                 show = errorVisible,
                 onDismiss = onErrorDismiss,
+            )
+        }
+    }
+    }
+
+    // 登录/注册全屏覆盖层：盖在 Scaffold 之上（含顶栏/底栏），真·全屏
+    if (authVisible) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface),
+        ) {
+            LoginScreen(
+                onClose = onAuthDismiss,
+                onLoggedIn = onLoggedIn,
             )
         }
     }

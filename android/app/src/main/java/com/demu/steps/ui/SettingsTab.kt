@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +80,7 @@ fun SettingsTab(
     onLogout: () -> Unit,
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
+    onSubPageChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     var me by remember { mutableStateOf<MeOut?>(null) }
@@ -87,12 +90,22 @@ fun SettingsTab(
     var showServerSheet by remember { mutableStateOf(false) }
     var baseUrlInput by remember { mutableStateOf(Store.baseUrl) }
 
+    // 昵称编辑（Worker PATCH /api/auth/profile 已支持）
+    var editNickname by remember { mutableStateOf(false) }
+    var nicknameInput by remember { mutableStateOf("") }
+    var savingNickname by remember { mutableStateOf(false) }
+
     // 崩溃日志（存在时设置页才显示入口）
     var crashPage by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashText = CrashLog.read(context) }
+    // 账户信息 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
+    LaunchedEffect(accountPage, crashPage) {
+        onSubPageChange(accountPage || crashPage)
+    }
 
     val sScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
     LaunchedEffect(sScroll) {
         androidx.compose.runtime.snapshotFlow { sScroll.value }.collect { ScrollTick.value++ }
@@ -184,17 +197,17 @@ fun SettingsTab(
                     .padding(16.dp),
             ) {
                 val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
-                // 账户卡：头像左 + 名称/账号右（对齐小米设置「账号」卡范式，HyperOS 原生观感）
+                // 账户卡：头像左 + 名称/账号右（对齐小米设置「账号」卡范式，HyperOS 原生观感，做大）
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(72.dp)
                                 .clip(CircleShape)
                                 .background(MiuixTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center,
@@ -203,23 +216,23 @@ fun SettingsTab(
                                 imageVector = MiuixIcons.Contacts,
                                 contentDescription = null,
                                 tint = androidx.compose.ui.graphics.Color.White,
-                                modifier = Modifier.size(34.dp),
+                                modifier = Modifier.size(40.dp),
                             )
                         }
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(18.dp))
                         Column {
                             Text(
                                 text = displayName,
-                                fontSize = 20.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = buildString {
                                     if (!me?.username.isNullOrBlank()) append("@${me?.username} · ")
                                     append(me?.email ?: "")
                                 },
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                             )
                         }
@@ -228,6 +241,14 @@ fun SettingsTab(
                 Spacer(Modifier.height(16.dp))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        ArrowPreference(
+                            title = "昵称",
+                            summary = me?.nickname?.takeIf { it.isNotBlank() } ?: "点击修改",
+                            onClick = {
+                                nicknameInput = me?.nickname ?: ""
+                                editNickname = true
+                            },
+                        )
                         ArrowPreference(title = "邮箱", summary = me?.email ?: "-", onClick = {})
                         ArrowPreference(title = "用户名", summary = "@${me?.username ?: "-"}", onClick = {})
                         ArrowPreference(
@@ -247,6 +268,51 @@ fun SettingsTab(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(48.dp))
+            }
+
+            // ---------- 昵称编辑弹窗（贴底 Miuix 范式） ----------
+            HyperDialog(
+                title = "修改昵称",
+                summary = "昵称用于展示，修改后立即生效",
+                show = editNickname,
+                onDismiss = { if (!savingNickname) editNickname = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextField(
+                        value = nicknameInput,
+                        onValueChange = { nicknameInput = it.take(24) },
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { editNickname = false },
+                            colors = ButtonDefaults.buttonColors(),
+                            modifier = Modifier.weight(1f),
+                        ) { Text("取消") }
+                        Spacer(Modifier.width(20.dp))
+                        Button(
+                            onClick = {
+                                val t = token ?: return@Button
+                                val name = nicknameInput.trim()
+                                if (name.isBlank()) return@Button
+                                savingNickname = true
+                                scope.launch {
+                                    try {
+                                        me = Api.updateProfile(t, name)
+                                        editNickname = false
+                                    } catch (e: ApiException) {
+                                        if (e.unauthorized) onSessionExpired()
+                                    } catch (_: Exception) {
+                                    }
+                                    savingNickname = false
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
+                        ) { Text("保存") }
+                    }
+                }
             }
         }
     } else {

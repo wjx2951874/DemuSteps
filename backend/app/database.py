@@ -70,6 +70,7 @@ class AutomationRule(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(64), default="")  # 规则名（可空）
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
     frequency: Mapped[str] = mapped_column(String(16), default="daily")
@@ -117,3 +118,8 @@ def ensure_schema() -> None:
         with engine.begin() as conn:
             if "note" not in zcolumns:
                 conn.execute(text("ALTER TABLE zepp_accounts ADD COLUMN note VARCHAR(64)"))
+    if "automation_rules" in inspector.get_table_names():
+        acolumns = {c["name"] for c in inspector.get_columns("automation_rules")}
+        with engine.begin() as conn:
+            if "name" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN name VARCHAR(64) DEFAULT ''"))

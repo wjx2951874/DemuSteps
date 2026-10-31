@@ -205,10 +205,12 @@ fun ConfirmDialog(
     title: String,
     message: String,
     confirmText: String = "确定",
+    cancelText: String = "取消",
     confirmDanger: Boolean = false,
     show: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    onCancel: () -> Unit = onDismiss,
 ) {
     val confirmColors = if (confirmDanger) {
         ButtonDefaults.buttonColors(
@@ -226,10 +228,10 @@ fun ConfirmDialog(
     ) {
         Row(Modifier.fillMaxWidth()) {
             Button(
-                onClick = onDismiss,
+                onClick = onCancel,
                 colors = ButtonDefaults.buttonColors(),
                 modifier = Modifier.weight(1f),
-            ) { Text("取消") }
+            ) { Text(cancelText) }
             Spacer(Modifier.width(20.dp))
             Button(
                 onClick = {

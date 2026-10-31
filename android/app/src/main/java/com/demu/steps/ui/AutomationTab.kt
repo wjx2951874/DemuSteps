@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
@@ -87,6 +88,7 @@ fun AutomationTab(
     onNeedLogin: (() -> Unit) -> Unit,
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
+    onSubPageChange: (Boolean) -> Unit,
 ) {
     var rules by remember { mutableStateOf<List<RuleOut>>(emptyList()) }
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
@@ -111,6 +113,7 @@ fun AutomationTab(
     // ---------- 编辑器状态 ----------
     var editorOpen by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Int?>(null) }
+    var ruleName by remember { mutableStateOf("") }
     var showRuleConfirm by remember { mutableStateOf(false) }
     var enabled by remember { mutableStateOf(true) }
     var frequency by remember { mutableStateOf("daily") }
@@ -152,6 +155,7 @@ fun AutomationTab(
     }
 
     fun openNew() {
+        ruleName = ""
         enabled = true
         frequency = "daily"
         weekdayOn.fill(false)
@@ -174,6 +178,7 @@ fun AutomationTab(
 
     fun openEdit(rule: RuleOut) {
         editingId = rule.id
+        ruleName = rule.name
         enabled = rule.enabled
         frequency = rule.frequency
         weekdayOn.clear()
@@ -221,6 +226,7 @@ fun AutomationTab(
     }
 
     fun buildEditorBody(): JsonObject = buildJsonObject {
+        put("name", ruleName.trim())
         put("enabled", enabled)
         put("frequency", frequency)
         putJsonArray("weekdays") { weekdayOn.forEachIndexed { i, on -> if (on) add(i) } }
@@ -311,6 +317,7 @@ fun AutomationTab(
     }
 
     fun buildToggleBody(rule: RuleOut, on: Boolean): JsonObject = buildJsonObject {
+        put("name", rule.name)
         put("enabled", on)
         put("frequency", rule.frequency)
         putJsonArray("weekdays") { rule.weekdays.forEach { add(it) } }
@@ -390,18 +397,23 @@ fun AutomationTab(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (editorOpen) {
+            // 二级页打开：通知 MainScreen 隐藏底部 Tab 与顶栏（用户统一改造要求）
+            LaunchedEffect(editorOpen) { onSubPageChange(editorOpen) }
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
                     TopAppBar(
-                        title = if (editingId == null) "新建自动化规则" else "编辑规则",
+                        title = "编辑自动化",
                         navigationIcon = { MiuixBackButton(onClick = { editorOpen = false }) },
                         actions = {
-                            TextButton(
-                                text = "保存",
-                                onClick = { requestSave() },
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
-                            )
+                            // 新版小米对勾样式保存按钮（一点保存）
+                            IconButton(onClick = { requestSave() }) {
+                                Icon(
+                                    imageVector = MiuixIcons.Ok,
+                                    contentDescription = "保存",
+                                    tint = MiuixTheme.colorScheme.primary,
+                                )
+                            }
                         },
                     )
                 },
@@ -418,6 +430,18 @@ fun AutomationTab(
                         .padding(paddingValues)
                         .padding(horizontal = 16.dp),
                 ) {
+                    // 规则名：学小米自动化的「名称 + 条件 + 动作」结构，第一行先命名
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        TextField(
+                            value = ruleName,
+                            onValueChange = { ruleName = it.take(30) },
+                            label = "规则名（可选，如：睡前刷步）",
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+
                     Card(modifier = Modifier.fillMaxWidth()) {
                         SwitchPreference(
                             checked = enabled,
@@ -728,12 +752,19 @@ fun AutomationTab(
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${freqSummary(rule)}  ${String.format("%02d:%02d", rule.hour, rule.minute)}",
+                                        text = rule.name.ifBlank { "${freqSummary(rule)}  ${String.format("%02d:%02d", rule.hour, rule.minute)}" },
                                         fontSize = 15.sp,
+                                        maxLines = 1,
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "${if (rule.accountIds.isEmpty()) "全部账号" else "${rule.accountIds.size} 个账号"} · ${stepSummary(rule)}",
+                                        text = buildString {
+                                            if (rule.name.isNotBlank()) {
+                                                append("${freqSummary(rule)}  ${String.format("%02d:%02d", rule.hour, rule.minute)} · ")
+                                            }
+                                            append(if (rule.accountIds.isEmpty()) "全部账号" else "${rule.accountIds.size} 个账号")
+                                            append(" · ${stepSummary(rule)}")
+                                        },
                                         fontSize = 12.sp,
                                     )
                                 }

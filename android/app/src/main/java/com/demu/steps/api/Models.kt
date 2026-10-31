@@ -81,6 +81,7 @@ data class PerAccountStep(
 @Serializable
 data class RuleOut(
     val id: Int,
+    val name: String = "",
     val enabled: Boolean = true,
     val frequency: String = "daily",
     val weekdays: List<Int> = emptyList(),

@@ -90,6 +90,21 @@ object Api {
             put("nickname", nickname)
         }, token = token, base = AUTH_BASE_URL))
 
+    /** 忘记密码：发送重置验证码（接口防枚举，账号不存在也返回成功提示） */
+    suspend fun forgotCode(identifier: String) {
+        request("POST", "/api/auth/forgot-code", buildJsonObject {
+            put("identifier", identifier)
+        }, base = AUTH_BASE_URL)
+    }
+
+    /** 忘记密码：验码重设密码，成功后直接返回新 token（旧会话全部失效） */
+    suspend fun resetPassword(identifier: String, code: String, password: String): TokenOut =
+        decode(request("POST", "/api/auth/reset-password", buildJsonObject {
+            put("identifier", identifier)
+            put("code", code)
+            put("password", password)
+        }, base = AUTH_BASE_URL))
+
     // ---------- Zepp 多账号 ----------
     suspend fun listAccounts(token: String): AccountListOut =
         decode(request("GET", "/api/accounts", token = token))

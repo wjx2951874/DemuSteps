@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +82,7 @@ fun StepTab(
     onNeedLogin: (() -> Unit) -> Unit,
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
+    onSubPageChange: (Boolean) -> Unit,
 ) {
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -318,6 +320,10 @@ fun StepTab(
 
     // ============ 账户编辑页（点击卡片主体进入，Miuix 原生二级页） ============
     val editing = editingPage
+    // 二级页打开/关闭：通知 MainScreen 隐藏底部 Tab 与顶栏
+    LaunchedEffect(editing != null) {
+        onSubPageChange(editing != null)
+    }
     if (editing != null) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -550,13 +556,13 @@ fun StepTab(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // 圆形底色图标（HyperFlow EnvItem 同款）
+                                // 圆形底色图标（HyperFlow EnvItem 同款，做大成 48dp 身份卡样式）
                                 Box(
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
                                         .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                     contentAlignment = Alignment.Center,
@@ -565,25 +571,38 @@ fun StepTab(
                                         imageVector = MiuixIcons.Contacts,
                                         contentDescription = null,
                                         tint = MiuixTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp),
+                                        modifier = Modifier.size(26.dp),
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = displayName, fontSize = 15.sp)
-                                    Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = if (account.note.isNullOrBlank()) "点击卡片可编辑账户" else "${account.account} · 随机 ${account.randomMin}~${account.randomMax} 步",
-                                        fontSize = 12.sp,
+                                        text = displayName,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = "${account.account} · 随机 ${account.randomMin}~${account.randomMax} 步",
+                                        fontSize = 13.sp,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                                     )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "点击卡片可编辑账户",
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                                    )
                                 }
-                                // 蓝色「刷步」按钮（白字）
+                                Spacer(Modifier.width(8.dp))
+                                // 紧凑「刷步」按钮：小尺寸，不占满卡片
                                 Button(
                                     onClick = { openRun(account) },
                                     colors = ButtonDefaults.buttonColorsPrimary(),
-                                    modifier = Modifier.size(width = 88.dp, height = 38.dp),
-                                ) { Text("刷步", style = MiuixTheme.textStyles.button) }
+                                    modifier = Modifier.height(34.dp),
+                                ) {
+                                    Text("刷步", style = MiuixTheme.textStyles.button, fontSize = 14.sp)
+                                }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -603,21 +622,26 @@ fun StepTab(
                 },
             )
 
-            // ---------- 添加账号（InstallerX 贴底弹窗） ----------
+            // ---------- 添加账号（InstallerX 贴底弹窗，无取消按钮/无加号图标） ----------
             OverlayBottomSheet(
                 show = showAdd,
-                title = "添加 Zepp Life 账户",
-                startAction = {
-                    TextButton(text = "取消", onClick = { showAdd = false })
-                },
+                title = "添加账户",
                 onDismissRequest = { showAdd = false },
             ) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    MiuixSheetHeader(
-                        imageVector = MiuixIcons.Add,
-                        title = "添加 Zepp Life 账户",
-                        subtitle = "账户名用于备注展示，可不填",
+                    Text(
+                        text = "添加账户",
+                        style = MiuixTheme.textStyles.title3,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "输入 Zepp Life 账号与密码，验证通过后才会保存",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    )
+                    Spacer(Modifier.height(20.dp))
                     TextField(
                         value = addNote,
                         onValueChange = { addNote = it },

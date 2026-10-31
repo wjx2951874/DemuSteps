@@ -84,7 +84,7 @@ fun LoginScreen(
     onClose: () -> Unit,
     onLoggedIn: (String) -> Unit,
 ) {
-    /** 0=登录 1=注册 */
+    /** 0=登录 1=注册 2=忘记密码 */
     var mode by remember { mutableIntStateOf(0) }
 
     var identifier by remember { mutableStateOf("") }
@@ -167,6 +167,57 @@ fun LoginScreen(
         }
     }
 
+    /** 忘记密码：发送重置验证码（接口防枚举，账号不存在也返回成功提示） */
+    fun doSendResetCode() {
+        if (identifier.isBlank()) {
+            showDialog("提示", "请输入邮箱或用户名")
+            return
+        }
+        loading = true
+        scope.launch {
+            try {
+                Api.forgotCode(identifier.trim())
+                sendCooldown = 60
+                showDialog("提示", "若该账号已注册，重置验证码已发送到绑定邮箱（10 分钟内有效）")
+                for (left in 59 downTo 0) {
+                    delay(1000)
+                    sendCooldown = left
+                    if (left == 0) break
+                }
+            } catch (e: ApiException) {
+                showDialog("提示", e.message ?: "验证码发送失败")
+            } catch (e: Exception) {
+                showDialog("提示", "网络错误：无法连接服务器，请检查网络后重试")
+            }
+            loading = false
+        }
+    }
+
+    /** 忘记密码：验码重设并自动登录（重置成功直接返回新 token） */
+    fun doReset() {
+        if (identifier.isBlank()) {
+            showDialog("提示", "请输入邮箱或用户名")
+            return
+        }
+        if (!CODE_RE.matches(code.trim())) {
+            showDialog("提示", "请输入 6 位数字验证码")
+            return
+        }
+        if (!validatePassword()) return
+        loading = true
+        scope.launch {
+            try {
+                val res = Api.resetPassword(identifier.trim(), code.trim(), password)
+                onLoggedIn(res.token)
+            } catch (e: ApiException) {
+                showDialog("提示", e.message ?: "重置失败，请稍后重试")
+            } catch (e: Exception) {
+                showDialog("提示", "网络错误：无法连接服务器，请检查网络后重试")
+            }
+            loading = false
+        }
+    }
+
     /** 注册（单页，含可选昵称）：注册成功即登录；昵称保存失败不阻断登录。 */
     fun doRegister() {
         if (!validateEmail(email)) return
@@ -202,8 +253,6 @@ fun LoginScreen(
         }
     }
 
-    val isLogin = mode == 0
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -213,7 +262,7 @@ fun LoginScreen(
         val topBarScroll = MiuixScrollBehavior()
         TopAppBar(
             title = "Demu 账户",
-            largeTitle = if (isLogin) "登录你的 Demu 账户" else "注册你的 Demu 账户",
+            largeTitle = "Demu 账户",
             navigationIcon = { MiuixBackButton(onClick = onClose) },
             scrollBehavior = topBarScroll,
         )
@@ -230,9 +279,26 @@ fun LoginScreen(
         ) {
             Spacer(Modifier.height(8.dp))
 
-        // ---------- 副标题行：白色说明（大标题已走 TopAppBar largeTitle，不再手搓）----------
+        // ---------- 次级标题：登录/注册文案（大标题固定为「Demu 账户」）----------
         Text(
-            text = if (isLogin) "登录后才能同步 Zepp 步数与使用自动化" else "使用邮箱注册，验证码 10 分钟内有效",
+            text = when (mode) {
+                0 -> "登录你的 Demu 账户"
+                1 -> "注册你的 Demu 账户"
+                else -> "重置密码"
+            },
+            style = MiuixTheme.textStyles.title1,
+            color = MiuixTheme.colorScheme.onBackground,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(6.dp))
+
+        // ---------- 副标题行：白色说明 ----------
+        Text(
+            text = when (mode) {
+                0 -> "登录后才能同步 Zepp 步数与使用自动化"
+                1 -> "使用邮箱注册，验证码 10 分钟内有效"
+                else -> "输入绑定邮箱获取验证码，重置后自动登录"
+            },
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
             modifier = Modifier.fillMaxWidth(),
@@ -240,141 +306,220 @@ fun LoginScreen(
         Spacer(Modifier.height(26.dp))
 
         // ---------- 表单：直铺，不套大 Card（HyperOS 账户页同款）----------
-        if (isLogin) {
-            TextField(
-                value = identifier,
-                onValueChange = { identifier = it },
-                label = "邮箱 / 用户名",
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            PasswordField(
-                password = password,
-                onPasswordChange = { password = it },
-                visible = passwordVisible,
-                onVisibleChange = { passwordVisible = it },
-                label = "密码",
-            )
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = { doLogin() },
-                enabled = !loading,
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.fillMaxWidth(),
+        if (loading) {
+            // 提交中：页面隐藏，只显示 Miuix 居中转圈
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
             ) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(text = "登录")
+                CircularProgressIndicator(modifier = Modifier.size(64.dp))
             }
-            Spacer(Modifier.height(4.dp))
-            TextButton(
-                text = "没有账户？注册一个",
-                onClick = { mode = 1 },
-                colors = ButtonDefaults.textButtonColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            TextField(
-                value = email,
-                onValueChange = { email = it },
-                label = "邮箱",
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            TextField(
-                value = username,
-                onValueChange = { username = it },
-                label = "用户名",
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            PasswordField(
-                password = password,
-                onPasswordChange = { password = it },
-                visible = passwordVisible,
-                onVisibleChange = { passwordVisible = it },
-                label = "密码（6-64 位）",
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        } else when (mode) {
+            0 -> {
                 TextField(
-                    value = code,
-                    onValueChange = { code = it.take(6) },
-                    label = "验证码",
+                    value = identifier,
+                    onValueChange = { identifier = it },
+                    label = "邮箱 / 用户名",
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Button(
-                    onClick = { doSendCode() },
-                    enabled = !loading && sendCooldown == 0,
-                    colors = ButtonDefaults.buttonColors(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        text = if (sendCooldown > 0) "${sendCooldown}s" else "发送验证码",
-                        fontSize = 14.sp,
-                        maxLines = 1,
+                Spacer(Modifier.height(12.dp))
+                PasswordField(
+                    password = password,
+                    onPasswordChange = { password = it },
+                    visible = passwordVisible,
+                    onVisibleChange = { passwordVisible = it },
+                    label = "密码",
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        text = "忘记密码？",
+                        onClick = { mode = 2 },
+                        colors = ButtonDefaults.textButtonColors(),
                     )
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            TextField(
-                value = nickname,
-                onValueChange = { nickname = it },
-                label = "昵称（可选）",
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "昵称只用于展示，留空将使用邮箱前缀，之后可在设置页修改。",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = { doRegister() },
-                enabled = !loading,
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { doLogin() },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "登录")
                 }
-                Text(text = "注册并登录")
+                Spacer(Modifier.height(12.dp))
+                TextButton(
+                    text = "没有账户？注册一个",
+                    onClick = { mode = 1 },
+                    colors = ButtonDefaults.textButtonColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            Spacer(Modifier.height(4.dp))
-            TextButton(
-                text = "已有账户？直接登录",
-                onClick = { mode = 0 },
-                colors = ButtonDefaults.textButtonColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            1 -> {
+                TextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = "邮箱",
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                TextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = "用户名",
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                PasswordField(
+                    password = password,
+                    onPasswordChange = { password = it },
+                    visible = passwordVisible,
+                    onVisibleChange = { passwordVisible = it },
+                    label = "密码（6-64 位）",
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TextField(
+                        value = code,
+                        onValueChange = { code = it.take(6) },
+                        label = "验证码",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = { doSendCode() },
+                        enabled = sendCooldown == 0,
+                        colors = ButtonDefaults.buttonColors(),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = if (sendCooldown > 0) "${sendCooldown}s" else "发送验证码",
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                TextField(
+                    value = nickname,
+                    onValueChange = { nickname = it },
+                    label = "昵称（可选）",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "昵称只用于展示，留空将使用邮箱前缀，之后可在设置页修改。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = { doRegister() },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "注册并登录")
+                }
+                Spacer(Modifier.height(12.dp))
+                TextButton(
+                    text = "已有账户？直接登录",
+                    onClick = { mode = 0 },
+                    colors = ButtonDefaults.textButtonColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            else -> {
+                TextField(
+                    value = identifier,
+                    onValueChange = { identifier = it },
+                    label = "邮箱 / 用户名",
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TextField(
+                        value = code,
+                        onValueChange = { code = it.take(6) },
+                        label = "验证码",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = { doSendResetCode() },
+                        enabled = sendCooldown == 0,
+                        colors = ButtonDefaults.buttonColors(),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = if (sendCooldown > 0) "${sendCooldown}s" else "发送验证码",
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                PasswordField(
+                    password = password,
+                    onPasswordChange = { password = it },
+                    visible = passwordVisible,
+                    onVisibleChange = { passwordVisible = it },
+                    label = "新密码（6-64 位）",
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = { doReset() },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = "重置并登录")
+                }
+                Spacer(Modifier.height(12.dp))
+                TextButton(
+                    text = "返回登录",
+                    onClick = { mode = 0 },
+                    colors = ButtonDefaults.textButtonColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
             Spacer(Modifier.height(48.dp))
         }
     }
 
-    InfoDialog(
+    // 错误弹窗：左白「忘记密码」跳重置，右蓝「我知道了」关闭（Miuix 双按钮贴底范式）
+    ConfirmDialog(
         title = dialogTitle,
         message = dialogMessage,
+        confirmText = "我知道了",
+        cancelText = "忘记密码",
         show = dialogVisible,
         onDismiss = { dialogVisible = false },
+        onConfirm = { dialogVisible = false },
+        onCancel = {
+            dialogVisible = false
+            mode = 2
+            password = ""
+        },
     )
 }
 

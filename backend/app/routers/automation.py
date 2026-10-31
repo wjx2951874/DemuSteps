@@ -26,6 +26,7 @@ class PerAccountStep(BaseModel):
 
 
 class RuleIn(BaseModel):
+    name: str = ""
     enabled: bool = True
     frequency: str = "daily"
     weekdays: list[int] = []
@@ -118,6 +119,7 @@ def _to_out(rule: AutomationRule) -> dict:
         per_account[key] = entry
     return {
         "id": rule.id,
+        "name": rule.name,
         "enabled": rule.enabled,
         "frequency": rule.frequency,
         "weekdays": _parse_int_list(rule.weekdays),
@@ -145,6 +147,7 @@ def _get_rule(db: Session, user_id: int, rule_id: int) -> AutomationRule:
 
 
 def _apply(rule: AutomationRule, data: RuleIn) -> None:
+    rule.name = data.name.strip()[:64]
     rule.enabled = data.enabled
     rule.frequency = data.frequency
     rule.weekdays = ",".join(str(d) for d in sorted({d for d in data.weekdays if 0 <= d <= 6}))
