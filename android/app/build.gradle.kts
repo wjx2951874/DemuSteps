@@ -15,9 +15,9 @@ android {
         applicationId = "com.demu.steps"
         minSdk = 33
         targetSdk = 35
-        // 8 = 修复 BootstrapMethodError（Miuix typeSwitch 未脱糖）后的第一个包
-        versionCode = 8
-        versionName = "0.6.2-beta"
+        // 9 = 大标题改 Miuix TopAppBar(largeTitle) + 分组小字改 HyperFlow GroupTitle
+        versionCode = 9
+        versionName = "0.6.3-beta"
     }
 
     signingConfigs {
@@ -76,6 +76,13 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
+
+    // ===== 弹窗兜底返回分发器（HyperFlow beta31 同款，消除"点弹窗就崩"）=====
+    // Miuix 弹窗/菜单被提升到根 Scaffold 的独立 composition 后读不到
+    // LocalNavigationEventDispatcherOwner → NavigationBackHandler 抛 IllegalStateException 闪退。
+    // 缺这两个依赖会直接编译不过（Miuix 0.9.4 内部引用 androidx.navigationevent）。
+    implementation("androidx.navigationevent:navigationevent:1.1.2")
+    implementation("androidx.navigationevent:navigationevent-compose:1.1.2")
 
     // 网络与序列化
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

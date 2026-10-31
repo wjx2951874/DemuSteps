@@ -44,7 +44,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -249,14 +248,9 @@ fun SettingsTab(
             .verticalScroll(sScroll)
             .padding(16.dp),
     ) {
-        // 页面大标题：Miuix 官方 title1 字阶（32.sp，本身不带字重，勿再加 Bold）
-        Text(
-            text = "设置",
-            style = MiuixTheme.textStyles.title1,
-        )
-        Spacer(Modifier.height(12.dp))
+        // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle），见 StepTab 同款注释。
         // ---------- Demu 账户（小米设置账号卡样式：头像 + 昵称 + 副标题，整卡可点进二级页） ----------
-        SmallTitle(text = "Demu 账户")
+        GroupTitle("Demu 账户")
         if (token == null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -343,7 +337,7 @@ fun SettingsTab(
         Spacer(Modifier.height(16.dp))
 
         // ---------- 主题（与 HyperFlow beta66 SettingsScreen 逐行一致） ----------
-        SmallTitle(text = "主题")
+        GroupTitle("主题")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column {
                 // 界面外观：跟随系统 / 浅色 / 深色
@@ -387,7 +381,7 @@ fun SettingsTab(
         Spacer(Modifier.height(16.dp))
 
         // ---------- 服务器 ----------
-        SmallTitle(text = "服务器")
+        GroupTitle("服务器")
         Card(modifier = Modifier.fillMaxWidth()) {
             ArrowPreference(
                 title = "刷步服务器地址",
@@ -401,7 +395,7 @@ fun SettingsTab(
         Spacer(Modifier.height(16.dp))
 
         // ---------- 关于 ----------
-        SmallTitle(text = "关于")
+        GroupTitle("关于")
         Card(modifier = Modifier.fillMaxWidth()) {
             ArrowPreference(
                 title = "版本号",

@@ -45,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -412,7 +411,7 @@ fun LoginScreen(
         }
 
         Spacer(Modifier.height(24.dp))
-        SmallTitle(text = "Demu 统一账户 · 刷步仅供娱乐")
+        GroupTitle("Demu 统一账户 · 刷步仅供娱乐")
         Spacer(Modifier.height(48.dp))
     }
 

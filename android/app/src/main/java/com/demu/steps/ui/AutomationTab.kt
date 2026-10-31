@@ -49,7 +49,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -696,13 +695,8 @@ fun AutomationTab(
                     })
                     .padding(16.dp),
             ) {
-                // 页面大标题：Miuix 官方 title1 字阶（32.sp，本身不带字重，勿再加 Bold）
-                Text(
-                    text = "自动化",
-                    style = MiuixTheme.textStyles.title1,
-                )
-                Spacer(Modifier.height(12.dp))
-                SmallTitle(text = "自动化规则")
+                // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle），见 StepTab 同款注释。
+                GroupTitle("自动化规则")
 
                 if (rules.isEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {

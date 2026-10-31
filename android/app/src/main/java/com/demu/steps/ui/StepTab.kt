@@ -49,7 +49,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -450,17 +449,11 @@ fun StepTab(
                     .verticalScroll(sScroll)
                     .padding(16.dp),
             ) {
-                // 页面大标题：Miuix 官方 title1 字阶（32.sp）。
-                // ⚠️ 不再额外加 FontWeight.Bold —— Miuix 源码里 Title1 的定义是
-                //    `TextStyle(fontSize = 32.sp)`，本身不带字重，加粗会偏离 HyperOS 观感。
-                Text(
-                    text = "刷步",
-                    style = MiuixTheme.textStyles.title1,
-                )
-                Spacer(Modifier.height(12.dp))
+                // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle）——
+                // Miuix 的大标题是 TopAppBar 的一部分，会随内容滚动折叠，不能手搓 Text 放滚动区里。
 
                 if (token != null) {
-                SmallTitle(text = "统一刷步")
+                GroupTitle("统一刷步")
                 val batchCardColor = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) {
                     androidx.compose.ui.graphics.Color(0xFF1A3A5C)
                 } else {
@@ -532,7 +525,7 @@ fun StepTab(
                 Spacer(Modifier.height(16.dp))
                 } // end 统一刷步（仅登录态展示）
 
-                SmallTitle(text = "Zepp Life 账户（${accounts.size}）")
+                GroupTitle("Zepp Life 账户（${accounts.size}）")
                 if (accounts.isEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(

@@ -702,3 +702,101 @@ DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env | cut -d= -f2-
 ### 8.10.4 下一步
 用户真机覆盖安装验证（release 与之前的 debug 签名不同，**需先卸载旧包**再装，或确认旧包也是同一把 key）。
 若真机验证通过 → 进入 §8.0 的积分 / 支付（积分表 + 扣费中间件 + 爱发电）。
+
+---
+
+## 8.11 第五轮：**"点弹窗就崩"根治 + 大标题/分组小字改回 Miuix 原生**（2026-10-31，v9 / 0.6.3-beta）
+
+> 用户原话："闪退的还闪退，标题还是不对，还不是miuix里面的，你不会拉源码看嘛，而且分组小字都不对"
+> 追问："闪退改了吗？hf之前也有类似问题，后面修复了"
+
+### 8.11.1 闪退真凶：缺 `LocalNavigationEventDispatcherOwner`（HyperFlow beta31 同款）
+
+**HyperFlow 的明文记录**（`docs/changelog-latest.md` §"弹窗闪退已在 beta31 根治"）：
+> 问题：消息排序、显示模式、外观、会话详情排序等 miuix 弹窗菜单点击即崩。
+> 根源：miuix 菜单内部的 `NavigationBackHandler` 需要 `LocalNavigationEventDispatcherOwner`，
+> 菜单被提层到独立 composition 后读不到 owner（null）即抛
+> `IllegalStateException: No NavigationEventDispatcher was provided`。
+> 根治：在最外层用 `CompositionLocalProvider` 提供一个兜底空 `NavigationEventDispatcher()`。
+
+**Miuix 0.9.4 源码交叉验证**（并非只有菜单，弹窗/底部抽屉全中）：
+| 文件 | 行 |
+|---|---|
+| `layout/ListPopupLayout.kt` | 154 `NavigationBackHandler(` |
+| `layout/DialogContentLayout.kt` | 193 |
+| `layout/BottomSheetContentLayout.kt` | 198 |
+| `layout/CascadingListPopupLayout.kt` | 239 |
+| `utils/MiuixPopupUtils.kt` | 530 |
+| `basic/SearchBar.kt` | 122 |
+
+→ 我们 App **从未 provide 过 owner**，所以**加号 / 注册账号 / 崩溃日志页 / 外观·底栏形态下拉，
+一打开就崩**，且"切换会卡住"。这与 §8.9 的 typeSwitch 崩溃是**两个独立的 bug**，
+§8.9 修的是触摸水波纹，本轮修的是弹窗返回分发器。
+
+**修复**（`MainActivity.kt`，HyperFlow `AppNavigation.kt:85-96` 原样）：
+1. 加依赖（缺了连编译都过不去，Miuix 内部就引用它）：
+   `androidx.navigationevent:navigationevent:1.1.2` + `navigationevent-compose:1.1.2`
+2. `MiuixTheme` 内最外层兜底：
+```kotlin
+val fallbackDispatcher = remember { NavigationEventDispatcher() }
+val fallbackOwner = remember(fallbackDispatcher) {
+    object : NavigationEventDispatcherOwner {
+        override val navigationEventDispatcher = fallbackDispatcher
+    }
+}
+MiuixTheme(controller = controller) {
+    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides fallbackOwner) {
+        MainScreen(...)
+    }
+}
+```
+
+### 8.11.2 大标题：必须用 `TopAppBar(largeTitle = ...)`，不能手搓 Text
+
+HyperFlow `MainActivity.kt:313-336`（v0.6.8，学自 KSU/HyperModifier）：
+```kotlin
+val topBarScroll = MiuixScrollBehavior()
+Scaffold(
+    containerColor = MiuixTheme.colorScheme.surface,
+    modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
+    topBar = {
+        TopAppBar(
+            title = title, largeTitle = title,
+            color = MiuixTheme.colorScheme.surface,
+            titleColor = MiuixTheme.colorScheme.onSurface,
+            largeTitleColor = MiuixTheme.colorScheme.onSurface,
+            scrollBehavior = topBarScroll,
+        )
+    }, ...
+)
+```
+Miuix 的 `TopAppBar` 自带 `largeTitle` 槽（渲染 `fontSize = title1.fontSize`、
+`fontWeight = Normal`，随滚动折叠收起、收起后回顶栏居中）。
+之前我们在各 Tab 的滚动区里自己 `Text(title1)` → **既没有折叠、也不是 Miuix 的标题**
+（用户："还不是 miuix 里面的"）。已把三个 Tab 的手搓标题删掉，统一走 `topBar` 槽。
+
+### 8.11.3 分组小字：HyperFlow 是自定义 `GroupTitle`，不是 Miuix `SmallTitle`
+
+HyperFlow `CommonUi.kt:24-40`：
+```kotlin
+fun GroupTitle(text: String, onTitleClick: (() -> Unit)? = null) {
+    Text(text,
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+}
+```
+| | HyperFlow `GroupTitle` | Miuix `SmallTitle`（之前误用） |
+|---|---|---|
+| 字阶 | `body2` | `subtitle`（14.sp，**自带 Bold**） |
+| 颜色 | `onBackground.copy(alpha=0.5f)` | `onBackgroundVariant` |
+| 内边距 | start 16 / top 16 / bottom 8 dp | `PaddingValues(28.dp, 8.dp)` |
+
+已新建 `ui/GroupTitle.kt` 并把 `StepTab / AutomationTab / SettingsTab / LoginScreen`
+共 8 处 `SmallTitle(text = ...)` 全部换成 `GroupTitle(...)`，删除 `SmallTitle` import。
+
+### 8.11.4 产物（v9 / 0.6.3-beta，3.40 MB，签名 CN=DemuSteps）
+- `dist/DemuSteps-0.6.3-beta-v9-release-正式签名(修复弹窗闪退).apk`
+- `/workspace/DemuSteps-0.6.3-beta-v9-release.apk`（同包，工作区根目录）
+- 校验：versionCode 9 / versionName 0.6.3-beta、minSdk 33、单 dex、
+  `typeSwitch` 0、debug dex 中 `navigationevent` 引用 2326 处（兜底已进包）

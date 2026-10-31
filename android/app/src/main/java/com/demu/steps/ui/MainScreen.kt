@@ -17,8 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -82,7 +85,28 @@ fun MainScreen(
         drawContent()
     }
 
+    // Miuix 大标题 TopAppBar（HyperFlow beta66 MainActivity v0.6.8 同款，学自 KSU/HyperModifier）：
+    // largeTitle 随内容滚动折叠收起，收起后回到顶栏居中显示 title。
+    // ⚠️ 大标题必须走 TopAppBar 的 largeTitle 槽，不能在各 Tab 的滚动区里手搓 Text——
+    //    那样既没有折叠效果，也不是 Miuix 的标题（用户实测反馈"标题不是 miuix 里面的"）。
+    val topBarScroll = MiuixScrollBehavior()
+    val title = items[selected].label
+
     Scaffold(
+        containerColor = surface,
+        // 不显式传 popupHost：回落 Scaffold 默认 popup/overlay 宿主（HyperFlow/InstallerX 同款），
+        // 空 { } 会顶掉默认宿主导致 Overlay 菜单找不到宿主而崩
+        modifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                title = title,
+                largeTitle = title,
+                color = MiuixTheme.colorScheme.surface,
+                titleColor = MiuixTheme.colorScheme.onSurface,
+                largeTitleColor = MiuixTheme.colorScheme.onSurface,
+                scrollBehavior = topBarScroll,
+            )
+        },
         bottomBar = {
             // 普通模式：固定导航栏走槽（内容自动避让）
             if (barStyle == 0) {
