@@ -17,9 +17,14 @@
 ### 外观设置项 → HyperFlow `ThemeSettingsScreen` 同款（`ui/SettingsTab.kt`）
 - [x] 删除原「底栏形态」三态循环 ArrowPreference（含「当前：…（点击切换）」summary）
 - [x] 分组标题「主题」→ **「外观」**（与 HyperFlow `SmallTitle("外观")` 同名）
-- [x] **「深色模式」** ArrowPreference 循环 system→light→dark，summary 只显示「跟随系统」/「浅色」/「深色」，**不写「当前：」**
-- [x] **「悬浮导航栏」** SwitchPreference（`barStyle != 0`），summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」
-- [x] **「液态玻璃」** SwitchPreference，**仅悬浮开启时显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」
+- [x] **【用户澄清后的重点】位置也要一致**：三个开关从设置主页**移到独立二级页**。新建 `ui/AppearanceScreen.kt`，对应 HyperFlow 的 `Route.Theme` / `ThemeSettingsScreen`
+  - [x] 顶部返回栏 = 裸 `Row(56.dp, padding 8.dp)` + `Text("←", 24.sp, clickable, padding 12.dp)` + `Spacer(8.dp)` + `Text("主题与显示", 20.sp)`，**不套 TopAppBar**（与 HyperFlow 原样一致）
+  - [x] **「深色模式」** ArrowPreference 循环 system→light→dark，summary 只显示「跟随系统」/「浅色」/「深色」，**不写「当前：」**
+  - [x] **「悬浮导航栏」** SwitchPreference（`barStyle != 0`），summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」
+  - [x] **「液态玻璃」** SwitchPreference，**仅悬浮开启时显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」
+  - [x] 二级页自身也挂滚动 tick（`snapshotFlow → ScrollTick.value++`）+ 底部 96dp 避让
+- [x] 设置主页只留一条**「主题与显示」ArrowPreference 入口**（summary 显示当前形态：液态玻璃/悬浮/标准）
+- [x] 二级页用 `else if (appearancePage)` 分支渲染在 SettingsTab **内部**（不覆盖 Scaffold）→ 悬浮底栏在二级页里仍保留，与 HyperFlow「二级页走返回栈、主底栏正常保留」一致
 - [x] **补存储层**（`data/Store.kt` + `MainActivity.kt`）：原先用单个 `barStyle: Int` 同时表达「悬浮」+「液态玻璃」，关掉悬浮再打开会丢掉玻璃开关状态，与 HyperFlow 的 `nav_float`/`glass_effect` 两个独立布尔不同构。新增独立意图位 `Store.glassOn`（默认 true）：关悬浮只写 `barStyle=0` 不动意图；重新开悬浮按 `glassOn` 恢复到 2 或 1
 
 ### 液态玻璃接线 → HyperFlow `MainActivity` 同款（`ui/MainScreen.kt`）
@@ -64,7 +69,8 @@
 
 ### ⏳ 待办（阻塞在用户）
 - [ ] **取崩溃栈**：装「抓栈版」debug 包 → 复现闪退 → **下次打开 App → 设置 → 崩溃日志 → 复制全部**发给作者（不需要 adb）
-- [ ] **零成本自查**（不用装新包也能做）：设置 → **外观** → 先关「液态玻璃」、再关「悬浮导航栏」→ 再试点加号/登录。若不崩了，即可锁定是液态玻璃 backdrop 那条链路（§8.7 后「底栏形态」条目已换成两个独立开关，路径随之变更）
+- [ ] **零成本自查**（不用装新包也能做）：设置 → 外观 → **「主题与显示」** → 先关「液态玻璃」、再关「悬浮导航栏」→ 退出来再试点加号/登录。若不崩了，即可锁定是液态玻璃 backdrop 那条链路
+- [ ] ⚠️ **取栈路径有死锁风险**：若「打开二级页就崩」属实，用户连「崩溃日志」二级页都进不去。备选：崩溃后下次冷启动自动弹 `OverlayDialog` 显示栈（Popup 路线，Root 安全），绕开二级页。未做，按需启用
 - [ ] 拿到 `demu-release.jks` + `DEMU_KEYSTORE_PASSWORD` 后构建**未混淆的签名 release 包**（可直接覆盖安装 + 栈可读），定位后再出正式 R8 包
 
 ### 本轮查证（写死，勿重复排查）

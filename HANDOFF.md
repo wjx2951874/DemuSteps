@@ -356,11 +356,14 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 **崩溃面不是 LoginScreen 一个点，而是「任何弹窗 + 任何二级页」都会崩。** 据此已放弃逐页面静态猜测，改为先做取栈工具（`data/CrashLog.kt` + 设置页「崩溃日志」入口）。
 
 **零成本自查路径（用户不用装任何新包就能缩小范围）**：
-> 设置 → **外观** → 关掉「液态玻璃」→ 再关掉「悬浮导航栏」→ 再试点加号 / 点账户登录
+> 设置 → 外观 → **「主题与显示」** → 关掉「液态玻璃」→ 再关掉「悬浮导航栏」→ 退出来再试点加号 / 点账户登录
 > - 若**不崩了** → 锁定液态玻璃链路（见 8.6.3 的并发 backdrop 录制），改默认或去掉页面级 backdrop 即可
 > - 若**还崩** → 排除底栏，看崩溃栈
 >
-> （§8.7 已把三态循环的「底栏形态」条目换成 HyperFlow 同款的两个独立开关，路径随之变更）
+> （§8.7 已把三态循环的「底栏形态」条目换成 HyperFlow 同款的「主题与显示」二级页，路径随之变更）
+
+**⚠️ 取栈路径有死锁风险**：若「打开二级页就崩」属实，用户连「崩溃日志」这个二级页都进不去 → 拿不到栈。
+备选方案（未做，按需启用）：崩溃后**下次冷启动自动弹 `OverlayDialog` 显示崩溃栈**（Popup 路线，Root 安全），绕开任何二级页。
 
 **首要嫌疑（待栈确认）**：`MainScreen` 页面级 `glassBackdrop` + `LiquidNavBar` 内 `bd` + `FloatingBottomBar` 内 `tabsBackdrop`——3 处 `rememberLayerBackdrop`/`layerBackdrop` 并发录制，开弹窗/二级页即触发全屏重录。Miuix blur 底层为 Compose `GraphicsLayer.record()`。
 
@@ -387,14 +390,27 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 - **HyperFlow 源码取法**：codeload 的 tarball 在本环境下载不动，改用 GitHub API
   `contents`/`blobs` 端点逐个拉（脚本思路见 §8.7.5），落 `/tmp/hf/src/`
 
-### 8.7.2 外观设置项改成 HyperFlow `ThemeSettingsScreen` 同款（`ui/SettingsTab.kt`）
+### 8.7.2 切换液态玻璃的「地方」改成 HyperFlow 同款：独立二级页（**用户澄清的重点**）
+> 用户澄清："我说的是液态玻璃那个切换的那个地方" —— 指的不是控件长得像不像，而是**切换入口所在的位置**：
+> HyperFlow 里液态玻璃开关不在设置主页，而在**独立的「主题与显示」二级页**（`Route.Theme` → `ThemeSettingsScreen`）。
+
 | 改前（DemuSteps） | 改后（= HyperFlow） |
 |---|---|
 | 「底栏形态」单一 ArrowPreference，**三态循环**，summary 写「当前：…（点击切换）」 | 删除该条目 |
 | 「主题」分组标题 | 分组标题改 **「外观」**，与 HyperFlow `SmallTitle("外观")` 同名 |
-| — | **「深色模式」** ArrowPreference，循环 system→light→dark，summary 只显示当前值（「跟随系统」/「浅色」/「深色」），**不写「当前：」** |
-| — | **「悬浮导航栏」** SwitchPreference，summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」 |
-| — | **「液态玻璃」** SwitchPreference，**仅悬浮开启时才显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」 |
+| 三个开关**直接摊在设置主页**列表里 | 主页只留一条 **「主题与显示」ArrowPreference 入口**（summary 显示当前形态：液态玻璃/悬浮/标准），点击进二级页 |
+| — | 新建 **`ui/AppearanceScreen.kt`**，结构与 HyperFlow `ThemeSettingsScreen` 逐项一致： |
+| | · 顶部返回栏 = 裸 `Row(56.dp, padding 8.dp)` + `Text("←", 24.sp, clickable, padding 12.dp)` + `Spacer(8.dp)` + `Text("主题与显示", 20.sp)`（**不套 TopAppBar**） |
+| | · 内容 `Column(verticalScroll, padding horizontal 12.dp)` + `Spacer(8.dp)` |
+| | · `SmallTitle("外观")` + `Card` 内三个条目 |
+| | · **「深色模式」** ArrowPreference，循环 system→light→dark，summary 只显示当前值（「跟随系统」/「浅色」/「深色」），**不写「当前：」** |
+| | · **「悬浮导航栏」** SwitchPreference，summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」 |
+| | · **「液态玻璃」** SwitchPreference，**仅悬浮开启时才显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」 |
+| | · 二级页自己也挂滚动 tick（`snapshotFlow → ScrollTick.value++`）+ 底部 96dp 避让 |
+
+关键实现细节：二级页用 `else if (appearancePage)` 分支渲染在 `SettingsTab` **内部**（不覆盖 Scaffold），
+因此悬浮底栏在二级页里仍然保留 —— 与 HyperFlow「二级页走返回栈、主底栏正常保留」行为一致。
+（若改成全屏覆盖 Scaffold，底栏会消失，就不是 HyperFlow 的效果了）
 
 存储层改造（`data/Store.kt` + `MainActivity.kt`）：
 - 原先用单个 `barStyle: Int` 同时表达「悬浮」和「液态玻璃」，关掉悬浮再打开会**丢掉液态玻璃的开关状态**，
