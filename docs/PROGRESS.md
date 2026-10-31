@@ -5,7 +5,26 @@
 
 ---
 
-## ✅ 当前主线：APK 登录/账户页 UI 精修（2026-10-31 晚，最新一轮）
+## ✅ 当前主线：二级页统一改造 + 添加账户排障（2026-10-31 晚，最新）
+
+> 用户连番验收：①添加账户弹窗取消按钮/加号图标不对；②所有二级页都要统一（进二级页去底部 Tab、顶部「编辑自动化」+规则名、保存改小米对勾样式）；③刷步按钮太大、身份卡要做大；④昵称无编辑入口；⑤管理员账号诉求。
+
+- [x] **二级页统一机制**（`ui/MainScreen.kt`）：新增 `subPageVisible` 状态；三个 Tab 二级页（StepTab 编辑账户 / AutomationTab 规则编辑器 / SettingsTab 账户信息+崩溃日志）均通过 `LaunchedEffect` 回调 `onSubPageChange`；`subPageVisible=true` 时隐藏 MainScreen TopAppBar 与底部三 Tab（固定/悬浮两种 LiquidNavBar 同隐藏）
+- [x] **自动化编辑器**（`ui/AutomationTab.kt`）：TopAppBar「编辑自动化」+ `MiuixBackButton`；右侧 `IconButton(Icon(MiuixIcons.Ok))` 对勾保存（新小米样式，点击直接保存）；编辑器首卡新增「规则名（可选，如：睡前刷步）」TextField（take(30)）；规则列表首行显示规则名、第二行拼接频率+时间；`openNew` 清空 / `openEdit` 回填规则名
+- [x] **后端规则名字段**：`AutomationRule.name(String(64) default "")` + `ensure_schema` 幂等 `ALTER TABLE automation_rules ADD COLUMN name`；`RuleIn.name` / `_to_out.name` / `_apply strip[:64]`；**已部署香港服务器**（compose rebuild + restart，容器内 verify 列存在）
+- [x] **添加账户弹窗**（`ui/StepTab.kt`）：去掉 startAction「取消」按钮（对齐 InstallerX 弹窗范式）、去掉 MiuixSheetHeader 加号卡片，标题直接「添加账户」+ 说明文字「输入 Zepp Life 账号与密码，验证通过后才会保存」直铺表单
+- [x] **刷步 Tab 账户卡**：48dp 圆形头像 + 三行信息（账号 · 随机范围 / 点击卡片可编辑账户）+ 34dp 紧凑「刷步」按钮（`Button(height=34.dp)`，Miuix Button 无 contentPadding 参数，仅用 height）
+- [x] **身份卡放大**（设置账户信息页 + 刷步 Tab）：72dp 实心 primary 圆 + 白 Contacts 图标 + displayName Bold 22sp 左对齐
+- [x] **昵称编辑**（`ui/SettingsTab.kt`）：账户信息页 Card 顶部新增「昵称」ArrowPreference → HyperDialog 贴底弹窗输入（take(24)）+ 蓝「保存」→ `Api.updateProfile`（Worker PATCH /api/auth/profile 已有）→ 刷新 me；邮箱/用户名行保留
+- [x] **Zepp 401 根因修复（重要）**：APK 添加账户报「Zepp 验证失败 401」，经矩阵排查（5 UA × 本地/香港 × 6 连试全 401）锁定根因 = **`verify_zepp` 直连登录未加手机号 `+86` 国际前缀**（mimotion 刷步路径 `MiMotionRunner` 自动加 `+86`，而验证路径没有）。`backend/app/zepp_client.py` 新增 `_normalize_zepp_user`：11 位纯数字手机号自动加 `+86`，邮箱不变。**实测**：本地 `verify_zepp("13468328658","w1234567890")` → `('验证通过', True)`；已部署服务器，容器内实测 True + 公网 health ok
+- [x] 文档同步 + commit（b119463 二级页改造 / 7576163 Zepp 修复）+ push main
+- 🔄 **本轮 APK release 构建**：构建被沙箱 Gradle 幽灵锁（Owner PID 13669 持续占 `fileHashes.lock`）卡 3 次 → 改用 `--project-cache-dir /tmp/demu-proj-cache` 绕开（见 HANDOFF §工具链）
+- ⏳ **邮箱改绑**：需 Worker 发码验证流程（旧邮箱发码→填新邮箱→新邮箱发码→改绑），排下一轮
+- ⏳ **管理员面板**：入口已确认放「设置 → DemuAccount 下边」（有 role 才显示）；边界已确认：Zepp 密码可回显、Demu 密码只重置不可查看、管理员邮箱不可自助改绑。待开发（Worker role 字段 + admin 接口 + APK 管理页）
+
+---
+
+## ✅ 当前主线：APK 登录/账户页 UI 精修（2026-10-31 晚，上一轮）
 
 > 用户逐屏截图反馈：登录页应是「二级菜单形态」、账户信息页不该出现「设置」标题、报错弹窗应贴底。全部走 Miuix 原生组件、严禁自绘。
 

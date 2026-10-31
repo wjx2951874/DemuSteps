@@ -802,3 +802,30 @@ fun GroupTitle(text: String, onTitleClick: (() -> Unit)? = null) {
 - `/workspace/DemuSteps-0.6.3-beta-v9-release.apk`（同包，工作区根目录）
 - 校验：versionCode 9 / versionName 0.6.3-beta、minSdk 33、单 dex、
   `typeSwitch` 0、debug dex 中 `navigationevent` 引用 2326 处（兜底已进包）
+
+---
+
+## 8.11 最新一轮：二级页统一改造 + 添加账户 Zepp 401 根治（2026-10-31 深夜，交接）
+
+### 8.11.1 本轮已交付（commit b119463 + 7576163，均已 push main）
+- **二级页统一**：MainScreen 新增 `subPageVisible`；StepTab/AutomationTab/SettingsTab 二级页经 `LaunchedEffect` 回调 `onSubPageChange`；`subPageVisible=true` 隐藏 MainScreen TopAppBar + 底部三 Tab（固定/悬浮两形态同隐藏）
+- **自动化编辑器**：TopAppBar「编辑自动化」+ MiuixBackButton + 右侧 `IconButton(Icon(MiuixIcons.Ok))` 对勾保存；首卡「规则名（可选）」TextField；列表显示规则名
+- **后端规则名**：AutomationRule.name + ensure_schema 幂等补列 + RuleIn/_to_out/_apply；**已部署**（compose rebuild + restart，列存在 verify 过）
+- **添加账户弹窗**：去 startAction 取消、去 MiuixSheetHeader 加号、标题「添加账户」+说明直铺表单
+- **账户卡/身份卡**：刷步 Tab 48dp 头像三行信息 + 34dp 紧凑按钮（Miuix Button 只有 height，**没有 contentPadding/padding 参数**，别再加）；设置 72dp 身份卡
+- **昵称编辑**：账户信息页「昵称」ArrowPreference → HyperDialog + TextField → `Api.updateProfile`（Worker PATCH /api/auth/profile）
+- **Zepp 401 根治（重点交接）**：根因 = `verify_zepp` 直连登录未加 `+86` 前缀。mimotion 刷步路径 `MiMotionRunner` 自动 `+86`（`main.py:104-107`），验证路径没有。已加 `_normalize_zepp_user`（11 位纯数字 → `+86` 前缀，邮箱不动）。**验证方法**：`verify_zepp("13468328658","w1234567890")` → `('验证通过', True)`；服务器已部署实测通过
+
+### 8.11.2 工具链：Gradle 幽灵锁解法（重要，别再踩）
+- 现象：`assembleRelease` 反复 `Timeout waiting to lock ... fileHashes ... Owner PID: 13669`，ps 查无此进程（沙箱残留常驻锁）；删 `fileHashes.lock` / `journal-1.lock` 只顶 1 次
+- **解法**：`gradle :app:assembleRelease --no-daemon --project-cache-dir /tmp/demu-proj-cache`（绕开项目 `.gradle` 与用户家锁）；debug 编译不受影响时照常
+- 构建命令模板（JDK21 + Gradle9.6 + keystore 密码从 .env 读），见 §8.5 上方既有说明，**追加 `--project-cache-dir /tmp/demu-proj-cache`**
+
+### 8.11.3 服务器现状（已部署）
+- 容器 `demu-steps` 已含：规则 name 列 + verify_zepp +86 修复；`/root/demusteps/backend/app/` 与 git main 同步（database.py/automation.py/zepp_client.py）
+- 添加账户 500（Padding 解密）已根治：库内凭据完成旧 key `demu-zepp-key-16` → 新 key 重加密迁移（备份 demu.db.bak-*）
+- 库内遗留测试账号 13800000001（密码 `x` 无效）——用户可自行删除
+
+### 8.11.4 待办（下一轮）
+- **邮箱改绑**：Worker 需新增发码验证流程接口（旧邮箱发码→新邮箱→新邮箱发码→改绑）；管理员邮箱禁止自助改绑
+- **管理员面板**：入口放「设置 → DemuAccount 下边」（role 才显示）；边界已确认（Zepp 密码可回显 / Demu 密码仅重置 / admin 邮箱不可改绑）。实现 = Worker users.role + 2864945262@qq.com 设 admin + 后端 admin 接口（用户列表/Zepp 账号+刷步进度/远程改信息/重置密码）+ APK 管理页
