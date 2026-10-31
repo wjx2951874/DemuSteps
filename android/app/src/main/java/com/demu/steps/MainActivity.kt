@@ -104,9 +104,6 @@ fun DemuApp() {
             },
             barStyle = barStyle,
             onBarStyleChange = { style ->
-                // 与 HyperFlow 一致：液态玻璃意图独立于悬浮开关保存。
-                // style=0（关悬浮）时不清意图，重新开悬浮时恢复上一次的液态玻璃状态
-                if (style != 0) Store.glassOn = (style == 2)
                 Store.barStyle = style
                 barStyle = style
             },

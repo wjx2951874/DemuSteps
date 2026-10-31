@@ -356,11 +356,12 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 **崩溃面不是 LoginScreen 一个点，而是「任何弹窗 + 任何二级页」都会崩。** 据此已放弃逐页面静态猜测，改为先做取栈工具（`data/CrashLog.kt` + 设置页「崩溃日志」入口）。
 
 **零成本自查路径（用户不用装任何新包就能缩小范围）**：
-> 设置 → 外观 → **「主题与显示」** → 关掉「液态玻璃」→ 再关掉「悬浮导航栏」→ 退出来再试点加号 / 点账户登录
+> 设置 → 主题 → **「底栏形态」下拉 → 选「默认」** → 退出来再试点加号 / 点账户登录
 > - 若**不崩了** → 锁定液态玻璃链路（见 8.6.3 的并发 backdrop 录制），改默认或去掉页面级 backdrop 即可
-> - 若**还崩** → 排除底栏，看崩溃栈
+> - 选「悬浮」也试试 —— 能进一步区分是"悬浮胶囊"还是"液态玻璃 backdrop"的问题
+> - 若**都还崩** → 排除底栏，看崩溃栈
 >
-> （§8.7 已把三态循环的「底栏形态」条目换成 HyperFlow 同款的「主题与显示」二级页，路径随之变更）
+> （§8.7 后「底栏形态」已从三态循环 ArrowPreference 换成 HyperFlow beta66 同款的**下拉勾选式三选一**）
 
 **⚠️ 取栈路径有死锁风险**：若「打开二级页就崩」属实，用户连「崩溃日志」这个二级页都进不去 → 拿不到栈。
 备选方案（未做，按需启用）：崩溃后**下次冷启动自动弹 `OverlayDialog` 显示崩溃栈**（Popup 路线，Root 安全），绕开任何二级页。
@@ -381,45 +382,88 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 > 用户原话："另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果"
 > 说明：HyperFlow 里**没有「柔光玻璃」这个名词**（源码全量搜 `柔光` 命中 0），用户指的是 **液态玻璃**。
 
+### 8.7.0 拉取 HyperFlow 源码的正确方法（**先做这一步，否则必踩坑**）
+仓库 `wjx2951874/HyperFlow`，**分 3 个分支：`beta` / `main` / `test/ui-overhaul`**。
+`beta` 是活跃开发分支（beta66 提交于 2026-10-31 13:19 北京时间；`main` 停在 10-30，只有文档）。
+
+**⚠️ 我犯过的错（勿重犯）**：第一次只按名字猜了 13 个文件路径去拉，**漏了 `SettingsScreen.kt`**，
+而切换底栏形态的真正入口就在设置主页里 → 照着二级页 `ThemeSettingsScreen` 做，方向全错。
+
+**正确做法（脚本 `fetch_hf2.py`，见 §8.7.5）**：
+1. 先取分支头的 tree sha：`GET /repos/{repo}/branches/beta` → `commit.commit.tree.sha`
+2. **递归取整棵树**：`GET /repos/{repo}/git/trees/{tree_sha}?recursive=1`
+3. 再按 `blob.sha` 逐个取内容：`GET /repos/{repo}/git/blobs/{sha}`（base64）
+→ 不要用 codeload tarball（本环境必超时），也不要按文件名猜路径。
+
 ### 8.7.1 关键查证结论（决定改法，勿重复排查）
-对 HyperFlow beta 分支 13 个源文件做逐行比对后确认：
+对 beta66 递归树里全部 37 个 `.kt/.kts` 做比对后确认：
 
 - **液态玻璃组件本身已是同一套、逐字节相同（0 处 diff）**：
   `LiquidNavBar` / `FloatingBottomBar` / `Lens` / `Vibrancy` / `CombinedBackdrop` / `InnerShadow`
-  → **改组件是白费工，差异全部在 MainScreen 的调用接线**
-- **HyperFlow 源码取法**：codeload 的 tarball 在本环境下载不动，改用 GitHub API
-  `contents`/`blobs` 端点逐个拉（脚本思路见 §8.7.5），落 `/tmp/hf/src/`
+  → **改组件是白费工，差异在 MainScreen 的调用接线 + 设置页的入口形态**
+- beta65 与 beta66 的这些文件内容一致（"clean rewrite + correct paths" 改的是仓库路径，不是 Kotlin 内容）
 
-### 8.7.2 切换液态玻璃的「地方」改成 HyperFlow 同款：独立二级页（**用户澄清的重点**）
-> 用户澄清："我说的是液态玻璃那个切换的那个地方" —— 指的不是控件长得像不像，而是**切换入口所在的位置**：
-> HyperFlow 里液态玻璃开关不在设置主页，而在**独立的「主题与显示」二级页**（`Route.Theme` → `ThemeSettingsScreen`）。
+### 8.7.2 切换液态玻璃的「地方」= 设置主页的下拉勾选（**beta66 真实逻辑**）
+> 二次澄清："你拉的应该不是最新的 beta 分支，最新的 beta 分支已经不是这个逻辑了"
+> → 第一次照 `ThemeSettingsScreen`（二级页 + Switch）做的**是旧逻辑，已推翻**。
+> beta66 里切换底栏形态的真入口在 **`SettingsScreen.kt`（设置主页）**，用的是 **下拉勾选式 OverlaySpinnerPreference**。
 
-| 改前（DemuSteps） | 改后（= HyperFlow） |
-|---|---|
-| 「底栏形态」单一 ArrowPreference，**三态循环**，summary 写「当前：…（点击切换）」 | 删除该条目 |
-| 「主题」分组标题 | 分组标题改 **「外观」**，与 HyperFlow `SmallTitle("外观")` 同名 |
-| 三个开关**直接摊在设置主页**列表里 | 主页只留一条 **「主题与显示」ArrowPreference 入口**（summary 显示当前形态：液态玻璃/悬浮/标准），点击进二级页 |
-| — | 新建 **`ui/AppearanceScreen.kt`**，结构与 HyperFlow `ThemeSettingsScreen` 逐项一致： |
-| | · 顶部返回栏 = 裸 `Row(56.dp, padding 8.dp)` + `Text("←", 24.sp, clickable, padding 12.dp)` + `Spacer(8.dp)` + `Text("主题与显示", 20.sp)`（**不套 TopAppBar**） |
-| | · 内容 `Column(verticalScroll, padding horizontal 12.dp)` + `Spacer(8.dp)` |
-| | · `SmallTitle("外观")` + `Card` 内三个条目 |
-| | · **「深色模式」** ArrowPreference，循环 system→light→dark，summary 只显示当前值（「跟随系统」/「浅色」/「深色」），**不写「当前：」** |
-| | · **「悬浮导航栏」** SwitchPreference，summary「已开启悬浮导航栏」/「关闭后使用系统导航栏」 |
-| | · **「液态玻璃」** SwitchPreference，**仅悬浮开启时才显示**（`if (barStyle != 0)`），summary「已开启系统级液态玻璃」/「关闭后使用系统默认外观」 |
-| | · 二级页自己也挂滚动 tick（`snapshotFlow → ScrollTick.value++`）+ 底部 96dp 避让 |
+beta66 `ui/SettingsScreen.kt` 原文（逐行照抄的目标）：
+```kotlin
+// ===== 主题 =====
+GroupTitle("主题")
+Card(Modifier.fillMaxWidth()) {
+    Column {
+        val themeOptions = listOf("跟随系统", "浅色", "深色")
+        OverlaySpinnerPreference(
+            title = "界面外观",
+            summary = "可单独设置App的界面外观",
+            items = themeOptions.mapIndexed { i, label ->
+                DropdownItem(text = label, selected = i == themeIndex,
+                             onClick = { state.setString("theme_mode", themeValues[i]) })
+            },
+            selectedIndex = themeIndex,
+            onSelectedIndexChange = { i -> state.setString("theme_mode", themeValues[i]) }
+        )
+        // 底栏形态：默认 / 悬浮 / 液态玻璃（外观同款 OverlaySpinnerPreference 勾选式）
+        val barOptions = listOf("默认", "悬浮", "液态玻璃")
+        val barValues = listOf("standard", "floating", "liquid")
+        OverlaySpinnerPreference(
+            title = "底栏形态",
+            summary = "悬浮导航栏为胶囊样式，液态玻璃带模糊背景",
+            items = barOptions.mapIndexed { i, label ->
+                DropdownItem(text = label, selected = i == barIndex,
+                             onClick = { state.setBottomBarStyle(barValues[i]) })
+            },
+            selectedIndex = barIndex,
+            onSelectedIndexChange = { i -> state.setBottomBarStyle(barValues[i]) }
+        )
+    }
+}
+```
 
-关键实现细节：二级页用 `else if (appearancePage)` 分支渲染在 `SettingsTab` **内部**（不覆盖 Scaffold），
-因此悬浮底栏在二级页里仍然保留 —— 与 HyperFlow「二级页走返回栈、主底栏正常保留」行为一致。
-（若改成全屏覆盖 Scaffold，底栏会消失，就不是 HyperFlow 的效果了）
+**DemuSteps 的落地（映射：barStyle 0/1/2 ↔ standard/floating/liquid）**：
+- 删除上一轮新建的 `ui/AppearanceScreen.kt` 二级页（旧逻辑，已推翻）
+- 设置页删掉「主题与显示」ArrowPreference 入口，改成两条 `OverlaySpinnerPreference`
+- 标题/summary/选项文案**逐字照抄** beta66
+- 组件路径：`top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference` +
+  `top.yukonga.miuix.kmp.basic.DropdownItem`（已 javap 验证 Miuix 0.9.4 两者都在）
 
-存储层改造（`data/Store.kt` + `MainActivity.kt`）：
-- 原先用单个 `barStyle: Int` 同时表达「悬浮」和「液态玻璃」，关掉悬浮再打开会**丢掉液态玻璃的开关状态**，
-  而 HyperFlow 是 `nav_float` / `glass_effect` 两个独立布尔
-- 新增独立意图位 `Store.glassOn`（`glass_on`，默认 true），与 `barStyle` 并存：
-  - 液态玻璃开关 → 写 `glassOn` + 写 `barStyle`（2/1）
-  - 悬浮开关关闭 → 只写 `barStyle = 0`，**不动 `glassOn`**
-  - 悬浮开关重新打开 → `barStyle = if (glassOn) 2 else 1`，恢复上次状态
-  - `onBarStyleChange` 里 `if (style != 0) Store.glassOn = (style == 2)`
+**⚠️ 顺带挖到一条与本项目闪退高度相关的注释**（beta66 `SettingsScreen.kt` 原文）：
+> "外观：跟随系统 / 浅色 / 深色（页内 Overlay 气泡，Scaffold 默认宿主托管，KSU 下不闪退；
+> **WindowSpinnerPreference 另开独立 window 在 KSU 环境弹不出/闪退，已弃用**）"
+
+即 HyperFlow 也踩过「独立 window 路线在 KSU/Root 下弹不出或闪退」的坑，并因此全部改用 Overlay 路线。
+与 §8.6.3 的字节码结论（`Overlay*` = Popup 安全 / `Window*` = AndroidDialog 危险）**互相印证**。
+
+**未照搬的一处（有意保留）**：分组标题用 Miuix 官方 `SmallTitle`，没抄 beta66 的自绘 `GroupTitle`
+（body2 + 50% alpha + padding start16/top16/bottom8）。原因：DemuSteps 设置页外层 Column 是
+`padding(16.dp)`，再叠 GroupTitle 自带的 `start 16.dp` 会把左边距推到 32dp。
+若要连标题也照搬，需同时把外层改成 beta66 的 `padding(horizontal = 12.dp)`，并给页大标题单独补顶部间距。
+
+**存储层（已回退，勿再走弯路）**：中途为"两个独立 Switch"加过 `Store.glassOn` 意图位
+（解决"关掉悬浮再打开会丢玻璃开关状态"）。改成下拉三选一后，用户直接选「液态玻璃」即可，
+该意图位变成死代码 → **已连同 `MainActivity` 里的写入逻辑一并删除**，`barStyle: Int` 仍是唯一状态。
 
 ### 8.7.3 液态玻璃接线改成与 HyperFlow `MainActivity` 一致（`ui/MainScreen.kt`）
 | 项 | 改前 | 改后（= HyperFlow） |
@@ -434,15 +478,16 @@ cloudflared 2026.10.3 已下载安装至 `/usr/local/bin`（`curl` 直下 GitHub
 放容器内会被 `recordLayer` 重放 `drawContent()` 时卷进录制层，胶囊又采样同一 layer → **递归记录 → 闪退**。
 
 ### 8.7.4 验证
-`gradle assembleDebug` **BUILD SUCCESSFUL**（首轮 28s 增量、补齐存储层后 7s 增量）。
+`gradle assembleDebug` **BUILD SUCCESSFUL**（10s 增量），**无 `e:` 级错误**。
 残留 3 条无害 deprecation 警告（`DirectionsRun` 非 AutoMirrored、`LocalClipboardManager` 过期、
-`StepTab.kt:257` 多余 `!!`），**无新增错误、无 `e:` 级错误**。
+`StepTab.kt:257` 多余 `!!`）。
 
-产物：`dist/DemuSteps-0.6.2-debug-外观液态玻璃对齐版.apk`（66,248,214 B）。
+产物：`dist/DemuSteps-0.6.2-debug-外观液态玻璃对齐版.apk`。
 
 ### 8.7.5 后续接手可直接复用
 - 环境路径见 §8.6.1；本仓库**没有 gradlew wrapper**，直接用 `/opt/gradle/gradle-8.14.3/bin/gradle`
-- 取 HyperFlow 源码：走 GitHub API `https://api.github.com/repos/<owner>/<repo>/contents/<path>?ref=beta`
-  拿 `download_url`/`git blob`，不要用 codeload tarball（本环境必超时）
+- **取 HyperFlow 源码必须走 §8.7.0 的"递归树 + blob"流程**，脚本
+  `/root/.codebuddy/artifact/.../fetch_hf2.py <tree_sha> <out_dir>`（需 `GH_TOKEN` 环境变量）。
+  不要用 codeload tarball（必超时），**更不要按文件名猜路径**（会漏文件 → 照着旧/错文件做，方向全错）
 - **默认 `barStyle = 2`（液态玻璃）**，见 `data/Store.kt` 的 `KEY_BAR_STYLE`；
   HyperFlow 默认是 standard。**有意保留差异**——用户要的就是默认看到液态玻璃效果

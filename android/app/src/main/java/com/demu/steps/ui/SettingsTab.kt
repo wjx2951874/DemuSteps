@@ -41,6 +41,7 @@ import com.demu.steps.data.Store
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -53,6 +54,7 @@ import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -85,9 +87,6 @@ fun SettingsTab(
     var showPrivacy by remember { mutableStateOf(false) }
     var showServerSheet by remember { mutableStateOf(false) }
     var baseUrlInput by remember { mutableStateOf(Store.baseUrl) }
-
-    // 主题与显示二级页（与 HyperFlow 同款：外观设置不放主页列表，单独进二级页）
-    var appearancePage by remember { mutableStateOf(false) }
 
     // 崩溃日志（存在时设置页才显示入口）
     var crashPage by remember { mutableStateOf(false) }
@@ -243,14 +242,6 @@ fun SettingsTab(
                 Spacer(Modifier.height(48.dp))
             }
         }
-    } else if (appearancePage) {
-        AppearanceScreen(
-            themeMode = themeMode,
-            onThemeModeChange = onThemeModeChange,
-            barStyle = barStyle,
-            onBarStyleChange = onBarStyleChange,
-            onBack = { appearancePage = false },
-        )
     } else {
     Column(
         modifier = Modifier
@@ -352,18 +343,47 @@ fun SettingsTab(
         }
         Spacer(Modifier.height(16.dp))
 
-        // ---------- 外观（HyperFlow 同款：主页只放入口，具体三个开关在「主题与显示」二级页） ----------
-        SmallTitle(text = "外观")
+        // ---------- 主题（与 HyperFlow beta66 SettingsScreen 逐行一致） ----------
+        SmallTitle(text = "主题")
         Card(modifier = Modifier.fillMaxWidth()) {
-            ArrowPreference(
-                title = "主题与显示",
-                summary = when (barStyle) {
-                    2 -> "液态玻璃"
-                    1 -> "悬浮"
-                    else -> "标准"
-                },
-                onClick = { appearancePage = true },
-            )
+            Column {
+                // 界面外观：跟随系统 / 浅色 / 深色
+                // （页内 Overlay 气泡，Scaffold 宿主托管，KSU 下不闪退；
+                //   WindowSpinnerPreference 另开独立 window 在 KSU 环境弹不出/闪退，已弃用）
+                val themeOptions = listOf("跟随系统", "浅色", "深色")
+                val themeIndex = themeMode.coerceIn(0, 2)
+                OverlaySpinnerPreference(
+                    title = "界面外观",
+                    summary = "可单独设置App的界面外观",
+                    items = themeOptions.mapIndexed { i, label ->
+                        DropdownItem(
+                            text = label,
+                            selected = i == themeIndex,
+                            onClick = { onThemeModeChange(i) },
+                        )
+                    },
+                    selectedIndex = themeIndex,
+                    onSelectedIndexChange = { i -> onThemeModeChange(i) },
+                )
+
+                // 底栏形态：默认 / 悬浮 / 液态玻璃（外观同款 OverlaySpinnerPreference 勾选式）
+                // 这就是切换液态玻璃的地方：点开下拉直接三选一，当前项打勾
+                val barOptions = listOf("默认", "悬浮", "液态玻璃")
+                val barIndex = barStyle.coerceIn(0, 2)
+                OverlaySpinnerPreference(
+                    title = "底栏形态",
+                    summary = "悬浮导航栏为胶囊样式，液态玻璃带模糊背景",
+                    items = barOptions.mapIndexed { i, label ->
+                        DropdownItem(
+                            text = label,
+                            selected = i == barIndex,
+                            onClick = { onBarStyleChange(i) },
+                        )
+                    },
+                    selectedIndex = barIndex,
+                    onSelectedIndexChange = { i -> onBarStyleChange(i) },
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
 
