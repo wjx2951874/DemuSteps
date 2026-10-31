@@ -433,3 +433,11 @@ Caused by: java.lang.ClassCastException: java.lang.Class cannot be cast to java.
 commit `8e849f1`，已推送 main。
 
 **待用户实测**：装 v8 包，验证任意点击（加号 / 注册账号 / 崩溃日志页）和开关切换是否还闪退。
+
+---
+
+## ✅ 本轮收尾：release 构建成功 + 自动化两段式进包（2026-10-31 深夜）
+
+- [x] **幽灵锁彻底绕开**：`GRADLE_USER_HOME=/tmp/gh-copy`（cp -a ~/.gradle）+ `--project-cache-dir /tmp/demu-proj-cache`，连续 2 次 BUILD SUCCESSFUL（第二次 49 up-to-date）
+- [x] **自动化编辑器两段式**（db84c22）：GroupTitle「触发条件」（频率/星期/日期/时间）+ GroupTitle「执行动作」（目标账号/步数策略/步数参数），学米家场景逻辑；commit 已 push
+- [x] **产物**：`app-release.apk` 23:03（3418602B），dex 校验含 forgot-code / 添加账户 / 触发条件 / 执行动作 ✅
