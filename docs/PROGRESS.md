@@ -441,3 +441,18 @@ commit `8e849f1`，已推送 main。
 - [x] **幽灵锁彻底绕开**：`GRADLE_USER_HOME=/tmp/gh-copy`（cp -a ~/.gradle）+ `--project-cache-dir /tmp/demu-proj-cache`，连续 2 次 BUILD SUCCESSFUL（第二次 49 up-to-date）
 - [x] **自动化编辑器两段式**（db84c22）：GroupTitle「触发条件」（频率/星期/日期/时间）+ GroupTitle「执行动作」（目标账号/步数策略/步数参数），学米家场景逻辑；commit 已 push
 - [x] **产物**：`app-release.apk` 23:03（3418602B），dex 校验含 forgot-code / 添加账户 / 触发条件 / 执行动作 ✅
+
+---
+
+## ✅ 本轮验收打回修复（2026-10-31 深夜第二轮）
+
+> 用户新包真机验收：①二级页顶栏贴顶失败（返回/对勾偏下、上边留白）；②保存规则确认弹窗太鸡肋、保存要 Toast；③加载图标"垃圾"且不覆盖全屏；④刷步按钮字大小不对；⑤弹窗跑到屏幕中间；⑥频繁"服务器连接失败"。
+
+- [x] **二级页贴顶**（`MainScreen.kt`）：根因 = MainScreen Scaffold content 默认叠状态栏 inset + 二级页自己的 TopAppBar 又自带 statusBars padding → 双重叠加顶栏被推下 100px+。修复：`contentWindowInsets = if (subPageVisible) WindowInsets(0) else WindowInsets.statusBars`——二级页从屏幕顶开始，由二级页 TopAppBar 吃状态栏，返回/对勾贴顶
+- [x] **保存规则 Toast 化**（`AutomationTab.kt`）：删除「保存自动化规则」OverlayBottomSheet 确认弹窗 + showRuleConfirm 状态；点对勾 → 校验通过直接保存 → Android Toast「自动化已保存」（用户原话）；网络错误文案统一「网络异常，请检查网络」
+- [x] **全屏加载组件**（`CommonDialog.kt` 新增 `FullScreenLoading`）：Popup + requiredSize(窗口尺寸) 撑满全屏 + 不透明 surface + 居中 64dp Miuix CircularProgressIndicator（用户要求「整页只留居中 64dp 转圈」）
+- [x] 接入点：LoginScreen（登录/注册/忘记密码提交全屏盖）、AutomationTab（保存规则）、StepTab（单刷/统一刷步/添加账户验证，`busy||adding`）、SettingsTab（昵称保存，savingNickname）
+- [x] **弹窗全屏定位修复**（`CommonDialog.kt` HyperDialog）：Popup 内容默认按内容尺寸测量、fillMaxSize 在 wrap 约束下不生效 → 遮罩/卡片只出现在锚点附近（弹窗跑到屏幕中间）。加 `requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)` → 遮罩全屏、卡片按 BottomCenter 贴底
+- [x] **刷步按钮字号**（`StepTab.kt`）：去掉 `style = textStyles.button` 与 fontSize 混用（字号打架），改 `Text("刷步", fontSize = 13.sp, fontWeight = Medium)`，与 34dp 按钮比例协调
+- [x] **网络容错**（`Api.kt`）：connectTimeout 10→25s（香港跨境 + 用户 VPN 延迟高）；服务器实测健康（load 0.03、内存充裕、step.handemu.com 全 200，caddy 错误均为另一个域名 root.handemu.com 的扫描流量，与刷步服务无关）
+- [x] 修复局部函数前向引用（saveRule 提到 requestSave 前）；debug 编译 BUILD SUCCESSFUL；commit 67985d6 已 push
