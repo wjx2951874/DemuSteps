@@ -248,7 +248,7 @@ const Forgot = {
     const loading = ref(false); const sending = ref(false); const countdown = ref(0);
     let timer = null;
     async function sendCode() {
-      if (!form.identifier.trim()) return toast("请输入注册邮箱或用户名");
+      if (!form.identifier.trim()) return toast("请输入邮箱或用户名");
       sending.value = true;
       try { await authReq("post", "/api/auth/forgot-code", { identifier: form.identifier.trim() }); toast("验证码已发送至绑定邮箱"); countdown.value = 60;
         timer = setInterval(() => { countdown.value--; if (countdown.value <= 0) clearInterval(timer); }, 1000);
@@ -276,7 +276,7 @@ const Forgot = {
       </div>
       <div class="auth-card">
         <van-form @submit="submit">
-          <van-field v-model="form.identifier" label="邮箱或用户名" placeholder="输入注册邮箱或用户名，验证码发至绑定邮箱" clearable />
+          <van-field v-model="form.identifier" label="邮箱或用户名" placeholder="输入邮箱或用户名，验证码发至绑定邮箱" clearable />
           <div class="code-row" style="margin:6px 0 10px">
             <van-field v-model="form.code" label="验证码" placeholder="6 位数字" clearable style="flex:1" />
             <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
