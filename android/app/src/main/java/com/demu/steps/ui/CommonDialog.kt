@@ -110,9 +110,15 @@ fun HyperDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // 输入法弹出时整体上移避让（昵称编辑等输入类弹窗不被键盘挡住）
+                    .imePadding()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = if (centered) 0.dp else bottomInset)
-                    .clip(RoundedCornerShape(28.dp))
+                    // 居中弹窗四角圆角；底部弹层只圆上角（InstallerX 贴底样式）
+                    .clip(
+                        if (centered) RoundedCornerShape(28.dp)
+                        else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                    )
                     .background(
                         if (MiuixTheme.colorScheme.background.luminance() < 0.5f)
                             Color(0xFF262626)
@@ -282,7 +288,8 @@ fun FullScreenLoading(show: Boolean) {
             modifier = Modifier
                 .fillMaxSize()
                 .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
-                .background(MiuixTheme.colorScheme.surface),
+                // 半透明遮罩盖满整页 + 居中转圈（用户要求：加载要覆盖全屏，能看到下层但不可点）
+                .background(Color.Black.copy(alpha = 0.35f)),
             contentAlignment = Alignment.Center,
         ) {
             CircularProgressIndicator(modifier = Modifier.size(64.dp))
@@ -293,9 +300,9 @@ fun FullScreenLoading(show: Boolean) {
 /**
  * InstallerX Revi 安装弹窗同款居中对话框（位置/尺寸/按钮/圆角逐项对齐）：
  *
- * - **屏幕居中**：不再贴底偏下（用户截图对比 InstallerX 安装弹窗后打回）
+ * - **底部弹出**：与 InstallerX 安装确认页一致（贴底弹层 + 上圆角），不再居中（用户：执行详情等弹窗应「在下边、内容对齐」）
  * - **遮罩 0.16**：淡，弹窗不再把背景压成一片灰
- * - **圆角 28dp、宽 ≤360dp、高 ≤560dp**：舒适宽度，不再窄长挤压
+ * - **上圆角 28dp、宽撑满（≤屏幕）、高 ≤620dp**：舒适宽度，不再窄长挤压
  * - **内容区可滚动**：超高内容（如添加账户表单）内部滚动，按钮永远固定可见
  * - **底部双按钮**：取消（次要灰）+ 确认（主蓝），权重均分 —— InstallerX「取消/重新安装」同款
  */
@@ -328,15 +335,17 @@ fun InstallXStyleDialog(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { onDismiss() },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             Column(
                 modifier = Modifier
+                    .fillMaxWidth()
                     // 输入法弹出时整体上移避让，防止弹窗被键盘挡住（昵称编辑/密码输入等场景）
                     .imePadding()
-                    .widthIn(min = 300.dp, max = 360.dp)
-                    .heightIn(max = 560.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = smartInset)
+                    .heightIn(max = 620.dp)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(
                         if (MiuixTheme.colorScheme.background.luminance() < 0.5f)
                             Color(0xFF262626)

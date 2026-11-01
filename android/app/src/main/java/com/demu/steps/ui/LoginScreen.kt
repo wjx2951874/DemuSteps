@@ -102,9 +102,19 @@ fun LoginScreen(
     var dialogVisible by remember { mutableStateOf(false) }
     var dialogTitle by remember { mutableStateOf("提示") }
     var dialogMessage by remember { mutableStateOf("") }
+    /** true=纯提示单按钮「我知道了」；false=双按钮（左「忘记密码」跳重置 + 右「我知道了」） */
+    var dialogSimple by remember { mutableStateOf(false) }
     val showDialog: (String, String) -> Unit = { title, message ->
         dialogTitle = title
         dialogMessage = message
+        dialogSimple = false
+        dialogVisible = true
+    }
+    /** 重置密码流程内的提示：只有「我知道了」一个按钮（用户：重置流程里不该再出现「忘记密码」） */
+    val showResetDialog: (String, String) -> Unit = { title, message ->
+        dialogTitle = title
+        dialogMessage = message
+        dialogSimple = true
         dialogVisible = true
     }
 
@@ -119,8 +129,10 @@ fun LoginScreen(
     }
 
     fun validatePassword(): Boolean {
+        // 重置密码流程（mode=2）内提示用单按钮弹窗（用户：重置流程里不该出现「忘记密码」按钮）
+        val dlg = if (mode == 2) showResetDialog else showDialog
         if (password.length < 6 || password.length > 16) {
-            showDialog("提示", "密码长度需为 6-16 位")
+            dlg("提示", "密码长度需为 6-16 位")
             return false
         }
         var kinds = 0
@@ -129,7 +141,7 @@ fun LoginScreen(
         if (password.any { it in '0'..'9' }) kinds++
         if (password.any { !it.isLetterOrDigit() }) kinds++
         if (kinds < 2) {
-            showDialog("提示", "密码需包含大小写字母、数字、特殊字符中的至少两类")
+            dlg("提示", "密码需包含大小写字母、数字、特殊字符中的至少两类")
             return false
         }
         return true
@@ -180,7 +192,7 @@ fun LoginScreen(
     /** 忘记密码：发送重置验证码（接口防枚举，账号不存在也返回成功提示） */
     fun doSendResetCode() {
         if (identifier.isBlank()) {
-            showDialog("提示", "请输入邮箱或用户名")
+            showResetDialog("提示", "请输入邮箱或用户名")
             return
         }
         loading = true
@@ -188,16 +200,16 @@ fun LoginScreen(
             try {
                 Api.forgotCode(identifier.trim())
                 sendCooldown = 60
-                showDialog("提示", "若该账号已注册，重置验证码已发送到绑定邮箱（10 分钟内有效）")
+                showResetDialog("提示", "若该账号已注册，重置验证码已发送到绑定邮箱（10 分钟内有效）")
                 for (left in 59 downTo 0) {
                     delay(1000)
                     sendCooldown = left
                     if (left == 0) break
                 }
             } catch (e: ApiException) {
-                showDialog("提示", e.message ?: "验证码发送失败")
+                showResetDialog("提示", e.message ?: "验证码发送失败")
             } catch (e: Exception) {
-                showDialog("提示", "网络错误：无法连接服务器，请检查网络后重试")
+                showResetDialog("提示", "网络错误：无法连接服务器，请检查网络后重试")
             }
             loading = false
         }
@@ -206,11 +218,11 @@ fun LoginScreen(
     /** 忘记密码：验码重设并自动登录（重置成功直接返回新 token） */
     fun doReset() {
         if (identifier.isBlank()) {
-            showDialog("提示", "请输入邮箱或用户名")
+            showResetDialog("提示", "请输入邮箱或用户名")
             return
         }
         if (!CODE_RE.matches(code.trim())) {
-            showDialog("提示", "请输入 6 位数字验证码")
+            showResetDialog("提示", "请输入 6 位数字验证码")
             return
         }
         if (!validatePassword()) return
@@ -220,9 +232,9 @@ fun LoginScreen(
                 val res = Api.resetPassword(identifier.trim(), code.trim(), password)
                 onLoggedIn(res.token)
             } catch (e: ApiException) {
-                showDialog("提示", e.message ?: "重置失败，请稍后重试")
+                showResetDialog("提示", e.message ?: "重置失败，请稍后重试")
             } catch (e: Exception) {
-                showDialog("提示", "网络错误：无法连接服务器，请检查网络后重试")
+                showResetDialog("提示", "网络错误：无法连接服务器，请检查网络后重试")
             }
             loading = false
         }
@@ -522,21 +534,38 @@ fun LoginScreen(
         }
     }
 
-    // 错误弹窗：左白「忘记密码」跳重置，右蓝「我知道了」关闭（Miuix 双按钮贴底范式）
-    ConfirmDialog(
-        title = dialogTitle,
-        message = dialogMessage,
-        confirmText = "我知道了",
-        cancelText = "忘记密码",
-        show = dialogVisible,
-        onDismiss = { dialogVisible = false },
-        onConfirm = { dialogVisible = false },
-        onCancel = {
-            dialogVisible = false
-            mode = 2
-            password = ""
-        },
-    )
+    // 重置流程内：纯提示单按钮「我知道了」（HyperFlow 同款，无「忘记密码」按钮）
+    if (dialogSimple) {
+        HyperDialog(
+            show = dialogVisible,
+            title = dialogTitle,
+            summary = dialogMessage,
+            centered = true,
+            onDismiss = { dialogVisible = false },
+        ) {
+            Button(
+                onClick = { dialogVisible = false },
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("我知道了") }
+        }
+    } else {
+        // 登录/注册错误弹窗：左白「忘记密码」跳重置，右蓝「我知道了」关闭（Miuix 双按钮贴底范式）
+        ConfirmDialog(
+            title = dialogTitle,
+            message = dialogMessage,
+            confirmText = "我知道了",
+            cancelText = "忘记密码",
+            show = dialogVisible,
+            onDismiss = { dialogVisible = false },
+            onConfirm = { dialogVisible = false },
+            onCancel = {
+                dialogVisible = false
+                mode = 2
+                password = ""
+            },
+        )
+    }
 }
 
 @Composable

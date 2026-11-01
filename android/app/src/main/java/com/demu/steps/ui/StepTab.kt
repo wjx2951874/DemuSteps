@@ -820,113 +820,119 @@ fun StepTab(
                 MiuixTipCard("添加前将验证 Zepp 账号与密码，验证通过才会保存")
             }
 
-            // ---------- 单账号刷步（InstallerX Revi 安装弹窗同款：屏幕居中、双按钮、圆框单选） ----------
-            InstallXStyleDialog(
+            // ---------- 单账号刷步（InstallerX 安装确认页完全复刻：86dp 居中图标 + 粗体标题 + 主色提示卡 + 底部双按钮） ----------
+            OverlayBottomSheet(
                 show = showRun,
-                title = "刷步",
-                onDismiss = { showRun = false },
-                onConfirm = { doRunSingle() },
-                confirmText = "确认刷步",
+                onDismissRequest = { showRun = false },
             ) {
-                MiuixSheetHeader(
-                    imageVector = MiuixIcons.Contacts,
-                    title = runningAccount?.note?.takeIf { it.isNotBlank() } ?: runningAccount?.account ?: "刷步",
-                    subtitle = runningAccount?.account,
-                )
-                Spacer(Modifier.height(10.dp))
-                // Miuix 原生圆框单选（HyperOS 协议勾选同款）
-                RadioButtonPreference(
-                    title = "自定义步数",
-                    selected = runMode == "fixed",
-                    onClick = { runMode = "fixed" },
-                )
-                if (runMode == "fixed") {
+                MiuixConfirmContent(
+                    icon = {
+                        MiuixIconBlock(
+                            imageVector = MiuixIcons.Contacts,
+                            modifier = Modifier.size(86.dp),
+                            iconSize = 40,
+                        )
+                    },
+                    title = "刷步",
+                    tip = if (runMode == "random") {
+                        "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 之间随机生成步数"
+                    } else {
+                        "账号 ${runningAccount?.note?.takeIf { it.isNotBlank() } ?: runningAccount?.account ?: ""} · 目标步数 1000~98800"
+                    },
+                    confirmText = "确认刷步",
+                    confirmEnabled = !busy,
+                    onCancel = { showRun = false },
+                    onConfirm = { doRunSingle() },
+                ) {
                     Spacer(Modifier.height(4.dp))
-                    TextField(
-                        value = runStepsText,
-                        onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
-                        label = "目标步数（1000 ~ 98800）",
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
+                    // Miuix 原生圆框单选（HyperOS 协议勾选同款）
+                    RadioButtonPreference(
+                        title = "自定义步数",
+                        selected = runMode == "fixed",
+                        onClick = { runMode = "fixed" },
                     )
-                }
-                Spacer(Modifier.height(6.dp))
-                RadioButtonPreference(
-                    title = "使用随机规则",
-                    selected = runMode == "random",
-                    onClick = { runMode = "random" },
-                )
-                if (runMode == "random") {
-                    Spacer(Modifier.height(4.dp))
-                    MiuixTipCard(
-                        "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 之间随机生成步数",
+                    if (runMode == "fixed") {
+                        Spacer(Modifier.height(4.dp))
+                        TextField(
+                            value = runStepsText,
+                            onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
+                            label = "目标步数（1000 ~ 98800）",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    RadioButtonPreference(
+                        title = "使用随机规则",
+                        selected = runMode == "random",
+                        onClick = { runMode = "random" },
                     )
                 }
             }
 
-            // ---------- 统一刷步（InstallerX Revi 同款居中弹窗：双按钮均分） ----------
-            InstallXStyleDialog(
+            // ---------- 统一刷步（InstallerX 安装确认页同款：86dp 图标 + 标题 + 提示卡 + 滑块 + 双按钮） ----------
+            OverlayBottomSheet(
                 show = showBatch,
-                title = "统一刷步",
-                icon = MiuixIcons.Community,
-                onDismiss = { showBatch = false },
-                onConfirm = { doBatch() },
-                confirmText = "开始刷步",
+                onDismissRequest = { showBatch = false },
             ) {
-                Text(
-                    text = "${accounts.size} 个账号 · 相同步数",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                )
-                Spacer(Modifier.height(10.dp))
-                // 账号头像群
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    accounts.take(5).forEach { acc ->
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = (acc.note?.takeIf { it.isNotBlank() } ?: acc.account).takeLast(4),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    if (accounts.size > 5) {
-                        Text(
-                            text = "+${accounts.size - 5}",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                MiuixConfirmContent(
+                    icon = {
+                        MiuixIconBlock(
+                            imageVector = MiuixIcons.Community,
+                            modifier = Modifier.size(86.dp),
+                            iconSize = 40,
                         )
-                        Spacer(Modifier.width(8.dp))
+                    },
+                    title = "统一刷步",
+                    tip = "将为全部 ${accounts.size} 个账号统一写入相同步数",
+                    confirmText = "开始刷步",
+                    confirmEnabled = !busy,
+                    onCancel = { showBatch = false },
+                    onConfirm = { doBatch() },
+                ) {
+                    // 账号头像群
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        accounts.take(5).forEach { acc ->
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = (acc.note?.takeIf { it.isNotBlank() } ?: acc.account).takeLast(4),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        if (accounts.size > 5) {
+                            Text(
+                                text = "+${accounts.size - 5}",
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = "${accounts.size} 个账号",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        )
                     }
-                    Text(
-                        text = "${accounts.size} 个账号",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    Spacer(Modifier.height(10.dp))
+                    SliderPreference(
+                        value = batchSteps,
+                        onValueChange = { batchSteps = it },
+                        title = "目标步数",
+                        valueText = batchSteps.toInt().toString(),
+                        valueRange = 1000f..98800f,
+                        steps = 977,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "将为全部账号统一写入 ${batchSteps.toInt()} 步。",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                )
-                Spacer(Modifier.height(8.dp))
-                SliderPreference(
-                    value = batchSteps,
-                    onValueChange = { batchSteps = it },
-                    title = "目标步数",
-                    valueText = batchSteps.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
             }
         }
     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -136,6 +137,7 @@ fun MiuixTipCard(text: String, modifier: Modifier = Modifier) {
  * @param onCancel 取消（secondaryContainer 底色按钮）
  * @param onConfirm 主操作
  * @param confirmEnabled 主操作是否可用（如验证中/输入未完成）
+ * @param content 可选内容区：插在提示卡与底部按钮之间（单选/输入等业务表单）
  */
 @Composable
 fun MiuixConfirmContent(
@@ -146,6 +148,7 @@ fun MiuixConfirmContent(
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     confirmEnabled: Boolean = true,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     LazyColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -176,6 +179,16 @@ fun MiuixConfirmContent(
 
         item {
             MiuixTipCard(text = tip)
+        }
+
+        if (content != null) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                ) { content() }
+            }
         }
 
         item {
