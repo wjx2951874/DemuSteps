@@ -66,7 +66,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * - 外观：只放一条「主题与显示」入口 ArrowPreference，点击进独立二级页 `AppearanceScreen`
  *        （与 HyperFlow beta 的 Route.Theme / ThemeSettingsScreen 同款：深色模式 ArrowPreference
  *        + 悬浮导航栏 Switch + 液态玻璃 Switch（仅悬浮开启时显示）都在二级页里，主页不摊开）
- * - 服务器：刷步服务器地址
+ * - 服务器：固定 https://step.handemu.com（不提供手动地址输入；旧 SharedPreferences 残留地址曾致「网络错误」）
  * - 关于：版本、作者、源代码、隐私说明
  */
 @Composable
