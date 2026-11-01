@@ -179,7 +179,7 @@ const Login = {
 // ================= 注册 =================
 const Register = {
   setup() {
-    const form = reactive({ email: "", code: "", username: "", nickname: "", password: "" });
+    const form = reactive({ email: "", code: "", username: "", nickname: "", password: "", confirm: "" });
     const loading = ref(false); const sending = ref(false); const countdown = ref(0);
     let timer = null;
     async function sendCode() {
@@ -191,7 +191,9 @@ const Register = {
     }
     async function submit() {
       if (!form.email || !form.code || !form.username || !form.password) return toast("请填写完整信息");
-      if (form.password.length < 6) return toast("密码至少 6 位");
+      const r = checkPwRule(form.password);
+      if (r) return toast(r);
+      if (form.password !== form.confirm) return toast("两次输入的密码不一致");
       loading.value = true;
       try {
         const d = await authReq("post", "/api/auth/register", { email: form.email, code: form.code, username: form.username, nickname: form.nickname || form.username, password: form.password });
@@ -219,7 +221,8 @@ const Register = {
           </div>
           <van-field v-model="form.username" label="用户名" placeholder="4-16 位小写字母/数字/下划线" clearable />
           <van-field v-model="form.nickname" label="昵称" placeholder="选填，默认同用户名" clearable />
-          <van-field v-model="form.password" label="密码" type="password" placeholder="至少 6 位" clearable />
+          <van-field v-model="form.password" label="密码" type="password" placeholder="6-16 位，至少两类字符" clearable />
+          <van-field v-model="form.confirm" label="确认密码" type="password" placeholder="再次输入密码" clearable />
           <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">注 册</van-button>
         </van-form>
         <div class="auth-link-row"><a href="#/login">已有账户？去登录</a></div>
@@ -229,23 +232,36 @@ const Register = {
 };
 
 // ================= 忘记密码 =================
+function checkPwRule(pw) {
+  if (pw.length < 6 || pw.length > 16) return "密码需 6-16 位";
+  let kinds = 0;
+  if (/[a-z]/.test(pw)) kinds++;
+  if (/[A-Z]/.test(pw)) kinds++;
+  if (/[0-9]/.test(pw)) kinds++;
+  if (/[^A-Za-z0-9]/.test(pw)) kinds++;
+  if (kinds < 2) return "密码需包含大小写字母、数字、特殊字符中的至少两类";
+  return "";
+}
 const Forgot = {
   setup() {
-    const form = reactive({ email: "", code: "", password: "" });
+    const form = reactive({ identifier: "", code: "", password: "", confirm: "" });
     const loading = ref(false); const sending = ref(false); const countdown = ref(0);
     let timer = null;
     async function sendCode() {
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return toast("请输入正确的邮箱");
+      if (!form.identifier.trim()) return toast("请输入注册邮箱或用户名");
       sending.value = true;
-      try { await authReq("post", "/api/auth/forgot-code", { email: form.email }); toast("验证码已发送"); countdown.value = 60;
+      try { await authReq("post", "/api/auth/forgot-code", { identifier: form.identifier.trim() }); toast("验证码已发送至绑定邮箱"); countdown.value = 60;
         timer = setInterval(() => { countdown.value--; if (countdown.value <= 0) clearInterval(timer); }, 1000);
       } catch (e) { toast(e.message); } finally { sending.value = false; }
     }
     async function submit() {
-      if (!form.email || !form.code || !form.password) return toast("请填写完整信息");
+      if (!form.identifier.trim() || !form.code || !form.password) return toast("请填写完整信息");
+      const r = checkPwRule(form.password);
+      if (r) return toast(r);
+      if (form.password !== form.confirm) return toast("两次输入的新密码不一致");
       loading.value = true;
       try {
-        await authReq("post", "/api/auth/reset-password", { email: form.email, code: form.code, password: form.password });
+        await authReq("post", "/api/auth/reset-password", { identifier: form.identifier.trim(), code: form.code, password: form.password });
         toast("密码已重置，请重新登录"); location.hash = "#/login";
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
@@ -260,13 +276,14 @@ const Forgot = {
       </div>
       <div class="auth-card">
         <van-form @submit="submit">
-          <van-field v-model="form.email" label="邮箱" placeholder="注册邮箱" clearable />
+          <van-field v-model="form.identifier" label="邮箱或用户名" placeholder="输入注册邮箱或用户名，验证码发至绑定邮箱" clearable />
           <div class="code-row" style="margin:6px 0 10px">
             <van-field v-model="form.code" label="验证码" placeholder="6 位数字" clearable style="flex:1" />
             <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
             <div class="send-code-btn" style="color:#bbb;border-color:#d9d9d9" v-else>{{ countdown }}s</div>
           </div>
-          <van-field v-model="form.password" label="新密码" type="password" placeholder="至少 6 位" clearable />
+          <van-field v-model="form.password" label="新密码" type="password" placeholder="6-16 位，至少两类字符" clearable />
+          <van-field v-model="form.confirm" label="确认新密码" type="password" placeholder="再次输入新密码" clearable />
           <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">重置密码</van-button>
         </van-form>
         <div class="auth-link-row"><a href="#/login">返回登录</a></div>

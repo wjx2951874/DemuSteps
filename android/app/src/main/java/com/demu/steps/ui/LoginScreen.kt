@@ -119,8 +119,17 @@ fun LoginScreen(
     }
 
     fun validatePassword(): Boolean {
-        if (password.length < 6 || password.length > 64) {
-            showDialog("提示", "密码长度需为 6-64 位")
+        if (password.length < 6 || password.length > 16) {
+            showDialog("提示", "密码长度需为 6-16 位")
+            return false
+        }
+        var kinds = 0
+        if (password.any { it in 'a'..'z' }) kinds++
+        if (password.any { it in 'A'..'Z' }) kinds++
+        if (password.any { it in '0'..'9' }) kinds++
+        if (password.any { !it.isLetterOrDigit() }) kinds++
+        if (kinds < 2) {
+            showDialog("提示", "密码需包含大小写字母、数字、特殊字符中的至少两类")
             return false
         }
         return true

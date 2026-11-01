@@ -56,6 +56,20 @@ function normUsername(raw) {
   return s;
 }
 
+// 密码规则：6-16 位，且大小写字母/数字/特殊字符至少两类
+function passwordError(pw) {
+  if (typeof pw !== "string" || pw.length < 6 || pw.length > 16) {
+    return "密码长度需为 6-16 位";
+  }
+  let kinds = 0;
+  if (/[a-z]/.test(pw)) kinds++;
+  if (/[A-Z]/.test(pw)) kinds++;
+  if (/[0-9]/.test(pw)) kinds++;
+  if (/[^A-Za-z0-9]/.test(pw)) kinds++;
+  if (kinds < 2) return "密码需包含大小写字母、数字、特殊字符中的至少两类";
+  return null;
+}
+
 // 登录/找回标识：邮箱或用户名，归一化后查库，查不到返回 null
 async function resolveLogin(env, identifier) {
   const s = String(identifier == null ? "" : identifier).trim();
@@ -136,9 +150,8 @@ async function register(request, env) {
   const email = normEmail(body.email);
   if (!email) return json(422, { detail: "邮箱格式不正确" });
 
-  if (typeof body.password !== "string" || body.password.length < 6 || body.password.length > 64) {
-    return json(422, { detail: "密码长度需为 6-64 位" });
-  }
+  const pwErr = passwordError(body.password);
+  if (pwErr) return json(422, { detail: pwErr });
 
   if (typeof body.code !== "string" || body.code.length !== 6) {
     return json(422, { detail: "验证码需为 6 位数字" });
@@ -242,9 +255,8 @@ async function resetPassword(request, env) {
   const user = await resolveLogin(env, body.identifier || body.email);
   if (!user) return json(400, { detail: "验证码错误或账号不存在" });
 
-  if (typeof body.password !== "string" || body.password.length < 6 || body.password.length > 64) {
-    return json(422, { detail: "密码长度需为 6-64 位" });
-  }
+  const pwErr = passwordError(body.password);
+  if (pwErr) return json(422, { detail: pwErr });
   if (typeof body.code !== "string" || body.code.length !== 6) {
     return json(422, { detail: "验证码需为 6 位数字" });
   }
