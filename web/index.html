@@ -215,7 +215,7 @@ const Register = {
         <van-form @submit="submit">
           <van-field v-model="form.email" label="邮箱" placeholder="接收验证码" clearable />
           <div class="code-row" style="margin:6px 0 10px">
-            <van-field v-model="form.code" label="验证码" placeholder="6 位数字" clearable style="flex:1" />
+            <van-field v-model="form.code" label="验证码" label-width="3.6em" placeholder="6 位数字" clearable style="flex:1;min-width:0" />
             <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
             <div class="send-code-btn" style="color:#bbb;border-color:#d9d9d9" v-else>{{ countdown }}s</div>
           </div>
@@ -278,7 +278,7 @@ const Forgot = {
         <van-form @submit="submit">
           <van-field v-model="form.identifier" label="邮箱或用户名" placeholder="输入邮箱或用户名，验证码发至绑定邮箱" clearable />
           <div class="code-row" style="margin:6px 0 10px">
-            <van-field v-model="form.code" label="验证码" placeholder="6 位数字" clearable style="flex:1" />
+            <van-field v-model="form.code" label="验证码" label-width="3.6em" placeholder="6 位数字" clearable style="flex:1;min-width:0" />
             <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
             <div class="send-code-btn" style="color:#bbb;border-color:#d9d9d9" v-else>{{ countdown }}s</div>
           </div>
