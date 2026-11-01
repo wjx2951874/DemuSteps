@@ -126,6 +126,45 @@ object Api {
             put("password", password)
         }, base = AUTH_BASE_URL))
 
+    // ---------- 平台管理（管理员） ----------
+    suspend fun adminStats(token: String): AdminStats =
+        decode(request("GET", "/api/admin/stats", token = token))
+
+    suspend fun adminUsers(token: String, q: String = "", page: Int = 1): AdminUsersOut =
+        decode(request("GET", "/api/admin/users?q=${encode(q)}&page=$page&page_size=20", token = token))
+
+    suspend fun adminSetRole(token: String, userId: Int, isAdmin: Boolean): AdminUser =
+        decode(request("POST", "/api/admin/users/$userId/role", buildJsonObject {
+            put("is_admin", isAdmin)
+        }, token = token))
+
+    suspend fun adminSetStatus(token: String, userId: Int, status: String): AdminUser =
+        decode(request("POST", "/api/admin/users/$userId/status", buildJsonObject {
+            put("status", status)
+        }, token = token))
+
+    suspend fun adminRecords(token: String, page: Int = 1): AdminRecordsOut =
+        decode(request("GET", "/api/admin/records?page=$page&page_size=30", token = token))
+
+    /** 批量生成兑换码 */
+    suspend fun adminGenCodes(token: String, points: Int, count: Int, note: String = ""): CodeGenOut =
+        decode(request("POST", "/api/admin/points/codes", buildJsonObject {
+            put("points", points); put("count", count); put("note", note)
+        }, token = token))
+
+    /** 订单列表（pending/verified/void） */
+    suspend fun adminOrders(token: String, status: String = "pending"): AdminOrdersOut =
+        decode(request("GET", "/api/admin/points/orders?status=$status", token = token))
+
+    /** 核销/驳回订单 */
+    suspend fun adminVerifyOrder(token: String, orderId: Int, approve: Boolean, points: Int) {
+        request("POST", "/api/admin/points/orders/$orderId/verify", buildJsonObject {
+            put("approve", approve); put("points", points)
+        }, token = token)
+    }
+
+    private fun encode(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
+
     // ---------- Zepp 多账号 ----------
     suspend fun listAccounts(token: String): AccountListOut =
         decode(request("GET", "/api/accounts", token = token))

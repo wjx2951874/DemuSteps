@@ -24,6 +24,78 @@ data class MeOut(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+// ---------- 平台管理（管理员） ----------
+
+@Serializable
+data class AdminStats(
+    @SerialName("total_users") val totalUsers: Int = 0,
+    @SerialName("admin_users") val adminUsers: Int = 0,
+    @SerialName("total_exec") val totalExec: Int = 0,
+    @SerialName("today_exec") val todayExec: Int = 0,
+    @SerialName("success_exec") val successExec: Int = 0,
+    @SerialName("total_points") val totalPoints: Int = 0,
+)
+
+@Serializable
+data class AdminUser(
+    val id: Int,
+    val email: String,
+    val nickname: String? = null,
+    @SerialName("is_admin") val isAdmin: Boolean = false,
+    val status: String = "active",
+    val points: Int = 0,
+    @SerialName("exec_count") val execCount: Int = 0,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class AdminUsersOut(
+    val items: List<AdminUser> = emptyList(),
+    val total: Int = 0,
+)
+
+@Serializable
+data class AdminRecord(
+    val id: Int,
+    val email: String = "",
+    @SerialName("account_label") val accountLabel: String? = null,
+    val steps: Int = 0,
+    val success: Boolean = false,
+    val source: String = "manual",
+    @SerialName("rule_name") val ruleName: String? = null,
+    val message: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class AdminRecordsOut(
+    val items: List<AdminRecord> = emptyList(),
+    val total: Int = 0,
+)
+
+@Serializable
+data class CodeGenOut(
+    val codes: List<String> = emptyList(),
+    val points: Int = 0,
+)
+
+@Serializable
+data class AdminOrder(
+    val id: Int,
+    @SerialName("order_no") val orderNo: String,
+    @SerialName("user_id") val userId: Int,
+    val platform: String = "afdian",
+    @SerialName("amount_cny") val amountCny: Float = 0f,
+    val points: Int = 0,
+    val status: String = "pending",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class AdminOrdersOut(
+    val items: List<AdminOrder> = emptyList(),
+)
+
 // ---------- Zepp 多账号 ----------
 
 @Serializable

@@ -93,6 +93,7 @@ fun SettingsTab(
         )
     }
     var accountPage by remember { mutableStateOf(false) }
+    var adminPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
 
@@ -105,13 +106,14 @@ fun SettingsTab(
     var crashPage by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashText = CrashLog.read(context) }
-    // 账户信息 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
-    LaunchedEffect(accountPage, crashPage) {
-        onSubPageChange(accountPage || crashPage)
+    // 账户信息 / 平台管理 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
+    LaunchedEffect(accountPage, adminPage, crashPage) {
+        onSubPageChange(accountPage || adminPage || crashPage)
     }
-    // 系统返回：账户信息/崩溃日志二级页返回列表，不直接退出应用
-    BackHandler(enabled = accountPage || crashPage) {
+    // 系统返回：二级页返回列表，不直接退出应用
+    BackHandler(enabled = accountPage || adminPage || crashPage) {
         if (accountPage) accountPage = false
+        if (adminPage) adminPage = false
         if (crashPage) crashPage = false
     }
 
@@ -195,6 +197,12 @@ fun SettingsTab(
                 }
             }
         }
+    } else if (adminPage && token != null && me?.isAdmin == true) {
+        AdminPage(
+            token = token,
+            onBack = { adminPage = false },
+            onError = { title, msg -> onError(title, msg) },
+        )
     } else if (accountPage && token != null && me != null) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -476,6 +484,19 @@ fun SettingsTab(
             }
         }
         Spacer(Modifier.height(16.dp))
+
+        // ---------- 平台管理（仅管理员显示，与网页端管理后台同功能） ----------
+        if (me?.isAdmin == true) {
+            GroupTitle("平台管理")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                ArrowPreference(
+                    title = "管理后台",
+                    summary = "用户管理 · 兑换码 · 订单核销 · 执行记录",
+                    onClick = { adminPage = true },
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
 
         // ---------- 关于 ----------
         GroupTitle("关于")

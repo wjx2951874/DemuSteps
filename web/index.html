@@ -98,6 +98,10 @@
 
   .admin-card { background: var(--card); margin: 0 16px 10px; border-radius: 16px; padding: 14px 16px;
     box-shadow: 0 2px 10px rgba(23,43,90,.05); }
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat-box { background: var(--bg); border-radius: 12px; padding: 14px 10px; text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 700; color: var(--primary); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .admin-card h3 { margin: 0 0 12px; font-size: 15px; }
   .gen-result { margin-top: 10px; padding: 10px; background: #f7f9fc; border-radius: 10px;
     font-size: 12px; color: var(--brand); word-break: break-all; line-height: 1.7; }
@@ -704,6 +708,16 @@ const Points = {
 const Admin = {
   setup() {
     const tab = ref(0);
+    const PAGE = 20;
+    // 概览
+    const stats = ref(null);
+    // 用户管理
+    const users = ref([]);
+    const userTotal = ref(0);
+    const userQ = ref("");
+    const userStatus = ref("");
+    const userPage = ref(1);
+    // 激活码
     const codes = ref([]);
     const codeTotal = ref(0);
     const codeQuery = ref("");
@@ -712,11 +726,42 @@ const Admin = {
     const genCount = ref(1);
     const genNote = ref("");
     const genResult = ref("");
+    // 订单
     const orders = ref([]);
     const orderStatus = ref("pending");
-    const codePage = ref(1);
-    const PAGE = 20;
+    // 执行记录
+    const records = ref([]);
+    const recTotal = ref(0);
+    const recPage = ref(1);
 
+    async function loadStats() {
+      try { stats.value = await bizReq("get", "/api/admin/stats"); } catch (e) { toast(e.message); }
+    }
+    async function loadUsers(p) {
+      try {
+        const d = await bizReq("get", "/api/admin/users?q=" + encodeURIComponent(userQ.value) + "&status=" + userStatus.value + "&page=" + p + "&page_size=" + PAGE);
+        users.value = d.items || []; userTotal.value = d.total || 0; userPage.value = p;
+      } catch (e) { toast(e.message); }
+    }
+    async function setRole(u) {
+      try {
+        await bizReq("post", "/api/admin/users/" + u.id + "/role", { is_admin: !u.is_admin });
+        toast(u.is_admin ? "已取消管理员" : "已设为管理员"); loadUsers(userPage.value);
+      } catch (e) { toast(e.message); }
+    }
+    async function setStatus(u) {
+      const next = u.status === "active" ? "disabled" : "active";
+      try {
+        await bizReq("post", "/api/admin/users/" + u.id + "/status", { status: next });
+        toast(next === "disabled" ? "已禁用该用户" : "已启用该用户"); loadUsers(userPage.value);
+      } catch (e) { toast(e.message); }
+    }
+    async function loadRecords(p) {
+      try {
+        const d = await bizReq("get", "/api/admin/records?page=" + p + "&page_size=" + PAGE);
+        records.value = d.items || []; recTotal.value = d.total || 0; recPage.value = p;
+      } catch (e) { toast(e.message); }
+    }
     async function loadCodes(p) {
       try {
         const d = await bizReq("get", "/api/admin/points/codes?query=" + encodeURIComponent(codeQuery.value) + "&status=" + codeStatus.value + "&page=" + p + "&page_size=" + PAGE);
@@ -727,7 +772,7 @@ const Admin = {
       try { const d = await bizReq("get", "/api/admin/points/orders?status=" + orderStatus.value); orders.value = d.items || []; }
       catch (e) { toast(e.message); }
     }
-    onMounted(() => { loadCodes(1); loadOrders(); });
+    onMounted(() => { loadStats(); loadUsers(1); loadCodes(1); loadOrders(); loadRecords(1); });
     async function gen() {
       const pts = Number(genPoints.value), cnt = Number(genCount.value);
       if (!pts || pts < 1) return toast("请输入面额积分");
@@ -745,19 +790,53 @@ const Admin = {
         toast(approve ? "已核销，积分已到账" : "已驳回"); loadOrders();
       } catch (e) { toast(e.message); }
     }
-    async function verifyOrderWithInput(o) {
-      let pts = null;
-      try {
-        const r = await vant.showConfirmDialog({ title: "核销订单", message: "确认核销「" + o.order_no + "」？请输入到账积分数（默认 " + (o.points || 10) + "）", confirmButtonText: "核销" });
-        if (r === "confirm") { const v = await vant.showDialog({ message: "", title: "到账积分", showConfirmButton: false }); }
-      } catch (e) { return; }
-    }
-    return { tab, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE, loadCodes, loadOrders, gen, verifyOrder, verifyOrderWithInput, fmtTime };
+    return { tab, PAGE, stats, users, userTotal, userQ, userStatus, userPage, loadUsers, setRole, setStatus, records, recTotal, recPage, loadRecords, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE: PAGE, loadCodes, loadOrders, gen, verifyOrder, fmtTime };
   },
   template: `
     <div class="page">
       <van-nav-bar title="管理后台" left-arrow class="nav-bar" @click-left="location.hash = '#/home'" />
       <van-tabs v-model:active="tab">
+        <van-tab title="概览">
+          <div class="admin-card" v-if="stats">
+            <div class="stats-grid">
+              <div class="stat-box"><div class="stat-num">{{ stats.total_users }}</div><div class="stat-label">注册用户</div></div>
+              <div class="stat-box"><div class="stat-num">{{ stats.today_exec }}</div><div class="stat-label">今日刷步</div></div>
+              <div class="stat-box"><div class="stat-num">{{ stats.total_exec }}</div><div class="stat-label">累计执行</div></div>
+              <div class="stat-box"><div class="stat-num">{{ stats.success_exec }}</div><div class="stat-label">成功次数</div></div>
+              <div class="stat-box"><div class="stat-num">{{ stats.total_points }}</div><div class="stat-label">平台积分余额</div></div>
+              <div class="stat-box"><div class="stat-num">{{ stats.admin_users }}</div><div class="stat-label">管理员数</div></div>
+            </div>
+          </div>
+        </van-tab>
+        <van-tab title="用户">
+          <div class="admin-card">
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <van-field v-model="userQ" placeholder="搜索邮箱 / 昵称" clearable style="flex:1" @keyup.enter="loadUsers(1)" />
+              <select v-model="userStatus" @change="loadUsers(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+                <option value="">全部状态</option>
+                <option value="active">正常</option>
+                <option value="disabled">已禁用</option>
+              </select>
+            </div>
+            <van-button size="small" type="primary" plain style="margin-bottom:6px" @click="loadUsers(1)">搜索</van-button>
+            <div v-if="!users.length" class="empty" style="padding:24px 0">未找到用户</div>
+            <div class="code-item" v-for="u in users" :key="u.id">
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600">{{ u.nickname || u.email }} <span v-if="u.is_admin" class="tag-used" style="font-size:11px;padding:1px 6px;border-radius:8px">管理员</span></div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">
+                  {{ u.email }} · #{{ u.id }} · {{ u.points }} 积分 · {{ u.exec_count }} 次执行 · {{ fmtTime(u.created_at) }}
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
+                <van-button size="mini" :type="u.is_admin ? 'default' : 'primary'" plain @click="setRole(u)">{{ u.is_admin ? '取消管理员' : '设管理员' }}</van-button>
+                <van-button size="mini" :type="u.status === 'active' ? 'danger' : 'success'" plain @click="setStatus(u)">{{ u.status === 'active' ? '禁用' : '启用' }}</van-button>
+              </div>
+            </div>
+            <div style="text-align:center;margin-top:8px">
+              <van-button v-if="users.length === PAGE" size="mini" plain type="primary" @click="loadUsers(userPage + 1)">加载更多</van-button>
+            </div>
+          </div>
+        </van-tab>
         <van-tab title="激活码">
           <div class="admin-card">
             <h3>生成激活码</h3>
@@ -820,13 +899,25 @@ const Admin = {
             </div>
           </div>
         </van-tab>
+        <van-tab title="执行记录">
+          <div class="admin-card">
+            <h3>全局执行记录（{{ recTotal }}）</h3>
+            <div v-if="!records.length" class="empty" style="padding:24px 0">暂无记录</div>
+            <div class="code-item" v-for="r in records" :key="r.id">
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600">{{ r.account_label || '—' }} <span :class="r.success ? 'tag-used' : 'tag-disabled'">{{ r.success ? '成功' : '失败' }}</span></div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">
+                  {{ r.email || '#' + r.user_id }} · {{ r.steps }} 步 · {{ r.source }}<template v-if="r.rule_name"> · {{ r.rule_name }}</template> · {{ fmtTime(r.created_at) }}
+                </div>
+                <div v-if="!r.success && r.message" style="font-size:12px;color:#e34d59;margin-top:2px">{{ r.message }}</div>
+              </div>
+            </div>
+            <div style="text-align:center;margin-top:8px">
+              <van-button v-if="records.length === PAGE" size="mini" plain type="primary" @click="loadRecords(recPage + 1)">加载更多</van-button>
+            </div>
+          </div>
+        </van-tab>
       </van-tabs>
-      <van-tabbar route>
-        <van-tabbar-item icon="home-o" replace to="#/home">账户</van-tabbar-item>
-        <van-tabbar-item icon="records" replace to="#/records">记录</van-tabbar-item>
-        <van-tabbar-item icon="gold-coin-o" replace to="#/points">积分</van-tabbar-item>
-        <van-tabbar-item icon="setting-o" replace to="#/admin">管理</van-tabbar-item>
-      </van-tabbar>
     </div>
   `,
 };
