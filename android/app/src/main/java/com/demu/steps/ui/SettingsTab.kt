@@ -41,6 +41,7 @@ import com.demu.steps.api.MeOut
 import com.demu.steps.api.unauthorized
 import com.demu.steps.data.CrashLog
 import com.demu.steps.data.Store
+import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -83,7 +84,14 @@ fun SettingsTab(
     onSubPageChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    var me by remember { mutableStateOf<MeOut?>(null) }
+    // 先展示本地缓存（跨境拉取慢，避免进设置页等半天），后台静默刷新
+    var me by remember {
+        mutableStateOf<MeOut?>(
+            Store.meCache?.let { c ->
+                runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<MeOut>(c) }.getOrNull()
+            }
+        )
+    }
     var accountPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
@@ -121,10 +129,15 @@ fun SettingsTab(
         }
         try {
             me = Api.me(token)
+            // 成功即写缓存：下次进设置页秒显
+            Store.meCache = runCatching {
+                Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), me!!)
+            }.getOrNull()
         } catch (e: ApiException) {
             if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取账户信息")
         } catch (e: Exception) {
-            onError("网络错误", "无法连接服务器，请检查网络后重试")
+            // 有缓存时静默失败（用户要求不弹网错打扰），无缓存才提示
+            if (Store.meCache == null) onError("网络错误", "无法连接服务器，请检查网络后重试")
         }
     }
 
@@ -307,6 +320,9 @@ fun SettingsTab(
                                 scope.launch {
                                     try {
                                         me = Api.updateProfile(t, name)
+                                        Store.meCache = runCatching {
+                                            Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), me!!)
+                                        }.getOrNull()
                                         editNickname = false
                                     } catch (e: ApiException) {
                                         if (e.unauthorized) onSessionExpired()

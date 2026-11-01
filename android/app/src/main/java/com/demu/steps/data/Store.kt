@@ -15,6 +15,7 @@ object Store {
     /** 业务数据本地缓存：跨境链路慢/抖动时先展示缓存，网络恢复后静默刷新（用户要求不依赖网络） */
     private const val KEY_ACCOUNTS_CACHE = "accounts_cache"
     private const val KEY_RULES_CACHE = "rules_cache"
+    private const val KEY_ME_CACHE = "me_cache"
     const val DEFAULT_BASE_URL = "https://step.handemu.com"
 
     private lateinit var sp: SharedPreferences
@@ -66,6 +67,13 @@ object Store {
         get() = sp.getString(KEY_RULES_CACHE, null)
         set(value) {
             sp.edit().putString(KEY_RULES_CACHE, value).apply()
+        }
+
+    /** 账户信息缓存（JSON）：设置页先展示本地缓存，再后台静默刷新（跨境拉取慢） */
+    var meCache: String?
+        get() = sp.getString(KEY_ME_CACHE, null)
+        set(value) {
+            sp.edit().putString(KEY_ME_CACHE, value).apply()
         }
 
     val isLoggedIn: Boolean

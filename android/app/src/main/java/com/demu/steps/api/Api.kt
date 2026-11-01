@@ -11,7 +11,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 
 class ApiException(message: String, val status: Int = 0) : Exception(message)
 
@@ -43,25 +45,39 @@ object Api {
         }
     }
 
+    /** 单请求统一重试：仅网络层异常（连接重置/超时/断网）自动重试，最多 3 次，退避 500ms/1s。
+     *  HTTP 错误（4xx/5xx 有响应体）不重试——服务端明确拒绝，重试无意义。
+     *  解决「网络错误不定期弹出」：跨境链路偶发抖动，一次失败直接弹窗太敏感。 */
     private suspend fun request(
         method: String,
         path: String,
         body: JsonObject? = null,
         token: String? = null,
         base: String = STEP_BASE_URL,
-    ): String = withContext(Dispatchers.IO) {
-        val builder = Request.Builder().url(base + path)
-        if (token != null) builder.header("Authorization", "Bearer $token")
-        if (body != null) {
-            val payload = json.encodeToString(JsonObject.serializer(), body)
-            builder.method(method, payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-        } else {
-            builder.method(method, null)
-        }
-        client.newCall(builder.build()).execute().use { resp ->
-            val bodyText = resp.body?.string()
-            if (!resp.isSuccessful) throw ApiException(parseError(bodyText), resp.code)
-            bodyText ?: "{}"
+    ): String {
+        var attempt = 0
+        while (true) {
+            try {
+                return withContext(Dispatchers.IO) {
+                    val builder = Request.Builder().url(base + path)
+                    if (token != null) builder.header("Authorization", "Bearer $token")
+                    if (body != null) {
+                        val payload = json.encodeToString(JsonObject.serializer(), body)
+                        builder.method(method, payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    } else {
+                        builder.method(method, null)
+                    }
+                    client.newCall(builder.build()).execute().use { resp ->
+                        val bodyText = resp.body?.string()
+                        if (!resp.isSuccessful) throw ApiException(parseError(bodyText), resp.code)
+                        bodyText ?: "{}"
+                    }
+                }
+            } catch (e: IOException) {
+                attempt++
+                if (attempt >= 3) throw ApiException("网络错误，请检查网络后重试")
+                delay(500L * attempt)
+            }
         }
     }
 

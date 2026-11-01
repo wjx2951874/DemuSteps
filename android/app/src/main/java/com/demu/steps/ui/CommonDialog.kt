@@ -270,9 +270,11 @@ fun ConfirmDialog(
 }
 
 /**
- * 全屏加载覆盖层（用户要求：加载要覆盖全屏 + 居中 64dp Miuix 大转圈）。
+ * 全屏加载遮罩（MIUI/InstallerX 加载对话框观感：遮罩 + 居中圆角卡片 + 原生转圈 + 「加载中」文字）。
  *
- * - 不透明 surface 整页覆盖（登录提交时「整页只留居中转圈」）；
+ * - 半透明遮罩盖满整页（下层可见但不可点）；
+ * - 居中圆角卡（浅色白 / 深色深灰），内放 Miuix CircularProgressIndicator（蓝弧 + 淡 track 双色圈）
+ *   + 下方「加载中…」文字 —— MIUI ProgressDialog 同款；
  * - 复用 HyperDialog 的全屏定位修法：Popup 内容 requiredSize(窗口尺寸) 撑满，
  *   否则 Popup 只在锚点附近小范围显示，转圈不会盖住整个屏幕。
  */
@@ -288,11 +290,28 @@ fun FullScreenLoading(show: Boolean) {
             modifier = Modifier
                 .fillMaxSize()
                 .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
-                // 半透明遮罩盖满整页 + 居中转圈（用户要求：加载要覆盖全屏，能看到下层但不可点）
+                // 半透明遮罩：加载时能看到下层，但不可点
                 .background(Color.Black.copy(alpha = 0.35f)),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(64.dp))
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (MiuixTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF2A2A2A)
+                        else Color.White
+                    )
+                    .padding(horizontal = 30.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(44.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "加载中…",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                )
+            }
         }
     }
 }
