@@ -15,6 +15,7 @@
 """
 import random
 import string
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -74,13 +75,25 @@ def get_balance(
     db: Session = Depends(get_db),
 ):
     from app.billing import get_point_account, grant_trial
+    from app.database import StepLog
+    from sqlalchemy import func as sa_func
     grant_trial(db, user.id)
     db.commit()
     pa = get_point_account(db, user.id)
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    used_today = db.query(sa_func.count(StepLog.id)).filter(
+        StepLog.user_id == user.id, StepLog.created_at >= today_start
+    ).scalar() or 0
+    total_used = db.query(sa_func.count(StepLog.id)).filter(
+        StepLog.user_id == user.id
+    ).scalar() or 0
     return {
         "points": pa.points,
+        "balance": pa.points,  # 兼容旧字段名
         "total_recharged": pa.total_recharged,
         "trial_granted": pa.trial_granted,
+        "used_today": used_today,
+        "total_used": total_used,
     }
 
 
@@ -178,7 +191,7 @@ def my_orders(
 @router.post("/api/admin/points/codes")
 def gen_codes(
     data: CodeGenIn,
-    request,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     _require_admin(request, db)

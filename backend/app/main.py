@@ -49,6 +49,15 @@ def health():
     return {"status": "ok", "service": "demu-steps"}
 
 
+@app.middleware("http")
+async def no_cache_html(request, call_next):
+    """网页单页内联全部 JS/CSS：HTML 一律不缓存，确保用户每次刷新都拿到最新版"""
+    response = await call_next(request)
+    if request.url.path in ("/", "") or request.url.path.endswith(".html"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
+
+
 # 网页端（HyperOS 风格单页）由 FastAPI 托管；必须保持在所有 API 路由之后
 if WEB_DIR.is_dir():
     app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

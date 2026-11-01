@@ -24,6 +24,7 @@ from app.database import (
     PointAccount,
     PointLog,
     RechargeOrder,
+    RedeemCode,
     ZeppAccount,
 )
 

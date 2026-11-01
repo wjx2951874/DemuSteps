@@ -166,7 +166,7 @@ const Login = {
       try {
         const d = await authReq("post", "/api/auth/login", { identifier: form.identifier, password: form.password });
         localStorage.setItem("demu_token", d.token);
-        localStorage.setItem("demu_me", JSON.stringify(d));
+        localStorage.setItem("demu_me", JSON.stringify(await authReq("get", "/api/auth/me")));
         location.hash = "#/home";
       } catch (e) { toast(e.message); }
       finally { loading.value = false; }
@@ -217,7 +217,7 @@ const Register = {
       try {
         const d = await authReq("post", "/api/auth/register", { email: form.email, code: form.code, username: form.username, nickname: form.nickname || form.username, password: form.password });
         localStorage.setItem("demu_token", d.token);
-        localStorage.setItem("demu_me", JSON.stringify(d));
+        localStorage.setItem("demu_me", JSON.stringify(await authReq("get", "/api/auth/me")));
         location.hash = "#/home";
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
@@ -316,7 +316,9 @@ const Home = {
   setup() {
     const accounts = ref([]);
     const rules = ref([]);
-    const me = ref(JSON.parse(localStorage.getItem("demu_me") || "null"));
+    let _meRaw = null;
+    try { _meRaw = JSON.parse(localStorage.getItem("demu_me") || "null"); } catch (e) { localStorage.removeItem("demu_me"); }
+    const me = ref(_meRaw);
     const points = ref(null);
     const active = ref(0);
     const loading = ref(false);
@@ -342,7 +344,13 @@ const Home = {
         points.value = p;
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
-    onMounted(loadAll);
+    onMounted(() => {
+      loadAll();
+      // 刷新用户信息（登录态）：同步昵称/管理员标记等，供设置页与入口判断使用
+      if (token()) {
+        authReq("get", "/api/auth/me").then(m => { me.value = m; localStorage.setItem("demu_me", JSON.stringify(m)); }).catch(() => {});
+      }
+    });
 
     function runSingle(acct) { stepTarget.value = acct; stepInput.value = ""; stepsDlg.value = true; }
     async function doSingle() {
@@ -393,8 +401,17 @@ const Home = {
       const body = { name: r.name, enabled: !r.enabled, frequency: r.frequency, weekdays: r.weekdays || [],
         dates: r.dates || [], hour: r.hour, minute: r.minute, account_ids: r.account_ids || [],
         step_mode: r.step_mode, fixed_steps: r.fixed_steps, random_min: r.random_min, random_max: r.random_max, per_account: r.per_account || {} };
-      try { await bizReq("put", "/api/automation/rules/" + r.id, body); toast(r.enabled ? "已关闭" : "已开启"); loadAll(); }
-      catch (e) { toast(e.message); }
+      // 乐观更新：先让开关立即翻转，再请求后端，最后 loadAll 兜底
+      r.enabled = !r.enabled;
+      try {
+        await bizReq("put", "/api/automation/rules/" + r.id, body);
+        toast(r.enabled ? "已开启" : "已关闭");
+      } catch (e) {
+        r.enabled = !r.enabled; // 失败回滚，保持与后端一致
+        toast(e.message);
+        return;
+      }
+      loadAll().catch(() => {});
     }
     async function deleteRule(r) {
       try { await confirmDlg("删除规则", "确定删除「" + (r.name || "未命名规则") + "」吗？"); }
@@ -466,7 +483,7 @@ const Home = {
         <div v-if="!rules.length" class="empty">还没有自动化规则，点右上角新建</div>
         <van-cell-group inset v-else>
           <van-cell v-for="r in rules" :key="r.id" :title="r.name || '未命名规则'" center
-            :label="'每天 ' + String(r.hour).padStart(2,'0') + ':' + String(r.minute).padStart(2,'0') + ' · ' + (r.step_mode === 'random_global' ? (r.random_min + '~' + r.random_max) : (r.fixed_steps + ' 步'))">
+            :label="(r.frequency === 'weekday' ? '工作日' : r.frequency === 'weekend' ? '周末' : r.frequency === 'custom_weekdays' ? '自定义星期' : r.frequency === 'date_list' ? '指定日期' : '每天') + ' ' + String(r.hour).padStart(2,'0') + ':' + String(r.minute).padStart(2,'0') + ' · ' + (r.step_mode === 'random_global' ? (r.random_min + '~' + r.random_max) : (r.fixed_steps + ' 步'))">
             <template #right-icon>
               <van-switch :model-value="r.enabled" size="20px" @click.stop="toggleRule(r)" style="margin-right:10px" />
               <van-icon name="edit" color="#8a8f99" @click.stop="openEdit(r)" style="margin-right:14px" />
@@ -479,18 +496,21 @@ const Home = {
       <!-- 设置 Tab（对齐 APK SettingsTab：账户卡 + 分组列表 + 退出） -->
       <div v-show="active === 2">
         <van-nav-bar title="设置" class="nav-bar" />
-        <div class="profile-card">
-          <div class="acct-avatar big">{{ (me.nickname || me.username || 'D')[0].toUpperCase() }}</div>
-          <div class="profile-info">
-            <div class="name">{{ me.nickname || '未设置昵称' }}</div>
-            <div class="sub">{{ me.email || '' }}</div>
-            <div class="sub">@{{ me.username }}</div>
+        <template v-if="me">
+          <div class="profile-card">
+            <div class="acct-avatar big">{{ (me.nickname || me.username || 'D')[0].toUpperCase() }}</div>
+            <div class="profile-info">
+              <div class="name">{{ me.nickname || '未设置昵称' }}</div>
+              <div class="sub">{{ me.email || '' }}</div>
+              <div class="sub">@{{ me.username }}</div>
+            </div>
           </div>
-        </div>
+        </template>
+        <div class="empty" v-else style="padding:28px 0">未登录，<a href="#/login" style="color:var(--brand)">去登录</a></div>
         <van-cell-group inset style="margin-top:14px">
-          <van-cell title="积分余额" :label="'今日已用 ' + (points ? points.used_today : 0) + ' 次'" is-link to="#/points" :value="points ? points.balance : '—'" />
-          <van-cell title="执行记录" is-link to="#/records" />
-          <van-cell v-if="isAdmin" title="管理后台" is-link to="#/admin" />
+          <van-cell v-if="me" title="积分余额" :label="'今日已用 ' + (points ? points.used_today : 0) + ' 次'" is-link to="#/points" :value="points ? points.balance : '—'" />
+          <van-cell v-if="me" title="执行记录" is-link to="#/records" />
+          <van-cell v-if="me && isAdmin" title="管理后台" is-link to="#/admin" />
         </van-cell-group>
         <van-cell-group inset style="margin-top:14px">
           <van-cell title="退出登录" is-link @click="logout" />
@@ -584,7 +604,8 @@ const Records = {
       } catch (e) { toast(e.message); }
     }
     onMounted(() => load(1));
-    return { logs, detail, page, total, load, fmtTime, maskAccount };
+    function onDetailShow(v) { if (!v) detail.value = null; }
+    return { logs, detail, page, total, load, fmtTime, maskAccount, onDetailShow };
   },
   template: `
     <div class="page">
@@ -599,10 +620,10 @@ const Records = {
         <div class="rec-time">{{ fmtTime(g.created_at).slice(5,16) }}</div>
       </div>
       <div style="text-align:center;padding:14px">
-        <van-button v-if="logs.length === 30" size="small" plain type="primary" @click="load(page + 1)">加载更多</van-button>
+        <van-button v-if="logs.length < total" size="small" plain type="primary" @click="load(page + 1)">加载更多</van-button>
       </div>
 
-      <van-popup v-model:show="detail != null" round position="center" style="width:88%;border-radius:16px">
+      <van-popup :show="detail != null" @update:show="onDetailShow" round position="center" style="width:88%;border-radius:16px">
         <div class="dlg-head"><span class="dlg-title">执行详情</span><van-icon name="cross" class="dlg-close" @click="detail = null" /></div>
         <div class="dlg-body">
           <div class="detail-row"><span class="k">状态</span><span class="v" :style="{ color: detail.success ? '#07c160' : '#ee0a24' }">{{ detail.success ? '成功' : '失败' }}</span></div>
@@ -722,6 +743,7 @@ const Admin = {
     const codeTotal = ref(0);
     const codeQuery = ref("");
     const codeStatus = ref("");
+    const codePage = ref(1);
     const genPoints = ref(10);
     const genCount = ref(1);
     const genNote = ref("");
