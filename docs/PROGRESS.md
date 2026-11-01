@@ -503,3 +503,6 @@ commit `8e849f1`，已推送 main。
 - [x] **I. 网页端全新重写（Vant 4 + 管理后台）**：`web/index.html` 单文件 SPA（Vue3 + Vant4 + axios CDN），功能：登录/注册/忘记密码（发码倒计时）、积分余额卡、自动化规则（列表/开关/新建/编辑/删除/频率与步数策略表单）、Zepp 账号（绑定/单个刷步/全部刷步/解绑）、执行记录（中性卡+状态条+点开详情弹窗）、积分中心（余额/兑换码兑换/爱发电订单提交/积分流水）、**管理后台**（激活码生成[面额/数量/备注]、激活码列表+搜索[码/备注]+状态过滤+激活信息[谁/何时激活]、订单核销[待核销/已核销/驳回]）；后端补 `GET /api/admin/points/codes`（列表+搜索+激活信息）并修复 admin 接口 `request` 缺 Request 注解导致的 500；已部署上线 `https://step.handemu.com/`（FastAPI 静态托管，health 通过）
 - [x] **K. 本地通知（用户零配置）**：`StepMonitorService` 前台服务——常驻「刷步服务运行中」通知（START_STICKY 保活）+ 每 10 分钟轮询 `/api/steps/history?page=1&page_size=1`，发现新记录（id 变化）→ 本地通知「自动化执行成功/失败 · 规则名 · 步数」（高低双渠道）；Android 13+ 冷启动一次性请求 POST_NOTIFICATIONS（系统弹窗非配置）；不走推送通道（UMPush/厂商通道需开发者账号+审核，商业化再上）。Manifest 加 FOREGROUND_SERVICE + DATA_SYNC 权限与 service 声明；MainActivity 启动服务
 - [x] **L. 构建验证**：assembleDebug BUILD SUCCESSFUL（卡过 3 处：Miuix Card 无 shape 参数 → cornerRadius=24.dp；Modifier.clip/background 缺 import）→ assembleRelease 构建 + dex 中文串 + aapt badging 校验（0.6.7-beta / 11）
+
+### 补丁（2026-11-01 上午，用户真机验收发现）
+- [x] **网页白屏修复**：根因 = 前端依赖（Vue/Vant/axios）全部引 unpkg.com CDN，大陆访问不稳定加载失败 → 白屏。修复：三份依赖下载到 `web/vendor/` 由 FastAPI 同源托管（vant 用 4.9.15 完整全局构建 `lib/vant.min.js` 245KB，4.10.2 已移除 umd；CSS 同版本 `lib/index.css`），`index.html` 全部改相对路径 `/vendor/*`，零外链；重建 backend 镜像（web 目录 COPY 进镜像）→ 线上全部资源 200，已推送 `8064251`
