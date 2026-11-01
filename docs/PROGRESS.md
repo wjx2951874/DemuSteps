@@ -506,3 +506,10 @@ commit `8e849f1`，已推送 main。
 
 ### 补丁（2026-11-01 上午，用户真机验收发现）
 - [x] **网页白屏修复**：根因 = 前端依赖（Vue/Vant/axios）全部引 unpkg.com CDN，大陆访问不稳定加载失败 → 白屏。修复：三份依赖下载到 `web/vendor/` 由 FastAPI 同源托管（vant 用 4.9.15 完整全局构建 `lib/vant.min.js` 245KB，4.10.2 已移除 umd；CSS 同版本 `lib/index.css`），`index.html` 全部改相对路径 `/vendor/*`，零外链；重建 backend 镜像（web 目录 COPY 进镜像）→ 线上全部资源 200，已推送 `8064251`
+
+### 补丁 2（2026-11-01 上午，验收发现）
+- [x] **验证码邮件发不出（SMTP 501）修复**：根因 = handemu.com 从 Spaceship 迁 CF 时 MX 记录未迁移，域名无 MX → 阿里云企业邮箱 MAIL FROM 501 拒发。已在 CF 补 MX（`mxn.mxhichina.com` 优先级 5 / `mxw.mxhichina.com` 优先级 10，proxied=False），实测 `2864945262@qq.com` 验证码发送成功
+- [x] **找回密码支持用户名**：Worker forgot-code/reset-password 本已支持 identifier（邮箱或用户名→resolveLogin 定位绑定邮箱）；网页忘记密码页改「邮箱或用户名」输入 + 成功提示「验证码已发送至绑定邮箱」
+- [x] **密码规则统一**（6-16 位 + 大小写/数字/特殊字符至少两类 + 确认两遍）：Worker register/reset（passwordError()）+ 网页注册/忘记密码（checkPwRule() + confirm 字段）+ APK 注册页 validatePassword()；线上实测：弱密码 422「至少两类」、超16位 422「6-16 位」、强密码通过走到验证码
+- [x] **Worker 已部署上线**：wrangler 3.114 对新版 cfat_ token 的 /memberships 预检不兼容 → 换 **wrangler@4** 部署成功（Version bd326402，D1 绑定正常）；账户 f7ef343bb134c6856c799e81d43ca14d
+- [x] 交付：APK（0.6.7-beta/11，含 APK 密码规则）→ https://aka.doubaocdn.com/s/N0cMkbvUfm ；网页已部署（identifier 找回 + 确认两遍 + 规则提示）
