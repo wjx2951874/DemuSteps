@@ -342,7 +342,8 @@ fun InstallXStyleDialog(
     HyperDialog(
         show = show,
         onDismiss = onDismiss,
-        bottomInset = smartInset,
+        // 弹窗出现时底栏已收起，不再需要为胶囊留 88dp（否则弹窗悬在半空）
+        bottomInset = 20.dp,
     ) {
         if (icon != null) {
             Box(
