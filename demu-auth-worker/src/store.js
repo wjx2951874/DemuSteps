@@ -5,6 +5,7 @@
 //   username TEXT UNIQUE（4-16 位小写字母/数字/下划线，注册后不可改）
 //   password_hash TEXT NOT NULL
 //   nickname TEXT（可重复、可改，纯展示）
+//   avatar TEXT（data URL，用户自定义头像，migration 0005）
 //   email_verified INTEGER DEFAULT 0
 //   is_admin INTEGER DEFAULT 0
 //   status TEXT DEFAULT 'active'
@@ -19,6 +20,7 @@ function rowToUser(row) {
     username: row.username,
     password_hash: row.password_hash,
     nickname: row.nickname,
+    avatar: row.avatar || null,
     email_verified: !!row.email_verified,
     is_admin: !!row.is_admin,
     status: row.status,
@@ -64,6 +66,12 @@ export async function createUser(env, u) {
 export async function updatePasswordHash(env, userId, passwordHash) {
   await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?")
     .bind(passwordHash, userId)
+    .run();
+}
+
+export async function updateAvatar(env, userId, avatar) {
+  await env.DB.prepare("UPDATE users SET avatar = ? WHERE id = ?")
+    .bind(avatar, userId)
     .run();
 }
 

@@ -43,8 +43,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 读入图片并缩放到 320px 内，JPEG 质量 82，避免 Kv 里存大图 */
-    private fun readScaledImage(uri: android.net.Uri): ByteArray {
+    /** 读入图片并缩放到 320px 内，JPEG 质量 82，返回 data URL（直接可传账户接口） */
+    private fun readScaledImage(uri: android.net.Uri): String? {
         val input = contentResolver.openInputStream(uri) ?: error("无法读取图片")
         val raw = input.use { it.readBytes() }
         val bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return raw
@@ -57,7 +57,8 @@ class MainActivity : ComponentActivity() {
         } else bmp
         val bos = java.io.ByteArrayOutputStream()
         out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos)
-        return bos.toByteArray()
+        val b64 = android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP)
+        return "data:image/jpeg;base64,$b64"
     }
 
     /** 把系统级能力注入共享 UI（Toast / 外链 / 返回键 / 崩溃日志 / 剪贴板） */
@@ -75,8 +76,11 @@ class MainActivity : ComponentActivity() {
             val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText("demu", text))
         }
-        PlatformHooks.decodeImage = { bytes ->
+        PlatformHooks.decodeImage = { dataUrl ->
             runCatching {
+                val comma = dataUrl.indexOf(',')
+                val b64 = if (comma >= 0) dataUrl.substring(comma + 1) else dataUrl
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
                 android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }.getOrNull()
         }

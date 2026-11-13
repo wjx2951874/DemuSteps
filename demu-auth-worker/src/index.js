@@ -6,7 +6,7 @@
 //   POST /api/auth/forgot-code    {identifier}                  重置密码验证码（防枚举）
 //   POST /api/auth/reset-password {identifier,code,password}    验码重设密码，旧会话强制下线
 //   GET  /api/auth/me             Bearer JWT
-//   PATCH /api/auth/profile       Bearer JWT {nickname} 修改昵称
+//   PATCH /api/auth/profile       Bearer JWT {nickname?, avatar?} 修改昵称 / 头像（avatar 传 data URL，传 null 清空）
 // 错误统一 {"detail": "..."}；CORS 全开。
 
 import { hashPassword, verifyPassword, createToken, decodeToken, JWT_EXPIRE_MINUTES } from "./security.js";
@@ -19,6 +19,7 @@ import {
   createUser,
   updatePasswordHash,
   updateNickname,
+  updateAvatar,
   bumpTokenVersion,
 } from "./store.js";
 
@@ -293,6 +294,7 @@ async function me(request, env) {
     email: user.email,
     username: user.username,
     nickname: user.nickname,
+    avatar: user.avatar,
     email_verified: user.email_verified,
     is_admin: user.is_admin,
     created_at: user.created_at,
@@ -318,12 +320,32 @@ async function updateProfile(request, env) {
   const body = await readBody(request);
   if (!body || typeof body !== "object") return json(422, { detail: "请求体格式不正确" });
 
-  if (body.nickname == null) return json(422, { detail: "请填写昵称" });
-  if (typeof body.nickname !== "string") return json(422, { detail: "昵称格式不正确" });
-  const nickname = body.nickname.trim();
-  if (nickname.length > 32) return json(422, { detail: "昵称最长 32 字符" });
+  const touchesNickname = body.nickname !== undefined;
+  const touchesAvatar = body.avatar !== undefined;
+  if (!touchesNickname && !touchesAvatar) return json(422, { detail: "没有需要更新的内容" });
 
-  await updateNickname(env, user.id, nickname || null);
+  if (touchesNickname) {
+    if (typeof body.nickname !== "string") return json(422, { detail: "昵称格式不正确" });
+    const nickname = body.nickname.trim();
+    if (nickname.length > 32) return json(422, { detail: "昵称最长 32 字符" });
+    await updateNickname(env, user.id, nickname || null);
+  }
+
+  if (touchesAvatar) {
+    // 只接受 data URL 图片或 null（清空）；限制 200KB，防止把 D1 单行撑爆
+    if (body.avatar === null) {
+      await updateAvatar(env, user.id, null);
+    } else {
+      if (typeof body.avatar !== "string") return json(422, { detail: "头像格式不正确" });
+      const data = body.avatar.trim();
+      if (!/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(data)) {
+        return json(422, { detail: "头像必须是图片 data URL" });
+      }
+      if (data.length > 200 * 1024) return json(413, { detail: "头像太大，请换一张（上限 200KB）" });
+      await updateAvatar(env, user.id, data);
+    }
+  }
+
   const fresh = await getUserById(env, user.id);
 
   return json(200, {
@@ -331,6 +353,7 @@ async function updateProfile(request, env) {
     email: fresh.email,
     username: fresh.username,
     nickname: fresh.nickname,
+    avatar: fresh.avatar,
     email_verified: fresh.email_verified,
     is_admin: fresh.is_admin,
     created_at: fresh.created_at,

@@ -100,6 +100,12 @@ object Api {
             put("nickname", nickname)
         }, token = token, base = AUTH_BASE_URL))
 
+    /** 头像写回 Demu 账户（data URL，传 null 清空）；换设备 / 网页端共享同一张 */
+    suspend fun updateAvatar(token: String, dataUrl: String?): MeOut =
+        decode(request("PATCH", "/api/auth/profile", buildJsonObject {
+            put("avatar", dataUrl)
+        }, token = token, base = AUTH_BASE_URL))
+
     /** 忘记密码：发送重置验证码（接口防枚举，账号不存在也返回成功提示） */
     suspend fun forgotCode(identifier: String) {
         request("POST", "/api/auth/forgot-code", buildJsonObject {

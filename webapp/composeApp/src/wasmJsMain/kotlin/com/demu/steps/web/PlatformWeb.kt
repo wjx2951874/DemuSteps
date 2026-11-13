@@ -71,8 +71,14 @@ fun installWebPlatform(toast: (String) -> Unit = { webToast(it) }) {
     PlatformHooks.openUrl = { url -> openWindow(url) }
     PlatformHooks.copyText = { text -> copyToClipboard(text) }
     PlatformHooks.pickImage = { cb -> pickImageFromBrowser(cb) }
-    PlatformHooks.decodeImage = { bytes ->
-        runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+    PlatformHooks.decodeImage = { dataUrl ->
+        runCatching {
+            val comma = dataUrl.indexOf(',')
+            val b64 = if (comma >= 0) dataUrl.substring(comma + 1) else dataUrl
+            org.jetbrains.skia.Image.makeFromEncoded(
+                kotlin.io.encoding.Base64.decode(b64)
+            ).toComposeImageBitmap()
+        }.getOrNull()
     }
 }
 
@@ -113,7 +119,7 @@ external fun evalJs(code: String)
 external fun jsGetGlobal(n: String): String
 
 /** 网页选图：弹系统文件框，读到 dataURL 后放在 window.__demuAvatar 里，由轮询取回 */
-private fun pickImageFromBrowser(cb: (ByteArray?) -> Unit) {
+private fun pickImageFromBrowser(cb: (String?) -> Unit) {
     jsExec(
         """
         (function(){
@@ -136,7 +142,7 @@ private fun pickImageFromBrowser(cb: (ByteArray?) -> Unit) {
             kotlinx.coroutines.delay(100)
             val data = jsGetGlobal("__demuAvatar")
             if (data.isNotEmpty()) {
-                if (data == "cancel") { cb(null) } else { cb(decodeDataUrl(data)) }
+                if (data == "cancel") { cb(null) } else { cb(data) }
                 window_setEmpty()
                 return@jsLaunch
             }
@@ -150,15 +156,6 @@ private fun window_setEmpty() {
 }
 
 /** data:image/xxx;base64,AAAA → ByteArray（只保留 base64 段落） */
-@OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
-private fun decodeDataUrl(dataUrl: String): ByteArray? {
-    val comma = dataUrl.indexOf(',')
-    if (comma < 0) return null
-    return runCatching {
-        kotlin.io.encoding.Base64.decode(dataUrl.substring(comma + 1))
-    }.getOrNull()
-}
-
 private val webScope = kotlinx.coroutines.MainScope()
 
 private fun jsLaunch(block: suspend () -> Unit) {

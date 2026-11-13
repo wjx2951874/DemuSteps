@@ -22,6 +22,8 @@ data class MeOut(
     @SerialName("email_verified") val emailVerified: Boolean = false,
     @SerialName("is_admin") val isAdmin: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
+    /** 需求：头像属于 Demu 账户，随 /me 一起下发，换设备也一样 */
+    val avatar: String? = null,
 )
 
 // ---------- 平台管理（管理员） ----------

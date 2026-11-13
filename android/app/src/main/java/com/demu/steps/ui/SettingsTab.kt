@@ -157,6 +157,8 @@ fun SettingsTab(
         }
         try {
             me = Api.me(token)
+            // 头像以账户为准（换设备 / 网页端上传过的都能显示）
+            me?.avatar?.let { Store.avatar = it }
             // 成功即写缓存：下次进设置页秒显
             Store.meCache = runCatching {
                 Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), me!!)
@@ -298,13 +300,27 @@ fun SettingsTab(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                 ) {
-                                    PlatformHooks.pickImage { bytes ->
-                                        if (bytes != null) {
-                                            if (AvatarStore.save(bytes)) {
-                                                avatarTick++
-                                                PlatformHooks.toast("头像已更新")
+                                    PlatformHooks.pickImage { dataUrl ->
+                                        if (dataUrl != null) {
+                                            if (!AvatarStore.save(dataUrl)) {
+                                                PlatformHooks.toast("图片太大，请换一张小一点的")
                                             } else {
-                                                PlatformHooks.toast("图片太大，请换一张")
+                                                avatarTick++
+                                                // 头像属于 Demu 账户：上传写回，换设备/网页端都是这一张
+                                                scope.launch {
+                                                    runCatching { Api.updateAvatar(token, dataUrl) }
+                                                        .onSuccess {
+                                                            // 用服务端回传的信息刷新本地账户缓存（昵称/头像以账户为准）
+                                                            Store.meCache = runCatching {
+                                                                Json { ignoreUnknownKeys = true }
+                                                                    .encodeToString(MeOut.serializer(), it)
+                                                            }.getOrNull()
+                                                            PlatformHooks.toast("头像已同步到 Demu 账户")
+                                                        }
+                                                        .onFailure {
+                                                            PlatformHooks.toast("头像已保存在本地，同步失败：${it.message ?: "网络异常"}")
+                                                        }
+                                                }
                                             }
                                         }
                                     }
