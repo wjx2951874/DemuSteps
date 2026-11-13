@@ -20,7 +20,9 @@ import secrets
 from pathlib import Path
 from typing import Annotated, Optional
 
+import requests
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
@@ -103,13 +105,60 @@ def _resolve_user(request: Request, token: Optional[str], db: Session):
 
 # ---------- 令牌管理（网页用，Bearer JWT） ----------
 
-@router.post("/token")
-def mint_token(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    """用 Demu 账户签发一条长期捷径令牌（每次调用生成新的，旧的不失效）。"""
+ACCOUNT_BASE = os.getenv("DEMU_ACCOUNT_BASE", "https://account.handemu.com")
+
+
+def _mint(db: Session, user_id: int, label: str = "iOS 快捷指令") -> str:
+    """签发一条长期捷径令牌（只存 sha256 摘要）。"""
     raw = secrets.token_urlsafe(24)
-    db.add(ShortcutToken(user_id=user.id, token_hash=_hash(raw), label="iOS 快捷指令"))
+    db.add(ShortcutToken(user_id=user_id, token_hash=_hash(raw), label=label))
     db.commit()
-    return {"token": raw, "tip": "复制到捷径里，长期有效；需要作废时在页面里吊销"}
+    return raw
+
+
+class ShortcutLoginIn(BaseModel):
+    identifier: str
+    password: str
+    label: str = "iOS 快捷指令"
+
+
+@router.post("/login")
+def shortcut_login(data: ShortcutLoginIn, db: Session = Depends(get_db)):
+    """捷径内直接登录：邮箱/用户名 + 密码 → 长期令牌（纯文本）。
+
+    存在的意义：用户不必再去网页登录、复制、粘贴令牌。
+    捷径把登录结果（这串 ds_ 开头的令牌）存到自己的文件里，下次直接复用；
+    只有返回 `失败｜...`（令牌失效）时才需要重新登录。
+    """
+    try:
+        resp = requests.post(
+            f"{ACCOUNT_BASE}/api/auth/login",
+            json={"identifier": data.identifier.strip(), "password": data.password},
+            timeout=12,
+        )
+    except Exception as exc:
+        return _text(f"失败｜登录请求失败（{type(exc).__name__}）")
+    if resp.status_code != 200:
+        detail = ""
+        try:
+            detail = (resp.json().get("detail") or resp.json().get("message") or "")
+        except Exception:
+            pass
+        return _text(f"失败｜{detail or '账号或密码不对（%d）' % resp.status_code}")
+
+    try:
+        jwt = (resp.json() or {}).get("token") or ""
+    except Exception:
+        jwt = ""
+    payload = decode_token(jwt) if jwt else None
+    try:
+        uid = int((payload or {}).get("sub", 0))
+    except (TypeError, ValueError):
+        uid = 0
+    if uid <= 0:
+        return _text("失败｜登录成功但没有拿到账户信息，请稍后重试")
+
+    return _text(_mint(db, uid, (data.label or "iOS 快捷指令")[:40]))
 
 
 @router.get("/token")
