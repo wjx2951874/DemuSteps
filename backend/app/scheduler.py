@@ -166,6 +166,10 @@ def _afdian_sync() -> None:
         return
     db = SessionLocal()
     try:
+        # 先主动发现新订单（留言邮箱匹配），再把待核销订单补一遍
+        new_count = afdian.sync_new_orders(db)
+        if new_count:
+            logger.info("爱发电主动入账 %d 笔新订单", new_count)
         ok, total = afdian.sync_pending(db)
         if ok:
             logger.info("爱发电自动核销 %d/%d 笔待处理订单", ok, total)
@@ -182,7 +186,7 @@ def start_scheduler() -> None:
         return
     _scheduler = BackgroundScheduler(timezone="Asia/Shanghai", daemon=True)
     _scheduler.add_job(_tick, "interval", seconds=60, id="demu_cron_tick", max_instances=1, coalesce=True)
-    _scheduler.add_job(_afdian_sync, "interval", minutes=10,
+    _scheduler.add_job(_afdian_sync, "interval", minutes=3,
                        id="demu_afdian_sync", max_instances=1, coalesce=True)
     _scheduler.start()
     logger.info("自动化调度器已启动")

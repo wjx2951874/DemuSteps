@@ -296,3 +296,81 @@ def sync_pending(db: Session, limit: int = 50) -> tuple[int, int]:
             ok += 1
     db.commit()
     return ok, len(rows)
+
+
+def sync_new_orders(db: Session) -> int:
+    """主动发现爱发电新订单：留言里有注册邮箱的，直接入账，用户连订单号都不用登记。
+
+    归属判定只认「留言里的账户邮箱」，因为爱发电订单本身不带 Demu 身份。
+    返回本次自动入账的订单数。
+    """
+    from datetime import datetime
+
+    from app.billing import ORDER_REASON, credit
+    from app.database import AfdianBinding, RechargeOrder
+
+    if not enabled():
+        return 0
+    orders, _total = query_orders(1)
+    if not orders:
+        return 0
+
+    # 邮箱 -> Demu 账户（账户真实数据在 D1）
+    try:
+        from app import d1
+        rows = d1.query("SELECT id, email FROM users")
+        by_email = {_norm(str(r.get("email") or "")): int(r.get("id")) for r in rows if r.get("email")}
+    except Exception as exc:
+        logger.warning("读取账户邮箱失败：%s", exc)
+        by_email = {}
+
+    created = 0
+    for item in orders:
+        no = str(item.get("out_trade_no") or "").strip()
+        if not no or not _order_paid(item):
+            continue
+        if db.query(RechargeOrder).filter(RechargeOrder.order_no == no).first():
+            continue
+        remark = order_remark(item)
+        n_remark = _norm(remark)
+        buyer_id = None
+        for mail_norm, uid in by_email.items():
+            if mail_norm and mail_norm in n_remark:
+                buyer_id = uid
+                break
+        if buyer_id is None:
+            continue
+        amount = _order_amount(item)
+        pts = points_for_amount(amount)
+        if pts <= 0:
+            continue
+        afdian_uid = str(item.get("user_private_id") or "").strip()
+        bind = None
+        if afdian_uid:
+            bind = db.query(AfdianBinding).filter(
+                AfdianBinding.afdian_uid == afdian_uid
+            ).first()
+            if bind is not None and bind.user_id != buyer_id:
+                logger.warning("订单 %s 的爱发电账号已绑给其他账户，跳过", no)
+                continue
+
+        order = RechargeOrder(
+            order_no=no,
+            user_id=buyer_id,
+            platform="afdian",
+            amount_cny=amount,
+            points=pts,
+            status="verified",
+            remark=f"爱发电自动到账（留言邮箱匹配，{amount} 元）",
+            verified_at=datetime.utcnow(),
+            verified_by=0,
+        )
+        db.add(order)
+        credit(db, buyer_id, pts, ORDER_REASON, f"爱发电订单 {no} 自动到账")
+        if afdian_uid and bind is None:
+            db.add(AfdianBinding(user_id=buyer_id, afdian_uid=afdian_uid))
+        created += 1
+        logger.info("主动入账订单 %s -> 用户 %s，%d 积分", no, buyer_id, pts)
+
+    db.commit()
+    return created
