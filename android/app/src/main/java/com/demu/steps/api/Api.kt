@@ -283,8 +283,22 @@ object Api {
             put("steps", steps)
         }, token))
 
-    suspend fun history(token: String, page: Int, pageSize: Int = 20): HistoryOut =
-        decode(request("GET", "/api/steps/history?page=$page&page_size=$pageSize", token = token))
+    suspend fun history(
+        token: String,
+        page: Int,
+        pageSize: Int = 20,
+        source: String? = null,
+        accountId: Int? = null,
+        days: Int? = null,
+    ): HistoryOut {
+        val qs = buildString {
+            append("page=$page&page_size=$pageSize")
+            if (!source.isNullOrBlank()) append("&source=$source")
+            if (accountId != null) append("&account_id=$accountId")
+            if (days != null) append("&days=$days")
+        }
+        return decode(request("GET", "/api/steps/history?$qs", token = token))
+    }
 
     // ---------- 自动化规则 ----------
     suspend fun listRules(token: String): RuleListOut =
