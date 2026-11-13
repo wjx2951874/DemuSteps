@@ -1,0 +1,39 @@
+package com.demu.steps.ui
+
+import androidx.compose.runtime.Composable
+
+/**
+ * 平台钩子：把 APK 上必须落到系统层的能力（Toast / 打开外链 / 返回键 / 崩溃日志 / 剪贴板）
+ * 收敛成可替换的函数，界面代码因此可以在 APK 与网页之间共享同一份。
+ *
+ * - APK：MainActivity 注入 Toast / Intent / BackHandler 实现
+ * - 网页：入口注入 window.open / 网页内提示 / 空返回键
+ */
+object PlatformHooks {
+    /** 系统返回键（网页端为空实现） */
+    var backHandler: (@Composable (Boolean, () -> Unit) -> Unit)? = null
+
+    /** 轻提示 */
+    var toast: (String) -> Unit = {}
+
+    /** 打开外部链接（爱发电、帮助文档等） */
+    var openUrl: (String) -> Unit = {}
+
+    /** 复制文本到剪贴板 */
+    var copyText: (String) -> Unit = {}
+
+    /** 读取上次崩溃日志（网页端恒为 null） */
+    var readCrash: () -> String? = { null }
+
+    /** 清空崩溃日志 */
+    var clearCrash: () -> Unit = {}
+
+    /** 显示版本号（APK 取 BuildConfig，网页取构建常量） */
+    var versionName: String = "0.6.8-beta"
+}
+
+/** 统一的返回键处理：APK 走系统返回，网页侧不拦截 */
+@Composable
+fun DemuBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    PlatformHooks.backHandler?.invoke(enabled, onBack)
+}

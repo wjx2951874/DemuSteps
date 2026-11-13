@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
@@ -119,7 +117,6 @@ fun AutomationTab(
     var saving by remember { mutableStateOf(false) }
     val currentToken by rememberUpdatedState(token)
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     var infoVisible by remember { mutableStateOf(false) }
     var infoTitle by remember { mutableStateOf("提示") }
@@ -326,7 +323,7 @@ fun AutomationTab(
         }
         append(freq)
         append(" ")
-        append(String.format("%02d:%02d", hour, minute))
+        append(pad2(hour) + ":" + pad2(minute))
         append(" · ")
         append(if (targetIds.isEmpty()) "全部账号" else "${targetIds.size} 个账号")
         append(" · ")
@@ -351,7 +348,7 @@ fun AutomationTab(
                 if (editingId == null) Api.createRule(t, body) else Api.updateRule(t, editingId!!, body)
                 saving = false
                 editorOpen = false
-                android.widget.Toast.makeText(context, "自动化已保存", android.widget.Toast.LENGTH_SHORT).show()
+                PlatformHooks.toast("自动化已保存")
                 loadRules()
             } catch (e: ApiException) {
                 saving = false
@@ -467,7 +464,7 @@ fun AutomationTab(
         // onSubPageChange(false) 永不触发 → 页面卡在二级页态（无 Tab 栏、触摸被吞，「没办法动了」）
         LaunchedEffect(editorOpen, recordOpen) { onSubPageChange(editorOpen || recordOpen) }
         // 系统返回：二级页优先返回上一级（编辑器 → 列表；执行记录 → 列表），不直接退出应用
-        BackHandler(enabled = editorOpen || recordOpen) {
+        DemuBackHandler(enabled = editorOpen || recordOpen) {
             if (editorOpen) editorOpen = false else onRecordOpenChange(false)
         }
         // 编辑器滚动状态：独立 remember（不能用 .also{} 塞 LaunchedEffect——每次重组重建收集器，
@@ -1010,7 +1007,7 @@ fun AutomationTab(
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = rule.name.ifBlank { "${freqSummary(rule)}  ${String.format("%02d:%02d", rule.hour, rule.minute)}" },
+                                        text = rule.name.ifBlank { "${freqSummary(rule)}  ${pad2(rule.hour) + ":" + pad2(rule.minute)}" },
                                         fontSize = 15.sp,
                                         maxLines = 1,
                                     )
@@ -1018,7 +1015,7 @@ fun AutomationTab(
                                     Text(
                                         text = buildString {
                                             if (rule.name.isNotBlank()) {
-                                                append("${freqSummary(rule)}  ${String.format("%02d:%02d", rule.hour, rule.minute)} · ")
+                                                append("${freqSummary(rule)}  ${pad2(rule.hour) + ":" + pad2(rule.minute)} · ")
                                             }
                                             append(if (rule.accountIds.isEmpty()) "全部账号" else "${rule.accountIds.size} 个账号")
                                             append(" · ${stepSummary(rule)}")
@@ -1074,14 +1071,20 @@ fun AutomationTab(
     )
 }
 
-/** 执行记录时间：ISO → MM-dd HH:mm（本地时区） */
+/** 两位补零（替代 String.format，APK 与网页共用） */
+private fun pad2(v: Int): String = if (v < 10) "0$v" else "$v"
+
+/** ISO 时间 → "MM-dd HH:mm"（不依赖 java.time，网页端同样可用） */
 private fun formatLogTime(iso: String?): String {
     if (iso.isNullOrBlank()) return ""
-    return runCatching {
-        java.time.OffsetDateTime.parse(iso)
-            .atZoneSameInstant(java.time.ZoneId.systemDefault())
-            .format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm"))
-    }.getOrDefault("")
+    return try {
+        // 形如 2026-11-13T10:26:56.123456+08:00 / 2026-11-13T10:26:56Z
+        val date = iso.substring(5, 10)          // MM-dd
+        val time = iso.substring(11, 16)         // HH:mm
+        "$date $time"
+    } catch (e: Exception) {
+        iso.take(16)
+    }
 }
 
 /** 失败原因精简（用户要求：别废话，直接「账号或密码错误，刷步失败」级别） */

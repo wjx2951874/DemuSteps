@@ -1,7 +1,5 @@
 package com.demu.steps.ui
 
-import android.content.Intent
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,23 +25,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.demu.steps.BuildConfig
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.MeOut
 import com.demu.steps.api.unauthorized
-import com.demu.steps.data.CrashLog
 import com.demu.steps.data.Store
 import kotlinx.serialization.json.Json
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Paid
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -85,7 +76,6 @@ fun SettingsTab(
     onError: (String, String) -> Unit,
     onSubPageChange: (Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
     // 先展示本地缓存（跨境拉取慢，避免进设置页等半天），后台静默刷新
     var me by remember {
         mutableStateOf<MeOut?>(
@@ -111,13 +101,13 @@ fun SettingsTab(
     // 崩溃日志（存在时设置页才显示入口）
     var crashPage by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { crashText = CrashLog.read(context) }
+    LaunchedEffect(Unit) { crashText = PlatformHooks.readCrash() }
     // 账户信息 / 平台管理 / 积分中心 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
     LaunchedEffect(accountPage, adminPage, pointsPage, crashPage) {
         onSubPageChange(accountPage || adminPage || pointsPage || crashPage)
     }
     // 系统返回：二级页返回列表，不直接退出应用
-    BackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
+    DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
         if (accountPage) accountPage = false
         if (adminPage) adminPage = false
         if (pointsPage) pointsPage = false
@@ -157,12 +147,11 @@ fun SettingsTab(
     }
 
     fun browse(url: String) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        PlatformHooks.openUrl(url)
     }
 
     // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
     if (crashPage) {
-        val clipboard = LocalClipboardManager.current
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
@@ -193,14 +182,14 @@ fun SettingsTab(
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth()) {
                     Button(
-                        onClick = { clipboard.setText(AnnotatedString(crashText.orEmpty())) },
+                        onClick = { PlatformHooks.copyText(crashText.orEmpty()) },
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.weight(1f),
                     ) { Text("复制全部") }
                     Spacer(Modifier.width(12.dp))
                     Button(
                         onClick = {
-                            CrashLog.clear(context)
+                            PlatformHooks.clearCrash()
                             crashText = null
                             crashPage = false
                         },
@@ -492,7 +481,7 @@ fun SettingsTab(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Paid,
+                            imageVector = DemuIcons.Paid,
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
@@ -582,7 +571,7 @@ fun SettingsTab(
         Card(modifier = Modifier.fillMaxWidth()) {
             ArrowPreference(
                 title = "版本号",
-                summary = BuildConfig.VERSION_NAME,
+                summary = PlatformHooks.versionName,
                 onClick = {},
             )
             ArrowPreference(

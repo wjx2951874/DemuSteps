@@ -30,7 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -89,16 +90,19 @@ fun HyperDialog(
     if (!show) return
     Popup(
         onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true, excludeFromSystemGesture = true),
+        properties = PopupProperties(focusable = true),
     ) {
         // 必须显式占满屏幕：Popup 内容默认按内容尺寸测量，fillMaxSize 在 wrap 约束下不生效，
         // 导致遮罩/卡片只在锚点附近小范围显示（用户实测弹窗跑到屏幕中间、位置不对）。
         // 用窗口尺寸 requiredSize 撑满 → 遮罩全屏、卡片按 contentAlignment 贴底/居中。
-        val config = LocalConfiguration.current
+        val windowInfo = LocalWindowInfo.current
+        val density = LocalDensity.current
+        val screenW = with(density) { windowInfo.containerSize.width.toDp() }
+        val screenH = with(density) { windowInfo.containerSize.height.toDp() }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
+                .requiredSize(screenW, screenH)
                 // 遮罩用 0.2：0.35 太重，用户实测「一弹窗背景就灰成灰的」（其他 App 弹窗更淡）
                 .background(Color.Black.copy(alpha = 0.2f))
                 .clickable(
@@ -281,15 +285,18 @@ fun ConfirmDialog(
 @Composable
 fun FullScreenLoading(show: Boolean) {
     if (!show) return
-    val config = LocalConfiguration.current
+    val windowInfo = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val screenW = with(density) { windowInfo.containerSize.width.toDp() }
+    val screenH = with(density) { windowInfo.containerSize.height.toDp() }
     Popup(
         onDismissRequest = {},
-        properties = PopupProperties(focusable = false, excludeFromSystemGesture = true),
+        properties = PopupProperties(focusable = false),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
+                .requiredSize(screenW, screenH)
                 // 半透明遮罩：加载时能看到下层，但不可点
                 .background(Color.Black.copy(alpha = 0.35f)),
             contentAlignment = Alignment.Center,
@@ -341,13 +348,16 @@ fun InstallXStyleDialog(
     if (!show) return
     Popup(
         onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true, excludeFromSystemGesture = true),
+        properties = PopupProperties(focusable = true),
     ) {
-        val config = LocalConfiguration.current
+        val windowInfo = LocalWindowInfo.current
+        val density = LocalDensity.current
+        val screenW = with(density) { windowInfo.containerSize.width.toDp() }
+        val screenH = with(density) { windowInfo.containerSize.height.toDp() }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .requiredSize(config.screenWidthDp.dp, config.screenHeightDp.dp)
+                .requiredSize(screenW, screenH)
                 // 遮罩 0.16：InstallerX 同款淡遮罩，避免「一弹窗背景就灰成灰的」
                 .background(Color.Black.copy(alpha = 0.16f))
                 .clickable(

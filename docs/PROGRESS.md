@@ -1,3 +1,30 @@
+## 2026-11-13 · APK 与网页共用同一份界面代码（用户要求「网页和 APP 几乎同步」）
+
+### 本轮改动
+1. **加载指示器统一为 Miuix `InfiniteProgressIndicator`**（圆环 + 绕轨道旋转的点，800ms 一圈）
+   - Miuix 0.9.4 正式版未包含该组件（InstallerX 用的是 0.9.4-SNAPSHOT），按官方源码等价复刻到 `ui/MiuixProgress.kt`
+   - 同时复刻 `ProgressButton`（进度填充胶囊）
+   - 刷步进行中弹层改为 InstallerX `InstallingContent` 形态：标题「刷步中…」→ 72dp 圆角图标块 → 说明 → ProgressButton（内含圆圈 + 「刷步中」）
+   - 全屏加载 / 自动化列表加载 / 账户保存按钮的转圈全部换成同一个圆环
+
+2. **界面代码 APK ↔ 网页共享（核心技术改造）**
+   - 平台差异收敛为两个抽象 + 一个钩子表：
+     - `data/Kv.kt`：`KvStore` 接口（APK = SharedPreferences，网页 = localStorage）
+     - `api/HttpEngine.kt`：`HttpEngine` 接口（APK = OkHttp，网页 = Ktor/Js）
+     - `ui/PlatformHooks.kt`：Toast / 打开外链 / 返回键 / 崩溃日志 / 剪贴板 / 版本号
+   - `Api.kt`、`Store.kt` 因此变为纯 Kotlin，可跨平台编译
+   - `webapp` 通过 `kotlin.srcDir("../../android/app/src/main/java")` 直接引入同一份 Tab / 弹窗 / 积分页代码，只排除 Activity、前台服务、崩溃落盘、OkHttp、液态玻璃底栏
+   - 网页外壳 `WebApp`/`WebMainScreen` 与 APK `MainScreen` 同构：三 Tab + Miuix 大标题折叠 + 原生 NavigationBar，页面按手机宽度（≤520dp）居中
+   - 图标去 Material 依赖：新增 `ui/DemuIcons.kt`（跑步 / 付费 / 空心对勾，PathBuilder 自绘），Compose Multiplatform 不再需要 `material-icons-extended`
+
+3. **CI**
+   - `.github/workflows/build-apk.yml` 补 `permissions: contents: write`（此前 Create Release 因默认只读 token 失败）
+   - APK 构建 → apksigner 校验 → artifact → 自动 prerelease 全链路打通
+
+### 验证状态
+- 网页 wasm 产物已本地编译成功（`webapp/composeApp/build/dist/wasmJs/productionExecutable`）
+- APK 需 CI 重新构建（上一轮 run 43409696472 失败于 StepTab 两处遗留的 `CircularProgressIndicator`，已修）
+
 # DemuSteps 进度文档
 
 > 更新时间：2026-11-05（**APK 0.6.8-beta：用户侧积分中心 + docs/PAYMENT.md**；香港服务器 + Caddy 直连稳定运行）。状态：✅ 已完成 / 🔄 进行中 / ⏳ 待办 / 🚫 阻塞

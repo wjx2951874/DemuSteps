@@ -1,5 +1,7 @@
 package com.demu.steps
 
+import androidx.activity.compose.BackHandler
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,7 +16,11 @@ import androidx.compose.runtime.setValue
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.demu.steps.api.Http
+import com.demu.steps.api.OkHttpEngine
 import com.demu.steps.data.CrashLog
+import com.demu.steps.data.PrefsKv
+import com.demu.steps.ui.PlatformHooks
 import com.demu.steps.data.Store
 import com.demu.steps.ui.MainScreen
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -22,9 +28,30 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 class MainActivity : ComponentActivity() {
+    /** 把系统级能力注入共享 UI（Toast / 外链 / 返回键 / 崩溃日志 / 剪贴板） */
+    private fun installPlatformHooks() {
+        PlatformHooks.backHandler = { enabled, onBack ->
+            BackHandler(enabled = enabled) { onBack() }
+        }
+        PlatformHooks.toast = { msg ->
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        PlatformHooks.openUrl = { url ->
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+        }
+        PlatformHooks.copyText = { text ->
+            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("demu", text))
+        }
+        PlatformHooks.readCrash = { CrashLog.read(this) }
+        PlatformHooks.clearCrash = { CrashLog.clear(this) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Store.init(this)
+        PrefsKv.install(this)
+        Http.engine = OkHttpEngine()
+        installPlatformHooks()
         CrashLog.install(this)
         // 上次崩溃过 → 冷启动即把栈复制到剪贴板并 Toast。
         // 这是不依赖任何二级页/弹窗的取栈路径（本项目「点二级页就崩」，进设置页取栈会死锁）

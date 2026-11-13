@@ -1,6 +1,5 @@
 package com.demu.steps.ui
 
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.delay
@@ -22,9 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -154,7 +150,7 @@ fun ProgressSheet(show: Boolean, title: String, message: String, icon: ImageVect
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = icon ?: Icons.Rounded.DirectionsRun,
+                    imageVector = icon ?: DemuIcons.Run,
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(38.dp),
@@ -514,7 +510,7 @@ fun StepTab(
         onSubPageChange(editing != null)
     }
     // 系统返回：编辑账户页返回列表，不直接退出应用
-    BackHandler(enabled = editing != null) { editingPage = null }
+    DemuBackHandler(enabled = editing != null) { editingPage = null }
     if (editing != null) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -613,7 +609,7 @@ fun StepTab(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (editSaving) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    InfiniteProgressIndicator(size = 17.dp, color = MiuixTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
                     Text("验证并保存…")
                 } else {
@@ -681,7 +677,7 @@ fun StepTab(
                         ) {
                             Icon(
                                 modifier = Modifier.size(110.dp),
-                                imageVector = Icons.Rounded.CheckCircleOutline,
+                                imageVector = DemuIcons.OkCircle,
                                 tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.5f),
                                 contentDescription = null,
                             )
@@ -711,7 +707,7 @@ fun StepTab(
                                 )
                             }
                             if (loading || busy) {
-                                CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                                InfiniteProgressIndicator(size = 20.dp, color = MiuixTheme.colorScheme.primary)
                             }
                         }
                     }

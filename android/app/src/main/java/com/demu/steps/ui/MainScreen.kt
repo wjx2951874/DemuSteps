@@ -9,12 +9,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,14 +32,6 @@ import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.demu.steps.ui.hyperbar.LiquidNavBar
-
-/**
- * 全局滚动 tick：页面滚动时 +1，内容容器 graphicsLayer 读它建立依赖
- * → 滚动即重绘 → glassBackdrop 每帧重录（液态玻璃滚动不黑块，HyperFlow 同款机制）。
- */
-object ScrollTick {
-    var value by mutableLongStateOf(0L)
-}
 
 /**
  * 主界面三 Tab：刷步 / 自动化 / 设置。
@@ -80,7 +69,7 @@ fun MainScreen(
     val items = remember {
         listOf(
             // 跑步图标：Miuix icons 0.9.4 extended 无步数/跑步类图标，改用 material 扩展图标
-            NavigationItem("刷步", Icons.Rounded.DirectionsRun),
+            NavigationItem("刷步", DemuIcons.Run),
             NavigationItem("自动化", MiuixIcons.Timer),
             NavigationItem("设置", MiuixIcons.Settings),
         )

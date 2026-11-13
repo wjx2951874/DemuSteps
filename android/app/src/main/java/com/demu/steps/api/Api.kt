@@ -7,12 +7,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 
 class ApiException(message: String, val status: Int = 0) : Exception(message)
@@ -29,12 +23,6 @@ object Api {
     private const val STEP_BASE_URL = "https://step.handemu.com"
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val client = OkHttpClient.Builder()
-        // 香港服务器跨境链路 + 用户 VPN 下延迟高：connect 给足 25s，避免频繁误报「网络异常」
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .build()
 
     private fun parseError(body: String?): String {
         if (body.isNullOrBlank()) return "请求失败"
@@ -55,25 +43,26 @@ object Api {
         token: String? = null,
         base: String = STEP_BASE_URL,
     ): String {
+        val engine = Http.engine ?: throw ApiException("网络层未初始化")
+        val payload = body?.let { json.encodeToString(JsonObject.serializer(), it) }
+        val headers = buildMap {
+            if (token != null) put("Authorization", "Bearer $token")
+            if (payload != null) put("Content-Type", "application/json; charset=utf-8")
+        }
         var attempt = 0
         while (true) {
             try {
-                return withContext(Dispatchers.IO) {
-                    val builder = Request.Builder().url(base + path)
-                    if (token != null) builder.header("Authorization", "Bearer $token")
-                    if (body != null) {
-                        val payload = json.encodeToString(JsonObject.serializer(), body)
-                        builder.method(method, payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    } else {
-                        builder.method(method, null)
-                    }
-                    client.newCall(builder.build()).execute().use { resp ->
-                        val bodyText = resp.body?.string()
-                        if (!resp.isSuccessful) throw ApiException(parseError(bodyText), resp.code)
-                        bodyText ?: "{}"
-                    }
-                }
-            } catch (e: IOException) {
+                val (code, text) = engine.exec(
+                    method = method,
+                    url = base + path,
+                    headers = headers,
+                    body = payload,
+                    connectTimeoutMs = 25_000,
+                    readTimeoutMs = 60_000,
+                )
+                if (code !in 200..299) throw ApiException(parseError(text), code)
+                return text.ifBlank { "{}" }
+            } catch (e: NetException) {
                 attempt++
                 if (attempt >= 3) throw ApiException("网络错误，请检查网络后重试")
                 delay(500L * attempt)
@@ -186,7 +175,16 @@ object Api {
     suspend fun myPointsOrders(token: String): MyOrdersOut =
         decode(request("GET", "/api/points/orders", token = token))
 
-    private fun encode(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
+    /** 极简 URL 编码（只处理查询参数里可能出现的字符；Kotlin 通用实现，APK/网页同一份） */
+    private fun encode(s: String): String = buildString {
+        s.forEach { c ->
+            when {
+                c.isLetterOrDigit() || c in "-_.~" -> append(c)
+                c == ' ' -> append("%20")
+                else -> append('%').append(c.code.toString(16).uppercase().padStart(2, '0'))
+            }
+        }
+    }
 
     // ---------- Zepp 多账号 ----------
     suspend fun listAccounts(token: String): AccountListOut =
