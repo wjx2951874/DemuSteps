@@ -37,6 +37,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.demu.account.ui.DemuAccountCard
+import com.demu.account.ui.DemuProfile
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.MeOut
@@ -279,21 +281,18 @@ fun SettingsTab(
                     .padding(paddingValues)
                     .padding(16.dp),
             ) {
-                val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
-                // 账户卡：加大圆滑（80dp 头像 + 24dp 内边距 + 24dp 大圆角），
-                // 昵称在上，用户名/邮箱分两行在下（用户要求；注册时间不在此展示）
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 24.dp,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                // 账户信息页大卡：共享 DemuAccountCard large 样式
+                DemuAccountCard(
+                    profile = DemuProfile(
+                        nickname = me?.nickname ?: "",
+                        username = me?.username ?: "",
+                        email = me?.email ?: "",
+                        createdAt = me?.createdAt ?: "",
+                    ),
+                    large = true,
+                    avatar = { size ->
                         DemuAvatar(
-                            size = 80.dp,
+                            size = size,
                             editable = token != null,
                             onPicked = { dataUrl ->
                                 if (token != null) {
@@ -313,28 +312,8 @@ fun SettingsTab(
                                 }
                             },
                         )
-                        Spacer(Modifier.width(18.dp))
-                        Column {
-                            Text(
-                                text = displayName,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Spacer(Modifier.height(5.dp))
-                            Text(
-                                text = me?.username ?: "-",
-                                fontSize = 14.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = me?.email ?: "-",
-                                fontSize = 14.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                            )
-                        }
-                    }
-                }
+                    },
+                )
                 Spacer(Modifier.height(16.dp))
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -436,92 +415,48 @@ fun SettingsTab(
             .padding(16.dp),
     ) {
         // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle），见 StepTab 同款注释。
-        // ---------- 账户（小米设置账号卡样式：头像 + 昵称 + 副标题，整卡可点进二级页） ----------
+        // ---------- 账户（共享 DemuAccountCard：Steps 当前账号卡样式） ----------
         GroupTitle("账户")
-        if (token == null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onLoginRequested,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 80.dp)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // 未登录态不放头像图标（用户要求：直接是文字入口）
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "登录 / 注册 Demu 账户", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "登录后可跨设备同步账户与刷步配置",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                        )
-                    }
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        } else {
-            val displayName = me?.nickname ?: me?.username ?: me?.email ?: "未登录"
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { accountPage = true },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 80.dp)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // 头像（点一下即可换图，换完同步回 Demu 账户）
-                    DemuAvatar(
-                        size = 48.dp,
-                        editable = token != null,
-                        onPicked = { dataUrl ->
-                            if (token != null) {
-                                scope.launch {
-                                    runCatching { Api.updateAvatar(token, dataUrl) }
-                                        .onSuccess {
-                                            Store.meCache = runCatching {
-                                                Json { ignoreUnknownKeys = true }
-                                                    .encodeToString(MeOut.serializer(), it)
-                                            }.getOrNull()
-                                            PlatformHooks.toast("头像已同步到 Demu 账户")
-                                        }
-                                        .onFailure {
-                                            PlatformHooks.toast("已保存在本机，同步失败：${it.message ?: "网络异常"}")
-                                        }
-                                }
-                            }
-                        },
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = displayName, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = me?.username ?: "-",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                        )
-                    }
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                        modifier = Modifier.size(18.dp),
-                    )
+        val accountProfile = if (token != null) {
+            DemuProfile(
+                nickname = me?.nickname ?: "",
+                username = me?.username ?: "",
+                email = me?.email ?: "",
+                createdAt = me?.createdAt ?: "",
+            )
+        } else null
+        val uploadAvatar: (String) -> Unit = { dataUrl ->
+            if (token != null) {
+                scope.launch {
+                    runCatching { Api.updateAvatar(token, dataUrl) }
+                        .onSuccess {
+                            Store.meCache = runCatching {
+                                Json { ignoreUnknownKeys = true }
+                                    .encodeToString(MeOut.serializer(), it)
+                            }.getOrNull()
+                            PlatformHooks.toast("头像已同步到 Demu 账户")
+                        }
+                        .onFailure {
+                            PlatformHooks.toast("已保存在本机，同步失败：${it.message ?: "网络异常"}")
+                        }
                 }
             }
         }
+        DemuAccountCard(
+            profile = accountProfile,
+            onClick = {
+                if (token == null) onLoginRequested() else accountPage = true
+            },
+            avatar = if (token != null) {
+                { size ->
+                    DemuAvatar(
+                        size = size,
+                        editable = true,
+                        onPicked = uploadAvatar,
+                    )
+                }
+            } else null,
+        )
         // 积分中心：并入「账户」分组，用设置项行样式（标题 + 右侧数值 + 箭头，和版本号那一行一致）
         if (token != null) {
             Spacer(Modifier.height(8.dp))
