@@ -112,11 +112,15 @@ fun HyperDialog(
         show = show,
         title = title,
         onDismissRequest = onDismiss,
-        outsideMargin = DpSize(12.dp, if (centered) 12.dp else bottomInset),
-        insideMargin = DpSize(24.dp, 24.dp),
-        maxWidth = 420.dp,
+        outsideMargin = DpSize(
+            DialogDefaults.outsideMargin.width,
+            if (centered) DialogDefaults.outsideMargin.height else bottomInset,
+        ),
+        insideMargin = DialogDefaults.insideMargin,
+        maxWidth = DialogDefaults.MaxWidth,
         largeScreen = centered,
-        cornerRadius = 32.dp,
+        // 居中用官方默认圆角；底部贴边让官方按屏幕圆角推导（32..48dp）
+        cornerRadius = if (centered) DialogDefaults.CornerRadius else null,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -128,21 +132,13 @@ fun HyperDialog(
                 }
             }
             if (summary != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(rememberScrollState()),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Text(
-                        text = summary.toUserMessage(),
-                        style = MiuixTheme.textStyles.body1,
-                        color = DialogDefaults.summaryColor(),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                Text(
+                    text = summary.toUserMessage(),
+                    style = MiuixTheme.textStyles.body1,
+                    color = DialogDefaults.summaryColor(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(12.dp))
             }
             content()
@@ -373,10 +369,7 @@ fun InstallXStyleDialog(
                 .padding(bottom = 12.dp),
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 560.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             content()
         }
