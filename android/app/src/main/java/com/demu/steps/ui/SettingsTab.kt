@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -426,34 +427,26 @@ fun SettingsTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .heightIn(min = 80.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = MiuixIcons.Contacts,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
+                    // 未登录态不放头像图标（用户要求：直接是文字入口）
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "登录 / 注册", fontSize = 15.sp)
-                        Spacer(Modifier.height(2.dp))
+                        Text(text = "登录 / 注册 Demu 账户", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(3.dp))
                         Text(
                             text = "登录后可跨设备同步账户与刷步配置",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
                     }
-                    // 未登录态：整卡就是登录入口，不再显示 More 箭头（登录后才进二级页）
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         } else {
@@ -465,12 +458,13 @@ fun SettingsTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .heightIn(min = 80.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 头像（点一下即可换图，换完同步回 Demu 账户）
                     DemuAvatar(
-                        size = 44.dp,
+                        size = 48.dp,
                         editable = token != null,
                         onPicked = { dataUrl ->
                             if (token != null) {
@@ -492,11 +486,11 @@ fun SettingsTab(
                     )
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = displayName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = displayName, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(3.dp))
                         Text(
                             text = "@" + (me?.username ?: "-"),
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
                     }
