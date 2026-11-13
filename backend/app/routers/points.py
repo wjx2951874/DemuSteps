@@ -69,6 +69,33 @@ class OrderVerifyIn(BaseModel):
     points: int | None = Field(default=None, ge=1)
 
 
+def _account_email(db, user_id: int) -> str:
+    """取账户注册邮箱。真实账户数据在 Cloudflare D1（本地 users 表只是壳），
+    所以优先查 D1，失败再回退本地表。"""
+    try:
+        from app import d1
+        rows = d1.query("SELECT email FROM users WHERE id = ?", [user_id])
+        if rows:
+            return str(rows[0].get("email") or "")
+    except Exception:
+        pass
+    try:
+        from demu_auth.models import User
+        row = db.query(User).filter(User.id == user_id).first()
+        return (row.email or "") if row else ""
+    except Exception:
+        return ""
+
+
+def _mask_email(email: str) -> str:
+    """脱敏邮箱：2864***@qq.com，用于界面提示绑定凭证"""
+    if not email or "@" not in email:
+        return ""
+    name, domain = email.split("@", 1)
+    head = name[:4]
+    return f"{head}***@{domain}"
+
+
 # ---------- 用户侧 ----------
 
 @router.get("/api/points/balance")
@@ -97,8 +124,9 @@ def get_balance(
         "trial_granted": pa.trial_granted,
         "used_today": used_today,
         "total_used": total_used,
-        # 充值绑定码：爱发电赞助时填进留言，只有备注匹配才会自动到账
+        # 充值凭证：绑定码 + 账户邮箱（爱发电留言里填任一即可确认归属）
         "recharge_code": recharge_code(user.id),
+        "bind_email": _mask_email(_account_email(db, user.id)),
     }
 
 
