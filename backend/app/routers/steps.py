@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.billing import balance, request_due, settle_request
 from app.config import MAX_STEPS, MIN_STEPS
-from app.database import StepLog, ZeppAccount
+from app.database import StepLog, ZeppAccount, utcnow
 from app.deps import CurrentUser, get_current_user, get_db
 from app.routers.accounts import _get_owned
 from app.security import decrypt_zepp_secret

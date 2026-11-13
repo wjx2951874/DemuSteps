@@ -119,7 +119,7 @@ fun AutomationTab(
     onError: (String, String) -> Unit,
     onSubPageChange: (Boolean) -> Unit,
     // 刷步记录二级页：MainScreen 右上角「i」圆圈进入（含手动/统一/快捷指令/定时全部来源）
-    recordOpen: Boolean = false,
+
     onRecordOpenChange: (Boolean) -> Unit = {},
 ) {
     var rules by remember { mutableStateOf<List<RuleOut>>(emptyList()) }
@@ -472,205 +472,17 @@ fun AutomationTab(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // 二级页开关必须无条件监听：editorOpen/recordOpen true→false（保存/返回）时也要通知 MainScreen
+        // 二级页开关必须无条件监听：editorOpen true→false（保存/返回）时也要通知 MainScreen
         // 恢复底部 Tab 栏与正常 insets——之前写在 if(editorOpen) 分支里，保存后该分支销毁、
         // onSubPageChange(false) 永不触发 → 页面卡在二级页态（无 Tab 栏、触摸被吞，「没办法动了」）
-        LaunchedEffect(editorOpen, recordOpen) { onSubPageChange(editorOpen || recordOpen) }
+        LaunchedEffect(editorOpen) { onSubPageChange(editorOpen) }
         // 系统返回：二级页优先返回上一级（编辑器 → 列表；执行记录 → 列表），不直接退出应用
-        DemuBackHandler(enabled = editorOpen || recordOpen) {
-            if (editorOpen) editorOpen = false else onRecordOpenChange(false)
-        }
+        DemuBackHandler(enabled = editorOpen) { editorOpen = false }
         // 编辑器滚动状态：独立 remember（不能用 .also{} 塞 LaunchedEffect——每次重组重建收集器，
         // 滚动卡顿；且编辑器是二级页，胶囊/backdrop 不显示，不需要 ScrollTick 驱动重录）
         val editScroll = rememberScrollState()
 
         // ---------- 刷步记录二级页（右上角「i」进入，全部来源的历史） ----------
-        if (recordOpen) {
-            var logs by remember { mutableStateOf<List<LogItem>>(emptyList()) }
-            var logLoading by remember { mutableStateOf(false) }
-            var detailLog by remember { mutableStateOf<LogItem?>(null) }
-            val t = currentToken
-            LaunchedEffect(recordOpen, t) {
-                if (t == null) return@LaunchedEffect
-                logLoading = true
-                try {
-                    // 刷步记录 = 全部来源（manual 手动 / batch 统一 / shortcut 快捷指令令牌 / cron 定时）
-                    val h = Api.history(t, page = 1, pageSize = 50)
-                    logs = h.items
-                } catch (e: ApiException) {
-                    if (e.unauthorized) onSessionExpired() else if (logs.isEmpty()) onError("加载失败", e.message ?: "无法获取刷步记录")
-                } catch (e: Exception) {
-                    if (logs.isEmpty()) onError("网络错误", "网络异常，请检查网络")
-                }
-                logLoading = false
-            }
-            Scaffold(
-                modifier = Modifier.fillMaxSize().nestedScroll(recordScroll.nestedScrollConnection),
-                topBar = {
-                    TopAppBar(
-                        largeTitle = "刷步记录",
-                        scrollBehavior = recordScroll,
-                        title = "刷步记录",
-                        navigationIcon = { MiuixBackButton(onClick = { onRecordOpenChange(false) }) },
-                    )
-                },
-            ) { paddingValues ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(paddingValues)
-                        .padding(16.dp),
-                ) {
-                    if (logLoading && logs.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 60.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            InfiniteProgressIndicator(size = 20.dp, color = MiuixTheme.colorScheme.primary)
-                        }
-                    } else if (logs.isEmpty()) {
-                        // Miuix 空态
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 80.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = MiuixIcons.Info,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(48.dp),
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    text = "暂无刷步记录",
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "App 刷步、快捷指令、定时任务的结果都会显示在这里",
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
-                                )
-                            }
-                        }
-                    } else {
-                        logs.forEach { log ->
-                            // 执行记录卡片：中性卡（不再整卡蓝/红背景）+ 左侧 4dp 彩色状态条 + 可点开详情
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp)
-                                    .clickable { detailLog = log },
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(IntrinsicSize.Min)
-                                        .padding(start = 0.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // 彩色状态条：成功 primary / 失败 error（InstallerX 状态条风格）
-                                    Box(
-                                        modifier = Modifier
-                                            .width(4.dp)
-                                            .fillMaxHeight()
-                                            .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
-                                            .background(
-                                                if (log.success) MiuixTheme.colorScheme.primary
-                                                else MiuixTheme.colorScheme.error,
-                                            ),
-                                    )
-                                    Spacer(Modifier.width(14.dp))
-                                    Icon(
-                                        imageVector = if (log.success) MiuixIcons.Ok else MiuixIcons.Close,
-                                        contentDescription = null,
-                                        tint = if (log.success) MiuixTheme.colorScheme.primary
-                                        else MiuixTheme.colorScheme.error,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        // 规则名优先（cron 快照），无规则名回落账号名
-                                        Text(
-                                            text = log.ruleName?.takeIf { it.isNotBlank() }
-                                                ?: log.accountLabel ?: "账号",
-                                            style = MiuixTheme.textStyles.body1,
-                                            color = MiuixTheme.colorScheme.onBackground,
-                                        )
-                                        Text(
-                                            text = buildString {
-                                                append(sourceLabel(log.source))
-                                                append(" · 已同步 ${log.steps} 步")
-                                                if (!log.success && log.message.isNotBlank()) append(" · ${shortFailReason(log.message)}")
-                                            },
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = formatLogTime(log.createdAt),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = MiuixIcons.ChevronForward,
-                                        contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    // 执行记录详情弹窗：点卡片弹出（规则名 + 完整执行时间 + 账号 + 步数 + 失败原因全文）
-                    detailLog?.let { lg ->
-                        OverlayBottomSheet(
-                            show = true,
-                            onDismissRequest = { detailLog = null },
-                        ) {
-                            MiuixResultContent(
-                                icon = if (lg.success) MiuixIcons.Ok else MiuixIcons.Close,
-                                title = "执行详情",
-                                subtitle = "规则执行结果",
-                                confirmText = "完成",
-                                onConfirm = { detailLog = null },
-                            ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                DetailRow("状态", if (lg.success) "成功" else "失败")
-                                DetailRow("来源", sourceLabel(lg.source))
-                                if (lg.ruleName?.isNotBlank() == true) DetailRow("执行规则", lg.ruleName ?: "-")
-                                DetailRow("账号", lg.accountLabel ?: "-")
-                                DetailRow("同步步数", "${lg.steps} 步")
-                                DetailRow(
-                                    "执行时间",
-                                    lg.createdAt?.replace("T", " ")?.take(19) ?: "-",
-                                )
-                                if (!lg.success && lg.message.isNotBlank()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        text = "失败原因：${lg.message}",
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.error,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-                                                    }
-                        }
-                    }
-                }
-            }
-            return@Box
-        }
 
         if (editorOpen) {
             // 二级页打开：通知 MainScreen 隐藏底部 Tab 与顶栏（用户统一改造要求）
@@ -1097,50 +909,5 @@ fun AutomationTab(
 /** 两位补零（替代 String.format，APK 与网页共用） */
 private fun pad2(v: Int): String = if (v < 10) "0$v" else "$v"
 
-/** ISO 时间 → "MM-dd HH:mm"（不依赖 java.time，网页端同样可用） */
-private fun formatLogTime(iso: String?): String {
-    if (iso.isNullOrBlank()) return ""
-    return try {
-        // 形如 2026-11-13T10:26:56.123456+08:00 / 2026-11-13T10:26:56Z
-        val date = iso.substring(5, 10)          // MM-dd
-        val time = iso.substring(11, 16)         // HH:mm
-        "$date $time"
-    } catch (e: Exception) {
-        iso.take(16)
-    }
-}
 
-/** 失败原因精简（用户要求：别废话，直接「账号或密码错误，刷步失败」级别） */
-private fun shortFailReason(msg: String?): String {
-    val m = msg ?: return "刷步失败，请稍后重试"
-    return when {
-        m.contains("401") || m.contains("accessToken") || m.contains("token") ->
-            "账号或密码错误，刷步失败"
-        m.isBlank() -> "刷步失败，请稍后重试"
-        else -> m
-    }
-}
 
-/** 执行详情行：标题左、值右（Miuix 原生文字） */
-@Composable
-private fun DetailRow(title: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-    }
-}

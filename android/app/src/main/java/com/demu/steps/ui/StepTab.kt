@@ -67,6 +67,8 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Community
@@ -245,6 +247,8 @@ fun StepTab(
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
     onSubPageChange: (Boolean) -> Unit,
+    /** 打开「刷步记录」二级页（与自动化页右上角 i 同一个页面） */
+    onOpenRecord: () -> Unit = {},
 ) {
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -776,6 +780,49 @@ fun StepTab(
                                 InfiniteProgressIndicator(size = 20.dp, color = MiuixTheme.colorScheme.primary)
                             }
                         }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                // 刷步记录入口：手动 / 快捷指令 / 定时任务的历史，点进二级页
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onOpenRecord,
+                    pressFeedbackType = PressFeedbackType.Tilt,
+                    showIndication = true,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Timer,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "刷步记录",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "手动 / 快捷指令 / 定时任务，可按来源、时间、账户筛选",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            )
+                        }
+                        Icon(
+                            imageVector = MiuixIcons.ChevronForward,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
                 Spacer(Modifier.height(16.dp))

@@ -64,8 +64,9 @@ fun MainScreen(
     // 二级页打开时（编辑账户/编辑规则/账户信息等）：隐藏 MainScreen 顶栏与底部 Tab，
     // 页面由各 Tab 自己的 Scaffold 顶栏接管（用户要求：打开二级页后底部 Tab 应取消）
     var subPageVisible by remember { mutableStateOf(false) }
+    // 刷步记录二级页：首页卡片与自动化页右上角「i」都进这一个页面
+    var recordOpen by remember { mutableStateOf(false) }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
-    var autoRecordOpen by remember { mutableStateOf(false) }
     val items = remember {
         listOf(
             // 跑步图标：Miuix icons 0.9.4 extended 无步数/跑步类图标，改用 material 扩展图标
@@ -106,9 +107,9 @@ fun MainScreen(
         // 二级页打开时 content 不再叠状态栏 inset——否则二级页自己的 TopAppBar
         // （自带 statusBars padding）会双重叠加，顶栏被推下 100px+、上方留白（用户实测打回）。
         // 二级页从屏幕顶开始，由各 Tab 自己的 TopAppBar 吃状态栏 → 返回/对勾贴顶。
-        contentWindowInsets = if (subPageVisible) WindowInsets(0) else WindowInsets.statusBars,
+        contentWindowInsets = if (subPageVisible || recordOpen) WindowInsets(0) else WindowInsets.statusBars,
         topBar = {
-            if (!subPageVisible) {
+            if (!subPageVisible && !recordOpen) {
                 TopAppBar(
                     title = title,
                     largeTitle = title,
@@ -119,7 +120,7 @@ fun MainScreen(
                     actions = {
                         // 自动化页右上角「i」圆圈：进入自动化执行记录二级页
                         if (selected == 1) {
-                            IconButton(onClick = { autoRecordOpen = true }) {
+                            IconButton(onClick = { recordOpen = true }) {
                                 Icon(
                                     imageVector = MiuixIcons.Info,
                                     contentDescription = "执行记录",
@@ -133,7 +134,7 @@ fun MainScreen(
         },
         bottomBar = {
             // 普通模式：固定导航栏走槽（内容自动避让）；二级页打开时不显示
-            if (!subPageVisible && barStyle == 0 && OverlayLayer.active.intValue == 0) {
+            if (!subPageVisible && !recordOpen && barStyle == 0 && OverlayLayer.active.intValue == 0) {
                 LiquidNavBar(
                     selectedTabIndex = selected,
                     onTabSelected = { selected = it },
@@ -172,6 +173,7 @@ fun MainScreen(
                         onSessionExpired = onSessionExpired,
                         onError = onError,
                         onSubPageChange = { subPageVisible = it },
+                        onOpenRecord = { recordOpen = true },
                     )
 
                     1 -> AutomationTab(
@@ -181,8 +183,6 @@ fun MainScreen(
                         onSessionExpired = onSessionExpired,
                         onError = onError,
                         onSubPageChange = { subPageVisible = it },
-                        recordOpen = autoRecordOpen,
-                        onRecordOpenChange = { autoRecordOpen = it },
                     )
 
                     else -> SettingsTab(
@@ -198,11 +198,23 @@ fun MainScreen(
                         onSubPageChange = { subPageVisible = it },
                     )
                 }
+
+                // 刷步记录二级页（首页卡片 / 自动化页「i」共用，整屏覆盖）
+                if (recordOpen) {
+                    Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+                        StepsRecordScreen(
+                            token = token,
+                            onBack = { recordOpen = false },
+                            onSessionExpired = onSessionExpired,
+                            onError = onError,
+                        )
+                    }
+                }
             }
 
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
             // 二级页打开时不显示（用户要求：二级页底部 Tab 取消）
-            if (!subPageVisible && barStyle != 0 && OverlayLayer.active.intValue == 0) {
+            if (!subPageVisible && !recordOpen && barStyle != 0 && OverlayLayer.active.intValue == 0) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
