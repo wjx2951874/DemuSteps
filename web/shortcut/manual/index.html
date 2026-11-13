@@ -79,7 +79,7 @@
   <section id="start">
     <h2>开始之前 <span class="tag">3 个常量</span></h2>
     <p>整条快捷指令里<b>只有一个地址是写死的</b>，其余全部从服务端下发或由变量拼。</p>
-    <div class="box" data-copy>https://step.handemu.com/api/shortcut/status</div>
+    <div class="box" data-copy>https://status.handemu.com/api/shortcut/status</div>
     <div class="kv">
       <span>总机号</span><span>上面那条 <code>/status</code>，只用来拿状态和端点</span>
       <span>端点</span><span>从 <code>status</code> 里取字段 <code>endpoint</code>（当前是 <code>https://step.handemu.com</code>）</span>
@@ -257,7 +257,7 @@
   <section id="flow-gate">
     <h2>F 维护闸门 <span class="tag">4 个动作（可选）</span></h2>
     <ol>
-      <li>「获取 URL 的内容」→ <code>https://step.handemu.com/api/shortcut/status</code></li>
+      <li>「获取 URL 的内容」→ <code>https://status.handemu.com/api/shortcut/status</code></li>
       <li>「获取字典值」→ 键 <code>service</code>，字典＝第 1 步</li>
       <li>「如果」→ 输入＝第 2 步，条件「是」，值 <code>down</code></li>
       <li>　「显示提醒」+「停止此快捷指令」→「结束如果」</li>
@@ -342,7 +342,7 @@
     </ul>
   </section>
 
-  <footer>DemuSteps · 生成于 2026-11-14 · 服务状态以 <a href="https://step.handemu.com/api/shortcut/status" style="color:#3b8cff;text-decoration:none">/api/shortcut/status</a> 为准</footer>
+  <footer>DemuSteps · 生成于 2026-11-14 · 服务状态以 <a href="https://status.handemu.com/api/shortcut/status" style="color:#3b8cff;text-decoration:none">/api/shortcut/status</a> 为准</footer>
 </div>
 
 <script>
