@@ -51,10 +51,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p data && cp out/demu.db data/demu.db && cp out/.env .env
-          docker compose up -d --build
-          for i in $(seq 1 30); do
-            curl -fsS -m 3 http://127.0.0.1:3210/api/health && break || sleep 3
+          docker compose -f docker-compose.yml -f .github/ci-compose.yml up -d --build backend
+          ok=0
+          for i in $(seq 1 40); do
+            if curl -fsS -m 3 http://127.0.0.1:3210/api/health; then ok=1; break; fi
+            sleep 3
           done
-          curl -fsS http://127.0.0.1:3210/api/health
+          if [ "$ok" != "1" ]; then
+            echo "::error::还原的库起不来，下面是 backend 日志"
+            docker compose -f docker-compose.yml -f .github/ci-compose.yml logs backend | tail -60
+            exit 1
+          fi
           curl -fsS http://127.0.0.1:3210/api/shortcut/status || true
-          docker compose down
+          docker compose -f docker-compose.yml -f .github/ci-compose.yml down
