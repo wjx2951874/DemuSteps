@@ -3,12 +3,12 @@
 
 为什么单独一套接口：
 1. 快捷指令是纯 HTTP 客户端，读 JSON、拼 Authorization 头都要额外 action，
-   所以这里只返回**纯文本**，第一行固定以「成功」/「失败」开头，捷径用
+   所以这里只返回**纯文本**，第一行固定以「成功」/「失败」开头，快捷指令用
    文本包含判断即可分支，一个 action 搞定。
-2. 旧版捷径把「API 地址 / 版本号 / 故障公告」藏在飞书文档第 52、53 行里按
+2. 旧版快捷指令把「API 地址 / 版本号 / 故障公告」藏在飞书文档第 52、53 行里按
    行号读取，改一次排版就全断。这里统一走 /api/shortcut/status，
-   公告改成改一个 JSON 文件，不用动捷径、不用重新发 iCloud 链接。
-3. JWT 只有 7 天，塞进捷径每周都要重登。这里另外签发一份**长期捷径令牌**
+   公告改成改一个 JSON 文件，不用动快捷指令、不用重新发 iCloud 链接。
+3. JWT 只有 7 天，塞进快捷指令每周都要重登。这里另外签发一份**长期快捷指令令牌**
    （只存 sha256 摘要，可吊销），在 /shortcut/ 页面用 Demu 账户换取，
    粘贴一次即可长期使用。
 """
@@ -48,7 +48,7 @@ DEFAULT_STATUS = {
 
 
 def _text(msg: str) -> PlainTextResponse:
-    """纯文本响应：捷径「显示结果」直接可读，不用解析 JSON。"""
+    """纯文本响应：快捷指令「显示结果」直接可读，不用解析 JSON。"""
     return PlainTextResponse(msg, media_type="text/plain; charset=utf-8")
 
 
@@ -69,9 +69,9 @@ def _hash(raw: str) -> str:
 
 
 def _resolve_user(request: Request, token: Optional[str], db: Session):
-    """鉴权：先按长期捷径令牌查库，再退回 JWT。
+    """鉴权：先按长期快捷指令令牌查库，再退回 JWT。
 
-    路径：?token=xxx（捷径最省 action） → Authorization: Bearer xxx。
+    路径：?token=xxx（快捷指令最省 action） → Authorization: Bearer xxx。
     """
     raw = (token or "").strip()
     if not raw:
@@ -79,7 +79,7 @@ def _resolve_user(request: Request, token: Optional[str], db: Session):
         if auth.startswith("Bearer "):
             raw = auth.removeprefix("Bearer ").strip()
     if not raw:
-        return None, "失败｜缺少 token，请在捷径里填入 Demu 捷径令牌"
+        return None, "失败｜缺少 token，请在快捷指令里填入 Demu 令牌"
 
     row = (
         db.query(ShortcutToken)
@@ -109,7 +109,7 @@ ACCOUNT_BASE = os.getenv("DEMU_ACCOUNT_BASE", "https://account.handemu.com")
 
 
 def _mint(db: Session, user_id: int, label: str = "iOS 快捷指令") -> str:
-    """签发一条长期捷径令牌（只存 sha256 摘要）。"""
+    """签发一条长期快捷指令令牌（只存 sha256 摘要）。"""
     raw = secrets.token_urlsafe(24)
     db.add(ShortcutToken(user_id=user_id, token_hash=_hash(raw), label=label))
     db.commit()
@@ -124,10 +124,10 @@ class ShortcutLoginIn(BaseModel):
 
 @router.post("/login")
 def shortcut_login(data: ShortcutLoginIn, db: Session = Depends(get_db)):
-    """捷径内直接登录：邮箱/用户名 + 密码 → 长期令牌（纯文本）。
+    """快捷指令内直接登录：邮箱/用户名 + 密码 → 长期令牌（纯文本）。
 
     存在的意义：用户不必再去网页登录、复制、粘贴令牌。
-    捷径把登录结果（这串 ds_ 开头的令牌）存到自己的文件里，下次直接复用；
+    快捷指令把登录结果（这串 ds_ 开头的令牌）存到自己的文件里，下次直接复用；
     只有返回 `失败｜...`（令牌失效）时才需要重新登录。
     """
     try:
@@ -191,18 +191,18 @@ def revoke_token(token_id: int, user: CurrentUser = Depends(get_current_user), d
     return {"ok": True}
 
 
-# ---------- 状态 / 账号 / 刷步（捷径用，纯文本） ----------
+# ---------- 状态 / 账号 / 刷步（快捷指令用，纯文本） ----------
 
 @router.get("/status")
 def status(request: Request):
     """服务状态 / 版本 / 公告 / 端点（无需鉴权）。
 
     改公告只需改服务器上的 data/shortcut_status.json，后端实时读取，
-    不用重建镜像，也不用动捷径。
+    不用重建镜像，也不用动快捷指令。
 
-    `endpoint` 是「端点下发」——捷径只把入口域名写死一次，真正的 API
+    `endpoint` 是「端点下发」——快捷指令只把入口域名写死一次，真正的 API
     根地址从这里取。以后换域名/换机器只改服务端（或环境变量
-    PUBLIC_BASE_URL），捷径一个字符都不用动。
+    PUBLIC_BASE_URL），快捷指令一个字符都不用动。
     """
     data = _load_status()
     # Caddy 是 TLS 终点，后端看到的是 http，这里按转发头还原真实协议/主机
@@ -218,7 +218,7 @@ def status(request: Request):
 
 @router.get("/accounts")
 def accounts(request: Request, token: Optional[str] = Query(default=None), db: Session = Depends(get_db)):
-    """账号清单，给捷径做「从列表选择」：每行 `id|名称`，首行固定 `all|全部账号`。"""
+    """账号清单，给快捷指令做「从列表选择」：每行 `id|名称`，首行固定 `all|全部账号`。"""
     uid, err = _resolve_user(request, token, db)
     if err:
         return _text(err)
@@ -308,7 +308,7 @@ def run(
     return _text("\n".join([head, *results]) + tail)
 
 
-# ---------- 捷径内注册 / 绑定 Zepp Life 账号（让新用户全程不用开网页） ----------
+# ---------- 快捷指令内注册 / 绑定 Zepp Life 账号（让新用户全程不用开网页） ----------
 
 class SignupSendIn(BaseModel):
     email: str
@@ -348,7 +348,7 @@ def shortcut_signup_send(data: SignupSendIn):
 
 @router.post("/signup")
 def shortcut_signup(data: SignupIn, db: Session = Depends(get_db)):
-    """注册第二步：验证码 + 密码 + 用户名 → 直接返回长期捷径令牌（不用再登录）。"""
+    """注册第二步：验证码 + 密码 + 用户名 → 直接返回长期快捷指令令牌（不用再登录）。"""
     try:
         r = requests.post(
             f"{ACCOUNT_BASE}/api/auth/register",
@@ -392,7 +392,7 @@ def shortcut_bind(
     token: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    """捷径内绑定 Zepp Life 账号（扣 5 积分）。返回首行「成功」+ 账号 id，可直接拿去刷步。"""
+    """快捷指令内绑定 Zepp Life 账号（扣 5 积分）。返回首行「成功」+ 账号 id，可直接拿去刷步。"""
     uid, err = _resolve_user(request, token, db)
     if err:
         return _text(err)

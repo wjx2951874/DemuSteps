@@ -48,7 +48,7 @@
 <body>
 <div class="wrap">
   <h1>快捷指令令牌</h1>
-  <p class="lead">用 Demu 账户换取一条长期令牌，粘到 iOS 快捷指令里即可。<br>令牌长期有效、可随时吊销，捷径里不保存 Zepp Life 密码。</p>
+  <p class="lead">用 Demu 账户换取一条长期令牌，粘到 iOS 快捷指令里即可。<br>令牌长期有效、可随时吊销，快捷指令里不保存 Zepp Life 密码。</p>
 
   <div class="card" id="loginCard">
     <label>Demu 账户（邮箱或用户名）</label>
@@ -60,14 +60,14 @@
   </div>
 
   <div class="card hidden" id="tokenCard">
-    <label>你的捷径令牌</label>
+    <label>你的令牌</label>
     <div class="token" id="tokenBox"></div>
     <div class="row">
       <button id="btnCopy">复制</button>
       <button class="ghost" id="btnRefresh">重新生成</button>
     </div>
     <p class="hint">
-      粘贴位置：捷径里那条 <b>「文本」</b> 动作（URL 里的 <b>token=</b> 后面）。<br>
+      粘贴位置：快捷指令里那条 <b>「文本」</b> 动作（URL 里的 <b>token=</b> 后面）。<br>
       令牌相当于账户密码，别发到群里；换手机就重新生成一条，旧的在这里吊销。
     </p>
   </div>
@@ -75,7 +75,7 @@
   <div class="card hidden" id="listCard">
     <label>已签发的令牌</label>
     <ul class="list" id="tokenList"></ul>
-    <p class="hint">吊销后立刻失效，捷径会提示「令牌无效或已吊销」。</p>
+    <p class="hint">吊销后立刻失效，快捷指令会提示「令牌无效或已吊销」。</p>
   </div>
 </div>
 

@@ -96,9 +96,9 @@ class AutomationRule(Base):
 
 
 class ShortcutToken(Base):
-    """捷径令牌（iOS Shortcuts 等纯 HTTP 客户端用）
+    """快捷指令令牌（iOS Shortcuts 等纯 HTTP 客户端用）
 
-    设计：JWT 只有 7 天，放进捷径里每周都要重新登录一次；
+    设计：JWT 只有 7 天，放进快捷指令里每周都要重新登录一次；
     这里签发一份长期令牌，只存 sha256 摘要，可吊销、可随时重发。
     """
     __tablename__ = "shortcut_tokens"
@@ -115,7 +115,7 @@ class ShortcutToken(Base):
 class LegacyOrder(Base):
     """老版（2022 快捷指令）付费订单补发记录
 
-    背景：旧捷径用 ikey 激活码授权，那套体系停用；老用户重新注册 Demu 账户后，
+    背景：旧快捷指令用 ikey 激活码授权，那套体系停用；老用户重新注册 Demu 账户后，
     凭原爱发电订单号领取一枚等值兑换码。一单只能领一次。
     """
     __tablename__ = "legacy_orders"

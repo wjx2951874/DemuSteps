@@ -574,13 +574,13 @@ commit `8e849f1`，已推送 main。
 - [x] 交付：APK（0.6.7-beta/11，含 APK 密码规则）→ https://aka.doubaocdn.com/s/N0cMkbvUfm ；网页已部署（identifier 找回 + 确认两遍 + 规则提示）
 
 ### 快捷指令线（2026-11-13 深夜，iOS Shortcuts 重构）
-- [x] **新增捷径专用接口** `backend/app/routers/shortcut.py`：`/api/shortcut/status`（免鉴权，服务状态+公告）、`/api/shortcut/accounts`（`id|名称` 纯文本）、`/api/shortcut/run`（纯文本，首行「成功」/「失败」）；全部走积分计费（`request_due`/`settle_request`），落 `StepLog(source="shortcut")`
-- [x] **长期捷径令牌**：新表 `shortcut_tokens`（只存 sha256 摘要、可吊销、记 last_used_at）；`POST/GET/DELETE /api/shortcut/token` 走 Bearer JWT；解决 JWT 仅 7 天、捷径每周重登的问题
+- [x] **新增快捷指令专用接口** `backend/app/routers/shortcut.py`：`/api/shortcut/status`（免鉴权，服务状态+公告）、`/api/shortcut/accounts`（`id|名称` 纯文本）、`/api/shortcut/run`（纯文本，首行「成功」/「失败」）；全部走积分计费（`request_due`/`settle_request`），落 `StepLog(source="shortcut")`
+- [x] **长期快捷指令令牌**：新表 `shortcut_tokens`（只存 sha256 摘要、可吊销、记 last_used_at）；`POST/GET/DELETE /api/shortcut/token` 走 Bearer JWT；解决 JWT 仅 7 天、快捷指令每周重登的问题
 - [x] **令牌生成页** `web/shortcut/index.html`：`https://step.handemu.com/shortcut/` 邮箱登录（account.handemu.com）→ 签发/复制/吊销令牌
 - [x] **公告免发版**：`data/shortcut_status.json`（service=ok/degraded/down + version + notice + update_url），后端实时读取，改文件即生效
 - [x] **旧版诊断**：拆解 2022 版「运动刷步助手 10」plist（640 action / 140 菜单）——依赖 `free.xwteam.cn` 第三方接口、API 地址藏在飞书文档第 53 行、ikey 三次 base64 + pushplus 手工激活、Zepp Life 账号密码明文存 Files
 - [x] 已部署 VPS（备份到 `/root/demusteps/backup/2026-11-13-shortcut/`）：build 13s，`/api/health`、`/api/shortcut/status`、`/shortcut/` 均 200，`shortcut_tokens` 表已建
-- [ ] 待办：用户按 `docs/SHORTCUT.md` 拼 15 action 新捷径；老用户 ikey 授权如何补偿未定
+- [ ] 待办：用户按 `docs/SHORTCUT.md` 拼 15 action 新快捷指令；老用户 ikey 授权如何补偿未定
 
 ### 老用户补发（2026-11-14）
 - [x] **新增 `/legacy/` 领取页**：Demu 账户登录 → 填当年付款订单号（微信交易单号 / 支付宝订单号）→ 领一枚专属兑换码（16 位，去易混字符）
@@ -604,18 +604,20 @@ commit `8e849f1`，已推送 main。
       故意不设 3+3=6 等价，避免拆单击穿 6 元锚点（实现 `afdian.py: points_for_order`）
 - [ ] 待办：爱发电需要新增一个 **4 元** 档位（或走微信/支付宝手工收升级款）才能线上售卖升级包
 - [x] **端点下发**：`/api/shortcut/status` 新增 `endpoint` / `accounts_url` / `run_url`（读 `PUBLIC_BASE_URL`，未配置时按
-      `x-forwarded-proto`/`host` 还原），捷径只写死"总机号"，换域名零改动；旧域 308 兜底即可继续跟随
+      `x-forwarded-proto`/`host` 还原），快捷指令只写死"总机号"，换域名零改动；旧域 308 兜底即可继续跟随
 - [x] **结果文案收口**：run 输出改为 `成功｜2/2 已刷｜余额 27` + 每行 `主号 23,690 步`，失败行 `主号 × 原因`，
-      格式由服务端控制，改文案不用重发捷径；线上 status 已返回 https 端点
-- [x] **捷径内一键登录**：`POST /api/shortcut/login`（邮箱/用户名 + 密码 → 长期令牌，纯文本）——用户不必再去网页复制粘贴；
-      捷径把令牌存 `iCloud Drive/Shortcuts/DemuToken.txt`，下次直接复用，密码不落盘；线上已用错误凭据验证返回「失败｜账号或密码错误」
-- [x] **捷径内注册 + 绑号**：`POST /api/shortcut/signup/send`（发邮箱验证码）、`POST /api/shortcut/signup`（注册并直接签发令牌）、
+      格式由服务端控制，改文案不用重发快捷指令；线上 status 已返回 https 端点
+- [x] **快捷指令内一键登录**：`POST /api/shortcut/login`（邮箱/用户名 + 密码 → 长期令牌，纯文本）——用户不必再去网页复制粘贴；
+      快捷指令把令牌存 `iCloud Drive/Shortcuts/DemuToken.txt`，下次直接复用，密码不落盘；线上已用错误凭据验证返回「失败｜账号或密码错误」
+- [x] **快捷指令内注册 + 绑号**：`POST /api/shortcut/signup/send`（发邮箱验证码）、`POST /api/shortcut/signup`（注册并直接签发令牌）、
       `POST /api/shortcut/bind`（校验 Zepp Life 凭据 + 扣 5 积分绑定）——新用户全程不用开网页；线上校验通过（错误邮箱/无效令牌均返回中文失败原因）
-- [x] **一键刷步页 `/quick/`**：主屏图标点一下即刷（全部账号 + 随机步数），免拼捷径；令牌走 `?token=` 或 localStorage，
+- [x] **一键刷步页 `/quick/`**：主屏图标点一下即刷（全部账号 + 随机步数），免拼快捷指令；令牌走 `?token=` 或 localStorage，
       失败自动提示「令牌失效/积分不足」，并显示每号步数、余额、用时。已上线 200
 - 说明：iOS 16 拒绝导入未签名 `.shortcut`（签名只能由苹果服务器完成），所以"零拼装"走主屏网页方案，
-      极简捷径仍需手动加 3 个动作
-- [x] **捷径手册 `/shortcut/manual/`**：按 iOS 16 动作名索引的完整拼装手册（登录/注册/绑号/刷步/选号/闸门 + 接口一览 + 错误原文对照 + 计费价目 + 坑），
+      极简快捷指令仍需手动加 3 个动作
+- [x] **快捷指令手册 `/shortcut/manual/`**：按 iOS 16 动作名索引的完整拼装手册（登录/注册/绑号/刷步/选号/闸门 + 接口一览 + 错误原文对照 + 计费价目 + 坑），
       每段代码块带一键复制、顶部支持关键词搜索；线上 200
 - [x] **文案统一**：所有面向用户的字符串由「Zepp」改为「Zepp Life」（Web/后端错误提示/积分流水理由手册/APK 文案，共 22 个文件）；
       代码标识符（ZeppAccount、zepp_user 等）未动。线上 bind/run 错误文案已同步
+- [x] **术语统一**：面向用户的「捷径」全部改为「快捷指令」（Web 页面/后端提示/手册/APK 文案，6 个文件 64 处），
+      文件路径与接口路径（/shortcut/）不变；线上手册 0 处「捷径」
