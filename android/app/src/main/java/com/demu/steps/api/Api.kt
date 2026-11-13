@@ -4,7 +4,10 @@ import com.demu.steps.data.Store
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.delay
@@ -24,13 +27,45 @@ object Api {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * 把后端错误体转成一句人话。
+     *
+     * FastAPI 的 422 长这样：{"detail":[{"type":"string_too_short",
+     * "loc":["body","code"],"msg":"String should have at least 4 characters"}]}
+     * 旧实现直接把它截断后塞进弹窗，用户看到的就是一坨英文 JSON（且被弹窗裁掉半截）。
+     * 现在：detail 是字符串直接用；是数组则取第一条 msg 翻成中文，再不行给兜底文案。
+     */
     private fun parseError(body: String?): String {
         if (body.isNullOrBlank()) return "请求失败"
-        return try {
-            json.decodeFromString<ApiError>(body).detail ?: "请求失败"
-        } catch (e: Exception) {
-            "请求失败 (HTTP ${body.take(80)})"
+        val element = runCatching { Json.parseToJsonElement(body) }.getOrNull()
+            ?: return "请求失败"
+        val obj = element as? JsonObject ?: return "请求失败"
+        when (val detail = obj["detail"]) {
+            is JsonPrimitive -> return detail.contentOrNull?.takeIf { it.isNotBlank() } ?: "请求失败"
+            is JsonArray -> {
+                val first = detail.firstOrNull() as? JsonObject
+                val msg = (first?.get("msg") as? JsonPrimitive)?.contentOrNull.orEmpty()
+                val field = (first?.get("loc") as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    ?.lastOrNull { it != "body" && it != "query" && it != "path" }
+                // 常见 Pydantic 文案 → 中文
+                val atLeast = Regex("at least (\\d+) character").find(msg)?.groupValues?.get(1)
+                val atMost = Regex("at most (\\d+) character").find(msg)?.groupValues?.get(1)
+                val friendly = when {
+                    atLeast != null -> "内容太短，至少需要 $atLeast 位"
+                    atMost != null -> "内容太长，最多 $atMost 位"
+                    msg.contains("Field required") -> "有必填项没填"
+                    msg.contains("valid integer") -> "需要填写数字"
+                    msg.contains("valid email") -> "邮箱格式不正确"
+                    msg.contains("greater than") -> "数值超出允许范围"
+                    msg.isNotBlank() -> msg
+                    else -> "请求参数不正确"
+                }
+                return if (field != null) "$friendly（$field）" else friendly
+            }
+            else -> return "请求失败"
         }
+        return "请求失败"
     }
 
     /** 单请求统一重试：仅网络层异常（连接重置/超时/断网）自动重试，最多 3 次，退避 500ms/1s。

@@ -3,7 +3,9 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -64,3 +66,37 @@ if WEB_DIR.is_dir():
     import mimetypes as _mt
     _mt.add_type("application/wasm", ".wasm")
     app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error_handler(request: Request, exc: RequestValidationError):
+    """参数校验失败统一返回一句中文，别让客户端弹出英文 JSON"""
+    first = (exc.errors() or [{}])[0]
+    field = None
+    for part in (first.get("loc") or []):
+        if part not in ("body", "query", "path"):
+            field = part
+    msg = str(first.get("msg") or "")
+    typ = str(first.get("type") or "")
+    limit = None
+    ctx = first.get("ctx") or {}
+    for key in ("min_length", "max_length", "ge", "le"):
+        if key in ctx:
+            limit = ctx[key]
+            break
+    if "min_length" in typ or "too_short" in typ:
+        friendly = f"内容太短，至少需要 {limit} 位" if limit is not None else "内容太短"
+    elif "max_length" in typ or "too_long" in typ:
+        friendly = f"内容太长，最多 {limit} 位" if limit is not None else "内容太长"
+    elif typ == "missing":
+        friendly = "缺少必填内容"
+    elif "int" in typ or "float" in typ:
+        friendly = "需要填写数字"
+    elif "email" in typ:
+        friendly = "邮箱格式不正确"
+    elif "greater" in typ or "less" in typ:
+        friendly = "数值超出允许范围"
+    else:
+        friendly = "参数不正确"
+    detail = f"{friendly}（{field}）" if field else friendly
+    return JSONResponse(status_code=400, content={"detail": detail})

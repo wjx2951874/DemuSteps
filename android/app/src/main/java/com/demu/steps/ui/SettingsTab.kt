@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -143,6 +144,7 @@ fun SettingsTab(
 
     val sScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val crashScroll = MiuixScrollBehavior()
     val accountScroll = MiuixScrollBehavior()
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
@@ -273,6 +275,7 @@ fun SettingsTab(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(sScroll)
+                    .imePadding()
                     .padding(paddingValues)
                     .padding(16.dp),
             ) {
@@ -340,9 +343,72 @@ fun SettingsTab(
                             summary = me?.nickname?.takeIf { it.isNotBlank() } ?: "点击修改",
                             onClick = {
                                 nicknameInput = me?.nickname ?: ""
+                                // 点开即收起键盘再展开编辑区，避免键盘和表单一起乱跳
+                                keyboard?.hide()
                                 editNickname = true
                             },
                         )
+                        // 内联编辑：直接长在这一行下面（Popup 弹窗读不到输入法高度，永远避不开键盘）
+                        if (editNickname) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                            ) {
+                                TextField(
+                                    value = nicknameInput,
+                                    onValueChange = { nicknameInput = it.take(24) },
+                                    label = "新昵称",
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        onClick = {
+                                            keyboard?.hide()
+                                            editNickname = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(),
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text("取消") }
+                                    Spacer(Modifier.width(12.dp))
+                                    Button(
+                                        onClick = {
+                                            val t = token ?: return@Button
+                                            val name = nicknameInput.trim()
+                                            if (name.isBlank()) {
+                                                keyboard?.hide()
+                                                onError("提示", "昵称不能为空")
+                                                return@Button
+                                            }
+                                            savingNickname = true
+                                            scope.launch {
+                                                try {
+                                                    me = Api.updateProfile(t, name)
+                                                    Store.meCache = runCatching {
+                                                        Json { ignoreUnknownKeys = true }
+                                                            .encodeToString(MeOut.serializer(), me!!)
+                                                    }.getOrNull()
+                                                    keyboard?.hide()
+                                                    editNickname = false
+                                                } catch (e: ApiException) {
+                                                    if (e.unauthorized) onSessionExpired()
+                                                    else onError("保存失败", e.message ?: "昵称修改失败")
+                                                } catch (_: Exception) {
+                                                    onError("保存失败", "网络错误，请稍后重试")
+                                                }
+                                                savingNickname = false
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColorsPrimary(),
+                                        enabled = !savingNickname,
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text(if (savingNickname) "保存中…" else "保存") }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
                         // 以下为只读信息行：无箭头、不可点（用户要求「没法点的不要给带小箭头的感觉」）
                         InfoRow("邮箱", me?.email ?: "-")
                         InfoRow("用户名", me?.username ?: "-")
@@ -361,53 +427,6 @@ fun SettingsTab(
                 Spacer(Modifier.height(48.dp))
             }
 
-            // ---------- 昵称编辑弹窗（贴底 Miuix 范式） ----------
-            HyperDialog(
-                title = "修改昵称",
-                summary = "昵称用于展示，修改后立即生效",
-                show = editNickname,
-                onDismiss = { if (!savingNickname) editNickname = false },
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TextField(
-                        value = nicknameInput,
-                        onValueChange = { nicknameInput = it.take(24) },
-                        singleLine = true,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { editNickname = false },
-                            colors = ButtonDefaults.buttonColors(),
-                            modifier = Modifier.weight(1f),
-                        ) { Text("取消") }
-                        Spacer(Modifier.width(20.dp))
-                        Button(
-                            onClick = {
-                                val t = token ?: return@Button
-                                val name = nicknameInput.trim()
-                                if (name.isBlank()) return@Button
-                                savingNickname = true
-                                scope.launch {
-                                    try {
-                                        me = Api.updateProfile(t, name)
-                                        Store.meCache = runCatching {
-                                            Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), me!!)
-                                        }.getOrNull()
-                                        editNickname = false
-                                    } catch (e: ApiException) {
-                                        if (e.unauthorized) onSessionExpired()
-                                    } catch (_: Exception) {
-                                    }
-                                    savingNickname = false
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.weight(1f),
-                        ) { Text("保存") }
-                    }
-                }
-            }
         }
     } else {
     Column(
@@ -513,6 +532,18 @@ fun SettingsTab(
                     onClick = { pointsPage = true },
                 )
             }
+
+            // 管理员入口：紧跟在积分中心下面，同一分组内，不再单开「平台管理」分组
+            if (me?.isAdmin == true) {
+                Spacer(Modifier.height(8.dp))
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    ArrowPreference(
+                        title = "管理后台",
+                        summary = "用户管理 · 兑换码 · 订单核销 · 执行记录",
+                        onClick = { adminPage = true },
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
 
@@ -559,19 +590,6 @@ fun SettingsTab(
             }
         }
         Spacer(Modifier.height(16.dp))
-
-        // ---------- 平台管理（仅管理员显示，与网页端管理后台同功能） ----------
-        if (me?.isAdmin == true) {
-            GroupTitle("平台管理")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                ArrowPreference(
-                    title = "管理后台",
-                    summary = "用户管理 · 兑换码 · 订单核销 · 执行记录",
-                    onClick = { adminPage = true },
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-        }
 
         // ---------- 关于 ----------
         GroupTitle("关于")

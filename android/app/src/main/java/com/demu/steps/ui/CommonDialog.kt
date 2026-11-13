@@ -153,13 +153,22 @@ fun HyperDialog(
                     Spacer(Modifier.height(10.dp))
                 }
                 if (summary != null) {
-                    Text(
-                        text = summary,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.8f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    // 超长文案（服务器错误、规则说明）限高可滚，不再被卡片裁掉半截
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                            .verticalScroll(rememberScrollState()),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Text(
+                            text = summary,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Spacer(Modifier.height(20.dp))
                 }
                 content()

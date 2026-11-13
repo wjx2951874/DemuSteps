@@ -64,6 +64,7 @@ fun PointsPage(
     onError: (String, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val json = remember { Json { ignoreUnknownKeys = true; encodeDefaults = true } }
     // 先展示上次缓存的余额（进页面秒显，不转圈）；网络回来后再静默刷新
     var points by remember {
@@ -109,6 +110,7 @@ fun PointsPage(
     LaunchedEffect(token) { refresh() }
 
     fun tip(title: String, body: String) {
+        keyboard?.hide()
         tipTitle = title
         tipBody = body
         tipShow = true
@@ -215,7 +217,13 @@ fun PointsPage(
                     Button(
                         onClick = {
                             val code = codeInput.trim()
-                            if (code.isBlank()) return@Button
+                            // 本地先拦：比等后端 422 再弹英文 JSON 友好得多
+                            if (code.length < 4) {
+                                keyboard?.hide()
+                                tip("兑换失败", "兑换码太短，至少 4 位")
+                                return@Button
+                            }
+                            keyboard?.hide()
                             busy = true
                             scope.launch {
                                 try {
@@ -231,7 +239,7 @@ fun PointsPage(
                                 busy = false
                             }
                         },
-                        enabled = !busy && codeInput.isNotBlank(),
+                        enabled = !busy && codeInput.trim().length >= 4,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (busy) "处理中…" else "兑换") }
@@ -260,7 +268,12 @@ fun PointsPage(
                     Button(
                         onClick = {
                             val no = orderInput.trim()
-                            if (no.isBlank()) return@Button
+                            if (no.length < 4) {
+                                keyboard?.hide()
+                                tip("提交失败", "订单号太短，至少 4 位")
+                                return@Button
+                            }
+                            keyboard?.hide()
                             busy = true
                             scope.launch {
                                 try {
@@ -276,7 +289,7 @@ fun PointsPage(
                                 busy = false
                             }
                         },
-                        enabled = !busy && orderInput.isNotBlank(),
+                        enabled = !busy && orderInput.trim().length >= 4,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (busy) "处理中…" else "登记订单号") }
