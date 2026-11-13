@@ -1,0 +1,5 @@
+# 仅 CI 用：把 backend 的 3210 暴露到宿主机，好让 CI 直接 curl 健康检查
+services:
+  backend:
+    ports:
+      - "3210:3210"
