@@ -52,7 +52,7 @@ class RedeemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
-    order_no: str = Field(min_length=17, max_length=17)  # 爱发电订单号固定 17 位
+    order_no: str = Field(min_length=18, max_length=40)  # 爱发电订单号：纯数字长串，实测 33 位
     platform: str = Field(default="afdian", max_length=16)
     amount_cny: float = Field(default=0, ge=0)
     points: int = Field(default=0, ge=0)

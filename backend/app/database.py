@@ -211,6 +211,20 @@ class RedeemCode(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class AfdianBinding(Base):
+    """爱发电账号绑定：同一爱发电账号只认一个 Demu 账户。
+
+    绑定只在「订单留言带注册邮箱/绑定码」这种强凭证通过时学习，
+    之后该爱发电账号的新订单可直接自动到账，无需再填留言。
+    """
+    __tablename__ = "afdian_bindings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    afdian_uid: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class RechargeOrder(Base):
     """充值订单：用户提交爱发电订单号 → 待核销 → 管理员/自动核销入账"""
     __tablename__ = "recharge_orders"
