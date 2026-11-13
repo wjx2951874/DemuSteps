@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="theme-color" content="#0e1014" />
+<title>DemuSteps 捷径手册 · iOS 16</title>
+<style>
+  :root{--bg:#0e1014;--card:#171a21;--card2:#1d2129;--line:#2a2f3a;--fg:#eef1f6;--dim:#98a0ae;
+        --ok:#31c46b;--bad:#ff5c5c;--accent:#3b8cff;--warn:#ffb020}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.62 -apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+       padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 40px)}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .lead{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .search{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card2);
+          color:var(--fg);font:inherit;margin-bottom:8px}
+  nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+  nav.toc a{font-size:12px;color:var(--dim);border:1px solid var(--line);padding:6px 10px;border-radius:999px;text-decoration:none}
+  nav.toc a:active{color:var(--fg);border-color:var(--accent)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 14px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  h2 .tag{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-weight:400}
+  h3{font-size:14px;margin:18px 0 8px;color:#cfd6e2}
+  p{margin:8px 0;color:#c8cfdb;font-size:14px}
+  .muted{color:var(--dim);font-size:13px}
+  ol,ul{margin:8px 0 8px 20px;color:#c8cfdb;font-size:14px}
+  li{margin:6px 0}
+  code,kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px}
+  .box{position:relative;background:#0b0d12;border:1px solid var(--line);border-radius:12px;
+       padding:12px 44px 12px 12px;margin:8px 0;white-space:pre-wrap;word-break:break-all;
+       font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;color:#dfe6f2}
+  .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
+        font-size:11px;border-radius:8px;padding:5px 9px;cursor:pointer}
+  .copy:active{color:var(--fg)}
+  .copy.ok{color:var(--ok);border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:500;font-size:12px}
+  td code{color:#9ecbff}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin:8px 0}
+  .kv span:first-child{color:var(--dim)}
+  .note{border-left:3px solid var(--warn);padding:6px 0 6px 10px;margin:10px 0;color:#e7d5b3;font-size:13px}
+  .tip{border-left:3px solid var(--ok);padding:6px 0 6px 10px;margin:10px 0;color:#c3e6d0;font-size:13px}
+  .bad{border-left:3px solid var(--bad);padding:6px 0 6px 10px;margin:10px 0;color:#f2c9c9;font-size:13px}
+  .step{display:flex;gap:10px;margin:10px 0}
+  .step .n{flex:0 0 26px;height:26px;border-radius:8px;background:#20262f;border:1px solid var(--line);
+           display:grid;place-items:center;font-size:12px;color:var(--dim)}
+  .step .c{flex:1}
+  .step .c b{color:#e8edf6}
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim);margin-left:6px}
+  footer{color:var(--dim);font-size:11px;text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DemuSteps 捷径手册</h1>
+  <div class="lead">iOS 16 · 按动作索引 · 每段可一键复制 · 全部接口已线上验证（2026-11-14）</div>
+  <input class="search" id="q" placeholder="搜索：动作名 / 接口 / 字段（如 令牌、如果、bind）" />
+
+  <nav class="toc">
+    <a href="#start">开始之前</a>
+    <a href="#actions">动作速查</a>
+    <a href="#flow-login">A 登录</a>
+    <a href="#flow-signup">B 注册</a>
+    <a href="#flow-bind">C 绑号</a>
+    <a href="#flow-run">D 刷步</a>
+    <a href="#flow-opt">E 选号/选步</a>
+    <a href="#flow-gate">F 维护闸门</a>
+    <a href="#api">接口一览</a>
+    <a href="#errors">错误对照</a>
+    <a href="#price">计费价目</a>
+    <a href="#pitfalls">常见坑</a>
+  </nav>
+
+  <!-- ================= 开始之前 ================= -->
+  <section id="start">
+    <h2>开始之前 <span class="tag">3 个常量</span></h2>
+    <p>整条捷径里<b>只有一个地址是写死的</b>，其余全部从服务端下发或由变量拼。</p>
+    <div class="box" data-copy>https://step.handemu.com/api/shortcut/status</div>
+    <div class="kv">
+      <span>总机号</span><span>上面那条 <code>/status</code>，只用来拿状态和端点</span>
+      <span>端点</span><span>从 <code>status</code> 里取字段 <code>endpoint</code>（当前是 <code>https://step.handemu.com</code>）</span>
+      <span>刷步地址</span><span>取字段 <code>run_url</code>；账号列表取 <code>accounts_url</code></span>
+      <span>令牌</span><span>捷径自己登录生成，存在 <code>Shortcuts/DemuToken.txt</code>，或手动粘贴</span>
+    </div>
+    <div class="tip">换域名时：服务端改 <code>PUBLIC_BASE_URL</code> → 新请求立刻拿到新端点；旧域保留 308 跳新域，写死旧域的捷径也照旧能用。</div>
+    <p class="muted">status 完整返回（线上实读）：</p>
+    <div class="box" data-copy>{"service":"ok","version":"0.6.9-beta","notice":"","update_url":"",
+ "updated_at":"2026-11-13","min_steps":1000,"max_steps":98800,
+ "endpoint":"https://step.handemu.com",
+ "accounts_url":"https://step.handemu.com/api/shortcut/accounts",
+ "run_url":"https://step.handemu.com/api/shortcut/run"}</div>
+  </section>
+
+  <!-- ================= 动作速查 ================= -->
+  <section id="actions">
+    <h2>动作速查 <span class="tag">iOS 16 中文名</span></h2>
+    <table>
+      <tr><th>动作</th><th>用途</th><th>关键参数</th></tr>
+      <tr><td><code>文本</code></td><td>放常量或拼 URL</td><td>长按输入框 → 插入变量</td></tr>
+      <tr><td><code>设定变量</code></td><td>把某步结果命名</td><td>名称 + 输入</td></tr>
+      <tr><td><code>获取 URL 的内容</code></td><td>调所有接口</td><td>URL；方法；请求头；请求体(JSON/表单)</td></tr>
+      <tr><td><code>获取字典值</code></td><td>读 status 的字段</td><td>键（如 service）；字典=上一步</td></tr>
+      <tr><td><code>如果 / 否则 / 结束如果</code></td><td>分支</td><td>输入；条件（是/不是/包含/没有值…）；值</td></tr>
+      <tr><td><code>要求输入</code></td><td>让用户填东西</td><td>提示；输入类型（文本/数字）；允许…</td></tr>
+      <tr><td><code>从菜单中选取</code></td><td>选模式</td><td>菜单项名称；每个分支放动作</td></tr>
+      <tr><td><code>拆分文本</code></td><td>把多行/竖线切开</td><td>分隔符：新建行 / 自定义 <code>|</code></td></tr>
+      <tr><td><code>从列表中选择</code></td><td>选账号</td><td>输入=上一步；提示</td></tr>
+      <tr><td><code>从列表中获取项目</code></td><td>取第 1 段做 ID</td><td>获取：第一个项目</td></tr>
+      <tr><td><code>获取字典值</code> / <code>获取列表中的项目</code></td><td>—</td><td>—</td></tr>
+      <tr><td><code>获取文件</code> / <code>存储文件</code></td><td>缓存令牌</td><td>路径 <code>Shortcuts/DemuToken.txt</code>；存储时勾覆盖</td></tr>
+      <tr><td><code>显示结果</code></td><td>展示刷步结果</td><td>输入=上一步</td></tr>
+      <tr><td><code>显示提醒</code></td><td>提示/报错</td><td>标题；消息</td></tr>
+      <tr><td><code>停止此快捷指令</code></td><td>中断</td><td>无</td></tr>
+    </table>
+    <div class="note">「如果」里的输入必须是<b>变量或某步输出</b>，不能直接手打文字；手打文字请先过一个「文本」动作。</div>
+  </section>
+
+  <!-- ================= A 登录 ================= -->
+  <section id="flow-login">
+    <h2>A 自动登录拿令牌 <span class="tag">8 个动作</span></h2>
+    <ol>
+      <li>「获取文件」→ 路径 <code>Shortcuts/DemuToken.txt</code></li>
+      <li>「如果」→ 输入＝第 1 步，条件「没有值」</li>
+      <li>　「要求输入」→ 提示「Demu 邮箱」，类型「文本」→「设定变量」<code>账号</code></li>
+      <li>　「要求输入」→ 提示「Demu 密码」，类型「文本」→「设定变量」<code>密码</code></li>
+      <li>　「获取 URL 的内容」→（见下方参数）</li>
+      <li>　「存储文件」→ 把第 5 步结果存到 <code>Shortcuts/DemuToken.txt</code>，勾「覆盖」</li>
+      <li>　「设定变量」<code>令牌</code> ＝ 第 5 步结果</li>
+      <li>「否则」→「设定变量」<code>令牌</code> ＝ 第 1 步结果　→「结束如果」</li>
+    </ol>
+    <p class="muted">第 5 步参数：</p>
+    <div class="kv">
+      <span>URL</span><span><code>https://step.handemu.com/api/shortcut/login</code></span>
+      <span>方法</span><span>POST</span>
+      <span>请求头</span><span><code>Content-Type</code> = <code>application/json</code></span>
+      <span>请求体</span><span>选 <b>JSON</b>，内容见下</span>
+    </div>
+    <div class="box" data-copy>{"identifier":"〔插入变量 账号〕","password":"〔插入变量 密码〕","label":"我的手机"}</div>
+    <p class="muted">返回：一串 <code>ds_</code> 令牌（纯文本）；失败为 <code>失败｜账号或密码错误</code>。</p>
+    <div class="tip">密码不落盘，只有令牌进文件。怀疑泄漏就去 <code>/shortcut/</code> 页面吊销，下次运行会自动重新登录。</div>
+    <div class="bad">令牌失效时捷径不会自己重登——需要「获取文件」重读失败。最稳的做法：吊销后手动删掉 <code>DemuToken.txt</code>。</div>
+  </section>
+
+  <!-- ================= B 注册 ================= -->
+  <section id="flow-signup">
+    <h2>B 没有账号：捷径内注册 <span class="tag">7 个动作</span></h2>
+    <ol>
+      <li>「要求输入」→「Demu 邮箱」→ 变量 <code>邮箱</code></li>
+      <li>「获取 URL 的内容」→ POST <code>/api/shortcut/signup/send</code>，请求体 JSON</li>
+      <li>「显示提醒」→ 标题「验证码已发送」，消息「去邮箱收 6 位验证码，10 分钟内有效」</li>
+      <li>「要求输入」→「6 位验证码」，类型「数字」→ 变量 <code>验证码</code></li>
+      <li>「要求输入」→「设置密码」，类型「文本」→ 变量 <code>密码</code></li>
+      <li>「要求输入」→「用户名（4-16 位小写字母/数字/下划线）」→ 变量 <code>用户名</code></li>
+      <li>「获取 URL 的内容」→ POST <code>/api/shortcut/signup</code> → 得到 <code>ds_</code> 令牌 →「存储文件」+「设定变量」<code>令牌</code></li>
+    </ol>
+    <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup/send</div>
+    <div class="box" data-copy>{"email":"〔插入变量 邮箱〕"}</div>
+    <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup</div>
+    <div class="box" data-copy>{"email":"〔插入变量 邮箱〕","password":"〔插入变量 密码〕","username":"〔插入变量 用户名〕","code":"〔插入变量 验证码〕"}</div>
+    <div class="note">密码规则（账户服务定的，改不了）：<b>6-16 位</b>，且必须包含 大写字母/小写字母/数字/特殊符号 中的<b>至少两类</b>。</div>
+    <div class="tip">新注册赠 10 积分＝绑 1 个号(5) + 5 天日费，所以首次绑号不会卡余额。</div>
+  </section>
+
+  <!-- ================= C 绑号 ================= -->
+  <section id="flow-bind">
+    <h2>C 绑定 Zepp 账号 <span class="tag">3 个动作</span></h2>
+    <ol>
+      <li>「要求输入」→「Zepp Life 账号」→ 变量 <code>Z账号</code></li>
+      <li>「要求输入」→「Zepp Life 密码」→ 变量 <code>Z密码</code></li>
+      <li>「获取 URL 的内容」→ POST 下方地址，请求体 JSON</li>
+    </ol>
+    <div class="box" data-copy>https://step.handemu.com/api/shortcut/bind?token=〔插入变量 令牌〕</div>
+    <div class="box" data-copy>{"zepp_user":"〔插入变量 Z账号〕","zepp_password":"〔插入变量 Z密码〕","note":"主号"}</div>
+    <p class="muted">返回：</p>
+    <div class="box" data-copy>成功｜已绑定 主号
+账号ID=3｜余额 5</div>
+    <div class="note">绑定会<b>先向 Zepp 验证凭据</b>，验证不过直接失败；通过后一次性扣 <b>5 积分</b>。余额不足返回「失败｜绑定账号需要 5 积分…」。</div>
+  </section>
+
+  <!-- ================= D 刷步 ================= -->
+  <section id="flow-run">
+    <h2>D 日常刷步 <span class="tag">2 个动作</span></h2>
+    <ol>
+      <li>「获取 URL 的内容」→ 下方地址（全部账号、随机步数最简单）</li>
+      <li>「显示结果」→ 输入＝上一步</li>
+    </ol>
+    <div class="box" data-copy>https://step.handemu.com/api/shortcut/run?token=〔插入变量 令牌〕&account=all&mode=random</div>
+    <div class="box" data-copy>https://step.handemu.com/api/shortcut/run?token=〔插入变量 令牌〕&account=〔插入变量 账号ID〕&mode=fixed&steps=〔插入变量 步数〕</div>
+    <div class="kv">
+      <span>account</span><span><code>all</code> 全部 / 单个 id / 多个 id 用英文逗号</span>
+      <span>mode</span><span><code>fixed</code> 指定步数（必须带 steps） / <code>random</code> 随机</span>
+      <span>steps</span><span>1000 ~ 98800，越界直接拒绝</span>
+    </div>
+    <p class="muted">成功返回：</p>
+    <div class="box" data-copy>成功｜2/2 已刷｜余额 27
+主号 23,690 步
+小号 18,200 步</div>
+    <p class="muted">失败返回：</p>
+    <div class="box" data-copy>失败｜0/2 没刷上｜余额 27
+主号 × 积分不足（本次刷步需 1 积分，余额 0），请先充值
+小号 × Zepp 登录失败</div>
+  </section>
+
+  <!-- ================= E 可选增强 ================= -->
+  <section id="flow-opt">
+    <h2>E 选账号 / 选步数 <span class="tag">7 个动作（可选）</span></h2>
+    <h3>选账号</h3>
+    <ol>
+      <li>「获取 URL 的内容」→ <code>…/api/shortcut/accounts?token=〔令牌〕</code></li>
+      <li>「拆分文本」→ 输入＝第 1 步，分隔符「新建行」</li>
+      <li>「从列表中选择」→ 输入＝第 2 步</li>
+      <li>「拆分文本」→ 输入＝第 3 步，分隔符「自定义」<code>|</code></li>
+      <li>「从列表中获取项目」→「第一个项目」→「设定变量」<code>账号ID</code></li>
+    </ol>
+    <p class="muted">accounts 返回（首行固定是全部）：</p>
+    <div class="box" data-copy>all|全部账号
+1|主号
+3|小号</div>
+    <h3>选步数</h3>
+    <ol>
+      <li>「从菜单中选取」→ 建两项：<code>随机步数</code>、<code>指定步数</code></li>
+      <li>随机分支：「文本」填 <code>random</code> →「设定变量」<code>模式</code></li>
+      <li>指定分支：「要求输入」类型「数字」，提示「今天刷多少步（1000~98800）」→「设定变量」<code>步数</code>；
+          「文本」填 <code>fixed</code> →「设定变量」<code>模式</code></li>
+    </ol>
+    <div class="note">菜单分支里的「设定变量」作用域是整个捷径，出了分支也能用；但两个分支必须各自设一次 <code>模式</code>。</div>
+  </section>
+
+  <!-- ================= F 维护闸门 ================= -->
+  <section id="flow-gate">
+    <h2>F 维护闸门 <span class="tag">4 个动作（可选）</span></h2>
+    <ol>
+      <li>「获取 URL 的内容」→ <code>https://step.handemu.com/api/shortcut/status</code></li>
+      <li>「获取字典值」→ 键 <code>service</code>，字典＝第 1 步</li>
+      <li>「如果」→ 输入＝第 2 步，条件「是」，值 <code>down</code></li>
+      <li>　「显示提醒」+「停止此快捷指令」→「结束如果」</li>
+    </ol>
+    <div class="tip">想更顺：把闸门放到刷步<b>之后</b>，只在失败时再查 status 判维护——正常路径就只剩 1 个请求。</div>
+    <p class="muted">公告不用改捷径：改服务器 <code>data/shortcut_status.json</code> 里的 <code>notice</code> 即生效，<code>degraded</code> 时 run 会带一行「提示：…」。</p>
+  </section>
+
+  <!-- ================= 接口一览 ================= -->
+  <section id="api">
+    <h2>接口一览 <span class="tag">全部线上验证</span></h2>
+    <table>
+      <tr><th>接口</th><th>方法</th><th>鉴权</th><th>返回</th></tr>
+      <tr><td><code>/api/shortcut/status</code></td><td>GET</td><td>免</td><td>JSON（含 endpoint/run_url/accounts_url）</td></tr>
+      <tr><td><code>/api/shortcut/accounts</code></td><td>GET</td><td>?token</td><td>纯文本，每行 <code>id|名称</code></td></tr>
+      <tr><td><code>/api/shortcut/run</code></td><td>GET</td><td>?token</td><td>纯文本，首行 成功/失败</td></tr>
+      <tr><td><code>/api/shortcut/login</code></td><td>POST</td><td>账号密码</td><td>纯文本 <code>ds_</code> 令牌</td></tr>
+      <tr><td><code>/api/shortcut/signup/send</code></td><td>POST</td><td>免</td><td>纯文本 成功｜验证码已发送</td></tr>
+      <tr><td><code>/api/shortcut/signup</code></td><td>POST</td><td>免</td><td>纯文本 <code>ds_</code> 令牌</td></tr>
+      <tr><td><code>/api/shortcut/bind</code></td><td>POST</td><td>?token</td><td>纯文本 成功｜已绑定…/账号ID=</td></tr>
+      <tr><td><code>/api/shortcut/token</code></td><td>POST</td><td>Bearer JWT</td><td>JSON <code>{token}</code>（网页用）</td></tr>
+    </table>
+    <p class="muted">鉴权两种写法都行：<code>?token=</code>（捷径最省动作）或 <code>Authorization: Bearer</code>。</p>
+  </section>
+
+  <!-- ================= 错误对照 ================= -->
+  <section id="errors">
+    <h2>错误对照表 <span class="tag">全部取自代码</span></h2>
+    <table>
+      <tr><th>返回首行</th><th>原因</th><th>怎么办</th></tr>
+      <tr><td><code>失败｜缺少 token…</code></td><td>没传令牌</td><td>检查 <code>?token=</code> 或变量是否为空</td></tr>
+      <tr><td><code>失败｜令牌无效或已吊销…</code></td><td>令牌错/被吊销</td><td>重新登录或去 <code>/shortcut/</code> 生成</td></tr>
+      <tr><td><code>失败｜服务维护中</code></td><td>status 里 service=down</td><td>等公告恢复，或看 notice</td></tr>
+      <tr><td><code>失败｜mode 只能是 fixed 或 random</code></td><td>模式拼错</td><td>固定写这两值</td></tr>
+      <tr><td><code>失败｜固定步数模式需要传 steps</code></td><td>fixed 没带步数</td><td>补 <code>&steps=</code></td></tr>
+      <tr><td><code>失败｜步数需要在 1000 ~ 98800 之间</code></td><td>越界</td><td>按要求输入</td></tr>
+      <tr><td><code>失败｜没有匹配的账号…</code></td><td>account 传了不存在的 id</td><td>先拉 accounts 看 id</td></tr>
+      <tr><td><code>失败｜还没有绑定 Zepp 账号…</code></td><td>账号池为空</td><td>走流程 C 绑号</td></tr>
+      <tr><td><code>失败｜积分不足（本次刷步需 X 积分，余额 Y），请先充值</code></td><td>余额不够日费</td><td>充值：6 元=30 积分</td></tr>
+      <tr><td><code>失败｜绑定账号需要 5 积分（当前余额 X），请先充值后再绑定</code></td><td>绑号余额不足</td><td>先充 6 元档</td></tr>
+      <tr><td><code>失败｜Zepp 验证失败：…</code></td><td>Zepp 账号/密码不对</td><td>核对小米运动账号</td></tr>
+      <tr><td><code>失败｜账号或密码错误</code></td><td>Demu 登录失败</td><td>核对邮箱密码</td></tr>
+      <tr><td><code>失败｜密码需包含…至少两类</code></td><td>注册密码太弱</td><td>加大小写/数字/符号</td></tr>
+      <tr><td><code>失败｜该邮箱已注册，请直接登录</code></td><td>邮箱用过</td><td>改走登录</td></tr>
+    </table>
+  </section>
+
+  <!-- ================= 计费 ================= -->
+  <section id="price">
+    <h2>计费与价目 <span class="tag">以 billing.py 为准</span></h2>
+    <div class="kv">
+      <span>绑定账号</span><span>一次性 5 积分 / 号</span>
+      <span>前 10 天</span><span>每天 1 积分（买当日 25 次额度，当天不刷不扣）</span>
+      <span>第 11 天起</span><span>每日 25 次以内不再扣积分</span>
+      <span>超额阶梯</span><span>26~100 次 +2；101~200 +3；201~500 +5；501 起每 500 +5（跨档才扣）</span>
+      <span>「次」</span><span>每小时增量写入请求（渐进式一天最多 24 次）</span>
+      <span>注册试用</span><span>10 积分（＝绑 1 号 + 5 天）</span>
+    </div>
+    <table>
+      <tr><th>套餐</th><th>实付</th><th>到账</th><th>能买到</th></tr>
+      <tr><td>长期档</td><td>6 元</td><td>30 积分</td><td>两个号长期（15/号正好覆盖）</td></tr>
+      <tr><td>体验档</td><td>3 元</td><td>12 积分</td><td>一个号 7 天（5 + 7 天日费）</td></tr>
+      <tr><td>升级包</td><td>4 元</td><td>18 积分</td><td>已买体验档的用户补到 30（合计 7 元）</td></tr>
+      <tr><td>零买</td><td>2.5 元</td><td>10 积分</td><td>补余额</td></tr>
+    </table>
+    <div class="note">折算规则：<code>BONUS_PACKS = {6.0: 30}</code> 命中特惠，其余按 1 元 = 4 积分；升级包按 <code>points_for_order</code> 判定是否已买过 3 元档。</div>
+  </section>
+
+  <!-- ================= 坑 ================= -->
+  <section id="pitfalls">
+    <h2>常见坑</h2>
+    <ul>
+      <li>变量要<b>长按输入框 → 插入变量</b>，手打「令牌」两个字不生效。</li>
+      <li>请求体选错：登录/注册/绑号必须选 <b>JSON</b>，选「表单」会拿到「账号或密码错误」。</li>
+      <li>「如果」的输入不能是手打文本，要先接一步「文本」。</li>
+      <li><code>存储文件</code> 记得勾「覆盖已存在」，否则第二次不会更新令牌。</li>
+      <li><code>Shortcuts/DemuToken.txt</code> 里 <code>Shortcuts</code> 是 iCloud Drive 自带文件夹名。</li>
+      <li>双号用户：绑第二个号前余额要 ≥5，否则报「绑定账号需要 5 积分」。</li>
+      <li>iOS 16 不接受的只是<b>未签名 .shortcut 文件导入</b>；自己一步步加动作完全不受限。</li>
+    </ul>
+  </section>
+
+  <footer>DemuSteps · 生成于 2026-11-14 · 服务状态以 <a href="https://step.handemu.com/api/shortcut/status" style="color:#3b8cff;text-decoration:none">/api/shortcut/status</a> 为准</footer>
+</div>
+
+<script>
+(function(){
+  // 一键复制
+  document.querySelectorAll('[data-copy]').forEach(function(box){
+    var btn = document.createElement('button');
+    btn.className = 'copy'; btn.type = 'button'; btn.textContent = '复制';
+    btn.onclick = function(){
+      var text = box.textContent;
+      var done = function(){ btn.textContent='已复制'; btn.classList.add('ok');
+        setTimeout(function(){ btn.textContent='复制'; btn.classList.remove('ok'); }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function(){ fallback(text, done); });
+      } else { fallback(text, done); }
+    };
+    box.appendChild(btn);
+  });
+  function fallback(t, done){
+    var ta = document.createElement('textarea'); ta.value = t; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta); done();
+  }
+  // 搜索过滤
+  var q = document.getElementById('q');
+  q.addEventListener('input', function(){
+    var kw = q.value.trim().toLowerCase();
+    document.querySelectorAll('section').forEach(function(sec){
+      var hit = !kw || sec.innerText.toLowerCase().indexOf(kw) > -1;
+      sec.style.display = hit ? '' : 'none';
+    });
+    if (kw) { document.querySelectorAll('section').forEach(function(sec){
+      if (sec.style.display !== 'none') sec.scrollIntoView({block:'nearest'});
+    }); }
+  });
+})();
+</script>
+</body>
+</html>
