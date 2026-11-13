@@ -609,3 +609,5 @@ commit `8e849f1`，已推送 main。
       格式由服务端控制，改文案不用重发捷径；线上 status 已返回 https 端点
 - [x] **捷径内一键登录**：`POST /api/shortcut/login`（邮箱/用户名 + 密码 → 长期令牌，纯文本）——用户不必再去网页复制粘贴；
       捷径把令牌存 `iCloud Drive/Shortcuts/DemuToken.txt`，下次直接复用，密码不落盘；线上已用错误凭据验证返回「失败｜账号或密码错误」
+- [x] **捷径内注册 + 绑号**：`POST /api/shortcut/signup/send`（发邮箱验证码）、`POST /api/shortcut/signup`（注册并直接签发令牌）、
+      `POST /api/shortcut/bind`（校验 Zepp 凭据 + 扣 5 积分绑定）——新用户全程不用开网页；线上校验通过（错误邮箱/无效令牌均返回中文失败原因）

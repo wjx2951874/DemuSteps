@@ -26,12 +26,12 @@ from pydantic import BaseModel
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
-from app.billing import balance, request_due, settle_request
+from app.billing import balance, bind_check_and_charge, request_due, settle_request
 from app.config import BASE_DIR, MAX_STEPS, MIN_STEPS
 from app.database import ShortcutToken, StepLog, ZeppAccount, utcnow
 from app.deps import CurrentUser, get_current_user, get_db
-from app.security import decrypt_zepp_secret
-from app.zepp_client import submit_steps as _submit
+from app.security import decrypt_zepp_secret, encrypt_zepp_secret
+from app.zepp_client import submit_steps as _submit, verify_zepp
 from demu_auth.security import decode_token, mask_account
 
 router = APIRouter(prefix="/api/shortcut", tags=["shortcut"])
@@ -306,3 +306,120 @@ def run(
         head = f"失败｜0/{total} 没刷上｜余额 {bal}"
     tail = f"\n提示：{st['notice']}" if st.get("service") == "degraded" and st.get("notice") else ""
     return _text("\n".join([head, *results]) + tail)
+
+
+# ---------- 捷径内注册 / 绑定 Zepp 账号（让新用户全程不用开网页） ----------
+
+class SignupSendIn(BaseModel):
+    email: str
+
+
+class SignupIn(BaseModel):
+    email: str
+    password: str
+    username: str
+    code: str
+
+
+class BindIn(BaseModel):
+    zepp_user: str
+    zepp_password: str
+    note: str = ""
+
+
+@router.post("/signup/send")
+def shortcut_signup_send(data: SignupSendIn):
+    """注册第一步：向邮箱发 6 位验证码（转发账户服务）。"""
+    email = data.email.strip()
+    if "@" not in email:
+        return _text("失败｜邮箱格式不正确")
+    try:
+        r = requests.post(f"{ACCOUNT_BASE}/api/auth/send-code", json={"email": email}, timeout=12)
+    except Exception as exc:
+        return _text(f"失败｜发送失败（{type(exc).__name__}）")
+    if r.status_code != 200:
+        try:
+            detail = r.json().get("detail") or ""
+        except Exception:
+            detail = ""
+        return _text(f"失败｜{detail or '发送失败（%d）' % r.status_code}")
+    return _text("成功｜验证码已发到邮箱，10 分钟内有效")
+
+
+@router.post("/signup")
+def shortcut_signup(data: SignupIn, db: Session = Depends(get_db)):
+    """注册第二步：验证码 + 密码 + 用户名 → 直接返回长期捷径令牌（不用再登录）。"""
+    try:
+        r = requests.post(
+            f"{ACCOUNT_BASE}/api/auth/register",
+            json={"email": data.email.strip(), "password": data.password,
+                  "username": data.username.strip().lower(), "code": data.code.strip()},
+            timeout=15,
+        )
+    except Exception as exc:
+        return _text(f"失败｜注册请求失败（{type(exc).__name__}）")
+    if r.status_code not in (200, 201):
+        try:
+            detail = r.json().get("detail") or ""
+        except Exception:
+            detail = ""
+        return _text(f"失败｜{detail or '注册失败（%d）' % r.status_code}")
+
+    # 注册成功 → 立刻登录换令牌
+    try:
+        lg = requests.post(
+            f"{ACCOUNT_BASE}/api/auth/login",
+            json={"identifier": data.email.strip(), "password": data.password},
+            timeout=12,
+        )
+        jwt = (lg.json() or {}).get("token") or ""
+    except Exception:
+        jwt = ""
+    payload = decode_token(jwt) if jwt else None
+    try:
+        uid = int((payload or {}).get("sub", 0))
+    except (TypeError, ValueError):
+        uid = 0
+    if uid <= 0:
+        return _text("失败｜注册成功但自动登录失败，请用邮箱密码登录一次")
+    return _text(_mint(db, uid, "iOS 快捷指令（注册）"))
+
+
+@router.post("/bind")
+def shortcut_bind(
+    data: BindIn,
+    request: Request,
+    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    """捷径内绑定 Zepp 账号（扣 5 积分）。返回首行「成功」+ 账号 id，可直接拿去刷步。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+    zepp_user = data.zepp_user.strip()
+    if len(zepp_user) < 3:
+        return _text("失败｜请填写 Zepp Life 账号（至少 3 位）")
+    if not data.zepp_password:
+        return _text("失败｜请填写 Zepp Life 密码")
+
+    msg, ok = verify_zepp(zepp_user, data.zepp_password)
+    if not ok:
+        return _text(f"失败｜Zepp 验证失败：{msg}")
+
+    ok_bind, bind_msg = bind_check_and_charge(db, uid)
+    if not ok_bind:
+        return _text(f"失败｜{bind_msg}")
+
+    acc = ZeppAccount(
+        user_id=uid,
+        note=(data.note or "").strip() or None,
+        zepp_user=encrypt_zepp_secret(zepp_user),
+        zepp_password=encrypt_zepp_secret(data.zepp_password),
+        random_min=MIN_STEPS,
+        random_max=MAX_STEPS,
+    )
+    db.add(acc)
+    db.commit()
+    db.refresh(acc)
+    label = acc.note or mask_account(zepp_user)
+    return _text(f"成功｜已绑定 {label}\n账号ID={acc.id}｜余额 {balance(db, uid)}")
