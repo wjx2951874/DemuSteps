@@ -252,7 +252,7 @@ fun PointsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "赞助时请在爱发电留言里填写你的注册邮箱或下面的绑定码，再回来登记订单号。两者都没有订单就不到账——只凭订单号无法证明这单是你的。",
+                        text = "赞助时在爱发电留言里填写你的注册邮箱或下面的绑定码，3 分钟内系统会自动核对并到账，无需再登记订单号。没填凭证的订单不会自动到账（只凭订单号无法证明这单是你的）。",
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )
