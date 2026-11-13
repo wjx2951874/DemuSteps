@@ -1,0 +1,60 @@
+name: backup-verify
+
+# 每周自动验证「备份真的能恢复」：解开最新一条加密包 → 检查数据库完整性 → 统计关键表
+# 目的：备份不是写了就算数，要能被证明可用；这条 CI 就是那个证明，且不依赖 VPS
+on:
+  schedule:
+    - cron: "0 20 * * 0"   # 每周一 04:00 北京时间
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检查密钥是否配置
+        run: |
+          if [ -z "${{ secrets.BACKUP_PASS }}" ]; then
+            echo "::error::缺少仓库 Secret BACKUP_PASS，无法验证备份。请到 Settings → Secrets 添加。"
+            exit 1
+          fi
+
+      - name: 取备份库最新一份
+        env:
+          PAT: ${{ secrets.BACKUP_PAT }}
+        run: |
+          set -euo pipefail
+          NAME=$(curl -s -H "Authorization: Bearer $PAT" \
+            "https://api.github.com/repos/${{ github.repository_owner }}/demu-steps-backup/contents/?per_page=100" \
+            | jq -r '[.[] | select(.name|startswith("demu-backup-")) | select(.name|endswith(".tar.gz.enc")) | select(.name|contains("daily")|not)] | sort_by(.name) | last | .name')
+          echo "最新备份：$NAME"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+          curl -sL -H "Authorization: Bearer $PAT" -o bk.json \
+            "https://api.github.com/repos/${{ github.repository_owner }}/demu-steps-backup/contents/$NAME"
+          python3 -c "import json,base64;d=json.load(open('bk.json'));open('bk.enc','wb').write(base64.b64decode(d['content']))"
+
+      - name: 解密并校验
+        env:
+          BACKUP_PASS: ${{ secrets.BACKUP_PASS }}
+        run: |
+          set -euo pipefail
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$BACKUP_PASS" -in bk.enc -out bk.tar.gz
+          mkdir -p out && tar xzf bk.tar.gz -C out
+          test -f out/.env || { echo "::error::备份缺 .env"; exit 1; }
+          echo "integrity: $(sqlite3 out/demu.db 'pragma integrity_check')"
+          sqlite3 out/demu.db 'pragma integrity_check' | grep -qx ok
+          for t in users zepp_accounts step_logs point_accounts shortcut_tokens legacy_orders; do
+            printf '%-16s %s 行\n' "$t" "$(sqlite3 out/demu.db "select count(*) from $t")"
+          done
+
+      - name: 能起得来吗（用还原的库真启动一次）
+        run: |
+          set -euo pipefail
+          mkdir -p data && cp out/demu.db data/demu.db && cp out/.env .env
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            curl -fsS -m 3 http://127.0.0.1:3210/api/health && break || sleep 3
+          done
+          curl -fsS http://127.0.0.1:3210/api/health
+          curl -fsS http://127.0.0.1:3210/api/shortcut/status || true
+          docker compose down
