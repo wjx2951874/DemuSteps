@@ -123,6 +123,41 @@ def order_remark(item: dict) -> str:
     return ""
 
 
+def account_email(user_id: int, db=None) -> str:
+    """账户注册邮箱：真实数据在 Cloudflare D1，本地 users 表只是壳。"""
+    try:
+        from app import d1
+        rows = d1.query("SELECT email FROM users WHERE id = ?", [user_id])
+        if rows:
+            return str(rows[0].get("email") or "")
+    except Exception:
+        pass
+    if db is not None:
+        try:
+            from demu_auth.models import User
+            row = db.query(User).filter(User.id == user_id).first()
+            return (row.email or "") if row else ""
+        except Exception:
+            return ""
+    return ""
+
+
+def buyer_contacts(item: dict) -> str:
+    """订单里能拿到的赞助人联系方式（邮箱/手机）。平台若不下发则为空。"""
+    parts: list[str] = []
+    user = item.get("user")
+    if isinstance(user, dict):
+        for key in ("email", "mobile", "phone", "user_private_email"):
+            value = user.get(key)
+            if value:
+                parts.append(str(value))
+    for key in ("user_private_email", "email", "mobile", "phone"):
+        value = item.get(key)
+        if value:
+            parts.append(str(value))
+    return " ".join(parts)
+
+
 def _norm(text: str) -> str:
     return "".join(ch for ch in text.upper() if ch.isalnum())
 
@@ -153,12 +188,20 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     if not _order_paid(item):
         return False, "该订单在爱发电尚未付款成功", 0
 
-    # 关键：订单必须带上本账户的绑定码，否则谁拿到订单号都能兑换
-    proof = recharge_code(order.user_id)
+    # 关键：订单必须能对上本账户的身份凭证，否则谁拿到订单号都能兑换。
+    # 凭证二选一：① 本账户注册邮箱 ② 本账户绑定码
+    proof_code = recharge_code(order.user_id)
     remark = order_remark(item)
-    if _norm(proof) not in _norm(remark):
-        logger.info("订单 %s 备注未匹配绑定码（remark=%r）", order_no, remark[:60])
-        return False, f"订单备注没有本账户绑定码（{proof}），已转人工核对", 0
+    n_remark = _norm(remark)
+    email = account_email(order.user_id, db)
+    contacts = buyer_contacts(item)
+    ok_platform = bool(email) and _norm(email) in _norm(contacts)
+    ok_email = bool(email) and _norm(email) in n_remark
+    ok_code = _norm(proof_code) in n_remark
+    if not (ok_platform or ok_email or ok_code):
+        logger.info("订单 %s 凭证未匹配（remark=%r email=%s）", order_no, remark[:60], email)
+        hint = email or proof_code
+        return False, f"订单留言没有填写本账户邮箱（{hint}），无法确认归属，已转人工核对", 0
 
     amount = _order_amount(item)
     pts = points_for_amount(amount)

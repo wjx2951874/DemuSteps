@@ -252,7 +252,7 @@ fun PointsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "赞助时请在爱发电的留言里填写下面的绑定码，再回来登记订单号。系统靠这个码确认订单属于你，只填订单号无法到账。",
+                        text = "赞助时请在爱发电留言里填写你的注册邮箱或下面的绑定码，再回来登记订单号。两者都没有订单就不到账——只凭订单号无法证明这单是你的。",
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )
@@ -274,6 +274,13 @@ fun PointsPage(
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                            // 留言填注册邮箱同样有效（与购买时留下的联系方式一致）
+                            Text(
+                                text = points?.bindEmail?.takeIf { it.isNotBlank() }?.let { "或留言填注册邮箱（$it）" } ?: "",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                                 modifier = Modifier.padding(top = 2.dp),
                             )
                         }
