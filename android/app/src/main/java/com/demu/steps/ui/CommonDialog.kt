@@ -283,7 +283,13 @@ fun ConfirmDialog(
  *   否则 Popup 只在锚点附近小范围显示，转圈不会盖住整个屏幕。
  */
 @Composable
-fun FullScreenLoading(show: Boolean) {
+fun FullScreenLoading(
+    show: Boolean,
+    /** 圆环尺寸：默认 38dp；登录页等轻量场景传 20dp（InstallerX 原尺寸） */
+    indicatorSize: Dp = 38.dp,
+    /** 是否带居中卡片底 + 遮罩；false 时只有圆环和文字浮在页面上 */
+    boxed: Boolean = true,
+) {
     if (!show) return
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
@@ -297,22 +303,25 @@ fun FullScreenLoading(show: Boolean) {
             modifier = Modifier
                 .fillMaxSize()
                 .requiredSize(screenW, screenH)
-                // 半透明遮罩：加载时能看到下层，但不可点
-                .background(Color.Black.copy(alpha = 0.35f)),
+                // 半透明遮罩：加载时能看到下层，但不可点（boxed=false 时只留很淡的一层）
+                .background(Color.Black.copy(alpha = if (boxed) 0.35f else 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(
-                        if (MiuixTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF2A2A2A)
-                        else Color.White
-                    )
-                    .padding(horizontal = 30.dp, vertical = 26.dp),
+                    .then(
+                        if (!boxed) Modifier else Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                if (MiuixTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF2A2A2A)
+                                else Color.White
+                            )
+                            .padding(horizontal = 30.dp, vertical = 26.dp)
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                InfiniteProgressIndicator(size = 38.dp, color = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFBFBFBF) else Color(0xFF8A8A8A))
-                Spacer(Modifier.height(14.dp))
+                InfiniteProgressIndicator(size = indicatorSize, color = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFBFBFBF) else Color(0xFF8A8A8A))
+                Spacer(Modifier.height(if (boxed) 14.dp else 10.dp))
                 Text(
                     text = "加载中…",
                     style = MiuixTheme.textStyles.body2,

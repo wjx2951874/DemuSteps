@@ -319,7 +319,7 @@ fun SettingsTab(
                             )
                             Spacer(Modifier.height(5.dp))
                             Text(
-                                text = "@${me?.username ?: "-"}",
+                                text = me?.username ?: "-",
                                 fontSize = 14.sp,
                                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                             )
@@ -345,7 +345,7 @@ fun SettingsTab(
                         )
                         // 以下为只读信息行：无箭头、不可点（用户要求「没法点的不要给带小箭头的感觉」）
                         InfoRow("邮箱", me?.email ?: "-")
-                        InfoRow("用户名", "@${me?.username ?: "-"}")
+                        InfoRow("用户名", me?.username ?: "-")
                         InfoRow("注册时间", me?.createdAt?.replace("T", " ")?.take(16) ?: "-")
                     }
                 }
@@ -489,7 +489,7 @@ fun SettingsTab(
                         Text(text = displayName, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = "@" + (me?.username ?: "-"),
+                            text = me?.username ?: "-",
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )

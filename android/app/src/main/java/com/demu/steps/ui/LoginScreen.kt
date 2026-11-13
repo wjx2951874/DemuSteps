@@ -101,8 +101,16 @@ fun LoginScreen(
     var dialogTitle by remember { mutableStateOf("提示") }
     var dialogMessage by remember { mutableStateOf("") }
     /** true=纯提示单按钮「我知道了」；false=双按钮（左「忘记密码」跳重置 + 右「我知道了」） */
-    var dialogSimple by remember { mutableStateOf(false) }
+    var dialogSimple by remember { mutableStateOf(true) }
     val showDialog: (String, String) -> Unit = { title, message ->
+        dialogTitle = title
+        dialogMessage = message
+        // 默认只有一个「我知道了」；只有「登录失败」这种可能是密码错的场景才提示忘记密码
+        dialogSimple = true
+        dialogVisible = true
+    }
+    /** 登录失败：此时才需要「忘记密码」入口 */
+    val showLoginFailDialog: (String, String) -> Unit = { title, message ->
         dialogTitle = title
         dialogMessage = message
         dialogSimple = false
@@ -117,6 +125,20 @@ fun LoginScreen(
     }
 
     val scope = rememberCoroutineScope()
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    // 系统返回键：注册/重置页先退回登录页，只有登录页才关闭整个覆盖层（此前直接退出 App）
+    DemuBackHandler(enabled = true) {
+        if (mode != 0) {
+            mode = 0
+            code = ""
+            password = ""
+            keyboard?.hide()
+        } else {
+            keyboard?.hide()
+            onClose()
+        }
+    }
 
     fun validateEmail(text: String): Boolean {
         if (!EMAIL_RE.matches(text.trim())) {
@@ -179,7 +201,7 @@ fun LoginScreen(
                 val res = Api.login(identifier.trim(), password)
                 onLoggedIn(res.token)
             } catch (e: ApiException) {
-                showDialog("提示", e.message ?: "登录失败，请稍后重试")
+                showLoginFailDialog("登录失败", e.message ?: "请检查账号密码后重试")
             } catch (e: Exception) {
                 showDialog("提示", "网络错误：无法连接服务器，请检查网络后重试")
             }
@@ -280,7 +302,7 @@ fun LoginScreen(
             .background(MiuixTheme.colorScheme.surface),
     ) {
         // 提交中：整页只留居中 64dp Miuix 转圈（用户要求「全屏覆盖」，不用局部小转圈）
-        FullScreenLoading(show = loading)
+        FullScreenLoading(show = loading, indicatorSize = 20.dp, boxed = false)
         // ---------- 二级菜单形态：Miuix TopAppBar（刷步页同款 largeTitle，随滚动折叠）----------
         val topBarScroll = MiuixScrollBehavior()
         TopAppBar(
@@ -408,7 +430,7 @@ fun LoginScreen(
                     onPasswordChange = { password = it },
                     visible = passwordVisible,
                     onVisibleChange = { passwordVisible = it },
-                    label = "密码（6-64 位）",
+                    label = "密码（6-16 位）",
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -508,7 +530,7 @@ fun LoginScreen(
                     onPasswordChange = { password = it },
                     visible = passwordVisible,
                     onVisibleChange = { passwordVisible = it },
-                    label = "新密码（6-64 位）",
+                    label = "新密码（6-16 位）",
                 )
                 Spacer(Modifier.height(24.dp))
                 Button(
