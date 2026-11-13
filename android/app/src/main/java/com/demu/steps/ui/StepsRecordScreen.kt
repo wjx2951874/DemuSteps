@@ -153,6 +153,7 @@ fun StepsRecordScreen(
     }
 
     Scaffold(
+        containerColor = MiuixTheme.colorScheme.surface,
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(

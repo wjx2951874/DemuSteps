@@ -487,6 +487,7 @@ fun AutomationTab(
         if (editorOpen) {
             // 二级页打开：通知 MainScreen 隐藏底部 Tab 与顶栏（用户统一改造要求）
             Scaffold(
+                containerColor = MiuixTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxSize().nestedScroll(editorScroll.nestedScrollConnection),
                 topBar = {
                     TopAppBar(

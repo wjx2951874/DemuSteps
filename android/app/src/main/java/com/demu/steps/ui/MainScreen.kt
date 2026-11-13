@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,9 @@ fun MainScreen(
     var subPageVisible by remember { mutableStateOf(false) }
     // 刷步记录二级页：首页卡片与自动化页右上角「i」都进这一个页面
     var recordOpen by remember { mutableStateOf(false) }
+    // 一级/二级页切换、切 Tab 时强制本帧重绘：内容容器带 graphicsLayer 独立层，
+    // 否则切换瞬间会先合成上一页的旧帧，出现「重影闪一下」（用户实测）。
+    LaunchedEffect(subPageVisible, recordOpen, selected) { ScrollTick.value++ }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
     val items = remember {
         listOf(

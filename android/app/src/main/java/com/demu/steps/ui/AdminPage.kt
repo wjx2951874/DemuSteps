@@ -107,6 +107,7 @@ fun AdminPage(
 
     val vScroll = rememberScrollState()
     Scaffold(
+        containerColor = MiuixTheme.colorScheme.surface,
         modifier = Modifier.fillMaxSize().nestedScroll(adminScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
