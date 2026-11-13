@@ -252,7 +252,7 @@ fun PointsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "在爱发电完成赞助后，把订单号填在这里登记；管理员核销后积分自动到账。",
+                        text = "在爱发电赞助后，把订单号填在这里登记。系统会直接核对爱发电后台，已付款的订单即刻到账。",
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )

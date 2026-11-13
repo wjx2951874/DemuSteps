@@ -151,9 +151,24 @@ def submit_order(
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     db.commit()
+
+    # 登记后立刻去爱发电对账：订单真实已付款就直接入账，不再等人工核销
+    auto_msg = ""
+    try:
+        from app import afdian
+        if afdian.enabled():
+            paid, note, _pts = afdian.auto_verify(db, order.order_no)
+            if paid:
+                db.commit()
+                auto_msg = note
+            elif note and "未找到" in note:
+                auto_msg = "暂未在爱发电查到该订单，付款后会自动到账"
+    except Exception:
+        db.rollback()
+
     return {
         "ok": True,
-        "message": msg,
+        "message": auto_msg or msg,
         "order_id": order.id,
         "status": order.status,
     }
@@ -289,3 +304,14 @@ def verify_an_order(
         raise HTTPException(status_code=400, detail=msg)
     db.commit()
     return {"ok": True, "message": msg}
+
+
+@router.post("/api/admin/afdian/sync")
+def afdian_sync(request: Request, db: Session = Depends(get_db)):
+    """手动触发爱发电订单对账（管理员）。"""
+    _require_admin(request, db)
+    from app import afdian
+    if not afdian.enabled():
+        raise HTTPException(status_code=400, detail="未配置爱发电 API")
+    ok, total = afdian.sync_pending(db)
+    return {"ok": True, "verified": ok, "checked": total}

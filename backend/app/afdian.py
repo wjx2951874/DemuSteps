@@ -1,0 +1,155 @@
+# -*- coding: utf-8 -*-
+"""爱发电开放 API 对接：真实订单查询 + 自动核销。
+
+API 文档：https://afdian.com/api/open/query-order
+签名规则：md5(token + "params" + params + "ts" + ts + "user_id" + user_id)
+注意：爱发电对无浏览器 UA 的请求直接 403，必须带 UA。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import time
+import urllib.request
+from datetime import datetime
+
+from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
+
+API = "https://afdian.com/api/open/query-order"
+USER_ID = os.getenv("AFDIAN_USER_ID", "").strip()
+TOKEN = os.getenv("AFDIAN_TOKEN", "").strip()
+# 充值汇率：1 元 = N 积分（可用环境变量调整）
+POINT_RATE = float(os.getenv("AFDIAN_POINT_RATE", "10") or 10)
+
+_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+
+
+def enabled() -> bool:
+    return bool(USER_ID and TOKEN)
+
+
+def query_orders(page: int = 1) -> tuple[list[dict], int]:
+    """返回 (订单列表, 总页数)。失败抛异常，调用方自行兜底。"""
+    if not enabled():
+        return [], 0
+    params = json.dumps({"page": int(page)}, separators=(",", ":"))
+    ts = int(time.time())
+    sign = hashlib.md5(
+        f"{TOKEN}params{params}ts{ts}user_id{USER_ID}".encode()
+    ).hexdigest()
+    body = json.dumps({
+        "user_id": USER_ID,
+        "params": params,
+        "ts": ts,
+        "sign": sign,
+    }).encode()
+    req = urllib.request.Request(
+        API,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": _UA,
+            "Accept": "application/json, text/plain, */*",
+            "Referer": "https://afdian.com/",
+            "Origin": "https://afdian.com",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        data = json.loads(resp.read().decode())
+    if data.get("ec") != 200:
+        raise RuntimeError(f"爱发电接口返回异常：{data.get('em')}")
+    payload = data.get("data") or {}
+    return payload.get("list") or [], int(payload.get("total_page") or 0)
+
+
+def fetch_order(order_no: str, max_pages: int = 10) -> dict | None:
+    """按订单号在爱发电后台查找真实订单（最多扫 10 页）。"""
+    order_no = order_no.strip()
+    if not order_no:
+        return None
+    pages = query_orders(1)
+    total = pages[1]
+    candidates = list(pages[0])
+    for p in range(2, min(total, max_pages) + 1):
+        candidates.extend(query_orders(p)[0])
+    for item in candidates:
+        if str(item.get("out_trade_no") or "").strip() == order_no:
+            return item
+    return None
+
+
+def _order_amount(item: dict) -> float:
+    try:
+        return float(item.get("total_amount") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _order_paid(item: dict) -> bool:
+    # 爱发电 status: 2 = 交易成功
+    return str(item.get("status") or "") == "2"
+
+
+def points_for_amount(amount: float) -> int:
+    return max(int(round(amount * POINT_RATE)), 0)
+
+
+def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
+    """查爱发电并自动核销本系统里该订单。返回 (是否已入账, 提示, 入账积分)。"""
+    from app.billing import ORDER_REASON, credit
+    from app.database import RechargeOrder
+
+    order = db.query(RechargeOrder).filter(
+        RechargeOrder.order_no == order_no.strip()
+    ).first()
+    if order is None:
+        return False, "订单不存在", 0
+    if order.status != "pending":
+        return False, f"订单状态为 {order.status}", 0
+    try:
+        item = fetch_order(order_no)
+    except Exception as exc:  # 网络/接口异常：保持 pending，交给人工
+        logger.warning("爱发电查询失败 %s: %s", order_no, exc)
+        return False, "查询爱发电失败", 0
+    if item is None:
+        return False, "爱发电后台未找到该订单", 0
+    if not _order_paid(item):
+        return False, "该订单在爱发电尚未付款成功", 0
+
+    amount = _order_amount(item)
+    pts = points_for_amount(amount)
+    if pts <= 0:
+        return False, "订单金额为 0，无法折算积分", 0
+    credit(db, order.user_id, pts, ORDER_REASON,
+           f"爱发电订单 {order.order_no} 自动核销")
+    order.amount_cny = amount
+    order.points = pts
+    order.status = "verified"
+    order.verified_at = datetime.utcnow()
+    order.verified_by = 0  # 0 = 系统自动
+    order.remark = f"爱发电自动核销，金额 {amount} 元"
+    db.flush()
+    logger.info("爱发电自动核销 %s：%.2f 元 -> %d 积分", order_no, amount, pts)
+    return True, f"已核销，到账 {pts} 积分", pts
+
+
+def sync_pending(db: Session, limit: int = 50) -> tuple[int, int]:
+    """批量核销所有待处理订单。返回 (成功数, 总数)。"""
+    from app.database import RechargeOrder
+
+    rows = (db.query(RechargeOrder)
+            .filter(RechargeOrder.status == "pending")
+            .order_by(RechargeOrder.id.asc())
+            .limit(limit)
+            .all())
+    ok = 0
+    for r in rows:
+        if auto_verify(db, r.order_no)[0]:
+            ok += 1
+    db.commit()
+    return ok, len(rows)

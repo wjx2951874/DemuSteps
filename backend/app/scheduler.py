@@ -157,12 +157,33 @@ def _tick() -> None:
         db.close()
 
 
+def _afdian_sync() -> None:
+    """每 10 分钟对账一次爱发电待核销订单（付款后自动到账，不依赖管理员手动点）"""
+    from app import afdian
+    from app.database import SessionLocal
+
+    if not afdian.enabled():
+        return
+    db = SessionLocal()
+    try:
+        ok, total = afdian.sync_pending(db)
+        if ok:
+            logger.info("爱发电自动核销 %d/%d 笔待处理订单", ok, total)
+    except Exception as exc:
+        logger.warning("爱发电对账失败：%s", exc)
+        db.rollback()
+    finally:
+        db.close()
+
+
 def start_scheduler() -> None:
     global _scheduler
     if _scheduler is not None:
         return
     _scheduler = BackgroundScheduler(timezone="Asia/Shanghai", daemon=True)
     _scheduler.add_job(_tick, "interval", seconds=60, id="demu_cron_tick", max_instances=1, coalesce=True)
+    _scheduler.add_job(_afdian_sync, "interval", minutes=10,
+                       id="demu_afdian_sync", max_instances=1, coalesce=True)
     _scheduler.start()
     logger.info("自动化调度器已启动")
 
