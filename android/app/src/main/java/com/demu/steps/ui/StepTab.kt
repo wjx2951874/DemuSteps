@@ -426,7 +426,17 @@ fun StepTab(
                 loadAccounts()
             } catch (e: ApiException) {
                 editSaving = false
-                if (e.unauthorized) onSessionExpired() else showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
+                if (e.unauthorized) {
+                    onSessionExpired()
+                } else if (editPagePass.isNotBlank()) {
+                    // 填了新密码才会触发 Zepp 登录验证：失败时给出面向用户的固定文案，不甩 401 原始串
+                    showInfo(
+                        "无法更新该账户的密码",
+                        "新密码无法通过验证，请检查输入的密码；若密码正确但无法通过验证，请过一段时间后重试",
+                    )
+                } else {
+                    showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
+                }
             } catch (e: Exception) {
                 editSaving = false
                 showInfo("网络错误", "无法连接服务器，请检查网络后重试")

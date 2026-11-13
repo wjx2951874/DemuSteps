@@ -16,7 +16,9 @@ import hashlib
 import json
 import os
 import random
+import json
 import secrets
+from urllib.parse import unquote
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -116,6 +118,39 @@ def _mint(db: Session, user_id: int, label: str = "iOS 快捷指令") -> str:
     return raw
 
 
+async def _params(request: Request) -> dict:
+    """三种传参都认：JSON 体 / urlencoded 表单体 / URL 上的 query。
+
+    原因：iOS 快捷指令里「请求体 JSON」要逐行填键值，很多人会卡住；
+    所以这几个接口允许把参数直接拼在 URL 上（请求体留空），或改用「表单」。
+    表单体自己解析，不依赖 python-multipart。
+    """
+    data: dict = {}
+    ctype = (request.headers.get("content-type") or "").lower()
+    try:
+        raw = await request.body()
+    except Exception:
+        raw = b""
+    try:
+        if "application/json" in ctype and raw:
+            body = json.loads(raw.decode("utf-8", "ignore") or "{}")
+            if isinstance(body, dict):
+                data.update(body)
+        elif ("urlencoded" in ctype or "form-data" in ctype) and raw:
+            text = raw.decode("utf-8", "ignore")
+            for part in text.split("&"):
+                if not part:
+                    continue
+                k, _, v = part.partition("=")
+                data[unquote(k.replace("+", " "))] = unquote(v.replace("+", " "))
+    except Exception:
+        pass
+    for k, v in request.query_params.items():
+        if not data.get(k):
+            data[k] = v
+    return data
+
+
 class ShortcutLoginIn(BaseModel):
     identifier: str
     password: str
@@ -123,17 +158,23 @@ class ShortcutLoginIn(BaseModel):
 
 
 @router.post("/login")
-def shortcut_login(data: ShortcutLoginIn, db: Session = Depends(get_db)):
+async def shortcut_login(request: Request, db: Session = Depends(get_db)):
     """快捷指令内直接登录：邮箱/用户名 + 密码 → 长期令牌（纯文本）。
 
     存在的意义：用户不必再去网页登录、复制、粘贴令牌。
     快捷指令把登录结果（这串 ds_ 开头的令牌）存到自己的文件里，下次直接复用；
     只有返回 `失败｜...`（令牌失效）时才需要重新登录。
     """
+    p = await _params(request)
+    identifier = (p.get("identifier") or p.get("email") or "").strip()
+    password = p.get("password") or ""
+    label = p.get("label") or "iOS 快捷指令"
+    if not identifier or not password:
+        return _text("失败｜缺少 identifier 或 password")
     try:
         resp = requests.post(
             f"{ACCOUNT_BASE}/api/auth/login",
-            json={"identifier": data.identifier.strip(), "password": data.password},
+            json={"identifier": identifier, "password": password},
             timeout=12,
         )
     except Exception as exc:
@@ -158,7 +199,7 @@ def shortcut_login(data: ShortcutLoginIn, db: Session = Depends(get_db)):
     if uid <= 0:
         return _text("失败｜登录成功但没有拿到账户信息，请稍后重试")
 
-    return _text(_mint(db, uid, (data.label or "iOS 快捷指令")[:40]))
+    return _text(_mint(db, uid, label[:40]))
 
 
 @router.get("/token")
@@ -328,9 +369,10 @@ class BindIn(BaseModel):
 
 
 @router.post("/signup/send")
-def shortcut_signup_send(data: SignupSendIn):
+async def shortcut_signup_send(request: Request):
     """注册第一步：向邮箱发 6 位验证码（转发账户服务）。"""
-    email = data.email.strip()
+    p = await _params(request)
+    email = (p.get("email") or "").strip()
     if "@" not in email:
         return _text("失败｜邮箱格式不正确")
     try:
@@ -347,13 +389,26 @@ def shortcut_signup_send(data: SignupSendIn):
 
 
 @router.post("/signup")
-def shortcut_signup(data: SignupIn, db: Session = Depends(get_db)):
+async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
     """注册第二步：验证码 + 密码 + 用户名 → 直接返回长期快捷指令令牌（不用再登录）。"""
+    p = await _params(request)
+    email = (p.get("email") or "").strip()
+    password = p.get("password") or ""
+    username = (p.get("username") or "").strip().lower()
+    code = (p.get("code") or "").strip()
+    if not email or "@" not in email:
+        return _text("失败｜邮箱格式不正确")
+    if not password:
+        return _text("失败｜缺少 password")
+    if not username:
+        return _text("失败｜缺少 username（4-16 位小写字母/数字/下划线）")
+    if not code:
+        return _text("失败｜缺少 code（邮箱里的 6 位验证码）")
     try:
         r = requests.post(
             f"{ACCOUNT_BASE}/api/auth/register",
-            json={"email": data.email.strip(), "password": data.password,
-                  "username": data.username.strip().lower(), "code": data.code.strip()},
+            json={"email": email, "password": password,
+                  "username": username, "code": code},
             timeout=15,
         )
     except Exception as exc:
@@ -369,7 +424,7 @@ def shortcut_signup(data: SignupIn, db: Session = Depends(get_db)):
     try:
         lg = requests.post(
             f"{ACCOUNT_BASE}/api/auth/login",
-            json={"identifier": data.email.strip(), "password": data.password},
+            json={"identifier": email, "password": password},
             timeout=12,
         )
         jwt = (lg.json() or {}).get("token") or ""
@@ -386,8 +441,7 @@ def shortcut_signup(data: SignupIn, db: Session = Depends(get_db)):
 
 
 @router.post("/bind")
-def shortcut_bind(
-    data: BindIn,
+async def shortcut_bind(
     request: Request,
     token: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
@@ -396,13 +450,16 @@ def shortcut_bind(
     uid, err = _resolve_user(request, token, db)
     if err:
         return _text(err)
-    zepp_user = data.zepp_user.strip()
+    p = await _params(request)
+    zepp_user = (p.get("zepp_user") or "").strip()
+    zepp_password = p.get("zepp_password") or ""
+    note = (p.get("note") or "").strip()
     if len(zepp_user) < 3:
         return _text("失败｜请填写 Zepp Life 账号（至少 3 位）")
-    if not data.zepp_password:
+    if not zepp_password:
         return _text("失败｜请填写 Zepp Life 密码")
 
-    msg, ok = verify_zepp(zepp_user, data.zepp_password)
+    msg, ok = verify_zepp(zepp_user, zepp_password)
     if not ok:
         return _text(f"失败｜Zepp Life 验证失败：{msg}")
 
@@ -412,9 +469,9 @@ def shortcut_bind(
 
     acc = ZeppAccount(
         user_id=uid,
-        note=(data.note or "").strip() or None,
+        note=note or None,
         zepp_user=encrypt_zepp_secret(zepp_user),
-        zepp_password=encrypt_zepp_secret(data.zepp_password),
+        zepp_password=encrypt_zepp_secret(zepp_password),
         random_min=MIN_STEPS,
         random_max=MAX_STEPS,
     )
