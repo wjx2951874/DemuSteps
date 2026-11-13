@@ -53,6 +53,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -142,8 +143,6 @@ fun SettingsTab(
     val sScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val crashScroll = MiuixScrollBehavior()
-    // 头像变更计数（换图后触发重组）
-    var avatarTick by remember { mutableIntStateOf(0) }
     val accountScroll = MiuixScrollBehavior()
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
     LaunchedEffect(sScroll) {
@@ -289,60 +288,27 @@ fun SettingsTab(
                             .padding(24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // 头像：可自定义（点一下从相册选图，存本地；没有自定义时用默认图标）
-                        val avatarBmp = remember(avatarTick) { AvatarStore.bitmap() }
-                        Box(
-                            modifier = Modifier
-                                .size(80.dp)
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.primary)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    PlatformHooks.pickImage { dataUrl ->
-                                        if (dataUrl != null) {
-                                            if (!AvatarStore.save(dataUrl)) {
-                                                PlatformHooks.toast("图片太大，请换一张小一点的")
-                                            } else {
-                                                avatarTick++
-                                                // 头像属于 Demu 账户：上传写回，换设备/网页端都是这一张
-                                                scope.launch {
-                                                    runCatching { Api.updateAvatar(token, dataUrl) }
-                                                        .onSuccess {
-                                                            // 用服务端回传的信息刷新本地账户缓存（昵称/头像以账户为准）
-                                                            Store.meCache = runCatching {
-                                                                Json { ignoreUnknownKeys = true }
-                                                                    .encodeToString(MeOut.serializer(), it)
-                                                            }.getOrNull()
-                                                            PlatformHooks.toast("头像已同步到 Demu 账户")
-                                                        }
-                                                        .onFailure {
-                                                            PlatformHooks.toast("头像已保存在本地，同步失败：${it.message ?: "网络异常"}")
-                                                        }
-                                                }
+                        DemuAvatar(
+                            size = 80.dp,
+                            editable = token != null,
+                            onPicked = { dataUrl ->
+                                if (token != null) {
+                                    scope.launch {
+                                        runCatching { Api.updateAvatar(token, dataUrl) }
+                                            .onSuccess {
+                                                Store.meCache = runCatching {
+                                                    Json { ignoreUnknownKeys = true }
+                                                        .encodeToString(MeOut.serializer(), it)
+                                                }.getOrNull()
+                                                PlatformHooks.toast("头像已同步到 Demu 账户")
                                             }
-                                        }
+                                            .onFailure {
+                                                PlatformHooks.toast("已保存在本机，同步失败：${it.message ?: "网络异常"}")
+                                            }
                                     }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (avatarBmp != null) {
-                                Image(
-                                    bitmap = avatarBmp,
-                                    contentDescription = "头像",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(80.dp).clip(CircleShape),
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = MiuixIcons.Contacts,
-                                    contentDescription = null,
-                                    tint = androidx.compose.ui.graphics.Color.White,
-                                    modifier = Modifier.size(44.dp),
-                                )
-                            }
-                        }
+                                }
+                            },
+                        )
                         Spacer(Modifier.width(18.dp))
                         Column {
                             Text(
@@ -502,35 +468,43 @@ fun SettingsTab(
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = MiuixIcons.Contacts,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    // 头像（点一下即可换图，换完同步回 Demu 账户）
+                    DemuAvatar(
+                        size = 44.dp,
+                        editable = token != null,
+                        onPicked = { dataUrl ->
+                            if (token != null) {
+                                scope.launch {
+                                    runCatching { Api.updateAvatar(token, dataUrl) }
+                                        .onSuccess {
+                                            Store.meCache = runCatching {
+                                                Json { ignoreUnknownKeys = true }
+                                                    .encodeToString(MeOut.serializer(), it)
+                                            }.getOrNull()
+                                            PlatformHooks.toast("头像已同步到 Demu 账户")
+                                        }
+                                        .onFailure {
+                                            PlatformHooks.toast("已保存在本机，同步失败：${it.message ?: "网络异常"}")
+                                        }
+                                }
+                            }
+                        },
+                    )
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = displayName, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = "邮箱 ${me?.email ?: "-"} · 注册 ${me?.createdAt?.replace("T", " ")?.take(16) ?: "-"}",
+                            text = "@" + (me?.username ?: "-"),
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
                     }
                     Icon(
-                        imageVector = MiuixIcons.More,
+                        imageVector = MiuixIcons.ChevronForward,
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -550,21 +524,12 @@ fun SettingsTab(
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "积分中心", fontSize = 15.sp)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = pointsBalance?.let { "余额 $it 积分 · 今日已用 ${pointsUsedToday ?: 0} 次 · 兑换/充值" }
-                                ?: "余额加载中 · 兑换码 / 爱发电充值",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                        )
-                    }
+                    Text(text = "积分中心", fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Icon(
-                        imageVector = MiuixIcons.More,
+                        imageVector = MiuixIcons.ChevronForward,
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

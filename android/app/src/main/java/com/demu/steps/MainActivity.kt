@@ -76,6 +76,18 @@ class MainActivity : ComponentActivity() {
             val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText("demu", text))
         }
+        PlatformHooks.saveAvatar = { dataUrl ->
+            runCatching {
+                java.io.File(filesDir, "demu_avatar.dat").writeText(dataUrl)
+                true
+            }.getOrDefault(false)
+        }
+        PlatformHooks.loadAvatar = {
+            runCatching {
+                val f = java.io.File(filesDir, "demu_avatar.dat")
+                if (f.exists()) f.readText().takeIf { it.isNotBlank() } else null
+            }.getOrNull()
+        }
         PlatformHooks.decodeImage = { dataUrl ->
             runCatching {
                 val comma = dataUrl.indexOf(',')

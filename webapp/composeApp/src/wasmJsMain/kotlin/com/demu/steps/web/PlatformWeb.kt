@@ -71,6 +71,12 @@ fun installWebPlatform(toast: (String) -> Unit = { webToast(it) }) {
     PlatformHooks.openUrl = { url -> openWindow(url) }
     PlatformHooks.copyText = { text -> copyToClipboard(text) }
     PlatformHooks.pickImage = { cb -> pickImageFromBrowser(cb) }
+    PlatformHooks.saveAvatar = { dataUrl ->
+        runCatching { localStorage.setItem("demu_avatar.dat", dataUrl); true }.getOrDefault(false)
+    }
+    PlatformHooks.loadAvatar = {
+        runCatching { localStorage.getItem("demu_avatar.dat")?.takeIf { it.isNotBlank() } }.getOrNull()
+    }
     PlatformHooks.decodeImage = { dataUrl ->
         runCatching {
             val comma = dataUrl.indexOf(',')

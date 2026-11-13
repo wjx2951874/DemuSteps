@@ -34,6 +34,10 @@ object PlatformHooks {
     /** 把 data URL 解码成可绘制位图（Android 用 BitmapFactory，网页用 skia） */
     var decodeImage: (String) -> androidx.compose.ui.graphics.ImageBitmap? = { null }
 
+    /** 头像持久化（APK 写应用私有文件，网页写 localStorage；不依赖 SharedPreferences 大字符串） */
+    var saveAvatar: (String) -> Boolean = { true }
+    var loadAvatar: () -> String? = { null }
+
     /** 显示版本号（APK 取 BuildConfig，网页取构建常量） */
     var versionName: String = "0.6.8-beta"
 }
