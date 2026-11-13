@@ -218,9 +218,9 @@ fun PointsPage(
                         onClick = {
                             val code = codeInput.trim()
                             // 本地先拦：比等后端 422 再弹英文 JSON 友好得多
-                            if (code.length < 4) {
+                            if (code.length != 16) {
                                 keyboard?.hide()
-                                tip("兑换失败", "兑换码太短，至少 4 位")
+                                tip("兑换失败", "兑换码是 16 位字母数字，请检查是否复制完整")
                                 return@Button
                             }
                             keyboard?.hide()
@@ -239,7 +239,7 @@ fun PointsPage(
                                 busy = false
                             }
                         },
-                        enabled = !busy && codeInput.trim().length >= 4,
+                        enabled = !busy && codeInput.trim().length >= 16,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (busy) "处理中…" else "兑换") }
@@ -268,9 +268,9 @@ fun PointsPage(
                     Button(
                         onClick = {
                             val no = orderInput.trim()
-                            if (no.length < 4) {
+                            if (no.length < 6) {
                                 keyboard?.hide()
-                                tip("提交失败", "订单号太短，至少 4 位")
+                                tip("提交失败", "订单号太短，请到爱发电订单详情里复制完整订单号")
                                 return@Button
                             }
                             keyboard?.hide()
@@ -289,7 +289,7 @@ fun PointsPage(
                                 busy = false
                             }
                         },
-                        enabled = !busy && orderInput.trim().length >= 4,
+                        enabled = !busy && orderInput.trim().length >= 6,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (busy) "处理中…" else "登记订单号") }

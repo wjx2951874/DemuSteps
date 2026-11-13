@@ -48,11 +48,11 @@ def _require_admin(request, db: Session) -> CurrentUser:
 
 
 class RedeemIn(BaseModel):
-    code: str = Field(min_length=4, max_length=32)
+    code: str = Field(min_length=16, max_length=16)  # 兑换码固定 16 位
 
 
 class OrderIn(BaseModel):
-    order_no: str = Field(min_length=4, max_length=64)
+    order_no: str = Field(min_length=6, max_length=64)  # 爱发电订单号（数字串，一般 18~20 位）
     platform: str = Field(default="afdian", max_length=16)
     amount_cny: float = Field(default=0, ge=0)
     points: int = Field(default=0, ge=0)
