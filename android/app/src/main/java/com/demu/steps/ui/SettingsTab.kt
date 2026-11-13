@@ -190,6 +190,7 @@ fun SettingsTab(
     // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
     if (crashPage) {
         Scaffold(
+            containerColor = MiuixTheme.colorScheme.surface,
             modifier = Modifier.fillMaxSize().nestedScroll(crashScroll.nestedScrollConnection),
             topBar = {
                 TopAppBar(
@@ -263,6 +264,7 @@ fun SettingsTab(
         )
     } else if (accountPage && token != null && me != null) {
         Scaffold(
+            containerColor = MiuixTheme.colorScheme.surface,
             modifier = Modifier.fillMaxSize().nestedScroll(accountScroll.nestedScrollConnection),
             topBar = {
                 TopAppBar(

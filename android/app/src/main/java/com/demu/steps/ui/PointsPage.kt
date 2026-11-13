@@ -119,6 +119,7 @@ fun PointsPage(
     // 标题走 Miuix 大标题：滚动时自动折叠收起（与主界面三 Tab 一致，二级页也不例外）
     val titleScroll = MiuixScrollBehavior()
     Scaffold(
+        containerColor = MiuixTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(titleScroll.nestedScrollConnection),

@@ -564,6 +564,7 @@ fun StepTab(
     DemuBackHandler(enabled = editing != null) { editingPage = null }
     if (editing != null) {
         Scaffold(
+            containerColor = MiuixTheme.colorScheme.surface,
             modifier = Modifier.fillMaxSize().nestedScroll(editScroll.nestedScrollConnection),
             topBar = {
                 TopAppBar(
