@@ -95,7 +95,7 @@ fun HyperDialog(
     summary: String? = null,
     titleAction: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
-    bottomInset: Dp = 20.dp,
+    bottomInset: Dp = 34.dp,
     centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -338,8 +338,8 @@ fun InstallXStyleDialog(
     HyperDialog(
         show = show,
         onDismiss = onDismiss,
-        // 弹窗出现时底栏已收起，不再需要为胶囊留 88dp（否则弹窗悬在半空）
-        bottomInset = 20.dp,
+        // 弹窗出现时底栏已收起，不再需要为胶囊留 88dp；34dp 比 20dp 略抬，贴近 HyperOS 观感
+        bottomInset = 34.dp,
     ) {
         if (icon != null) {
             Box(
