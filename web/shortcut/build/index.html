@@ -39,27 +39,30 @@
   .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
         font-size:11px;border-radius:8px;padding:5px 9px;cursor:pointer}
   .copy.ok{color:var(--ok);border-color:var(--ok)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin:6px 0}
+  .kv span:first-child{color:var(--dim)}
   table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
   th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
   th{color:var(--dim);font-weight:500;font-size:12px}
-  .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin:6px 0}
-  .kv span:first-child{color:var(--dim)}
   .note{border-left:3px solid var(--warn);padding:5px 0 5px 10px;margin:10px 0;color:#e7d5b3;font-size:13px}
   .tip{border-left:3px solid var(--ok);padding:5px 0 5px 10px;margin:10px 0;color:#c3e6d0;font-size:13px}
   .bad{border-left:3px solid var(--bad);padding:5px 0 5px 10px;margin:10px 0;color:#f2c9c9;font-size:13px}
   .check{background:#131922;border:1px dashed #2c3d5c;border-radius:12px;padding:10px;margin:10px 0;font-size:13px;color:#b9c6db}
   .check b{color:var(--ok)}
+  .branch{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;margin-right:4px;
+          background:#232a1f;border:1px solid #3c4a2e;color:#b9d69a}
+  .branch.b2{background:#2a1f24;border-color:#573038;color:#e0aab5}
   footer{color:var(--dim);font-size:11px;text-align:center;margin-top:18px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>DemuSteps 快捷指令安装单</h1>
-  <p class="lead">从零到能跑，一步一动，按编号顺序加。<b>iOS 16</b> · 全部动作都往列表末尾追加，除非显式写了「插到…前面」。</p>
+  <p class="lead">从零到能跑，一步一动，按编号顺序加。<b>iOS 16</b> · 动作默认都往列表末尾追加。</p>
 
   <div class="bar">
     <button id="copyAll">复制整份清单</button>
-    <a href="/shortcut/manual/"><button style="width:100%;display:block">查手册 / 排错</button></a>
+    <a href="/shortcut/manual/" style="flex:1"><button style="width:100%;display:block">查手册 / 排错</button></a>
   </div>
 
   <!-- ========== 阶段 0 ========== -->
@@ -68,180 +71,114 @@
     <p class="goal">产出：一个空快捷指令</p>
     <div class="step"><div class="n">1</div><div class="c">
       <span class="act">App 操作</span>
-      <p>打开「快捷指令」App → 点右上角 <b>＋</b> → 点标题改成「<b>刷步</b>」。</p>
-      <p>下面所有动作都在这个快捷指令里，从下往上依次添加。</p>
+      <p>打开「快捷指令」→ 右上角 <b>＋</b> → 标题改成「<b>刷步</b>」。</p>
     </div></div>
   </section>
 
   <!-- ========== 阶段 1 ========== -->
   <section>
-    <h2>阶段 1 · 登录拿令牌 <span class="tag">11 个动作</span></h2>
-    <p class="goal">产出：令牌存在本地文件，以后每次运行不再问账号密码</p>
+    <h2>阶段 1 · 拿令牌（登录 / 注册两条路） <span class="tag">20 步</span></h2>
+    <p class="goal">产出：令牌存进本地文件。第一次运行会弹菜单让你选「登录已有账号」还是「注册新账号」，之后不再问。</p>
 
     <div class="step"><div class="n">2</div><div class="c">
       <span class="act">获取文件</span>
-      <p>搜索「获取文件」加进来。点动作里的 <b>显示更多</b>，路径填下面这行。</p>
+      <p>点「显示更多」，路径填：</p>
       <div class="box" data-copy>Shortcuts/DemuToken.txt</div>
-      <p>把「<b>如果未找到</b>」这一项设为 <b>不显示错误</b>（找不到文件时不中断，交给下一步判断）。</p>
+      <p>把「<b>如果未找到</b>」设为 <b>不显示错误</b>。</p>
     </div></div>
 
     <div class="step"><div class="n">3</div><div class="c">
       <span class="act">如果</span>
-      <p>加「如果」：输入点一下选<b>上一步「获取文件」的结果</b>，条件选「<b>没有值</b>」。</p>
-      <p class="goal">意思是：本地没存令牌 → 走登录；存了 → 直接用。</p>
+      <p>输入＝上一步（获取文件）的结果，条件「<b>没有值</b>」。<br>意思：本地没令牌 → 去登录或注册；有 → 直接用。</p>
     </div></div>
 
     <div class="step"><div class="n">4</div><div class="c">
-      <span class="act">要求输入</span>
-      <p>在「如果」里面加「要求输入」：提示写「<b>Demu 邮箱</b>」，输入类型「<b>文本</b>」。</p>
+      <span class="act">从菜单中选取</span>
+      <p>在「如果」里面加这个动作，建<b>两个菜单项</b>，名字照抄：</p>
+      <div class="box" data-copy>登录已有账号
+注册新账号</div>
+      <div class="note">点菜单项会展开它自己的分支区：<b>5~8 步放「登录已有账号」，9~16 步放「注册新账号」</b>。</div>
     </div></div>
 
     <div class="step"><div class="n">5</div><div class="c">
-      <span class="act">设定变量</span>
-      <p>加「设定变量」：名称 <code>账号</code>，输入＝<b>上一步</b>（要求输入的结果）。</p>
+      <span class="branch">登录已有账号</span>
+      <span class="act">要求输入 + 设定变量</span>
+      <p>提示「<b>Demu 邮箱</b>」，类型「文本」→「设定变量」名称 <code>账号</code>。</p>
     </div></div>
 
     <div class="step"><div class="n">6</div><div class="c">
-      <span class="act">要求输入</span>
-      <p>再加「要求输入」：提示「<b>Demu 密码</b>」，类型「文本」→ 接着加「设定变量」名称 <code>密码</code>。</p>
-      <p class="goal">密码只用一次，不写进文件。</p>
+      <span class="branch">登录已有账号</span>
+      <span class="act">要求输入 + 设定变量</span>
+      <p>提示「<b>Demu 密码</b>」，类型「文本」→「设定变量」名称 <code>密码</code>。</p>
     </div></div>
 
     <div class="step"><div class="n">7</div><div class="c">
+      <span class="branch">登录已有账号</span>
       <span class="act">获取 URL 的内容</span>
-      <p>加这个动作，按下面四项配置。</p>
       <div class="kv">
-        <span>URL</span><span>复制下面第一块</span>
+        <span>URL</span><span>下面第一块</span>
         <span>方法</span><span><code>POST</code></span>
-        <span>请求头</span><span><code>Content-Type</code> = <code>application/json</code>（点「添加新请求头」）</span>
-        <span>请求体</span><span>选 <b>JSON</b>（不是表单！）→ 内容用第二块</span>
+        <span>请求头</span><span><code>Content-Type</code> = <code>application/json</code></span>
+        <span>请求体</span><span>选 <b>JSON</b>，按表填三行</span>
       </div>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/login</div>
-      <p><b>请求体选 JSON 之后，iOS 是让你一行一行填「键」「值」</b>，不是粘一整块。点「添加新项」填这三行：</p>
       <table>
-        <tr><th>键（左栏，打字）</th><th>值（右栏，长按 → 插入变量）</th></tr>
+        <tr><th>键（左栏打字）</th><th>值（右栏，长按 → 插入变量）</th></tr>
         <tr><td><code>identifier</code></td><td>变量 <code>账号</code></td></tr>
         <tr><td><code>password</code></td><td>变量 <code>密码</code></td></tr>
-        <tr><td><code>label</code></td><td>直接打字：<code>我的手机</code></td></tr>
+        <tr><td><code>label</code></td><td>直接打字 <code>我的手机</code></td></tr>
       </table>
-      <div class="note">「值」是用<b>长按那个值输入框 → 插入变量</b>来填的，不用手打邮箱和密码；<b>不要自己加引号</b>，系统会补。<br>下面这块是这三行合起来的最终样子，<b>只用来对照，别往手机里粘</b>：</div>
-      <div class="box" data-copy>{"identifier":"账号","password":"密码","label":"我的手机"}</div>
-      <div class="tip">哪天这个编辑器让你卡住：<b>请求体换成「表单」</b>，键／值两栏一样填；或者把参数直接拼在 URL 上（<code>?identifier=…&amp;password=…</code>），请求体留空也能跑——三种传法后端都收。<b>但密码别走 URL</b>，会进服务器访问日志。</div>
+      <div class="tip">嫌 JSON 编辑器烦：请求体换成「<b>表单</b>」，键值照样填；也可以把 <code>identifier</code> 拼在 URL 上、只在表单里放 password。<b>密码别放 URL</b>——会进服务器访问日志。</div>
     </div></div>
 
     <div class="step"><div class="n">8</div><div class="c">
+      <span class="branch">登录已有账号</span>
       <span class="act">设定变量</span>
-      <p>名称 <code>令牌</code>，输入＝<b>上一步</b>（登录返回的 <code>ds_…</code> 那串）。</p>
+      <p>名称 <code>令牌</code>，输入＝<b>上一步</b>（返回的 <code>ds_…</code> 那串）。</p>
     </div></div>
 
     <div class="step"><div class="n">9</div><div class="c">
-      <span class="act">存储文件</span>
-      <p>把「<code>令牌</code>」存到 <code>Shortcuts/DemuToken.txt</code>，把「<b>覆盖</b>」打开（不然第二次会失败）。</p>
+      <span class="branch b2">注册新账号</span>
+      <span class="act">要求输入 + 设定变量</span>
+      <p>提示「<b>要注册的邮箱</b>」→「设定变量」名称 <code>邮箱</code>。</p>
     </div></div>
 
     <div class="step"><div class="n">10</div><div class="c">
-      <span class="act">否则</span>
-      <p>回到「如果」的底部，点加「否则」。</p>
+      <span class="branch b2">注册新账号</span>
+      <span class="act">获取 URL 的内容</span>
+      <p>POST + 请求体 JSON，<b>一行</b>：键 <code>email</code> → 值 变量 <code>邮箱</code>。</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup/send</div>
     </div></div>
 
     <div class="step"><div class="n">11</div><div class="c">
-      <span class="act">设定变量 + 结束如果</span>
-      <p>在「否则」里加「设定变量」：名称 <code>令牌</code>，输入＝<b>第 2 步「获取文件」的结果</b>。</p>
-      <p>最后加「结束如果」收尾。</p>
+      <span class="branch b2">注册新账号</span>
+      <span class="act">显示提醒</span>
+      <p>标题「验证码已发送」，消息「去邮箱收 6 位验证码，10 分钟内有效」。</p>
+      <div class="note">这里若返回 <code>失败｜该邮箱已注册…</code>，说明这邮箱早就有号了 → 回菜单选「登录已有账号」。</div>
     </div></div>
 
-    <div class="check"><b>自检：</b>点「▶︎ 运行」→ 第一次弹两个输入框（邮箱、密码）→ 输出一串 <code>ds_</code> 开头的令牌；<b>再点一次运行</b>，这次不该再问你密码了，说明文件存住了。</div>
-  </section>
-
-  <!-- ========== 阶段 2 ========== -->
-  <section>
-    <h2>阶段 2 · 刷步 <span class="tag">2 个动作</span></h2>
-    <p class="goal">产出：能刷、能看到结果</p>
-
     <div class="step"><div class="n">12</div><div class="c">
-      <span class="act">获取 URL 的内容</span>
-      <p>URL 用下面这块（全部账号 + 随机步数），方法保持 <b>GET</b>。</p>
-      <div class="box" data-copy>https://step.handemu.com/api/shortcut/run?token=〔插入变量 令牌〕&amp;account=all&amp;mode=random</div>
-      <p class="goal">token 后面一样是长按插入变量 <code>令牌</code>，别手打。</p>
+      <span class="branch b2">注册新账号</span>
+      <span class="act">要求输入 + 设定变量</span>
+      <p>提示「<b>6 位验证码</b>」，类型「<b>数字</b>」→「设定变量」名称 <code>验证码</code>。</p>
     </div></div>
 
     <div class="step"><div class="n">13</div><div class="c">
-      <span class="act">显示结果</span>
-      <p>加「显示结果」，输入＝<b>上一步</b>。</p>
-      <p>成功时长这样：</p>
-      <div class="box" data-copy>成功｜2/2 已刷｜余额 27
-主号 23,690 步
-小号 18,200 步</div>
+      <span class="branch b2">注册新账号</span>
+      <span class="act">要求输入 + 设定变量</span>
+      <p>提示「<b>设置密码（6-16 位，含大小写/数字/符号至少两类）</b>」→「设定变量」名称 <code>密码</code>。</p>
     </div></div>
 
-    <div class="check"><b>自检：</b>第一次运行若显示 <code>失败｜还没有绑定 Zepp Life 账号，请先在 App 或网页端添加</code> → 说明令牌没问题、只是没绑号，去做阶段 3。</div>
-  </section>
-
-  <!-- ========== 阶段 3 ========== -->
-  <section>
-    <h2>阶段 3 · 绑一个 Zepp Life 号 <span class="tag">5 个动作</span></h2>
-    <p class="goal">插到「结束如果」后面、第 12 步「获取 URL 的内容」前面（长按拖动排序）。绑好一次就可以删掉这三步。</p>
-
     <div class="step"><div class="n">14</div><div class="c">
+      <span class="branch b2">注册新账号</span>
       <span class="act">要求输入 + 设定变量</span>
-      <p>「要求输入」提示「<b>Zepp Life 账号</b>」（手机号或邮箱）→「设定变量」名称 <code>Z账号</code>。</p>
-      <p>再来一组：提示「<b>Zepp Life 密码</b>」→ 变量 <code>Z密码</code>。</p>
+      <p>提示「<b>用户名（4-16 位小写字母/数字/下划线）</b>」→「设定变量」名称 <code>用户名</code>。</p>
     </div></div>
 
     <div class="step"><div class="n">15</div><div class="c">
+      <span class="branch b2">注册新账号</span>
       <span class="act">获取 URL 的内容</span>
-      <p>方法 <code>POST</code>，请求头 <code>Content-Type: application/json</code>，请求体选 <b>JSON</b>。</p>
-      <div class="box" data-copy>https://step.handemu.com/api/shortcut/bind?token=〔插入变量 令牌〕</div>
-      <table>
-        <tr><th>键</th><th>值</th></tr>
-        <tr><td><code>zepp_user</code></td><td>变量 <code>Z账号</code></td></tr>
-        <tr><td><code>zepp_password</code></td><td>变量 <code>Z密码</code></td></tr>
-        <tr><td><code>note</code></td><td>直接打字：<code>主号</code></td></tr>
-      </table>
-      <div class="box" data-copy>{"zepp_user":"Z账号","zepp_password":"Z密码","note":"主号"}</div>
-      <p class="goal">同样可以改成 URL 传：<code>…/bind?token=…&amp;zepp_user=…&amp;zepp_password=…&amp;note=主号</code>（密码不建议放 URL）。</p>
-      <p>返回：</p>
-      <div class="box" data-copy>成功｜已绑定 主号
-账号ID=3｜余额 5</div>
-      <div class="note">绑号<b>先验证再扣费</b>：凭据不对不扣积分；验证通过一次性扣 <b>5 积分</b>。</div>
-    </div></div>
-  </section>
-
-  <!-- ========== 阶段 4 ========== -->
-  <section>
-    <h2>阶段 4 · 没有 Demu 账号时注册 <span class="tag">7 个动作</span></h2>
-    <p class="goal">把阶段 1 的第 4~6 步（邮箱／密码两个输入）换成这 7 步。注册成功后直接接第 8 步「设定变量 令牌」。</p>
-
-    <div class="step"><div class="n">16</div><div class="c">
-      <span class="act">要求输入</span>
-      <p>提示「<b>Demu 邮箱</b>」→「设定变量」名称 <code>邮箱</code>。</p>
-    </div></div>
-
-    <div class="step"><div class="n">17</div><div class="c">
-      <span class="act">获取 URL 的内容</span>
-      <p>POST + JSON 请求体：</p>
-      <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup/send</div>
-      <p>请求体 JSON 只有<b>一行</b>：键 <code>email</code>，值＝「长按 → 插入变量 <code>邮箱</code>」。</p>
-      <div class="box" data-copy>{"email":"邮箱"}</div>
-    </div></div>
-
-    <div class="step"><div class="n">18</div><div class="c">
-      <span class="act">显示提醒</span>
-      <p>标题「验证码已发送」，消息「去邮箱收 6 位验证码，10 分钟内有效」。</p>
-    </div></div>
-
-    <div class="step"><div class="n">19</div><div class="c">
-      <span class="act">要求输入 ×3</span>
-      <p>①提示「<b>6 位验证码</b>」，类型<b>数字</b> → 变量 <code>验证码</code></p>
-      <p>②提示「<b>设置密码</b>」→ 变量 <code>密码</code></p>
-      <p>③提示「<b>用户名（4-16 位小写字母/数字/下划线）</b>」→ 变量 <code>用户名</code></p>
-      <div class="note">密码必须 <b>6-16 位</b>，且包含 大写／小写／数字／符号 里的<b>至少两类</b>，否则注册被拒。</div>
-    </div></div>
-
-    <div class="step"><div class="n">20</div><div class="c">
-      <span class="act">获取 URL 的内容</span>
-      <p>POST + JSON 请求体，返回就是一串 <code>ds_</code> 令牌：</p>
-      <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup</div>
+      <p>POST + 请求体 JSON，四行：</p>
       <table>
         <tr><th>键</th><th>值</th></tr>
         <tr><td><code>email</code></td><td>变量 <code>邮箱</code></td></tr>
@@ -249,87 +186,175 @@
         <tr><td><code>username</code></td><td>变量 <code>用户名</code></td></tr>
         <tr><td><code>code</code></td><td>变量 <code>验证码</code></td></tr>
       </table>
-      <div class="box" data-copy>{"email":"邮箱","password":"密码","username":"用户名","code":"验证码"}</div>
-      <p class="goal">新号自动送 10 积分（够绑 1 个号 + 5 天日费）。</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup</div>
+      <p>返回直接就是令牌，不用再登录一次。</p>
+    </div></div>
+
+    <div class="step"><div class="n">16</div><div class="c">
+      <span class="branch b2">注册新账号</span>
+      <span class="act">设定变量</span>
+      <p>名称 <code>令牌</code>，输入＝<b>上一步</b>。</p>
+      <div class="note">两个分支都要各设一次 <code>令牌</code>，否则出了菜单变量是空的。</div>
+    </div></div>
+
+    <div class="step"><div class="n">17</div><div class="c">
+      <span class="act">存储文件</span>
+      <p><b>这一步要放在「从菜单中选取」外面</b>——两个分支走完都会执行到它，共用一处：</p>
+      <p>把 <code>令牌</code> 存到 <code>Shortcuts/DemuToken.txt</code>，打开「<b>覆盖</b>」。</p>
+      <div class="tip">位置不对就长按这个动作，从注册分支里拖到菜单下方、与菜单平级。</div>
+    </div></div>
+
+    <div class="step"><div class="n">18</div><div class="c">
+      <span class="act">否则</span>
+      <p>回到最外层「如果」底部，加「否则」。</p>
+    </div></div>
+
+    <div class="step"><div class="n">19</div><div class="c">
+      <span class="act">设定变量</span>
+      <p>在「否则」里：名称 <code>令牌</code>，输入＝<b>第 2 步「获取文件」的结果</b>。</p>
+      <p class="goal">含义：本地已有令牌 → 直接复用，什么都不问。</p>
+    </div></div>
+
+    <div class="step"><div class="n">20</div><div class="c">
+      <span class="act">结束如果</span>
+      <p>加「结束如果」收尾。</p>
+    </div></div>
+
+    <div class="step"><div class="n">21</div><div class="c">
+      <span class="act">显示提醒（验证用）</span>
+      <p>在「结束如果」后加一条提醒，消息＝<code>令牌</code>。跑通后删掉。</p>
+    </div></div>
+
+    <div class="check"><b>自检：</b>第一次运行 → 弹菜单两项 → 选「注册新账号」走完，拿到 <code>ds_</code> 令牌并存成文件；<b>再运行一次</b> → 不再弹菜单（文件里有值了）。</div>
+  </section>
+
+  <!-- ========== 阶段 2 ========== -->
+  <section>
+    <h2>阶段 2 · 刷步 <span class="tag">2 个动作</span></h2>
+    <p class="goal">产出：能刷、能看到结果</p>
+
+    <div class="step"><div class="n">22</div><div class="c">
+      <span class="act">获取 URL 的内容</span>
+      <p>方法 <b>GET</b>，请求体不填：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/run?token=〔插入变量 令牌〕&amp;account=all&amp;mode=random</div>
+    </div></div>
+
+    <div class="step"><div class="n">23</div><div class="c">
+      <span class="act">显示结果</span>
+      <p>输入＝上一步。成功时长这样：</p>
+      <div class="box" data-copy>成功｜2/2 已刷｜余额 27
+主号 23,690 步
+小号 18,200 步</div>
+      <p class="goal">若返回 <code>失败｜还没有绑定 Zepp Life 账号，请先在 App 或网页端添加</code> → 令牌没问题，只是没绑号，做阶段 3。</p>
     </div></div>
   </section>
 
-  <!-- ========== 阶段 5 ========== -->
+  <!-- ========== 阶段 3 ========== -->
   <section>
-    <h2>阶段 5 · 维护闸门 <span class="tag">5 个动作</span></h2>
-    <p class="goal">放最末尾（刷步之后）：先出结果，再检查服务端是否在维护，不拖慢启动。</p>
+    <h2>阶段 3 · 绑一个 Zepp Life 号 <span class="tag">5 个动作</span></h2>
+    <p class="goal">插在「结束如果」（第 20 步）之后、第 22 步刷步之前。绑好一次就能删掉，也可以留着手动加号。</p>
 
-    <div class="step"><div class="n">21</div><div class="c">
+    <div class="step"><div class="n">24</div><div class="c">
+      <span class="act">要求输入 + 设定变量</span>
+      <p>提示「<b>Zepp Life 账号</b>」（手机号或邮箱）→ 变量 <code>Z账号</code>；<br>提示「<b>Zepp Life 密码</b>」→ 变量 <code>Z密码</code>。</p>
+      <div class="note">账号要和 Zepp Life 里能登录的一致（手机号带不带 +86 由服务端补，直接填 11 位即可）。</div>
+    </div></div>
+
+    <div class="step"><div class="n">25</div><div class="c">
+      <span class="act">获取 URL 的内容</span>
+      <p>POST + 请求体 JSON：</p>
+      <table>
+        <tr><th>键</th><th>值</th></tr>
+        <tr><td><code>zepp_user</code></td><td>变量 <code>Z账号</code></td></tr>
+        <tr><td><code>zepp_password</code></td><td>变量 <code>Z密码</code></td></tr>
+        <tr><td><code>note</code></td><td>直接打字 <code>主号</code></td></tr>
+      </table>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/bind?token=〔插入变量 令牌〕</div>
+      <p>返回：</p>
+      <div class="box" data-copy>成功｜已绑定 主号
+账号ID=3｜余额 5</div>
+      <div class="note">先验证再扣费：密码不对<b>不扣</b>；通过后一次性扣 <b>5 积分</b>。新注册送 10 积分，够绑一个号 + 5 天日费。</div>
+    </div></div>
+  </section>
+
+  <!-- ========== 阶段 4 ========== -->
+  <section>
+    <h2>阶段 4 · 维护闸门 <span class="tag">5 个动作</span></h2>
+    <p class="goal">放最末尾（刷步之后）：先出结果，再检查服务端是否维护，不拖慢启动。</p>
+
+    <div class="step"><div class="n">26</div><div class="c">
       <span class="act">获取 URL 的内容</span>
       <p>GET：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/status</div>
     </div></div>
 
-    <div class="step"><div class="n">22</div><div class="c">
+    <div class="step"><div class="n">27</div><div class="c">
       <span class="act">获取字典值</span>
-      <p>键填 <code>service</code>，字典＝<b>上一步</b>。</p>
+      <p>键 <code>service</code>，字典＝<b>上一步</b>。</p>
     </div></div>
 
-    <div class="step"><div class="n">23</div><div class="c">
-      <span class="act">如果 + 显示提醒 + 停止此快捷指令 + 结束如果</span>
-      <p>「如果」输入＝上一步，条件「<b>是</b>」，值 <code>down</code>；里面放「显示提醒」（消息取 status 里的 <code>notice</code>，没有就写「服务维护中」）和「停止此快捷指令」。</p>
-      <div class="note">想让它<b>启动就拦</b>（服务挂了就不白跑），就把这 4 个动作整体拖到最前面、第 2 步之前。</div>
+    <div class="step"><div class="n">28</div><div class="c">
+      <span class="act">如果</span>
+      <p>输入＝上一步，条件「是」，值 <code>down</code>。</p>
+    </div></div>
+
+    <div class="step"><div class="n">29</div><div class="c">
+      <span class="act">显示提醒 + 停止此快捷指令</span>
+      <p>消息写「服务维护中，稍后再试」；然后「停止此快捷指令」。</p>
+    </div></div>
+
+    <div class="step"><div class="n">30</div><div class="c">
+      <span class="act">结束如果</span>
+      <p>收尾。想启动就拦，把 26~30 整体拖到最前面、第 2 步之前。</p>
     </div></div>
   </section>
 
-  <!-- ========== 阶段 6 ========== -->
+  <!-- ========== 阶段 5 ========== -->
   <section>
-    <h2>阶段 6 · 可选：选账号 / 选步数 <span class="tag">9 个动作</span></h2>
+    <h2>阶段 5 · 可选：选账号 / 选步数 <span class="tag">9 个动作</span></h2>
     <p class="goal">只在你想每次手动挑号、挑步数时才加。</p>
 
-    <div class="step"><div class="n">24</div><div class="c">
+    <div class="step"><div class="n">31</div><div class="c">
       <span class="act">获取 URL 的内容</span>
-      <p>拉账号列表：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/accounts?token=〔插入变量 令牌〕</div>
-      <p>返回（首行固定是「全部账号」）：</p>
+      <p>返回（首行固定「全部账号」）：</p>
       <div class="box" data-copy>all|全部账号
 1|主号
 3|小号</div>
     </div></div>
 
-    <div class="step"><div class="n">25</div><div class="c">
+    <div class="step"><div class="n">32</div><div class="c">
       <span class="act">拆分文本 → 从列表中选择</span>
       <p>「拆分文本」分隔符「<b>新建行</b>」→「从列表中选择」（提示「刷哪个号」）。</p>
     </div></div>
 
-    <div class="step"><div class="n">26</div><div class="c">
+    <div class="step"><div class="n">33</div><div class="c">
       <span class="act">拆分文本 → 从列表中获取项目 → 设定变量</span>
-      <p>「拆分文本」分隔符「<b>自定义</b>」填 <code>|</code> →「从列表中获取项目」选「<b>第一个项目</b>」→「设定变量」名称 <code>账号ID</code>。</p>
-      <p class="goal">然后第 12 步的 URL 里把 <code>account=all</code> 换成 <code>account=〔插入变量 账号ID〕</code>。</p>
+      <p>「拆分文本」分隔符「<b>自定义</b>」填 <code>|</code> →「从列表中获取项目」选「第一个项目」→「设定变量」名称 <code>账号ID</code>。</p>
     </div></div>
 
-    <div class="step"><div class="n">27</div><div class="c">
+    <div class="step"><div class="n">34</div><div class="c">
       <span class="act">从菜单中选取</span>
-      <p>菜单建两项：<b>随机步数</b> / <b>指定步数</b>。</p>
-      <p>随机分支：「文本」填 <code>random</code> →「设定变量」<code>模式</code>。</p>
-      <p>指定分支：「要求输入」类型数字，提示「今天刷多少步（1000~98800）」→ 变量 <code>步数</code>；「文本」填 <code>fixed</code> →「设定变量」<code>模式</code>。</p>
-      <div class="note">两个分支<b>都要各设一次</b> <code>模式</code>；变量作用域是整个快捷指令，出了分支照样能用。</div>
+      <p>建两项「随机步数」「指定步数」：<br>随机分支：文本填 <code>random</code> → 设定变量 <code>模式</code>；<br>指定分支：要求输入（数字，提示「刷多少步 1000~98800」）→ 变量 <code>步数</code>，文本填 <code>fixed</code> → 变量 <code>模式</code>。</p>
+      <div class="note">两个分支各设一次 <code>模式</code>。</div>
     </div></div>
 
-    <div class="step"><div class="n">28</div><div class="c">
-      <span class="act">URL 收尾</span>
-      <p>把第 12 步的 URL 改成：</p>
+    <div class="step"><div class="n">35</div><div class="c">
+      <span class="act">改 URL</span>
+      <p>把第 22 步的 URL 换成：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/run?token=〔插入变量 令牌〕&amp;account=〔插入变量 账号ID〕&amp;mode=〔插入变量 模式〕&amp;steps=〔插入变量 步数〕</div>
-      <p class="goal">随机模式下 steps 传了也不生效，留着不影响。</p>
     </div></div>
   </section>
 
-  <!-- ========== 收尾 ========== -->
   <section>
     <h2>做完检查这几条</h2>
-    <div class="tip">令牌只丢一次就会被拒：<code>失败｜令牌无效或已吊销，请在 step.handemu.com/shortcut/ 重新获取</code> → 删掉 <code>Shortcuts/DemuToken.txt</code> 再运行，会自动重登。</div>
-    <div class="tip">不要在主屏放「运行」按钮前先跑通一次：第一次要输邮箱密码，放主屏点起来会一直弹窗。</div>
-    <div class="bad">所有接口请求体必须选 <b>JSON</b> 不是「表单」；选错会返回 422 或「缺少字段」。</div>
-    <div class="bad">URL 里 <code>&amp;</code> 前后别加空格、别换行，否则参数会被吃掉。</div>
-    <p class="goal">有报错就对照 <a href="/shortcut/manual/#errors" style="color:#9ecbff">手册的错误对照表</a>，文案是逐条抄的代码原文，能直接匹配。</p>
+    <div class="tip">令牌失效会报 <code>失败｜令牌无效或已吊销，请在 step.handemu.com/shortcut/ 重新获取</code> → 删掉 <code>Shortcuts/DemuToken.txt</code> 再运行，会自动回到菜单重新登录/注册。</div>
+    <div class="tip">别先放主屏再跑第一次：第一次会弹菜单和输入框，先在 App 里跑通。</div>
+    <div class="bad">键名写错会返回 422 或「缺少字段」（比如 <code>zepp_password</code> 少个 p）。按表核对。</div>
+    <div class="bad">URL 里 <code>&amp;</code> 前后别加空格、别换行，否则参数被吃掉。</div>
   </section>
 
-  <footer>DemuSteps · 安装单 v1 · 与 <a href="/shortcut/manual/" style="color:#9ecbff">手册</a>、<a href="/quick/" style="color:#9ecbff">一键刷步页</a> 同一套接口</footer>
+  <footer>DemuSteps · 安装单 v2 · 与 <a href="/shortcut/manual/" style="color:#9ecbff">手册</a>、<a href="/quick/" style="color:#9ecbff">一键刷步页</a> 同一套接口</footer>
 </div>
 
 <script>
@@ -343,7 +368,6 @@ document.querySelectorAll('.box[data-copy]').forEach(function(b){
   };
   b.appendChild(t);
 });
-
 document.getElementById('copyAll').onclick=function(){
   var out=[];
   document.querySelectorAll('section').forEach(function(sec){
@@ -351,10 +375,14 @@ document.getElementById('copyAll').onclick=function(){
     out.push('\n## '+h.textContent.replace(/\s+/g,' ').trim());
     sec.querySelectorAll('.step').forEach(function(st){
       var n=st.querySelector('.n').textContent.trim();
-      var act=st.querySelector('.act').textContent.trim();
+      var br=st.querySelector('.branch'); var act=st.querySelector('.act').textContent.trim();
       var txt=Array.from(st.querySelectorAll('.c p, .c .box')).map(function(e){return e.textContent.trim();}).filter(Boolean).join('\n');
-      out.push(n+'. ['+act+'] '+txt);
+      var tbl=st.querySelector('table');
+      if(tbl){ txt+='\n'+Array.from(tbl.querySelectorAll('tr')).slice(1).map(function(tr){
+        var tds=tr.querySelectorAll('td'); return '  键 '+tds[0].textContent.trim()+' → 值 '+tds[1].textContent.trim();}).join('\n'); }
+      out.push(n+'. ['+(br?br.textContent.trim()+' · ':'')+act+'] '+txt);
       var note=st.querySelector('.note'); if(note) out.push('   注：'+note.textContent.trim());
+      var tip=st.querySelector('.tip'); if(tip) out.push('   提示：'+tip.textContent.trim());
     });
     var ck=sec.querySelector('.check'); if(ck) out.push('   ✓ '+ck.textContent.trim());
   });
