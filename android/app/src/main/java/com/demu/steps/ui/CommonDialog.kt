@@ -311,7 +311,7 @@ fun FullScreenLoading(show: Boolean) {
                     .padding(horizontal = 30.dp, vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                InfiniteProgressIndicator(size = 40.dp, color = MiuixTheme.colorScheme.primary)
+                InfiniteProgressIndicator(size = 38.dp, color = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFBFBFBF) else Color(0xFF8A8A8A))
                 Spacer(Modifier.height(14.dp))
                 Text(
                     text = "加载中…",

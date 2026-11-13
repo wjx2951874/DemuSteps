@@ -13,6 +13,7 @@ object Store {
     private const val KEY_ACCOUNTS_CACHE = "accounts_cache"
     private const val KEY_RULES_CACHE = "rules_cache"
     private const val KEY_ME_CACHE = "me_cache"
+    private const val KEY_POINTS_CACHE = "points_cache"
     const val DEFAULT_BASE_URL = "https://step.handemu.com"
 
     var token: String?
@@ -67,10 +68,22 @@ object Store {
             Kv.store.putString(KEY_ME_CACHE, value)
         }
 
+    /** 积分余额缓存（JSON）：进积分页先秒显上次数据，再静默刷新（用户要求：别每次进来都转圈） */
+    var pointsCache: String?
+        get() = Kv.store.getString(KEY_POINTS_CACHE, null)
+        set(value) {
+            Kv.store.putString(KEY_POINTS_CACHE, value)
+        }
+
     val isLoggedIn: Boolean
         get() = !token.isNullOrBlank()
 
     fun clear() {
         Kv.store.remove(KEY_TOKEN)
+        // 换账号 / 退出时清掉与账号绑定的缓存，避免串数据
+        Kv.store.remove(KEY_ME_CACHE)
+        Kv.store.remove(KEY_ACCOUNTS_CACHE)
+        Kv.store.remove(KEY_RULES_CACHE)
+        Kv.store.remove(KEY_POINTS_CACHE)
     }
 }

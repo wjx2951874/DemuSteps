@@ -89,9 +89,27 @@ fun SettingsTab(
     var pointsPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
-    // 积分余额（设置页入口 summary 展示；进页拉一次）
-    var pointsBalance by remember { mutableStateOf<Int?>(null) }
-    var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
+    // 积分余额（设置页入口 summary 展示）：先读本地缓存秒显，再静默刷新
+    var pointsBalance by remember {
+        mutableStateOf(
+            Store.pointsCache?.let {
+                runCatching {
+                    kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                        .decodeFromString<com.demu.steps.api.PointsOut>(it).points
+                }.getOrNull()
+            }
+        )
+    }
+    var pointsUsedToday by remember {
+        mutableStateOf(
+            Store.pointsCache?.let {
+                runCatching {
+                    kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                        .decodeFromString<com.demu.steps.api.PointsOut>(it).usedToday
+                }.getOrNull()
+            }
+        )
+    }
 
     // 昵称编辑（Worker PATCH /api/auth/profile 已支持）
     var editNickname by remember { mutableStateOf(false) }
@@ -137,6 +155,8 @@ fun SettingsTab(
                 val p = Api.pointsBalance(token)
                 pointsBalance = p.points
                 pointsUsedToday = p.usedToday
+                Store.pointsCache = kotlinx.serialization.json.Json { encodeDefaults = true }
+                    .encodeToString(com.demu.steps.api.PointsOut.serializer(), p)
             }
         } catch (e: ApiException) {
             if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取账户信息")

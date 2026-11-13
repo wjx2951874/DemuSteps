@@ -36,7 +36,9 @@ import com.demu.steps.api.MyOrder
 import com.demu.steps.api.PointLogItem
 import com.demu.steps.api.PointsOut
 import com.demu.steps.api.unauthorized
+import com.demu.steps.data.Store
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -60,11 +62,18 @@ fun PointsPage(
     onError: (String, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var points by remember { mutableStateOf<PointsOut?>(null) }
+    val json = remember { Json { ignoreUnknownKeys = true; encodeDefaults = true } }
+    // 先展示上次缓存的余额（进页面秒显，不转圈）；网络回来后再静默刷新
+    var points by remember {
+        mutableStateOf(
+            Store.pointsCache?.let { runCatching { json.decodeFromString<PointsOut>(it) }.getOrNull() }
+        )
+    }
     var logs by remember { mutableStateOf<List<PointLogItem>>(emptyList()) }
     var orders by remember { mutableStateOf<List<MyOrder>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var logsLoading by remember { mutableStateOf(false) }
 
     var codeInput by remember { mutableStateOf("") }
     var orderInput by remember { mutableStateOf("") }
@@ -76,15 +85,20 @@ fun PointsPage(
 
     fun refresh() {
         scope.launch {
-            loading = true
+            // 有缓存时不再整页遮罩，只有「一张数据都没有」才显示页内轻提示
+            val hasCache = points != null
+            if (!hasCache) loading = true
             try {
-                points = Api.pointsBalance(token)
+                val fresh = Api.pointsBalance(token)
+                points = fresh
+                Store.pointsCache = json.encodeToString(PointsOut.serializer(), fresh)
                 logs = Api.pointsLogs(token).items
                 orders = Api.myPointsOrders(token).items
             } catch (e: ApiException) {
-                if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取积分数据")
+                if (e.unauthorized) onSessionExpired()
+                else if (!hasCache) onError("加载失败", e.message ?: "无法获取积分数据")
             } catch (e: Exception) {
-                onError("网络错误", "无法连接服务器，请检查网络后重试")
+                if (!hasCache) onError("网络错误", "无法连接服务器，请检查网络后重试")
             }
             loading = false
         }
@@ -152,7 +166,7 @@ fun PointsPage(
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = (points?.points ?: 0).toString(),
+                            text = points?.points?.toString() ?: "—",
                             fontSize = 40.sp,
                             fontWeight = FontWeight.Bold,
                             color = textColor,
@@ -167,9 +181,9 @@ fun PointsPage(
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth()) {
-                        StatCol("今日已用", "${points?.usedToday ?: 0} 次", textColor, Modifier.weight(1f))
-                        StatCol("累计已用", "${points?.totalUsed ?: 0} 次", textColor, Modifier.weight(1f))
-                        StatCol("累计充值", "${points?.totalRecharged ?: 0} 积分", textColor, Modifier.weight(1f))
+                        StatCol("今日已用", points?.let { "${it.usedToday} 次" } ?: "—", textColor, Modifier.weight(1f))
+                        StatCol("累计已用", points?.let { "${it.totalUsed} 次" } ?: "—", textColor, Modifier.weight(1f))
+                        StatCol("累计充值", points?.let { "${it.totalRecharged} 积分" } ?: "—", textColor, Modifier.weight(1f))
                     }
                 }
             }
@@ -373,7 +387,6 @@ fun PointsPage(
         }
     }
 
-    FullScreenLoading(show = loading || busy)
 
     InfoDialog(
         title = tipTitle,
