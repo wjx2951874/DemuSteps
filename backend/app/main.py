@@ -60,4 +60,7 @@ async def no_cache_html(request, call_next):
 
 # 网页端（HyperOS 风格单页）由 FastAPI 托管；必须保持在所有 API 路由之后
 if WEB_DIR.is_dir():
+    # Wasm 产物（/miuix/ Miuix Web 预览）需要正确的 MIME，否则浏览器拒绝流式实例化
+    import mimetypes as _mt
+    _mt.add_type("application/wasm", ".wasm")
     app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

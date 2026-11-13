@@ -8,23 +8,48 @@
   <style>
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #FAFAFA; }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      flex-direction: column; gap: 12px; font-family: MiSans, "PingFang SC", sans-serif; color: #666; }
+      flex-direction: column; gap: 14px; font-family: MiSans, "PingFang SC", sans-serif; color: #666; padding: 24px; text-align: center; }
     #loading .ring { width: 32px; height: 32px; border-radius: 50%;
       border: 2px solid #E0E0E0; border-top-color: #3482FF; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .tip { font-size: 14px; line-height: 1.7; color: #333; }
+    .sub { font-size: 12px; color: #888; margin-top: 6px; }
   </style>
 </head>
 <body>
-  <script>
-    window.__err = "";
-    function rec(s) { window.__err += "\n" + s; var el = document.getElementById("errbox"); if (el) { el.textContent = window.__err; el.style.display = "block"; } }
-    window.addEventListener("error", e => rec("ERROR: " + (e.error && e.error.stack || e.message)));
-    window.addEventListener("unhandledrejection", e => rec("REJECT: " + (e.reason && e.reason.stack || e.reason)));
-    const _ce = console.error.bind(console);
-    console.error = function (...a) { rec("CERR: " + a.map(x => (x && x.stack) || String(x)).join(" ")); _ce(...a); };
-  </script>
   <div id="loading"><div class="ring"></div><div>正在加载 DemuSteps…</div></div>
   <div id="errbox" style="display:none;position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:auto;background:#fff;color:#c00;font:12px monospace;padding:8px;white-space:pre-wrap;z-index:99"></div>
-  <script type="application/javascript" src="demu.js"></script>
+
+  <script>
+    window.__err = "";
+    function rec(s) {
+      window.__err += "\n" + s;
+      var el = document.getElementById("errbox");
+      if (el) { el.textContent = window.__err; el.style.display = "block"; }
+    }
+    window.addEventListener("error", e => rec("ERROR: " + (e.error && e.error.stack || e.message)));
+    window.addEventListener("unhandledrejection", e => rec("REJECT: " + (e.reason && e.reason.stack || e.reason)));
+    var _ce = console.error.bind(console);
+    console.error = function () { rec("CERR: " + Array.prototype.map.call(arguments, function (x) { return (x && x.stack) || String(x); }).join(" ")); _ce.apply(console, arguments); };
+
+    function hasWebGL() {
+      try {
+        var c = document.createElement("canvas");
+        return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
+      } catch (e) { return false; }
+    }
+
+    if (!hasWebGL()) {
+      document.getElementById("loading").innerHTML =
+        '<div class="tip">当前浏览器未启用 WebGL，无法渲染 Miuix 界面</div>' +
+        '<div class="sub">请用 Chrome / Edge / Safari 打开；若已是这些浏览器，请关闭「省电模式」「精简模式」或开启「硬件加速」后重试。</div>';
+    } else {
+      var s = document.createElement("script");
+      s.type = "application/javascript";
+      s.src = "demu.js";
+      s.onerror = function () { rec("demu.js 加载失败"); };
+      document.body.appendChild(s);
+    }
+  </script>
 </body>
 </html>
