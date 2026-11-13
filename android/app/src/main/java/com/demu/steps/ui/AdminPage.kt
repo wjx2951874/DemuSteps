@@ -297,10 +297,14 @@ fun AdminPage(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = o.orderNo, style = MiuixTheme.textStyles.body1)
+                                    Text(
+                                        text = o.orderNo,
+                                        style = MiuixTheme.textStyles.body2,
+                                        maxLines = 2,
+                                    )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "用户 #${o.userId} · ${o.amountCny}元 · ${o.points}积分 · ${o.createdAt?.take(10) ?: ""}",
+                                        text = "用户 #${o.userId} · ${o.amountCny} 元 · 应得 ${o.points} 积分 · ${o.createdAt?.take(10) ?: ""}",
                                         style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                     )
@@ -319,7 +323,7 @@ fun AdminPage(
                                         text = "驳回",
                                         onClick = {
                                             runCatch {
-                                                Api.adminVerifyOrder(token, o.id, false, 0)
+                                                Api.adminVerifyOrder(token, o.id, false, null)
                                                 orders = Api.adminOrders(token).items
                                             }
                                         },
