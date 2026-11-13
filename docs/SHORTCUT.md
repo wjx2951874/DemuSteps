@@ -183,3 +183,21 @@ curl -s https://step.handemu.com/api/shortcut/status
 - 老用户按第三节重新拼一条快捷指令（或你直接发一条新的 iCloud 链接给他们）；
 - 原激活码不做自动抵扣，若要补偿，用后端「兑换码」批量生成积分发给老用户（需你定额度和名单口径）；
 - 老用户没有 Demu 账户的，先在 App / 网页注册，再绑 Zepp Life 账号，最后拿令牌。
+
+## 版本号与公告怎么改（不需要 GitHub、不需要重建）
+
+| 你要改的东西 | 改哪里 | 生效方式 |
+|---|---|---|
+| 快捷指令看到的版本号 / 公告 / 维护状态 | VPS 上 `data/shortcut_status.json` | 保存即生效（后端每次请求实时读文件） |
+| 后端代码版本（发版记录） | git commit / 镜像 tag | 需重建镜像，与日常运营无关 |
+| 快捷指令本体 | 用户手机上的动作 | 只有动作结构变了才需要动 |
+
+一键命令（VPS 上已放在 `/root/demusteps/status.sh`）：
+
+```bash
+sh status.sh                          # 看当前
+sh status.sh 0.7.0 "国庆期间照常服务"    # 改版本 + 公告（updated_at 自动写今天）
+sh status.sh "" "" down                # 只标维护中（ok / degraded / down）
+```
+
+公告为空时，快捷指令的「版本公告」动作会退回文案库里的默认话术。
