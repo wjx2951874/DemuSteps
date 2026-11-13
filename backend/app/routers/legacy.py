@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Demu 刷步 - 老版快捷指令付费用户补发
 
-背景：2022 版「运动刷步助手」用 ikey 激活码授权，那套体系已停用。
+背景：2022 版「运动刷步助手」用 ikey 激活码授权，那套体系已停用；
+当年用户通过微信/支付宝付款拿激活码（也有爱发电），订单号即当年支付记录里的交易单号。
 迁移方案（用户 2026-11-14 定）：
 1. 老用户先注册/登录 Demu 账户；
-2. 在 /legacy/ 页面（或 App）提交原爱发电订单号；
+2. 在 /legacy/ 页面（或 App）提交当年付款的订单号（微信交易单号 / 支付宝订单号）；
 3. 校验该订单在补发名单里且未被领过 → 发一枚专属兑换码（一单一次）；
 4. 兑换码在积分中心正常兑换入账，后续走新计费体系。
 
@@ -60,14 +61,14 @@ def claim(
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """凭原爱发电订单号领取专属兑换码（一单一次）。"""
+    """凭原付款订单号（微信/支付宝/爱发电）领取专属兑换码，一单一次。"""
     no = _norm(data.order_no)
     if not no:
         raise HTTPException(status_code=400, detail="请填写订单号")
 
     rec = db.query(LegacyOrder).filter(LegacyOrder.order_no == no).first()
     if rec is None:
-        raise HTTPException(status_code=404, detail="没有找到这个订单号，请确认复制的是爱发电订单详情里的完整单号")
+        raise HTTPException(status_code=404, detail="没有找到这个订单号，请复制当年付款记录里的完整单号（微信：交易单号；支付宝：订单号）")
     if rec.claimed_by is not None:
         raise HTTPException(status_code=409, detail="这个订单已经领取过了，一个订单只能领一次")
 
