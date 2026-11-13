@@ -73,7 +73,7 @@ jobs:
         if: ${{ inputs.create_release }}
         uses: softprops/action-gh-release@v2
         with:
-          tag: v0.6.8-beta.${{ github.run_number }}
+          tag_name: v0.6.8-beta.${{ github.run_number }}
           name: DemuSteps 0.6.8-beta (build ${{ github.run_number }})
           body: |
             自动构建：GitHub Actions
