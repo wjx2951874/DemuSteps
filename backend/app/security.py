@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Demu 刷步 - 业务安全模块：Zepp 凭据 AES 加密
+"""Demu 刷步 - 业务安全模块：Zepp Life 凭据 AES 加密
 
 密码哈希 / JWT / 脱敏统一由 demu-auth 提供，见 demu_auth.security。
 """

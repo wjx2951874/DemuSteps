@@ -203,10 +203,10 @@ fun ProgressSheet(show: Boolean, title: String, message: String, icon: ImageVect
 }
 
 /**
- * 刷步 Tab：多 Zepp 账号卡片管理（InstallerX Miuix 弹窗范式）。
+ * 刷步 Tab：多 Zepp Life 账号卡片管理（InstallerX Miuix 弹窗范式）。
  * - 点击卡片主体 → 账户编辑页（备注/密码可改，密码更新需验证；账号不可改）
  * - 卡片右侧蓝色「刷步」按钮 → 贴底弹窗：账户名（脱敏）刷步，自定义步数/随机规则二选一
- * - 右下角 FAB → 添加账号（先验证 Zepp 凭据，通过才入库）
+ * - 右下角 FAB → 添加账号（先验证 Zepp Life 凭据，通过才入库）
  * - 顶部「统一刷步」卡片 → 全部账号刷相同步数
  */
 @Composable
@@ -334,11 +334,11 @@ fun StepTab(
             return
         }
         if (addUser.trim().length < 3) {
-            showInfo("提示", "请填写正确的 Zepp 账号（至少 3 位）")
+            showInfo("提示", "请填写正确的 Zepp Life 账号（至少 3 位）")
             return
         }
         if (addPass.isBlank()) {
-            showInfo("提示", "请填写 Zepp 密码")
+            showInfo("提示", "请填写 Zepp Life 密码")
             return
         }
         if (addMin > addMax) {
@@ -351,7 +351,7 @@ fun StepTab(
                 Api.createAccount(t, addUser.trim(), addPass, note = addNote, randomMin = addMin.toInt(), randomMax = addMax.toInt())
                 adding = false
                 showAdd = false
-                showInfo("账号已添加", if (addNote.isBlank()) "Zepp 账号已添加并验证通过" else "「${addNote.trim()}」已添加并验证通过")
+                showInfo("账号已添加", if (addNote.isBlank()) "Zepp Life 账号已添加并验证通过" else "「${addNote.trim()}」已添加并验证通过")
                 loadAccounts()
             } catch (e: ApiException) {
                 adding = false
@@ -568,7 +568,7 @@ fun StepTab(
                         Text(text = editing.account, fontSize = 15.sp)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Zepp 账号不可修改",
+                            text = "Zepp Life 账号不可修改",
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
@@ -606,7 +606,7 @@ fun StepTab(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "留空表示保持原密码；填了新密码会先登录 Zepp 验证一次，验证不过不会保存。",
+                text = "留空表示保持原密码；填了新密码会先登录 Zepp Life 验证一次，验证不过不会保存。",
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
@@ -853,7 +853,7 @@ fun StepTab(
                 MiuixConfirmContent(
                     icon = null,
                     title = "添加 Zepp Life 账户",
-                    tip = "添加前将验证 Zepp 账号与密码，验证通过才会保存",
+                    tip = "添加前将验证 Zepp Life 账号与密码，验证通过才会保存",
                     confirmText = if (adding) "验证中…" else "验证并添加",
                     confirmEnabled = !adding,
                     onCancel = { if (!adding) showAdd = false },

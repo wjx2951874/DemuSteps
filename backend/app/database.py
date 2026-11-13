@@ -172,7 +172,7 @@ def ensure_schema() -> None:
 # ---------- 积分 / 付费（2026-11-01 新增） ----------
 
 class PointAccount(Base):
-    """积分账户：积分归属 Demu 账户总池，按 Zepp 账号独立计费"""
+    """积分账户：积分归属 Demu 账户总池，按 Zepp Life 账号独立计费"""
     __tablename__ = "point_accounts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

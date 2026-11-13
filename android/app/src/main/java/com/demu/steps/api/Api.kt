@@ -234,7 +234,7 @@ object Api {
         }
     }
 
-    // ---------- Zepp 多账号 ----------
+    // ---------- Zepp Life 多账号 ----------
     suspend fun listAccounts(token: String): AccountListOut =
         decode(request("GET", "/api/accounts", token = token))
 

@@ -224,7 +224,7 @@ def accounts(request: Request, token: Optional[str] = Query(default=None), db: S
         return _text(err)
     rows = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).order_by(ZeppAccount.id).all()
     if not rows:
-        return _text("失败｜还没有绑定 Zepp 账号，请先在 App 或网页端添加")
+        return _text("失败｜还没有绑定 Zepp Life 账号，请先在 App 或网页端添加")
     lines = ["all|全部账号"]
     for r in rows:
         label = r.note or mask_account(decrypt_zepp_secret(r.zepp_user))
@@ -262,7 +262,7 @@ def run(
         ids = {int(x) for x in account.replace("，", ",").split(",") if x.strip().isdigit()}
         rows = [r for r in rows if r.id in ids]
     if not rows:
-        return _text("失败｜没有匹配的账号，请先在 App 或网页端绑定 Zepp 账号")
+        return _text("失败｜没有匹配的账号，请先在 App 或网页端绑定 Zepp Life 账号")
 
     results, ok_count = [], 0
     for acc in rows:
@@ -308,7 +308,7 @@ def run(
     return _text("\n".join([head, *results]) + tail)
 
 
-# ---------- 捷径内注册 / 绑定 Zepp 账号（让新用户全程不用开网页） ----------
+# ---------- 捷径内注册 / 绑定 Zepp Life 账号（让新用户全程不用开网页） ----------
 
 class SignupSendIn(BaseModel):
     email: str
@@ -392,7 +392,7 @@ def shortcut_bind(
     token: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    """捷径内绑定 Zepp 账号（扣 5 积分）。返回首行「成功」+ 账号 id，可直接拿去刷步。"""
+    """捷径内绑定 Zepp Life 账号（扣 5 积分）。返回首行「成功」+ 账号 id，可直接拿去刷步。"""
     uid, err = _resolve_user(request, token, db)
     if err:
         return _text(err)
@@ -404,7 +404,7 @@ def shortcut_bind(
 
     msg, ok = verify_zepp(zepp_user, data.zepp_password)
     if not ok:
-        return _text(f"失败｜Zepp 验证失败：{msg}")
+        return _text(f"失败｜Zepp Life 验证失败：{msg}")
 
     ok_bind, bind_msg = bind_check_and_charge(db, uid)
     if not ok_bind:

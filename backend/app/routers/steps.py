@@ -19,7 +19,7 @@ from demu_auth.security import mask_account
 
 router = APIRouter(tags=["steps"])
 
-# 串行化刷步请求，避免同一时刻多个请求竞争 Zepp 通道
+# 串行化刷步请求，避免同一时刻多个请求竞争 Zepp Life 通道
 _step_lock = asyncio.Lock()
 
 
@@ -63,7 +63,7 @@ async def run_single(
         except Exception as exc:
             msg, ok = f"刷步调用异常：{type(exc).__name__}", False
 
-    # 仅成功计次扣费（Zepp 拒绝/网络失败不扣，用户不背锅）
+    # 仅成功计次扣费（Zepp Life 拒绝/网络失败不扣，用户不背锅）
     if ok:
         settle_request(db, user.id, account.id, due)
     db.add(StepLog(
