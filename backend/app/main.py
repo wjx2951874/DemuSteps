@@ -13,7 +13,7 @@ from demu_auth.database import init_db
 
 from app.config import WEB_DIR
 from app.database import ensure_schema
-from app.routers import accounts, admin, automation, points, steps
+from app.routers import accounts, admin, automation, points, shortcut, steps
 from app.scheduler import start_scheduler, stop_scheduler
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -41,6 +41,7 @@ app.add_middleware(
 # 本服务不再挂载 /api/auth/*，仅验签其签发的 JWT（见 app.deps）。
 app.include_router(accounts.router)
 app.include_router(steps.router)
+app.include_router(shortcut.router)
 app.include_router(automation.router)
 app.include_router(points.router)
 app.include_router(admin.router)

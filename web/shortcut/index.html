@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>DemuSteps · 快捷指令令牌</title>
+<style>
+  :root{
+    --bg:#0e0e0f; --card:#1c1c1e; --card2:#242427; --text:#f2f2f5;
+    --sub:rgba(242,242,245,.56); --line:rgba(255,255,255,.08); --accent:#4c9aff;
+    --ok:#3ecf8e; --warn:#ffb340; --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+    padding:28px 18px 60px;display:flex;flex-direction:column;align-items:center}
+  .wrap{width:100%;max-width:430px}
+  h1{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:.2px}
+  .lead{color:var(--sub);font-size:13px;margin:0 0 22px;line-height:1.6}
+  .card{background:var(--card);border-radius:var(--radius);padding:18px;margin-bottom:14px;
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+  label{display:block;font-size:12px;color:var(--sub);margin:0 0 6px}
+  input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:14px;
+    color:var(--text);padding:13px 14px;font-size:15px;outline:none;margin-bottom:12px}
+  input:focus{border-color:rgba(76,154,255,.55)}
+  button{width:100%;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:600;
+    background:var(--accent);color:#fff;margin-top:2px}
+  button:disabled{opacity:.5}
+  button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .token{font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;
+    background:var(--card2);border-radius:14px;padding:14px;border:1px solid var(--line);color:var(--ok)}
+  .row{display:flex;gap:10px;margin-top:10px}
+  .row button{margin:0}
+  .hint{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.65}
+  .hint b{color:var(--text);font-weight:600}
+  .list{margin:0;padding:0;list-style:none}
+  .list li{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .list li:last-child{border:0}
+  .list .meta{color:var(--sub);font-size:12px}
+  .revoke{width:auto!important;padding:7px 12px!important;font-size:12px!important;
+    background:transparent!important;color:var(--warn)!important;border:1px solid var(--line)!important}
+  .msg{font-size:13px;margin-top:12px;min-height:18px}
+  .msg.err{color:#ff6b6b}.msg.ok{color:var(--ok)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>快捷指令令牌</h1>
+  <p class="lead">用 Demu 账户换取一条长期令牌，粘到 iOS 快捷指令里即可。<br>令牌长期有效、可随时吊销，捷径里不保存 Zepp 密码。</p>
+
+  <div class="card" id="loginCard">
+    <label>Demu 账户（邮箱或用户名）</label>
+    <input id="identifier" type="text" autocomplete="username" placeholder="2864945262@qq.com" />
+    <label>密码</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="账户密码" />
+    <button id="btnLogin">登录并生成令牌</button>
+    <p class="msg" id="loginMsg"></p>
+  </div>
+
+  <div class="card hidden" id="tokenCard">
+    <label>你的捷径令牌</label>
+    <div class="token" id="tokenBox"></div>
+    <div class="row">
+      <button id="btnCopy">复制</button>
+      <button class="ghost" id="btnRefresh">重新生成</button>
+    </div>
+    <p class="hint">
+      粘贴位置：捷径里那条 <b>「文本」</b> 动作（URL 里的 <b>token=</b> 后面）。<br>
+      令牌相当于账户密码，别发到群里；换手机就重新生成一条，旧的在这里吊销。
+    </p>
+  </div>
+
+  <div class="card hidden" id="listCard">
+    <label>已签发的令牌</label>
+    <ul class="list" id="tokenList"></ul>
+    <p class="hint">吊销后立刻失效，捷径会提示「令牌无效或已吊销」。</p>
+  </div>
+</div>
+
+<script>
+const AUTH = "https://account.handemu.com";
+const API  = location.origin;
+let jwt = "";
+
+const $ = (id) => document.getElementById(id);
+const setMsg = (el, text, kind) => { el.textContent = text; el.className = "msg " + (kind || ""); };
+
+async function login() {
+  const identifier = $("identifier").value.trim();
+  const password = $("password").value;
+  if (!identifier || !password) return setMsg($("loginMsg"), "请填写账户和密码", "err");
+
+  $("btnLogin").disabled = true;
+  setMsg($("loginMsg"), "登录中…");
+  try {
+    const r = await fetch(AUTH + "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "登录失败，检查账户密码");
+    jwt = data.token;
+    setMsg($("loginMsg"), "登录成功，正在签发令牌…", "ok");
+    await mint();
+    $("loginCard").classList.add("hidden");
+    $("tokenCard").classList.remove("hidden");
+    $("listCard").classList.remove("hidden");
+    await loadList();
+  } catch (e) {
+    setMsg($("loginMsg"), e.message || "网络异常，请稍后再试", "err");
+  } finally {
+    $("btnLogin").disabled = false;
+  }
+}
+
+async function mint() {
+  const r = await fetch(API + "/api/shortcut/token", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + jwt },
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail || "签发失败");
+  $("tokenBox").textContent = data.token;
+}
+
+async function loadList() {
+  const r = await fetch(API + "/api/shortcut/token", { headers: { Authorization: "Bearer " + jwt } });
+  const data = await r.json();
+  const ul = $("tokenList");
+  ul.innerHTML = "";
+  (data.items || []).forEach((it) => {
+    const li = document.createElement("li");
+    const d = (it.created_at || "").slice(0, 10);
+    const used = it.last_used_at ? it.last_used_at.slice(0, 16).replace("T", " ") : "未使用";
+    li.innerHTML = `<span>${it.label || "iOS 快捷指令"}<div class="meta">创建 ${d} · 最近 ${used}</div></span>`;
+    const b = document.createElement("button");
+    b.className = "revoke";
+    b.textContent = "吊销";
+    b.onclick = async () => {
+      await fetch(API + "/api/shortcut/token/" + it.id, {
+        method: "DELETE",
+        headers: { Authorization: "Bearer " + jwt },
+      });
+      await loadList();
+    };
+    li.appendChild(b);
+    ul.appendChild(li);
+  });
+  if (!ul.children.length) ul.innerHTML = '<li><span class="meta">暂无令牌</span></li>';
+}
+
+$("btnLogin").onclick = login;
+$("btnRefresh").onclick = async () => {
+  try { await mint(); await loadList(); } catch (e) { alert(e.message); }
+};
+$("btnCopy").onclick = async () => {
+  const text = $("tokenBox").textContent;
+  try { await navigator.clipboard.writeText(text); $("btnCopy").textContent = "已复制"; }
+  catch { $("btnCopy").textContent = "长按手动复制"; }
+  setTimeout(() => { $("btnCopy").textContent = "复制"; }, 1600);
+};
+</script>
+</body>
+</html>

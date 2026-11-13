@@ -572,3 +572,12 @@ commit `8e849f1`，已推送 main。
 - [x] **密码规则统一**（6-16 位 + 大小写/数字/特殊字符至少两类 + 确认两遍）：Worker register/reset（passwordError()）+ 网页注册/忘记密码（checkPwRule() + confirm 字段）+ APK 注册页 validatePassword()；线上实测：弱密码 422「至少两类」、超16位 422「6-16 位」、强密码通过走到验证码
 - [x] **Worker 已部署上线**：wrangler 3.114 对新版 cfat_ token 的 /memberships 预检不兼容 → 换 **wrangler@4** 部署成功（Version bd326402，D1 绑定正常）；账户 f7ef343bb134c6856c799e81d43ca14d
 - [x] 交付：APK（0.6.7-beta/11，含 APK 密码规则）→ https://aka.doubaocdn.com/s/N0cMkbvUfm ；网页已部署（identifier 找回 + 确认两遍 + 规则提示）
+
+### 快捷指令线（2026-11-13 深夜，iOS Shortcuts 重构）
+- [x] **新增捷径专用接口** `backend/app/routers/shortcut.py`：`/api/shortcut/status`（免鉴权，服务状态+公告）、`/api/shortcut/accounts`（`id|名称` 纯文本）、`/api/shortcut/run`（纯文本，首行「成功」/「失败」）；全部走积分计费（`request_due`/`settle_request`），落 `StepLog(source="shortcut")`
+- [x] **长期捷径令牌**：新表 `shortcut_tokens`（只存 sha256 摘要、可吊销、记 last_used_at）；`POST/GET/DELETE /api/shortcut/token` 走 Bearer JWT；解决 JWT 仅 7 天、捷径每周重登的问题
+- [x] **令牌生成页** `web/shortcut/index.html`：`https://step.handemu.com/shortcut/` 邮箱登录（account.handemu.com）→ 签发/复制/吊销令牌
+- [x] **公告免发版**：`data/shortcut_status.json`（service=ok/degraded/down + version + notice + update_url），后端实时读取，改文件即生效
+- [x] **旧版诊断**：拆解 2022 版「运动刷步助手 10」plist（640 action / 140 菜单）——依赖 `free.xwteam.cn` 第三方接口、API 地址藏在飞书文档第 53 行、ikey 三次 base64 + pushplus 手工激活、Zepp 账号密码明文存 Files
+- [x] 已部署 VPS（备份到 `/root/demusteps/backup/2026-11-13-shortcut/`）：build 13s，`/api/health`、`/api/shortcut/status`、`/shortcut/` 均 200，`shortcut_tokens` 表已建
+- [ ] 待办：用户按 `docs/SHORTCUT.md` 拼 15 action 新捷径；老用户 ikey 授权如何补偿未定
