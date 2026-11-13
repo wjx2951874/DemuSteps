@@ -1,5 +1,9 @@
 package com.demu.steps.ui
 
+import androidx.compose.material.icons.rounded.DirectionsRun
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,9 +58,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -106,10 +108,23 @@ private fun shortFailReason(msg: String?): String {
     }
 }
 
-/** 刷步进行中的持续进度框：贴底弹出 + Miuix 线性进度条（不确定模式）+ 提示文案，刷完自动关闭 */
+/**
+ * 刷步进行中弹层 —— 对齐 InstallerX Revived 的 `InstallingContent`（用户点名要的形态）：
+ *   标题「刷步中…」→ 64dp 圆角图标块 → 账号/目标说明 → ProgressButton 胶囊，
+ *   胶囊里是「圆环 + 绕轨旋转点」的 InfiniteProgressIndicator + 文字。
+ * 刷步是单次请求，没有真实百分比，用一条缓慢推进的伪进度让胶囊有填充感（最多到 0.92，不假装完成）。
+ */
 @Composable
-fun ProgressSheet(show: Boolean, title: String, message: String) {
+fun ProgressSheet(show: Boolean, title: String, message: String, icon: ImageVector? = null) {
     if (!show) return
+    var progress by remember { mutableStateOf(0f) }
+    LaunchedEffect(show) {
+        progress = 0f
+        while (progress < 0.92f) {
+            delay(80)
+            progress = (progress + 0.03f).coerceAtMost(0.92f)
+        }
+    }
     OverlayBottomSheet(
         show = show,
         onDismissRequest = {},
@@ -117,22 +132,69 @@ fun ProgressSheet(show: Boolean, title: String, message: String) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp)
+                .padding(top = 28.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                color = MiuixTheme.colorScheme.onSurface,
             )
+            Spacer(Modifier.height(24.dp))
+
+            // 图标块（InstallerX 的 AppInfoSlot 同款：圆角方底 + 居中图标）
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MiuixTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon ?: Icons.Rounded.DirectionsRun,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.size(38.dp),
+                )
+            }
             Spacer(Modifier.height(16.dp))
-            // 不确定模式：刷步是单次请求，无真实百分比，滚动条表达「进行中」
-            LinearProgressIndicator()
-            Spacer(Modifier.height(10.dp))
+
             Text(
                 text = message,
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
             )
+            Spacer(Modifier.height(28.dp))
+
+            ProgressButton(
+                progress = progress,
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                colors = ProgressButtonDefaults.progressButtonColors(
+                    trackColor = MiuixTheme.colorScheme.secondaryContainer,
+                    progressColor = MiuixTheme.colorScheme.primary,
+                    contentColor = if (progress < 0.45f) MiuixTheme.colorScheme.onSurface
+                    else MiuixTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    InfiniteProgressIndicator(
+                        color = if (progress < 0.45f) MiuixTheme.colorScheme.onSurface
+                        else MiuixTheme.colorScheme.onPrimary,
+                        size = 18.dp,
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        text = "刷步中",
+                        color = if (progress < 0.45f) MiuixTheme.colorScheme.onSurface
+                        else MiuixTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
         }
     }
 }

@@ -59,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -518,7 +517,7 @@ fun AutomationTab(
                                 .padding(vertical = 60.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                            InfiniteProgressIndicator(size = 20.dp, color = MiuixTheme.colorScheme.primary)
                         }
                     } else if (logs.isEmpty()) {
                         // Miuix 空态
