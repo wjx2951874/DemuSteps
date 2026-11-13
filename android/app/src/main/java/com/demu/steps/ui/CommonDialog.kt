@@ -105,7 +105,7 @@ fun HyperDialog(
     /** 标题行右侧动作位（不参与居中布局），HyperFlow v0.5.15 同款 */
     titleAction: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
-    bottomInset: Dp = smartInset,
+    bottomInset: Dp = 20.dp,
     /** true=屏幕正中央对齐（输入类弹窗）；false=底部弹出（默认） */
     centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},

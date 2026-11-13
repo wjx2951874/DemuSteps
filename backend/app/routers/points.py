@@ -52,7 +52,7 @@ class RedeemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
-    order_no: str = Field(min_length=18, max_length=40)  # 爱发电订单号：纯数字长串，实测 33 位
+    order_no: str = Field(min_length=33, max_length=33)  # 爱发电订单号固定 33 位纯数字
     platform: str = Field(default="afdian", max_length=16)
     amount_cny: float = Field(default=0, ge=0)
     points: int = Field(default=0, ge=0)
@@ -66,7 +66,8 @@ class CodeGenIn(BaseModel):
 
 class OrderVerifyIn(BaseModel):
     approve: bool = True
-    points: int | None = Field(default=None, ge=1)
+    # 驳回时前端不传 points（此前传 0 触发 ge=1 校验，报「数值超出允许范围」）
+    points: int | None = Field(default=None, ge=1, le=1000000)
 
 
 def _account_email(db, user_id: int) -> str:

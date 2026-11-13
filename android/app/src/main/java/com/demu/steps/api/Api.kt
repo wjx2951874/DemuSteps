@@ -187,9 +187,16 @@ object Api {
         decode(request("GET", "/api/admin/points/orders?status=$status", token = token))
 
     /** 核销/驳回订单 */
-    suspend fun adminVerifyOrder(token: String, orderId: Int, approve: Boolean, points: Int) {
+    suspend fun adminVerifyOrder(
+        token: String,
+        orderId: Int,
+        approve: Boolean,
+        points: Int? = null,
+    ) {
         request("POST", "/api/admin/points/orders/$orderId/verify", buildJsonObject {
-            put("approve", approve); put("points", points)
+            put("approve", approve)
+            // 驳回不传积分（后端对 points 有 ge=1 校验，传 0 会失败）
+            if (points != null) put("points", points)
         }, token = token)
     }
 
