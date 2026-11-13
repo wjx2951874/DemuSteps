@@ -5,6 +5,17 @@
 
 ---
 
+### 2026-11-13 · 0.6.8-beta(12) CI 构建打通
+
+- 本地沙箱负载过高 + 工具链被反复清空，改为 **GitHub Actions 构建**：`.github/workflows/build-apk.yml`
+  - JDK 21 + Gradle 9.6.0（AGP 9.4.1 下限）+ runner 预装 SDK 手动装 `platforms;android-37.0` / `build-tools;36.0.0`
+  - keystore 走 Secret：`DEMU_KEYSTORE_BASE64` / `DEMU_KEYSTORE_PASSWORD`（已用 libsodium 加密上传）
+  - 产物：`app-release.apk` 3.56 MB，apksigner 校验通过（CN=DemuSteps，SHA-256 26d262c1…）
+  - 坑：`android-actions/setup-android@v3` 对预装 sdkmanager 版本校验会误报，必须 find 探测路径；`softprops/action-gh-release` 字段是 `tag_name` 不是 `tag`
+- 版本：0.6.7-beta(11) → **0.6.8-beta(12)**
+- 新增 APK 用户侧积分中心 `ui/PointsPage.kt`（余额/规则/兑换码/爱发电订单/流水）+ `docs/PAYMENT.md`
+
+
 ## ✅ 当前主线：APK 用户侧积分中心 + 付费规则文档（2026-11-05）
 
 > 用户指出「付费积分规则你再找一下，付费相关内容基本没怎么写吧」——核查结论：后端规则（`billing.py`）与接口（`points.py`）完整，网页端积分中心完整，**缺 APK 普通用户侧入口与独立规则文档**。本轮补齐。
