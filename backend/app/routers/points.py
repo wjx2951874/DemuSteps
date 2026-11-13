@@ -31,6 +31,7 @@ from app.billing import (
     verify_order,
 )
 from app.database import PointLog, RedeemCode, RechargeOrder
+from app import admin_auth
 from app.deps import CurrentUser, get_current_user, get_db
 from demu_auth.models import User
 
@@ -38,9 +39,10 @@ router = APIRouter(tags=["points"])
 
 
 def _require_admin(request, db: Session) -> CurrentUser:
+    """管理员判定以 Demu 账户服务（D1）为准（见 app.admin_auth）"""
     user = get_current_user(request)
-    u = db.query(User).filter(User.id == user.id).first()
-    if u is None or not u.is_admin:
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not admin_auth.is_admin(token, user.id, db):
         raise HTTPException(status_code=403, detail="需要管理员权限")
     return user
 
