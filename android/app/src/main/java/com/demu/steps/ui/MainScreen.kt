@@ -133,7 +133,7 @@ fun MainScreen(
         },
         bottomBar = {
             // 普通模式：固定导航栏走槽（内容自动避让）；二级页打开时不显示
-            if (!subPageVisible && barStyle == 0 && OverlayLayer.activeDialogs == 0) {
+            if (!subPageVisible && barStyle == 0 && OverlayLayer.active.intValue == 0) {
                 LiquidNavBar(
                     selectedTabIndex = selected,
                     onTabSelected = { selected = it },
@@ -202,7 +202,7 @@ fun MainScreen(
 
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
             // 二级页打开时不显示（用户要求：二级页底部 Tab 取消）
-            if (!subPageVisible && barStyle != 0 && OverlayLayer.activeDialogs == 0) {
+            if (!subPageVisible && barStyle != 0 && OverlayLayer.active.intValue == 0) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
