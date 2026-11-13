@@ -88,7 +88,7 @@ fun StepsRecordScreen(
     LaunchedEffect(token) {
         val t = token ?: return@LaunchedEffect
         try {
-            accounts = Api.accounts(t).items
+            accounts = Api.listAccounts(t).items
         } catch (_: Exception) {
             // 账户列表仅用于筛选，拉不到不影响记录展示
         }
