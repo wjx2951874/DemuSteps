@@ -43,6 +43,14 @@
 - 新增 APK 用户侧积分中心 `ui/PointsPage.kt`（余额/规则/兑换码/爱发电订单/流水）+ `docs/PAYMENT.md`
 
 
+
+### 部署与交付（2026-11-13 晚）
+- APK：CI run `43413384433` 成功 → Release `v0.6.8-beta.5`（prerelease）+ artifact
+- 网页：wasm 产物已上线 `https://step.handemu.com`（`web/` 目录挂进 backend 容器 `./web:/app/web:ro`）
+  - 旧 Vant 页面保留为 `/classic.html`，旧 wasm 尝试留在 `web/old/`
+  - 入口页加渲染兜底：6 秒内无 canvas 则提示「缺 WebGL/硬件加速」并给经典版入口
+- 已知限制：Compose/Wasm 依赖 WebGL；无 GPU 的浏览器（远程桌面 / 精简模式 / headless）会渲染失败
+
 ## ✅ 当前主线：APK 用户侧积分中心 + 付费规则文档（2026-11-05）
 
 > 用户指出「付费积分规则你再找一下，付费相关内容基本没怎么写吧」——核查结论：后端规则（`billing.py`）与接口（`points.py`）完整，网页端积分中心完整，**缺 APK 普通用户侧入口与独立规则文档**。本轮补齐。

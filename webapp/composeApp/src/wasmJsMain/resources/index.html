@@ -39,17 +39,33 @@
       } catch (e) { return false; }
     }
 
+    // WebGL 缺失时只提示，不再阻断加载：部分环境（远程桌面 / 精简模式）能靠软件渲染跑起来
     if (!hasWebGL()) {
       document.getElementById("loading").innerHTML =
-        '<div class="tip">当前浏览器未启用 WebGL，无法渲染 Miuix 界面</div>' +
-        '<div class="sub">请用 Chrome / Edge / Safari 打开；若已是这些浏览器，请关闭「省电模式」「精简模式」或开启「硬件加速」后重试。</div>';
-    } else {
+        '<div class="tip">浏览器未启用硬件加速，界面可能较慢或显示异常</div>' +
+        '<div class="sub">建议用 Chrome / Edge / Safari 打开，并关闭「省电模式」「精简模式」或开启硬件加速。</div>';
+    }
+    {
       var s = document.createElement("script");
       s.type = "application/javascript";
       s.src = "demu.js";
       s.onerror = function () { rec("demu.js 加载失败"); };
       document.body.appendChild(s);
     }
+
+    // 渲染兜底：6 秒内没出现 canvas，说明当前浏览器跑不起 Miuix（多为缺少 WebGL/硬件加速）
+    setTimeout(function () {
+      var canvas = document.querySelector("canvas");
+      if (canvas) return;
+      var box = document.getElementById("loading");
+      if (!box) return;
+      box.innerHTML =
+        '<div class="tip">当前浏览器渲染引擎不可用（缺少 WebGL / 硬件加速）</div>' +
+        '<div class="sub">请用手机 Chrome / Edge / Safari 打开；或先使用经典版页面。</div>' +
+        '<div class="sub" style="margin-top:14px"><a href="/classic.html" style="color:#3482FF;text-decoration:none">进入经典版</a></div>' +
+        (window.__err ? '<div class="sub" style="color:#c00;margin-top:12px;white-space:pre-wrap;text-align:left">' + window.__err.slice(0, 600) + '</div>' : '');
+      box.style.display = "flex";
+    }, 6000);
   </script>
 </body>
 </html>
