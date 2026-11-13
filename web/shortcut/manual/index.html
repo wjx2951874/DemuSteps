@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <meta name="theme-color" content="#0e1014" />
-<title>DemuSteps 捷径手册 · iOS 16</title>
+<title>DemuSteps 快捷指令手册 · iOS 16</title>
 <style>
   :root{--bg:#0e1014;--card:#171a21;--card2:#1d2129;--line:#2a2f3a;--fg:#eef1f6;--dim:#98a0ae;
         --ok:#31c46b;--bad:#ff5c5c;--accent:#3b8cff;--warn:#ffb020}
@@ -55,7 +55,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>DemuSteps 捷径手册</h1>
+  <h1>DemuSteps 快捷指令手册</h1>
   <div class="lead">iOS 16 · 按动作索引 · 每段可一键复制 · 全部接口已线上验证（2026-11-14）</div>
   <input class="search" id="q" placeholder="搜索：动作名 / 接口 / 字段（如 令牌、如果、bind）" />
 
@@ -77,15 +77,15 @@
   <!-- ================= 开始之前 ================= -->
   <section id="start">
     <h2>开始之前 <span class="tag">3 个常量</span></h2>
-    <p>整条捷径里<b>只有一个地址是写死的</b>，其余全部从服务端下发或由变量拼。</p>
+    <p>整条快捷指令里<b>只有一个地址是写死的</b>，其余全部从服务端下发或由变量拼。</p>
     <div class="box" data-copy>https://step.handemu.com/api/shortcut/status</div>
     <div class="kv">
       <span>总机号</span><span>上面那条 <code>/status</code>，只用来拿状态和端点</span>
       <span>端点</span><span>从 <code>status</code> 里取字段 <code>endpoint</code>（当前是 <code>https://step.handemu.com</code>）</span>
       <span>刷步地址</span><span>取字段 <code>run_url</code>；账号列表取 <code>accounts_url</code></span>
-      <span>令牌</span><span>捷径自己登录生成，存在 <code>Shortcuts/DemuToken.txt</code>，或手动粘贴</span>
+      <span>令牌</span><span>快捷指令自己登录生成，存在 <code>Shortcuts/DemuToken.txt</code>，或手动粘贴</span>
     </div>
-    <div class="tip">换域名时：服务端改 <code>PUBLIC_BASE_URL</code> → 新请求立刻拿到新端点；旧域保留 308 跳新域，写死旧域的捷径也照旧能用。</div>
+    <div class="tip">换域名时：服务端改 <code>PUBLIC_BASE_URL</code> → 新请求立刻拿到新端点；旧域保留 308 跳新域，写死旧域的快捷指令也照旧能用。</div>
     <p class="muted">status 完整返回（线上实读）：</p>
     <div class="box" data-copy>{"service":"ok","version":"0.6.9-beta","notice":"","update_url":"",
  "updated_at":"2026-11-13","min_steps":1000,"max_steps":98800,
@@ -141,12 +141,12 @@
     <div class="box" data-copy>{"identifier":"〔插入变量 账号〕","password":"〔插入变量 密码〕","label":"我的手机"}</div>
     <p class="muted">返回：一串 <code>ds_</code> 令牌（纯文本）；失败为 <code>失败｜账号或密码错误</code>。</p>
     <div class="tip">密码不落盘，只有令牌进文件。怀疑泄漏就去 <code>/shortcut/</code> 页面吊销，下次运行会自动重新登录。</div>
-    <div class="bad">令牌失效时捷径不会自己重登——需要「获取文件」重读失败。最稳的做法：吊销后手动删掉 <code>DemuToken.txt</code>。</div>
+    <div class="bad">令牌失效时快捷指令不会自己重登——需要「获取文件」重读失败。最稳的做法：吊销后手动删掉 <code>DemuToken.txt</code>。</div>
   </section>
 
   <!-- ================= B 注册 ================= -->
   <section id="flow-signup">
-    <h2>B 没有账号：捷径内注册 <span class="tag">7 个动作</span></h2>
+    <h2>B 没有账号：快捷指令内注册 <span class="tag">7 个动作</span></h2>
     <ol>
       <li>「要求输入」→「Demu 邮箱」→ 变量 <code>邮箱</code></li>
       <li>「获取 URL 的内容」→ POST <code>/api/shortcut/signup/send</code>，请求体 JSON</li>
@@ -226,7 +226,7 @@
       <li>指定分支：「要求输入」类型「数字」，提示「今天刷多少步（1000~98800）」→「设定变量」<code>步数</code>；
           「文本」填 <code>fixed</code> →「设定变量」<code>模式</code></li>
     </ol>
-    <div class="note">菜单分支里的「设定变量」作用域是整个捷径，出了分支也能用；但两个分支必须各自设一次 <code>模式</code>。</div>
+    <div class="note">菜单分支里的「设定变量」作用域是整个快捷指令，出了分支也能用；但两个分支必须各自设一次 <code>模式</code>。</div>
   </section>
 
   <!-- ================= F 维护闸门 ================= -->
@@ -239,7 +239,7 @@
       <li>　「显示提醒」+「停止此快捷指令」→「结束如果」</li>
     </ol>
     <div class="tip">想更顺：把闸门放到刷步<b>之后</b>，只在失败时再查 status 判维护——正常路径就只剩 1 个请求。</div>
-    <p class="muted">公告不用改捷径：改服务器 <code>data/shortcut_status.json</code> 里的 <code>notice</code> 即生效，<code>degraded</code> 时 run 会带一行「提示：…」。</p>
+    <p class="muted">公告不用改快捷指令：改服务器 <code>data/shortcut_status.json</code> 里的 <code>notice</code> 即生效，<code>degraded</code> 时 run 会带一行「提示：…」。</p>
   </section>
 
   <!-- ================= 接口一览 ================= -->
@@ -256,7 +256,7 @@
       <tr><td><code>/api/shortcut/bind</code></td><td>POST</td><td>?token</td><td>纯文本 成功｜已绑定…/账号ID=</td></tr>
       <tr><td><code>/api/shortcut/token</code></td><td>POST</td><td>Bearer JWT</td><td>JSON <code>{token}</code>（网页用）</td></tr>
     </table>
-    <p class="muted">鉴权两种写法都行：<code>?token=</code>（捷径最省动作）或 <code>Authorization: Bearer</code>。</p>
+    <p class="muted">鉴权两种写法都行：<code>?token=</code>（快捷指令最省动作）或 <code>Authorization: Bearer</code>。</p>
   </section>
 
   <!-- ================= 错误对照 ================= -->
