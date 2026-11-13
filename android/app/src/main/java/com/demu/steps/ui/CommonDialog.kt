@@ -258,7 +258,7 @@ fun ConfirmDialog(
  * 全屏加载遮罩（MIUI/InstallerX 加载对话框观感：遮罩 + 居中圆角卡片 + 原生转圈 + 「加载中」文字）。
  *
  * - 半透明遮罩盖满整页（下层可见但不可点）；
- * - 居中圆角卡（浅色白 / 深色深灰），内放 Miuix CircularProgressIndicator（蓝弧 + 淡 track 双色圈）
+ * - 居中圆角卡（浅色白 / 深色深灰），内放 Miuix InfiniteProgressIndicator（圆环 + 轨道旋转点）
  *   + 下方「加载中…」文字 —— MIUI ProgressDialog 同款；
  * - 复用 HyperDialog 的全屏定位修法：Popup 内容 requiredSize(窗口尺寸) 撑满，
  *   否则 Popup 只在锚点附近小范围显示，转圈不会盖住整个屏幕。

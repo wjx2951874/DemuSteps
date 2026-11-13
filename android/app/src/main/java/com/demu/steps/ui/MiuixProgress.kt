@@ -44,11 +44,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Miuix `InfiniteProgressIndicator` 同款（源码 compose-miuix-ui/miuix，Apache-2.0）：
- * 一个圆环 + 一个沿轨道匀速旋转的小圆点。
- *
- * 为什么本地实现：Miuix 0.9.4 正式发布版里没有该组件（InstallerX 用的是 0.9.4-SNAPSHOT），
- * 为了不引入 SNAPSHOT 依赖，按官方源码逻辑等价复刻，参数默认值与官方一致。
+ * Miuix 官方 `InfiniteProgressIndicator`（无限旋转指示器）的统一入口。
+ * 实际实现放在共享账户 UI 的 `com.demu.account.ui` 里，Steps 和 Connect 共用同一份。
  */
 @Composable
 fun InfiniteProgressIndicator(
@@ -56,45 +53,16 @@ fun InfiniteProgressIndicator(
     color: Color = Color.Gray,
     size: Dp = 20.dp,
     strokeWidth: Dp = 2.dp,
-    orbitingDotSize: Dp = 3.dp,
+    orbitingDotSize: Dp = 2.dp,
 ) {
-    val transition = rememberInfiniteTransition()
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
+    // 统一走共享账户 UI 里的官方等价实现，避免各页面自己画一套。
+    com.demu.account.ui.InfiniteProgressIndicator(
+        modifier = modifier,
+        color = color,
+        size = size,
+        strokeWidth = strokeWidth,
+        orbitingDotSize = orbitingDotSize,
     )
-
-    Canvas(modifier = modifier.size(size)) {
-        val strokeWidthPx = strokeWidth.toPx()
-        val orbitingDotSizePx = orbitingDotSize.toPx()
-        val center = Offset(this.size.width / 2, this.size.height / 2)
-        val radius = (size.toPx() - strokeWidthPx) / 2
-
-        // 外层圆环
-        drawCircle(
-            color = color,
-            radius = radius,
-            center = center,
-            style = Stroke(strokeWidthPx, cap = StrokeCap.Round),
-        )
-
-        // 沿轨道旋转的点
-        val orbitRadius = radius - 2 * orbitingDotSizePx
-        val angle = rotation * (PI / 180.0).toFloat()
-        val dotCenter = center + Offset(
-            x = orbitRadius * cos(angle),
-            y = orbitRadius * sin(angle),
-        )
-        drawCircle(
-            color = color,
-            radius = orbitingDotSizePx,
-            center = dotCenter,
-        )
-    }
 }
 
 /**
