@@ -22,8 +22,15 @@ logger = logging.getLogger(__name__)
 API = "https://afdian.com/api/open/query-order"
 USER_ID = os.getenv("AFDIAN_USER_ID", "").strip()
 TOKEN = os.getenv("AFDIAN_TOKEN", "").strip()
-# 充值汇率：1 元 = N 积分（可用环境变量调整）
-POINT_RATE = float(os.getenv("AFDIAN_POINT_RATE", "10") or 10)
+# 充值汇率：1 元 = N 积分（标准价，可用环境变量调整）
+# 2026-11-14 定价调整（用户定）：标准 1 元 = 4 积分（10 积分 = 2.5 元），
+# 6 元一次买断档特惠 30 积分（单价最低，用来引导一次性购买）。
+POINT_RATE = float(os.getenv("AFDIAN_POINT_RATE", "4") or 4)
+
+# 特惠档：金额（元）→ 到账积分。命中优先于标准汇率。
+#   6 元 → 30 积分 = 双号长期（按仓库规则 15 积分/号：绑定 5 + 前 10 天日费 10）
+#   3 元 → 12 积分 = 单号 7 天体验（绑定 5 + 7 天日费 7），余额用完即止
+BONUS_PACKS = {6.0: 30}
 
 _UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
        "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
@@ -163,6 +170,9 @@ def _norm(text: str) -> str:
 
 
 def points_for_amount(amount: float) -> int:
+    """金额 → 积分。特惠档直给（6 元 = 30 积分），其余按标准汇率 1 元 = 4 积分。"""
+    if amount and round(amount, 2) in BONUS_PACKS:
+        return BONUS_PACKS[round(amount, 2)]
     return max(int(round(amount * POINT_RATE)), 0)
 
 
