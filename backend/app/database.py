@@ -95,6 +95,23 @@ class AutomationRule(Base):
     user: Mapped[User] = relationship()
 
 
+class ShortcutToken(Base):
+    """捷径令牌（iOS Shortcuts 等纯 HTTP 客户端用）
+
+    设计：JWT 只有 7 天，放进捷径里每周都要重新登录一次；
+    这里签发一份长期令牌，只存 sha256 摘要，可吊销、可随时重发。
+    """
+    __tablename__ = "shortcut_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    label: Mapped[str] = mapped_column(String(64), default="")
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 def load_json(text: str, default):
     if not text:
         return default

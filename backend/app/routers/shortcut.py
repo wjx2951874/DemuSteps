@@ -1,0 +1,244 @@
+# -*- coding: utf-8 -*-
+"""Demu 刷步 - 快捷指令（iOS Shortcuts）专用接口
+
+为什么单独一套接口：
+1. 快捷指令是纯 HTTP 客户端，读 JSON、拼 Authorization 头都要额外 action，
+   所以这里只返回**纯文本**，第一行固定以「成功」/「失败」开头，捷径用
+   文本包含判断即可分支，一个 action 搞定。
+2. 旧版捷径把「API 地址 / 版本号 / 故障公告」藏在飞书文档第 52、53 行里按
+   行号读取，改一次排版就全断。这里统一走 /api/shortcut/status，
+   公告改成改一个 JSON 文件，不用动捷径、不用重新发 iCloud 链接。
+3. JWT 只有 7 天，塞进捷径每周都要重登。这里另外签发一份**长期捷径令牌**
+   （只存 sha256 摘要，可吊销），在 /shortcut/ 页面用 Demu 账户换取，
+   粘贴一次即可长期使用。
+"""
+import hashlib
+import json
+import random
+import secrets
+from pathlib import Path
+from typing import Annotated, Optional
+
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import PlainTextResponse
+from sqlalchemy.orm import Session
+
+from app.billing import balance, request_due, settle_request
+from app.config import BASE_DIR, MAX_STEPS, MIN_STEPS
+from app.database import ShortcutToken, StepLog, ZeppAccount, utcnow
+from app.deps import CurrentUser, get_current_user, get_db
+from app.security import decrypt_zepp_secret
+from app.zepp_client import submit_steps as _submit
+from demu_auth.security import decode_token, mask_account
+
+router = APIRouter(prefix="/api/shortcut", tags=["shortcut"])
+
+STATUS_FILE = Path(BASE_DIR).parent / "data" / "shortcut_status.json"
+
+DEFAULT_STATUS = {
+    "service": "ok",              # ok / degraded / down
+    "version": "0.6.9-beta",
+    "notice": "",                 # 多行公告，degraded/down 时展示给用户
+    "update_url": "",             # 有新版本时引导用户打开的链接
+    "updated_at": "",
+}
+
+
+def _text(msg: str) -> PlainTextResponse:
+    """纯文本响应：捷径「显示结果」直接可读，不用解析 JSON。"""
+    return PlainTextResponse(msg, media_type="text/plain; charset=utf-8")
+
+
+def _load_status() -> dict:
+    data = dict(DEFAULT_STATUS)
+    try:
+        if STATUS_FILE.exists():
+            data.update(json.loads(STATUS_FILE.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+    data["min_steps"] = int(data.get("min_steps") or MIN_STEPS)
+    data["max_steps"] = int(data.get("max_steps") or MAX_STEPS)
+    return data
+
+
+def _hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _resolve_user(request: Request, token: Optional[str], db: Session):
+    """鉴权：先按长期捷径令牌查库，再退回 JWT。
+
+    路径：?token=xxx（捷径最省 action） → Authorization: Bearer xxx。
+    """
+    raw = (token or "").strip()
+    if not raw:
+        auth = request.headers.get("Authorization", "")
+        if auth.startswith("Bearer "):
+            raw = auth.removeprefix("Bearer ").strip()
+    if not raw:
+        return None, "失败｜缺少 token，请在捷径里填入 Demu 捷径令牌"
+
+    row = (
+        db.query(ShortcutToken)
+        .filter(ShortcutToken.token_hash == _hash(raw), ShortcutToken.revoked.is_(False))
+        .first()
+    )
+    if row:
+        row.last_used_at = utcnow()
+        db.commit()
+        return row.user_id, None
+
+    payload = decode_token(raw)  # 兼容直接用 7 天 JWT 调（网页自测用）
+    if not payload:
+        return None, "失败｜令牌无效或已吊销，请在 step.handemu.com/shortcut/ 重新获取"
+    try:
+        uid = int(payload.get("sub", 0))
+    except (TypeError, ValueError):
+        return None, "失败｜令牌无效，请重新获取"
+    if uid <= 0:
+        return None, "失败｜令牌无效，请重新获取"
+    return uid, None
+
+
+# ---------- 令牌管理（网页用，Bearer JWT） ----------
+
+@router.post("/token")
+def mint_token(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    """用 Demu 账户签发一条长期捷径令牌（每次调用生成新的，旧的不失效）。"""
+    raw = secrets.token_urlsafe(24)
+    db.add(ShortcutToken(user_id=user.id, token_hash=_hash(raw), label="iOS 快捷指令"))
+    db.commit()
+    return {"token": raw, "tip": "复制到捷径里，长期有效；需要作废时在页面里吊销"}
+
+
+@router.get("/token")
+def list_tokens(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = (
+        db.query(ShortcutToken)
+        .filter(ShortcutToken.user_id == user.id, ShortcutToken.revoked.is_(False))
+        .order_by(ShortcutToken.id.desc())
+        .all()
+    )
+    return {"items": [
+        {
+            "id": r.id,
+            "label": r.label,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "last_used_at": r.last_used_at.isoformat() if r.last_used_at else None,
+        }
+        for r in rows
+    ]}
+
+
+@router.delete("/token/{token_id}")
+def revoke_token(token_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.query(ShortcutToken).filter(
+        ShortcutToken.id == token_id, ShortcutToken.user_id == user.id).first()
+    if not row:
+        return {"ok": False, "detail": "令牌不存在"}
+    row.revoked = True
+    db.commit()
+    return {"ok": True}
+
+
+# ---------- 状态 / 账号 / 刷步（捷径用，纯文本） ----------
+
+@router.get("/status")
+def status():
+    """服务状态 / 版本 / 公告（无需鉴权）。
+
+    改公告只需改服务器上的 data/shortcut_status.json，后端实时读取，
+    不用重建镜像，也不用动捷径。
+    """
+    return _load_status()
+
+
+@router.get("/accounts")
+def accounts(request: Request, token: Optional[str] = Query(default=None), db: Session = Depends(get_db)):
+    """账号清单，给捷径做「从列表选择」：每行 `id|名称`，首行固定 `all|全部账号`。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+    rows = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).order_by(ZeppAccount.id).all()
+    if not rows:
+        return _text("失败｜还没有绑定 Zepp 账号，请先在 App 或网页端添加")
+    lines = ["all|全部账号"]
+    for r in rows:
+        label = r.note or mask_account(decrypt_zepp_secret(r.zepp_user))
+        lines.append(f"{r.id}|{label}")
+    return _text("\n".join(lines))
+
+
+@router.get("/run")
+def run(
+    request: Request,
+    token: Optional[str] = Query(default=None),
+    account: str = Query(default="all"),
+    mode: str = Query(default="fixed"),
+    steps: Optional[int] = Query(default=None),
+    db: Session = Depends(get_db),
+) -> PlainTextResponse:
+    """刷步。account=all 或账号 id（多个用逗号），mode=fixed|random。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+
+    st = _load_status()
+    if st.get("service") == "down":
+        return _text(f"失败｜服务维护中\n{st.get('notice') or '请稍后再试'}")
+
+    if mode not in ("fixed", "random"):
+        return _text("失败｜mode 只能是 fixed 或 random")
+    if mode == "fixed" and steps is None:
+        return _text("失败｜固定步数模式需要传 steps")
+    if steps is not None and not (MIN_STEPS <= steps <= MAX_STEPS):
+        return _text(f"失败｜步数需要在 {MIN_STEPS} ~ {MAX_STEPS} 之间")
+
+    rows = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).order_by(ZeppAccount.id).all()
+    if account.strip() != "all":
+        ids = {int(x) for x in account.replace("，", ",").split(",") if x.strip().isdigit()}
+        rows = [r for r in rows if r.id in ids]
+    if not rows:
+        return _text("失败｜没有匹配的账号，请先在 App 或网页端绑定 Zepp 账号")
+
+    results, ok_count = [], 0
+    for acc in rows:
+        label = acc.note or mask_account(decrypt_zepp_secret(acc.zepp_user))
+        plan = random.randint(acc.random_min, acc.random_max) if mode == "random" else steps
+
+        ok_bill, bill_msg, due = request_due(db, uid, acc.id)
+        if not ok_bill:
+            results.append(f"{label} 失败：{bill_msg}")
+            continue
+
+        try:
+            zepp_user = decrypt_zepp_secret(acc.zepp_user)
+            zepp_password = decrypt_zepp_secret(acc.zepp_password)
+            msg, ok = _submit(zepp_user, zepp_password, plan)
+        except Exception as exc:
+            msg, ok = f"刷步调用异常：{type(exc).__name__}", False
+
+        if ok:
+            settle_request(db, uid, acc.id, due)
+            ok_count += 1
+            results.append(f"{label} 成功：{plan} 步")
+        else:
+            results.append(f"{label} 失败：{msg[:120]}")
+
+        db.add(StepLog(
+            user_id=uid,
+            account_id=acc.id,
+            account_label=label,
+            steps=plan,
+            success=ok,
+            source="shortcut",
+            message=msg[:500],
+        ))
+    db.commit()
+
+    total = len(rows)
+    head = f"成功｜{ok_count}/{total} 个账号已刷步｜余额 {balance(db, uid)}"
+    if ok_count == 0:
+        head = f"失败｜0/{total} 个账号刷步失败｜余额 {balance(db, uid)}"
+    tail = f"\n提示：{st['notice']}" if st.get("service") == "degraded" and st.get("notice") else ""
+    return _text("\n".join([head, *results]) + tail)
