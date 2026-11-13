@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0e1014" />
+<title>刷步</title>
+<style>
+  :root{
+    --bg:#0e1014; --card:#171a21; --card2:#1d2129; --line:#2a2f3a;
+    --fg:#eef1f6; --dim:#98a0ae; --ok:#31c46b; --bad:#ff5c5c; --accent:#3b8cff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:15px/1.5 -apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+       padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 22px)}
+  .wrap{max-width:520px;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+  .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#2a3b57,#151922);
+        display:grid;place-items:center;font-size:18px}
+  .brand h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.2px}
+  .brand p{margin:0;font-size:12px;color:var(--dim)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 16px}
+  .head{font-size:15px;font-weight:600;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  .head small{font-weight:400;color:var(--dim);font-size:12px}
+  .hero{font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:1.15;margin:2px 0 6px}
+  .hero.ok{color:var(--ok)} .hero.bad{color:var(--bad)} .hero.doing{color:var(--dim);font-size:26px}
+  .sub{color:var(--dim);font-size:13px}
+  .rows{margin-top:14px;border-top:1px solid var(--line)}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .row:last-child{border-bottom:0}
+  .row .k{color:var(--fg)} .row .v{color:var(--dim);font-variant-numeric:tabular-nums}
+  .btns{display:flex;gap:10px;margin-top:16px}
+  button,a.btn{flex:1;border:1px solid var(--line);background:var(--card2);color:var(--fg);
+     font:inherit;font-weight:600;padding:13px 0;border-radius:14px;text-align:center;text-decoration:none;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:active,a.btn:active{transform:scale(.98)}
+  input{width:100%;margin-top:10px;padding:13px 14px;border-radius:14px;border:1px solid var(--line);
+     background:var(--card2);color:var(--fg);font:inherit}
+  .hint{color:var(--dim);font-size:12px;line-height:1.7;margin-top:12px}
+  .hint a{color:var(--accent);text-decoration:none}
+  .foot{color:var(--dim);font-size:11px;text-align:center;margin-top:18px}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);
+        border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:8px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">👟</div>
+    <div><h1>刷步</h1><p id="ver">DemuSteps</p></div>
+  </div>
+
+  <div class="card" id="mainCard">
+    <div class="head">今天 <small id="clock"></small></div>
+    <div id="state" class="hero doing"><span class="spin"></span>正在刷步…</div>
+    <div class="sub" id="sub">正在请求接口</div>
+    <div class="rows" id="rows"></div>
+    <div class="btns">
+      <button class="primary" id="again">再刷一次</button>
+      <a class="btn" href="/">打开 App</a>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div class="card" id="tokenCard" style="display:none;margin-top:14px">
+    <div class="head">绑定令牌 <small>只存本地</small></div>
+    <div class="sub">把 https://step.handemu.com/shortcut/ 生成的那串 <b>ds_</b> 令牌贴进来。</div>
+    <input id="tok" placeholder="ds_..." autocapitalize="off" autocorrect="off" spellcheck="false" />
+    <div class="btns"><button class="primary" id="save">保存并刷步</button></div>
+    <div class="hint">提示：直接把这个页面「添加到主屏幕」，以后点图标就自动刷，不用再输。</div>
+  </div>
+
+  <div class="foot">DemuSteps · 每日 25 次内不额外扣积分</div>
+</div>
+
+<script>
+(function(){
+  var API = "https://step.handemu.com";
+  var qs = new URLSearchParams(location.search);
+  var token = (qs.get("token") || "").trim();
+  if (token) { try { localStorage.setItem("demu_token", token); } catch(e){} }
+  else { try { token = (localStorage.getItem("demu_token") || "").trim(); } catch(e){ token = ""; } }
+
+  var state = document.getElementById("state");
+  var sub = document.getElementById("sub");
+  var rows = document.getElementById("rows");
+  var hint = document.getElementById("hint");
+  var tokenCard = document.getElementById("tokenCard");
+  var clock = document.getElementById("clock");
+  var again = document.getElementById("again");
+  var mode = (qs.get("mode") || "random");
+  var steps = (qs.get("steps") || "");
+
+  function nowStr(){
+    var d = new Date(), p = function(n){return n<10?"0"+n:n;};
+    clock.textContent = d.getMonth()+1 + "月" + d.getDate() + "日 " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  nowStr();
+
+  function fmt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+  function render(text){
+    var lines = (text || "").split("\n").filter(function(x){ return x.trim() !== ""; });
+    var head = lines.shift() || "失败｜没有返回内容";
+    rows.innerHTML = "";
+    var ok = head.indexOf("成功") === 0;
+    state.className = "hero " + (ok ? "ok" : "bad");
+    var first = head.split("｜");
+    state.textContent = first.shift() || head;
+    sub.textContent = first.join("｜") || "";
+    lines.forEach(function(l){
+      var d = document.createElement("div"); d.className = "row";
+      var m = l.split(/\s+/);
+      var last = m.pop();
+      d.innerHTML = '<span class="k"></span><span class="v"></span>';
+      d.querySelector(".k").textContent = m.join(" ");
+      d.querySelector(".v").textContent = /^\d/.test(last) ? fmt(parseInt(last,10)) + " 步" : last;
+      rows.appendChild(d);
+    });
+    hint.innerHTML = "";
+    if (!ok) {
+      hint.innerHTML = '常见原因：令牌失效 → 去 <a href="' + API + '/shortcut/">重新生成</a>；积分不足 → 先充值。';
+      if (head.indexOf("令牌") > -1) { token = ""; try{ localStorage.removeItem("demu_token"); }catch(e){} tokenCard.style.display = "block"; }
+    }
+  }
+
+  function run(){
+    if (!token) { tokenCard.style.display = "block"; state.className="hero doing"; state.textContent="还没有令牌"; sub.textContent="先绑定令牌再刷步"; rows.innerHTML=""; return; }
+    state.className = "hero doing";
+    state.innerHTML = '<span class="spin"></span>正在刷步…';
+    sub.textContent = mode === "random" ? "随机步数 · 全部账号" : "指定 " + steps + " 步";
+    rows.innerHTML = "";
+    var url = API + "/api/shortcut/run?token=" + encodeURIComponent(token) +
+                "&account=all&mode=" + mode + (steps ? "&steps=" + steps : "");
+    var t0 = Date.now();
+    fetch(url, {cache:"no-store"}).then(function(r){ return r.text(); })
+      .then(function(t){
+        render(t);
+        var sec = ((Date.now()-t0)/1000).toFixed(1);
+        if (sub.textContent) sub.textContent += " · 用时 " + sec + "s";
+      })
+      .catch(function(e){
+        state.className = "hero bad"; state.textContent = "失败"; sub.textContent = "网络异常：" + e.message;
+      });
+  }
+
+  document.getElementById("save").addEventListener("click", function(){
+    var v = (document.getElementById("tok").value || "").trim();
+    if (!v) { alert("先贴令牌"); return; }
+    token = v; try{ localStorage.setItem("demu_token", v); }catch(e){}
+    tokenCard.style.display = "none"; run();
+  });
+  again.addEventListener("click", run);
+  run();
+})();
+</script>
+</body>
+</html>

@@ -611,3 +611,7 @@ commit `8e849f1`，已推送 main。
       捷径把令牌存 `iCloud Drive/Shortcuts/DemuToken.txt`，下次直接复用，密码不落盘；线上已用错误凭据验证返回「失败｜账号或密码错误」
 - [x] **捷径内注册 + 绑号**：`POST /api/shortcut/signup/send`（发邮箱验证码）、`POST /api/shortcut/signup`（注册并直接签发令牌）、
       `POST /api/shortcut/bind`（校验 Zepp 凭据 + 扣 5 积分绑定）——新用户全程不用开网页；线上校验通过（错误邮箱/无效令牌均返回中文失败原因）
+- [x] **一键刷步页 `/quick/`**：主屏图标点一下即刷（全部账号 + 随机步数），免拼捷径；令牌走 `?token=` 或 localStorage，
+      失败自动提示「令牌失效/积分不足」，并显示每号步数、余额、用时。已上线 200
+- 说明：iOS 16 拒绝导入未签名 `.shortcut`（签名只能由苹果服务器完成），所以"零拼装"走主屏网页方案，
+      极简捷径仍需手动加 3 个动作
