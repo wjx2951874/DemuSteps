@@ -14,6 +14,7 @@
 """
 import hashlib
 import json
+import os
 import random
 import secrets
 from pathlib import Path
@@ -144,13 +145,26 @@ def revoke_token(token_id: int, user: CurrentUser = Depends(get_current_user), d
 # ---------- 状态 / 账号 / 刷步（捷径用，纯文本） ----------
 
 @router.get("/status")
-def status():
-    """服务状态 / 版本 / 公告（无需鉴权）。
+def status(request: Request):
+    """服务状态 / 版本 / 公告 / 端点（无需鉴权）。
 
     改公告只需改服务器上的 data/shortcut_status.json，后端实时读取，
     不用重建镜像，也不用动捷径。
+
+    `endpoint` 是「端点下发」——捷径只把入口域名写死一次，真正的 API
+    根地址从这里取。以后换域名/换机器只改服务端（或环境变量
+    PUBLIC_BASE_URL），捷径一个字符都不用动。
     """
-    return _load_status()
+    data = _load_status()
+    # Caddy 是 TLS 终点，后端看到的是 http，这里按转发头还原真实协议/主机
+    scheme = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host")
+            or request.headers.get("host") or request.url.netloc)
+    base = (os.getenv("PUBLIC_BASE_URL") or f"{scheme}://{host}").rstrip("/")
+    data["endpoint"] = base
+    data["accounts_url"] = f"{base}/api/shortcut/accounts"
+    data["run_url"] = f"{base}/api/shortcut/run"
+    return data
 
 
 @router.get("/accounts")
@@ -208,7 +222,7 @@ def run(
 
         ok_bill, bill_msg, due = request_due(db, uid, acc.id)
         if not ok_bill:
-            results.append(f"{label} 失败：{bill_msg}")
+            results.append(f"{label} × {bill_msg}")
             continue
 
         try:
@@ -221,9 +235,9 @@ def run(
         if ok:
             settle_request(db, uid, acc.id, due)
             ok_count += 1
-            results.append(f"{label} 成功：{plan} 步")
+            results.append(f"{label} {plan:,} 步")
         else:
-            results.append(f"{label} 失败：{msg[:120]}")
+            results.append(f"{label} × {msg[:120]}")
 
         db.add(StepLog(
             user_id=uid,
@@ -237,8 +251,9 @@ def run(
     db.commit()
 
     total = len(rows)
-    head = f"成功｜{ok_count}/{total} 个账号已刷步｜余额 {balance(db, uid)}"
+    bal = balance(db, uid)
+    head = f"成功｜{ok_count}/{total} 已刷｜余额 {bal}"
     if ok_count == 0:
-        head = f"失败｜0/{total} 个账号刷步失败｜余额 {balance(db, uid)}"
+        head = f"失败｜0/{total} 没刷上｜余额 {bal}"
     tail = f"\n提示：{st['notice']}" if st.get("service") == "degraded" and st.get("notice") else ""
     return _text("\n".join([head, *results]) + tail)
