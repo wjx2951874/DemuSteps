@@ -86,6 +86,15 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 private const val WEEKDAY_LABELS = "周一,周二,周三,周四,周五,周六,周日"
 private val DATE_RE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
 
+
+/** 刷步来源中文标签：手动 / 统一 / 快捷指令令牌 / 定时任务 */
+private fun sourceLabel(source: String?): String = when (source) {
+    "batch" -> "统一刷步"
+    "shortcut" -> "快捷指令"
+    "cron" -> "定时任务"
+    else -> "手动刷步"
+}
+
 /** 本地缓存 JSON：与 Api 同容错（忽略未知字段），兼容前后端字段演进 */
 private val cacheJson = Json { ignoreUnknownKeys = true }
 
@@ -109,7 +118,7 @@ fun AutomationTab(
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
     onSubPageChange: (Boolean) -> Unit,
-    // 执行记录二级页：MainScreen 右上角「i」圆圈进入
+    // 刷步记录二级页：MainScreen 右上角「i」圆圈进入（含手动/统一/快捷指令/定时全部来源）
     recordOpen: Boolean = false,
     onRecordOpenChange: (Boolean) -> Unit = {},
 ) {
@@ -475,7 +484,7 @@ fun AutomationTab(
         // 滚动卡顿；且编辑器是二级页，胶囊/backdrop 不显示，不需要 ScrollTick 驱动重录）
         val editScroll = rememberScrollState()
 
-        // ---------- 自动化执行记录二级页（右上角「i」进入，拉云端 cron 执行记录） ----------
+        // ---------- 刷步记录二级页（右上角「i」进入，全部来源的历史） ----------
         if (recordOpen) {
             var logs by remember { mutableStateOf<List<LogItem>>(emptyList()) }
             var logLoading by remember { mutableStateOf(false) }
@@ -485,11 +494,11 @@ fun AutomationTab(
                 if (t == null) return@LaunchedEffect
                 logLoading = true
                 try {
-                    // 执行记录 = 刷步历史里 source=cron 的条目（调度器每次自动化执行都会写 StepLog）
+                    // 刷步记录 = 全部来源（manual 手动 / batch 统一 / shortcut 快捷指令令牌 / cron 定时）
                     val h = Api.history(t, page = 1, pageSize = 50)
-                    logs = h.items.filter { it.source == "cron" }
+                    logs = h.items
                 } catch (e: ApiException) {
-                    if (e.unauthorized) onSessionExpired() else if (logs.isEmpty()) onError("加载失败", e.message ?: "无法获取执行记录")
+                    if (e.unauthorized) onSessionExpired() else if (logs.isEmpty()) onError("加载失败", e.message ?: "无法获取刷步记录")
                 } catch (e: Exception) {
                     if (logs.isEmpty()) onError("网络错误", "网络异常，请检查网络")
                 }
@@ -499,9 +508,9 @@ fun AutomationTab(
                 modifier = Modifier.fillMaxSize().nestedScroll(recordScroll.nestedScrollConnection),
                 topBar = {
                     TopAppBar(
-                        largeTitle = "自动化执行记录",
+                        largeTitle = "刷步记录",
                         scrollBehavior = recordScroll,
-                        title = "自动化执行记录",
+                        title = "刷步记录",
                         navigationIcon = { MiuixBackButton(onClick = { onRecordOpenChange(false) }) },
                     )
                 },
@@ -539,13 +548,13 @@ fun AutomationTab(
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    text = "暂无自动化执行记录",
+                                    text = "暂无刷步记录",
                                     style = MiuixTheme.textStyles.body2,
                                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "规则到点执行后，结果会显示在这里",
+                                    text = "App 刷步、快捷指令、定时任务的结果都会显示在这里",
                                     style = MiuixTheme.textStyles.body2,
                                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
                                 )
@@ -597,7 +606,8 @@ fun AutomationTab(
                                         )
                                         Text(
                                             text = buildString {
-                                                append("已同步 ${log.steps} 步")
+                                                append(sourceLabel(log.source))
+                                                append(" · 已同步 ${log.steps} 步")
                                                 if (!log.success && log.message.isNotBlank()) append(" · ${shortFailReason(log.message)}")
                                             },
                                             style = MiuixTheme.textStyles.body2,
@@ -636,7 +646,8 @@ fun AutomationTab(
                             ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 DetailRow("状态", if (lg.success) "成功" else "失败")
-                                DetailRow("执行规则", lg.ruleName?.takeIf { it.isNotBlank() } ?: "未命名规则")
+                                DetailRow("来源", sourceLabel(lg.source))
+                                if (lg.ruleName?.isNotBlank() == true) DetailRow("执行规则", lg.ruleName ?: "-")
                                 DetailRow("账号", lg.accountLabel ?: "-")
                                 DetailRow("同步步数", "${lg.steps} 步")
                                 DetailRow(
