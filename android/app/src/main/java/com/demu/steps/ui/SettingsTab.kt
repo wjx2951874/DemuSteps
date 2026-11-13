@@ -634,6 +634,7 @@ fun SettingsTab(
         title = "退出登录",
         message = "确定退出当前账户吗？",
         confirmText = "退出",
+        cancelText = "取消",
         show = showLogoutConfirm,
         onDismiss = { showLogoutConfirm = false },
         onConfirm = {

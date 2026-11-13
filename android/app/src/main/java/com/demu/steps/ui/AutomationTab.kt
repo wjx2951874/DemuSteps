@@ -1076,6 +1076,7 @@ fun AutomationTab(
         title = confirmTitle,
         message = confirmMessage,
         confirmText = "删除",
+        cancelText = "取消",
         show = confirmVisible,
         onDismiss = { confirmVisible = false },
         onConfirm = { confirmAction?.invoke() },
