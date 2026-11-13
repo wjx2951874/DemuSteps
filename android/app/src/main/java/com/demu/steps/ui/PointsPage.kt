@@ -252,10 +252,42 @@ fun PointsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "在爱发电赞助后，把订单号填在这里登记。系统会直接核对爱发电后台，已付款的订单即刻到账。",
+                        text = "赞助时请在爱发电的留言里填写下面的绑定码，再回来登记订单号。系统靠这个码确认订单属于你，只填订单号无法到账。",
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )
+                    Spacer(Modifier.height(12.dp))
+                    // 充值绑定码：订单归属凭证（防止别人拿你的订单号来兑换）
+                    val bindCode = points?.rechargeCode.orEmpty()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "我的绑定码",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            )
+                            Text(
+                                text = bindCode.ifBlank { "获取中…" },
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (bindCode.isNotBlank()) {
+                                    PlatformHooks.copyText(bindCode)
+                                    PlatformHooks.toast("绑定码已复制")
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(),
+                            enabled = bindCode.isNotBlank(),
+                        ) { Text("复制") }
+                    }
                     Spacer(Modifier.height(12.dp))
                     TextField(
                         value = orderInput,

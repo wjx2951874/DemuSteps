@@ -1,0 +1,181 @@
+# -*- coding: utf-8 -*-
+"""Demu 刷步 - 老版快捷指令付费用户补发
+
+背景：2022 版「运动刷步助手」用 ikey 激活码授权，那套体系已停用。
+迁移方案（用户 2026-11-14 定）：
+1. 老用户先注册/登录 Demu 账户；
+2. 在 /legacy/ 页面（或 App）提交原爱发电订单号；
+3. 校验该订单在补发名单里且未被领过 → 发一枚专属兑换码（一单一次）；
+4. 兑换码在积分中心正常兑换入账，后续走新计费体系。
+
+后台导入：管理员把订单号清单 POST 到 /api/admin/legacy/import，
+支持 {orders:[{order_no, amount_cny}]} 或 {text:"单号,金额\n..."} 两种格式，
+重复导入幂等（已存在单号跳过）。
+"""
+import random
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.afdian import points_for_amount
+from app.database import LegacyOrder, RedeemCode, utcnow
+from app.deps import CurrentUser, get_current_user, get_db
+from app.routers.points import _require_admin
+
+router = APIRouter(tags=["legacy"])
+
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 去易混字符 0/O/1/I
+
+
+class ClaimIn(BaseModel):
+    order_no: str = Field(min_length=4, max_length=64)
+
+
+class LegacyItem(BaseModel):
+    order_no: str = Field(min_length=4, max_length=64)
+    amount_cny: float = Field(default=0, ge=0)
+    points: int = Field(default=0, ge=0)
+    remark: str = Field(default="", max_length=128)
+
+
+class ImportIn(BaseModel):
+    orders: list[LegacyItem] | None = None
+    text: str | None = None  # 每行「单号」或「单号,金额」
+
+
+def _norm(order_no: str) -> str:
+    return order_no.strip().strip('"').strip("'").replace(" ", "")
+
+
+def _new_code() -> str:
+    return "".join(random.choices(ALPHABET, k=16))
+
+
+# ---------- 用户侧 ----------
+
+@router.post("/api/points/legacy/claim")
+def claim(
+    data: ClaimIn,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """凭原爱发电订单号领取专属兑换码（一单一次）。"""
+    no = _norm(data.order_no)
+    if not no:
+        raise HTTPException(status_code=400, detail="请填写订单号")
+
+    rec = db.query(LegacyOrder).filter(LegacyOrder.order_no == no).first()
+    if rec is None:
+        raise HTTPException(status_code=404, detail="没有找到这个订单号，请确认复制的是爱发电订单详情里的完整单号")
+    if rec.claimed_by is not None:
+        raise HTTPException(status_code=409, detail="这个订单已经领取过了，一个订单只能领一次")
+
+    pts = rec.points or points_for_amount(rec.amount_cny)
+    if pts <= 0:
+        raise HTTPException(status_code=409, detail="该订单未登记金额，请联系管理员核对")
+
+    code = _new_code()
+    while db.query(RedeemCode).filter(RedeemCode.code == code).first() is not None:
+        code = _new_code()
+
+    db.add(RedeemCode(code=code, points=pts, status="unused", note=f"老用户补发 {no}"))
+    rec.claimed_by = user.id
+    rec.claimed_at = utcnow()
+    rec.code = code
+    db.commit()
+    return {
+        "ok": True,
+        "code": code,
+        "points": pts,
+        "message": f"领取成功：{pts} 积分兑换码，请到积分中心兑换",
+    }
+
+
+@router.get("/api/points/legacy/mine")
+def my_claims(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = (
+        db.query(LegacyOrder)
+        .filter(LegacyOrder.claimed_by == user.id)
+        .order_by(LegacyOrder.claimed_at.desc())
+        .all()
+    )
+    return {"items": [
+        {
+            "order_no": r.order_no,
+            "code": r.code,
+            "points": r.points or points_for_amount(r.amount_cny),
+            "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,
+        }
+        for r in rows
+    ]}
+
+
+# ---------- 管理员侧 ----------
+
+@router.post("/api/admin/legacy/import")
+def import_orders(data: ImportIn, request: Request, db: Session = Depends(get_db)):
+    """批量导入老订单号。幂等：已存在的单号跳过。"""
+    _require_admin(request, db)
+
+    items: list[LegacyItem] = list(data.orders or [])
+    for line in (data.text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = [p.strip() for p in line.replace("\t", ",").split(",")]
+        no = _norm(parts[0])
+        if len(no) < 4:
+            continue
+        amount = 0.0
+        if len(parts) > 1:
+            try:
+                amount = float(parts[1])
+            except ValueError:
+                amount = 0.0
+        items.append(LegacyItem(order_no=no, amount_cny=amount))
+
+    if not items:
+        raise HTTPException(status_code=400, detail="没有解析到有效订单号")
+
+    existing = {r[0] for r in db.query(LegacyOrder.order_no).all()}
+    added, skipped = 0, 0
+    for it in items:
+        no = _norm(it.order_no)
+        if no in existing:
+            skipped += 1
+            continue
+        db.add(LegacyOrder(
+            order_no=no,
+            amount_cny=it.amount_cny,
+            points=it.points,
+            remark=it.remark,
+        ))
+        existing.add(no)
+        added += 1
+    db.commit()
+    return {"ok": True, "added": added, "skipped": skipped, "total": len(existing)}
+
+
+@router.get("/api/admin/legacy/summary")
+def summary(request: Request, db: Session = Depends(get_db)):
+    _require_admin(request, db)
+    rows = db.query(LegacyOrder).all()
+    claimed = [r for r in rows if r.claimed_by is not None]
+    return {
+        "total": len(rows),
+        "claimed": len(claimed),
+        "unclaimed": len(rows) - len(claimed),
+        "points_issued": sum(r.points or points_for_amount(r.amount_cny) for r in claimed),
+        "items": [
+            {
+                "order_no": r.order_no,
+                "amount_cny": r.amount_cny,
+                "points": r.points or points_for_amount(r.amount_cny),
+                "claimed": r.claimed_by is not None,
+                "code": r.code,
+                "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,
+            }
+            for r in rows
+        ],
+    }

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>DemuSteps · 老用户补发</title>
+<style>
+  :root{
+    --bg:#0e0e0f; --card:#1c1c1e; --card2:#242427; --text:#f2f2f5;
+    --sub:rgba(242,242,245,.56); --line:rgba(255,255,255,.08); --accent:#4c9aff;
+    --ok:#3ecf8e; --warn:#ffb340; --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+    padding:28px 18px 60px;display:flex;flex-direction:column;align-items:center}
+  .wrap{width:100%;max-width:430px}
+  h1{font-size:22px;font-weight:700;margin:0 0 8px}
+  .lead{color:var(--sub);font-size:13px;margin:0 0 22px;line-height:1.65}
+  .card{background:var(--card);border-radius:var(--radius);padding:18px;margin-bottom:14px;
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+  label{display:block;font-size:12px;color:var(--sub);margin:0 0 6px}
+  input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:14px;
+    color:var(--text);padding:13px 14px;font-size:15px;outline:none;margin-bottom:12px}
+  input:focus{border-color:rgba(76,154,255,.55)}
+  button{width:100%;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:600;
+    background:var(--accent);color:#fff;margin-top:2px}
+  button:disabled{opacity:.5}
+  button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .code{font:22px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:2px;
+    text-align:center;background:var(--card2);border-radius:14px;padding:18px;
+    border:1px solid var(--line);color:var(--ok);word-break:break-all}
+  .row{display:flex;gap:10px;margin-top:10px}
+  .row button{margin:0}
+  .hint{font-size:12px;color:var(--sub);margin-top:12px;line-height:1.7}
+  .hint b{color:var(--text);font-weight:600}
+  .list{margin:0;padding:0;list-style:none}
+  .list li{padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .list li:last-child{border:0}
+  .list .meta{color:var(--sub);font-size:12px}
+  .msg{font-size:13px;margin-top:12px;min-height:18px}
+  .msg.err{color:#ff6b6b}.msg.ok{color:var(--ok)}
+  .hidden{display:none}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;
+    border:1px solid var(--line);color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>老用户补发</h1>
+  <p class="lead">2022 版「运动刷步助手」的激活码体系已停用。现在改用 Demu 账户：<br>
+  登录后填入当年在爱发电的<b>订单号</b>，即可领取一枚等值兑换码（一单一次）。</p>
+
+  <div class="card" id="loginCard">
+    <label>Demu 账户（邮箱或用户名）</label>
+    <input id="identifier" type="text" autocomplete="username" placeholder="没有账户先去 step.handemu.com 注册" />
+    <label>密码</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="账户密码" />
+    <button id="btnLogin">登录</button>
+    <p class="msg" id="loginMsg"></p>
+  </div>
+
+  <div class="card hidden" id="claimCard">
+    <label>爱发电订单号</label>
+    <input id="orderNo" type="text" placeholder="在爱发电「我的订单」详情里复制完整单号" />
+    <button id="btnClaim">领取兑换码</button>
+    <p class="msg" id="claimMsg"></p>
+    <p class="hint">订单号就在当年那笔付款的订单详情里，形如一串数字；<br>
+      如果找不到，把付款截图或到账记录发给管理员核对。</p>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <label>你的兑换码</label>
+    <div class="code" id="codeBox"></div>
+    <div class="row">
+      <button id="btnCopy">复制兑换码</button>
+    </div>
+    <p class="hint">积分 <b id="pointsNum">0</b> · 打开 <a href="https://step.handemu.com" style="color:var(--accent)">step.handemu.com</a> 登录后，到「积分中心 → 兑换码」粘贴入账。</p>
+  </div>
+
+  <div class="card hidden" id="mineCard">
+    <label>已领取记录</label>
+    <ul class="list" id="mineList"></ul>
+  </div>
+</div>
+
+<script>
+const AUTH = "https://account.handemu.com";
+const API  = location.origin;
+let jwt = "";
+
+const $ = (id) => document.getElementById(id);
+const setMsg = (el, t, k) => { el.textContent = t; el.className = "msg " + (k || ""); };
+
+async function login() {
+  const identifier = $("identifier").value.trim();
+  const password = $("password").value;
+  if (!identifier || !password) return setMsg($("loginMsg"), "请填写账户和密码", "err");
+
+  $("btnLogin").disabled = true;
+  setMsg($("loginMsg"), "登录中…");
+  try {
+    const r = await fetch(AUTH + "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "登录失败");
+    jwt = data.token;
+    setMsg($("loginMsg"), "登录成功", "ok");
+    $("loginCard").classList.add("hidden");
+    $("claimCard").classList.remove("hidden");
+    $("mineCard").classList.remove("hidden");
+    await loadMine();
+  } catch (e) {
+    setMsg($("loginMsg"), e.message || "网络异常，请稍后再试", "err");
+  } finally {
+    $("btnLogin").disabled = false;
+  }
+}
+
+async function claim() {
+  const order_no = $("orderNo").value.trim();
+  if (!order_no) return setMsg($("claimMsg"), "请填写订单号", "err");
+
+  $("btnClaim").disabled = true;
+  setMsg($("claimMsg"), "核验中…");
+  try {
+    const r = await fetch(API + "/api/points/legacy/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + jwt },
+      body: JSON.stringify({ order_no }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "领取失败");
+    $("codeBox").textContent = data.code;
+    $("pointsNum").textContent = data.points;
+    $("resultCard").classList.remove("hidden");
+    setMsg($("claimMsg"), "领取成功", "ok");
+    $("orderNo").value = "";
+    await loadMine();
+  } catch (e) {
+    setMsg($("claimMsg"), e.message || "网络异常，请稍后再试", "err");
+  } finally {
+    $("btnClaim").disabled = false;
+  }
+}
+
+async function loadMine() {
+  const r = await fetch(API + "/api/points/legacy/mine", { headers: { Authorization: "Bearer " + jwt } });
+  if (!r.ok) return;
+  const data = await r.json();
+  const ul = $("mineList");
+  ul.innerHTML = "";
+  (data.items || []).forEach((it) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<div><span class="pill">${it.order_no}</span> ${it.points} 积分</div>
+      <div class="meta">${it.code}</div>`;
+    ul.appendChild(li);
+  });
+  if (!ul.children.length) ul.innerHTML = '<li><span class="meta">还没有领取记录</span></li>';
+}
+
+$("btnLogin").onclick = login;
+$("btnClaim").onclick = claim;
+$("btnCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("codeBox").textContent); $("btnCopy").textContent = "已复制"; }
+  catch { $("btnCopy").textContent = "长按手动复制"; }
+  setTimeout(() => { $("btnCopy").textContent = "复制兑换码"; }, 1600);
+};
+</script>
+</body>
+</html>
