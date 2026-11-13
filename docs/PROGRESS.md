@@ -581,3 +581,12 @@ commit `8e849f1`，已推送 main。
 - [x] **旧版诊断**：拆解 2022 版「运动刷步助手 10」plist（640 action / 140 菜单）——依赖 `free.xwteam.cn` 第三方接口、API 地址藏在飞书文档第 53 行、ikey 三次 base64 + pushplus 手工激活、Zepp 账号密码明文存 Files
 - [x] 已部署 VPS（备份到 `/root/demusteps/backup/2026-11-13-shortcut/`）：build 13s，`/api/health`、`/api/shortcut/status`、`/shortcut/` 均 200，`shortcut_tokens` 表已建
 - [ ] 待办：用户按 `docs/SHORTCUT.md` 拼 15 action 新捷径；老用户 ikey 授权如何补偿未定
+
+### 老用户补发（2026-11-14）
+- [x] **新增 `/legacy/` 领取页**：Demu 账户登录 → 填当年付款订单号（微信交易单号 / 支付宝订单号）→ 领一枚专属兑换码（16 位，去易混字符）
+- [x] **后端接口**：`POST /api/points/legacy/claim`（登录态，一单一次，跨账号也锁死）、`GET /api/points/legacy/mine`、`POST /api/admin/legacy/import`（支持 `{orders:[...]}` 或 `{text:"单号,金额\n..."}`，幂等去重）、`GET /api/admin/legacy/summary`
+- [x] **价值口径**：`points = 订单金额 × AFDIAN_POINT_RATE(默认 10)`；未登记金额的订单拒绝领取并提示联系管理员
+- [x] 新表 `legacy_orders`（order_no 唯一 + claimed_by/claimed_at/code）
+- [x] 本地验通：导入 3 单 → 领取 125 积分码 → 兑换入账 → 重复领取 409 → 其他账号抢领 409 → 未知单号 404
+- [x] 已部署 VPS（备份 `/root/demusteps/backup/2026-11-14-legacy/`）：`/legacy/` 200、`legacy_orders` 表已建
+- [ ] 待办：用户提供订单号清单（单号 + 金额）后灌入
