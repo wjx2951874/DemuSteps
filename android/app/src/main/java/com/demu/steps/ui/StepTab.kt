@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -85,6 +86,33 @@ import androidx.compose.foundation.text.KeyboardActions
 
 /** 本地缓存 JSON：与 Api 同容错（忽略未知字段），兼容前后端字段演进 */
 private val cacheJson = Json { ignoreUnknownKeys = true }
+
+
+/** 刷步弹窗顶部徽标：用大号步数代替人形图标（用户反馈原图标难看且没信息量） */
+@Composable
+private fun StepsBadge(value: String, caption: String = "步") {
+    Box(
+        modifier = Modifier
+            .size(86.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(MiuixTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = value,
+                fontSize = if (value.length > 5) 24.sp else 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            Text(
+                text = caption,
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+        }
+    }
+}
 
 /** 账号脱敏：13468328658 → 134****8658（进度框文案用，不暴露完整手机号） */
 private fun maskAccount(raw: String): String {
@@ -912,17 +940,16 @@ fun StepTab(
             ) {
                 MiuixConfirmContent(
                     icon = {
-                        MiuixIconBlock(
-                            imageVector = MiuixIcons.Contacts,
-                            modifier = Modifier.size(86.dp),
-                            iconSize = 40,
+                        StepsBadge(
+                            value = if (runMode == "random") "随机"
+                            else runStepsText.ifBlank { "12000" },
                         )
                     },
-                    title = "刷步",
+                    title = "为 ${runningAccount?.note?.takeIf { it.isNotBlank() } ?: maskAccount(runningAccount?.account ?: "")} 刷步",
                     tip = if (runMode == "random") {
-                        "将在 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 之间随机生成步数"
+                        "随机区间 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 步（可选范围 1000 ~ 98800）"
                     } else {
-                        "账号 ${runningAccount?.note?.takeIf { it.isNotBlank() } ?: runningAccount?.account ?: ""} · 目标步数 1000~98800"
+                        "目标 ${runStepsText.ifBlank { "12000" }} 步 · 可选范围 1000 ~ 98800"
                     },
                     confirmText = "确认刷步",
                     confirmEnabled = !busy,
@@ -963,14 +990,10 @@ fun StepTab(
             ) {
                 MiuixConfirmContent(
                     icon = {
-                        MiuixIconBlock(
-                            imageVector = MiuixIcons.Community,
-                            modifier = Modifier.size(86.dp),
-                            iconSize = 40,
-                        )
+                        StepsBadge(value = "${accounts.size}", caption = "个账号")
                     },
-                    title = "统一刷步",
-                    tip = "将为全部 ${accounts.size} 个账号统一写入相同步数",
+                    title = "为全部 ${accounts.size} 个账号刷步",
+                    tip = "统一写入相同步数 · 可选范围 1000 ~ 98800",
                     confirmText = "开始刷步",
                     confirmEnabled = !busy,
                     onCancel = { showBatch = false },
