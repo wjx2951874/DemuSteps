@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +41,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -134,6 +136,8 @@ fun SettingsTab(
 
     val sScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val crashScroll = MiuixScrollBehavior()
+    val accountScroll = MiuixScrollBehavior()
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
     LaunchedEffect(sScroll) {
         androidx.compose.runtime.snapshotFlow { sScroll.value }.collect { ScrollTick.value++ }
@@ -173,9 +177,11 @@ fun SettingsTab(
     // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
     if (crashPage) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().nestedScroll(crashScroll.nestedScrollConnection),
             topBar = {
                 TopAppBar(
+                    largeTitle = "崩溃日志",
+                    scrollBehavior = crashScroll,
                     title = "崩溃日志",
                     navigationIcon = { MiuixBackButton(onClick = { crashPage = false }) },
                 )
@@ -244,9 +250,11 @@ fun SettingsTab(
         )
     } else if (accountPage && token != null && me != null) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().nestedScroll(accountScroll.nestedScrollConnection),
             topBar = {
                 TopAppBar(
+                    largeTitle = "账户信息",
+                    scrollBehavior = accountScroll,
                     title = "账户信息",
                     navigationIcon = { MiuixBackButton(onClick = { accountPage = false }) },
                 )

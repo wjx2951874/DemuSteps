@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.demu.steps.api.AdminOrder
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -53,6 +55,7 @@ fun AdminPage(
     onError: (String, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val adminScroll = MiuixScrollBehavior()
     var stats by remember { mutableStateOf<AdminStats?>(null) }
     var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     var records by remember { mutableStateOf<List<AdminRecord>>(emptyList()) }
@@ -104,9 +107,11 @@ fun AdminPage(
 
     val vScroll = rememberScrollState()
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().nestedScroll(adminScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                largeTitle = "平台管理",
+                scrollBehavior = adminScroll,
                 title = "平台管理",
                 navigationIcon = { MiuixBackButton(onClick = onBack) },
             )

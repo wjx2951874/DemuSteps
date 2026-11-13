@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -222,6 +224,7 @@ fun StepTab(
     var resultState by remember { mutableStateOf<RunResultState?>(null) }
     val currentToken by rememberUpdatedState(token)
     val scope = rememberCoroutineScope()
+    val editScroll = MiuixScrollBehavior()
 
     // 本地结果弹窗
     var infoVisible by remember { mutableStateOf(false) }
@@ -513,9 +516,11 @@ fun StepTab(
     DemuBackHandler(enabled = editing != null) { editingPage = null }
     if (editing != null) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().nestedScroll(editScroll.nestedScrollConnection),
             topBar = {
                 TopAppBar(
+                    largeTitle = "编辑账户",
+                    scrollBehavior = editScroll,
                     title = "编辑账户",
                     navigationIcon = { MiuixBackButton(onClick = { editingPage = null }) },
                 )

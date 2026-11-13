@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -112,11 +114,17 @@ fun PointsPage(
         tipShow = true
     }
 
+    // 标题走 Miuix 大标题：滚动时自动折叠收起（与主界面三 Tab 一致，二级页也不例外）
+    val titleScroll = MiuixScrollBehavior()
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(titleScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = "积分中心",
+                largeTitle = "积分中心",
+                scrollBehavior = titleScroll,
                 navigationIcon = { MiuixBackButton(onClick = onBack) },
             )
         },

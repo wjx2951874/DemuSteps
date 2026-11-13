@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +62,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -117,6 +119,8 @@ fun AutomationTab(
     var saving by remember { mutableStateOf(false) }
     val currentToken by rememberUpdatedState(token)
     val scope = rememberCoroutineScope()
+    val recordScroll = MiuixScrollBehavior()
+    val editorScroll = MiuixScrollBehavior()
 
     var infoVisible by remember { mutableStateOf(false) }
     var infoTitle by remember { mutableStateOf("提示") }
@@ -492,9 +496,11 @@ fun AutomationTab(
                 logLoading = false
             }
             Scaffold(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().nestedScroll(recordScroll.nestedScrollConnection),
                 topBar = {
                     TopAppBar(
+                        largeTitle = "自动化执行记录",
+                        scrollBehavior = recordScroll,
                         title = "自动化执行记录",
                         navigationIcon = { MiuixBackButton(onClick = { onRecordOpenChange(false) }) },
                     )
@@ -655,9 +661,11 @@ fun AutomationTab(
         if (editorOpen) {
             // 二级页打开：通知 MainScreen 隐藏底部 Tab 与顶栏（用户统一改造要求）
             Scaffold(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().nestedScroll(editorScroll.nestedScrollConnection),
                 topBar = {
                     TopAppBar(
+                        largeTitle = "编辑自动化",
+                        scrollBehavior = editorScroll,
                         title = "编辑自动化",
                         navigationIcon = { MiuixBackButton(onClick = { editorOpen = false }) },
                         actions = {
