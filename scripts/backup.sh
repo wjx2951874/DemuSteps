@@ -32,7 +32,13 @@ openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:/root/.backup_pass \
     -in "$TMP/demu-backup.tar.gz" -out "$BACKUP_DIR/demu-backup-$STAMP.tar.gz.enc"
 
 # 4. 保留最近 30 份：删除过期文件后再 commit+push，本地与 GitHub 远端同步清理（否则远端无限膨胀）
-ls -1t demu-backup-*.enc 2>/dev/null | tail -n +31 | xargs -r rm -f
+# 4a. 每日归档：每天留一份，保留 14 天（15 分钟粒度的 30 份只覆盖 7.5 小时，误删隔天才发现就没历史了）
+DAILY="$BACKUP_DIR/demu-backup-daily-$(date +%Y%m%d).enc"
+[ -f "$DAILY" ] || cp "$BACKUP_DIR/demu-backup-$STAMP.tar.gz.enc" "$DAILY"
+ls -1t "$BACKUP_DIR"/demu-backup-daily-*.enc 2>/dev/null | tail -n +15 | xargs -r rm -f
+
+# 4b. 高频份数轮转
+ls -1t "$BACKUP_DIR"/demu-backup-[0-9]*.enc 2>/dev/null | grep -v daily | tail -n +31 | xargs -r rm -f
 
 cd "$BACKUP_DIR"
 git add -A

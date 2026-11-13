@@ -88,7 +88,7 @@ private val DATE_RE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
 
 
 /** 刷步来源中文标签：手动 / 统一 / 快捷指令令牌 / 定时任务 */
-private fun sourceLabel(source: String?): String = when (source) {
+internal fun sourceLabel(source: String?): String = when (source) {
     "batch" -> "统一刷步"
     "shortcut" -> "快捷指令"
     "cron" -> "定时任务"

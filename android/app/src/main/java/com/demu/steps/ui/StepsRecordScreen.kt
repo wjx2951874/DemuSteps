@@ -1,0 +1,426 @@
+package com.demu.steps.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.demu.steps.api.AccountOut
+import com.demu.steps.api.Api
+import com.demu.steps.api.ApiException
+import com.demu.steps.api.LogItem
+import com.demu.steps.api.unauthorized
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.OffsetDateTime
+import java.time.ZoneId
+
+/**
+ * 刷步记录（首页与自动化页共用的二级页）。
+ *
+ * 支持三种筛选：来源（全部 / 自动化 / 手动 / 快捷指令）、时间（全部 / 今天 / 近 7 天 / 近 30 天）、
+ * 账户。列表统一按时间倒序，分页加载更多。
+ */
+@Composable
+fun StepsRecordScreen(
+    token: String?,
+    onBack: () -> Unit,
+    onSessionExpired: () -> Unit,
+    onError: (String, String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val scroll = MiuixScrollBehavior()
+
+    var items by remember { mutableStateOf<List<LogItem>>(emptyList()) }
+    var total by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
+    var detail by remember { mutableStateOf<LogItem?>(null) }
+
+    // 筛选状态：来源 / 时间 / 账户
+    var sourceFilter by remember { mutableStateOf("all") }
+    var daysFilter by remember { mutableIntStateOf(0) }
+    var accountFilter by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(token) {
+        val t = token ?: return@LaunchedEffect
+        try {
+            accounts = Api.accounts(t).items
+        } catch (_: Exception) {
+            // 账户列表仅用于筛选，拉不到不影响记录展示
+        }
+    }
+
+    LaunchedEffect(token, sourceFilter, daysFilter, accountFilter) {
+        val t = token ?: return@LaunchedEffect
+        loading = true
+        try {
+            val h = Api.history(
+                t,
+                page = 1,
+                pageSize = 40,
+                source = when (sourceFilter) {
+                    "auto" -> "cron"
+                    "manual" -> "manual,batch"
+                    "shortcut" -> "shortcut"
+                    else -> null
+                },
+                accountId = accountFilter.takeIf { it > 0 },
+                days = daysFilter.takeIf { it > 0 },
+            )
+            items = h.items
+            total = h.total
+            page = 1
+        } catch (e: ApiException) {
+            if (e.unauthorized) onSessionExpired()
+            else if (items.isEmpty()) onError("加载失败", e.message ?: "无法获取刷步记录")
+        } catch (e: Exception) {
+            if (items.isEmpty()) onError("网络错误", "网络异常，请检查网络")
+        }
+        loading = false
+    }
+
+    fun loadMore() {
+        val t = token ?: return
+        if (loadingMore) return
+        loadingMore = true
+        scope.launch {
+            try {
+                val next = page + 1
+                val h = Api.history(
+                    t,
+                    page = next,
+                    pageSize = 40,
+                    source = when (sourceFilter) {
+                        "auto" -> "cron"
+                        "manual" -> "manual,batch"
+                        "shortcut" -> "shortcut"
+                        else -> null
+                    },
+                    accountId = accountFilter.takeIf { it > 0 },
+                    days = daysFilter.takeIf { it > 0 },
+                )
+                items = items + h.items
+                total = h.total
+                page = next
+            } catch (_: Exception) {
+            }
+            loadingMore = false
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                largeTitle = "刷步记录",
+                scrollBehavior = scroll,
+                title = "刷步记录",
+                navigationIcon = { MiuixBackButton(onClick = onBack) },
+                actions = {
+                    Text(
+                        text = "共 $total 条",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(padding),
+        ) {
+            // ---------- 来源筛选 ----------
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RecordChip("全部", sourceFilter == "all") { sourceFilter = "all" }
+                RecordChip("自动化执行", sourceFilter == "auto") { sourceFilter = "auto" }
+                RecordChip("手动执行", sourceFilter == "manual") { sourceFilter = "manual" }
+                RecordChip("快捷指令", sourceFilter == "shortcut") { sourceFilter = "shortcut" }
+            }
+
+            // ---------- 时间 / 账户筛选 ----------
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RecordChip("全部时间", daysFilter == 0) { daysFilter = 0 }
+                RecordChip("今天", daysFilter == 1) { daysFilter = 1 }
+                RecordChip("近 7 天", daysFilter == 7) { daysFilter = 7 }
+                RecordChip("近 30 天", daysFilter == 30) { daysFilter = 30 }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(28.dp)
+                        .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.12f)),
+                )
+                RecordChip("全部账户", accountFilter == 0) { accountFilter = 0 }
+                accounts.forEach { acc ->
+                    val label = acc.note?.takeIf { it.isNotBlank() } ?: maskAccountText(acc.account)
+                    RecordChip(label, accountFilter == acc.id) { accountFilter = acc.id }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            when {
+                loading && items.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 80.dp),
+                    contentAlignment = Alignment.Center,
+                ) { InfiniteProgressIndicator(size = 22.dp, color = MiuixTheme.colorScheme.primary) }
+
+                items.isEmpty() -> EmptyRecords()
+
+                else -> {
+                    items.forEach { log ->
+                        RecordRow(log) { detail = log }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (items.size < total) {
+                        Spacer(Modifier.height(4.dp))
+                        Button(
+                            onClick = { loadMore() },
+                            enabled = !loadingMore,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        ) {
+                            if (loadingMore) {
+                                InfiniteProgressIndicator(size = 17.dp, color = MiuixTheme.colorScheme.primary)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(if (loadingMore) "加载中…" else "加载更多")
+                        }
+                    }
+                    Spacer(Modifier.height(32.dp))
+                }
+            }
+        }
+    }
+
+    detail?.let { lg ->
+        OverlayBottomSheet(show = true, onDismissRequest = { detail = null }) {
+            MiuixResultContent(
+                icon = if (lg.success) MiuixIcons.Ok else MiuixIcons.Close,
+                title = if (lg.success) "刷步成功" else "刷步失败",
+                subtitle = sourceLabel(lg.source),
+                confirmText = "完成",
+                onConfirm = { detail = null },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    RecordDetailRow("账号", lg.accountLabel ?: "-")
+                    RecordDetailRow("同步步数", "${lg.steps} 步")
+                    RecordDetailRow("来源", sourceLabel(lg.source))
+                    if (lg.ruleName?.isNotBlank() == true) RecordDetailRow("执行规则", lg.ruleName ?: "-")
+                    RecordDetailRow("执行时间", formatLocalTime(lg.createdAt, withYear = true))
+                    if (!lg.success && lg.message.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "失败原因：${lg.message}",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 记录页筛选胶囊 */
+@Composable
+private fun RecordChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val bg = if (selected) MiuixTheme.colorScheme.primary
+    else MiuixTheme.colorScheme.secondaryContainer
+    val fg = if (selected) Color.White else MiuixTheme.colorScheme.onSecondaryContainer
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(text = text, fontSize = 13.sp, color = fg, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+/** 单条记录卡片：状态图标 + 账号/步数/来源 + 时间 */
+@Composable
+private fun RecordRow(log: LogItem, onClick: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onClick)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (log.success) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else MiuixTheme.colorScheme.error.copy(alpha = 0.14f),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (log.success) MiuixIcons.Ok else MiuixIcons.Close,
+                    contentDescription = null,
+                    tint = if (log.success) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = log.ruleName?.takeIf { it.isNotBlank() } ?: log.accountLabel ?: "账号",
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = buildString {
+                        append(sourceLabel(log.source))
+                        append(" · ${log.steps} 步")
+                        if (!log.success && log.message.isNotBlank()) append(" · 失败")
+                    },
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = formatLocalTime(log.createdAt),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyRecords() {
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 80.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = MiuixIcons.Info,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+                modifier = Modifier.size(48.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "没有符合条件的记录",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "换个筛选条件试试，或先刷一次步",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordDetailRow(title: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+/** 账号脱敏（与 StepTab 同款规则） */
+private fun maskAccountText(raw: String): String {
+    if (raw.length < 7) return raw
+    return raw.take(3) + "****" + raw.takeLast(4)
+}
+
+/**
+ * 后端返回 UTC ISO 时间（带 +00:00），这里换算成设备本地时区显示。
+ * 此前直接把 ISO 字符串截取展示，等于显示 UTC，用户看到「下午 6 点执行」而实际是凌晨 2 点。
+ */
+fun formatLocalTime(iso: String?, withYear: Boolean = false): String {
+    if (iso.isNullOrBlank()) return ""
+    return try {
+        val t = OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault())
+        val mm = t.monthValue.toString().padStart(2, '0')
+        val dd = t.dayOfMonth.toString().padStart(2, '0')
+        val hh = t.hour.toString().padStart(2, '0')
+        val mi = t.minute.toString().padStart(2, '0')
+        if (withYear) "${t.year}-$mm-$dd $hh:$mi" else "$mm-$dd $hh:$mi"
+    } catch (e: Exception) {
+        iso.take(16).replace("T", " ")
+    }
+}

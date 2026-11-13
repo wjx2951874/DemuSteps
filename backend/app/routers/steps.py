@@ -3,6 +3,8 @@
 import asyncio
 import random
 
+from datetime import timedelta, timezone
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -148,18 +150,24 @@ async def run_batch(
 def history(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    # 刷步记录筛选：来源（manual,batch,shortcut,cron，逗号分隔）、账号、最近 N 天
+    source: Optional[str] = Query(default=None),
+    account_id: Optional[int] = Query(default=None),
+    days: Optional[int] = Query(default=None, ge=1, le=365),
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    total = db.query(func.count(StepLog.id)).filter(StepLog.user_id == user.id).scalar()
-    rows = (
-        db.query(StepLog)
-        .filter(StepLog.user_id == user.id)
-        .order_by(StepLog.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
+    q = db.query(StepLog).filter(StepLog.user_id == user.id)
+    if source:
+        wanted = [s.strip() for s in source.split(",") if s.strip()]
+        if wanted:
+            q = q.filter(StepLog.source.in_(wanted))
+    if account_id:
+        q = q.filter(StepLog.account_id == account_id)
+    if days:
+        q = q.filter(StepLog.created_at >= utcnow() - timedelta(days=days))
+    total = q.count()
+    rows = q.order_by(StepLog.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
     return {
         "total": total,
         "page": page,
@@ -174,7 +182,7 @@ def history(
                 "message": r.message,
                 "rule_id": r.rule_id,
                 "rule_name": r.rule_name,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": (r.created_at.replace(tzinfo=timezone.utc).isoformat() if r.created_at else None),
             }
             for r in rows
         ],
