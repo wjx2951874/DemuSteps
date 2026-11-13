@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FAFAFA">
+  <title>DemuSteps</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #FAFAFA; }
+    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 12px; font-family: MiSans, "PingFang SC", sans-serif; color: #666; }
+    #loading .ring { width: 32px; height: 32px; border-radius: 50%;
+      border: 2px solid #E0E0E0; border-top-color: #3482FF; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <script>
+    window.__err = "";
+    function rec(s) { window.__err += "\n" + s; var el = document.getElementById("errbox"); if (el) { el.textContent = window.__err; el.style.display = "block"; } }
+    window.addEventListener("error", e => rec("ERROR: " + (e.error && e.error.stack || e.message)));
+    window.addEventListener("unhandledrejection", e => rec("REJECT: " + (e.reason && e.reason.stack || e.reason)));
+    const _ce = console.error.bind(console);
+    console.error = function (...a) { rec("CERR: " + a.map(x => (x && x.stack) || String(x)).join(" ")); _ce(...a); };
+  </script>
+  <div id="loading"><div class="ring"></div><div>正在加载 DemuSteps…</div></div>
+  <div id="errbox" style="display:none;position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:auto;background:#fff;color:#c00;font:12px monospace;padding:8px;white-space:pre-wrap;z-index:99"></div>
+  <script type="application/javascript" src="demu.js"></script>
+</body>
+</html>
