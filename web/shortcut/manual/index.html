@@ -140,6 +140,13 @@
       <span>请求体</span><span>选 <b>JSON</b>，内容见下</span>
     </div>
     <div class="box" data-copy>{"identifier":"〔插入变量 账号〕","password":"〔插入变量 密码〕","label":"我的手机"}</div>
+       <div class="note">iOS 上「请求体」选 <b>JSON</b> 后，界面是<b>逐行填「键」「值」</b>，不是粘一整块 JSON——下面这块只表示结构。值是<b>长按值输入框 → 插入变量</b>；手打文字不要加引号。</div>
+    <table>
+      <tr><th>键</th><th>值</th></tr>
+      <tr><td><code>identifier</code></td><td>变量 <code>账号</code></td></tr>
+      <tr><td><code>password</code></td><td>变量 <code>密码</code></td></tr>
+      <tr><td><code>label</code></td><td>文字 <code>我的手机</code></td></tr>
+    </table>
     <p class="muted">返回：一串 <code>ds_</code> 令牌（纯文本）；失败为 <code>失败｜账号或密码错误</code>。</p>
     <div class="tip">密码不落盘，只有令牌进文件。怀疑泄漏就去 <code>/shortcut/</code> 页面吊销，下次运行会自动重新登录。</div>
     <div class="bad">令牌失效时快捷指令不会自己重登——需要「获取文件」重读失败。最稳的做法：吊销后手动删掉 <code>DemuToken.txt</code>。</div>
@@ -159,8 +166,17 @@
     </ol>
     <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup/send</div>
     <div class="box" data-copy>{"email":"〔插入变量 邮箱〕"}</div>
+    <div class="note">iOS 上「请求体」选 <b>JSON</b> 后，界面是<b>逐行填「键」「值」</b>，不是粘一整块 JSON——下面这块只表示结构。值是<b>长按值输入框 → 插入变量</b>；手打文字不要加引号。</div><p class="muted">键 <code>email</code> → 值 变量 <code>邮箱</code>（就一行）</p>
     <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup</div>
     <div class="box" data-copy>{"email":"〔插入变量 邮箱〕","password":"〔插入变量 密码〕","username":"〔插入变量 用户名〕","code":"〔插入变量 验证码〕"}</div>
+    <div class="note">iOS 上「请求体」选 <b>JSON</b> 后，界面是<b>逐行填「键」「值」</b>，不是粘一整块 JSON——下面这块只表示结构。值是<b>长按值输入框 → 插入变量</b>；手打文字不要加引号。</div>
+    <table>
+      <tr><th>键</th><th>值</th></tr>
+      <tr><td><code>email</code></td><td>变量 <code>邮箱</code></td></tr>
+      <tr><td><code>password</code></td><td>变量 <code>密码</code></td></tr>
+      <tr><td><code>username</code></td><td>变量 <code>用户名</code></td></tr>
+      <tr><td><code>code</code></td><td>变量 <code>验证码</code></td></tr>
+    </table>
     <div class="note">密码规则（账户服务定的，改不了）：<b>6-16 位</b>，且必须包含 大写字母/小写字母/数字/特殊符号 中的<b>至少两类</b>。</div>
     <div class="tip">新注册赠 10 积分＝绑 1 个号(5) + 5 天日费，所以首次绑号不会卡余额。</div>
   </section>
@@ -175,6 +191,13 @@
     </ol>
     <div class="box" data-copy>https://step.handemu.com/api/shortcut/bind?token=〔插入变量 令牌〕</div>
     <div class="box" data-copy>{"zepp_user":"〔插入变量 Z账号〕","zepp_password":"〔插入变量 Z密码〕","note":"主号"}</div>
+    <div class="note">iOS 上「请求体」选 <b>JSON</b> 后，界面是<b>逐行填「键」「值」</b>，不是粘一整块 JSON——下面这块只表示结构。值是<b>长按值输入框 → 插入变量</b>；手打文字不要加引号。</div>
+    <table>
+      <tr><th>键</th><th>值</th></tr>
+      <tr><td><code>zepp_user</code></td><td>变量 <code>Z账号</code></td></tr>
+      <tr><td><code>zepp_password</code></td><td>变量 <code>Z密码</code></td></tr>
+      <tr><td><code>note</code></td><td>文字 <code>主号</code></td></tr>
+    </table>
     <p class="muted">返回：</p>
     <div class="box" data-copy>成功｜已绑定 主号
 账号ID=3｜余额 5</div>

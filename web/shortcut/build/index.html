@@ -39,6 +39,9 @@
   .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
         font-size:11px;border-radius:8px;padding:5px 9px;cursor:pointer}
   .copy.ok{color:var(--ok);border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:500;font-size:12px}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin:6px 0}
   .kv span:first-child{color:var(--dim)}
   .note{border-left:3px solid var(--warn);padding:5px 0 5px 10px;margin:10px 0;color:#e7d5b3;font-size:13px}
@@ -114,8 +117,15 @@
         <span>请求体</span><span>选 <b>JSON</b>（不是表单！）→ 内容用第二块</span>
       </div>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/login</div>
-      <div class="box" data-copy>{"identifier":"〔插入变量 账号〕","password":"〔插入变量 密码〕","label":"我的手机"}</div>
-      <div class="note">JSON 里那两个〔〕<b>不能手打</b>：光标放到引号中间 → 长按屏幕 → 选「插入变量」→ 选 <code>账号</code>／<code>密码</code>。</div>
+      <p><b>请求体选 JSON 之后，iOS 是让你一行一行填「键」「值」</b>，不是粘一整块。点「添加新项」填这三行：</p>
+      <table>
+        <tr><th>键（左栏，打字）</th><th>值（右栏，长按 → 插入变量）</th></tr>
+        <tr><td><code>identifier</code></td><td>变量 <code>账号</code></td></tr>
+        <tr><td><code>password</code></td><td>变量 <code>密码</code></td></tr>
+        <tr><td><code>label</code></td><td>直接打字：<code>我的手机</code></td></tr>
+      </table>
+      <div class="note">「值」是用<b>长按那个值输入框 → 插入变量</b>来填的，不用手打邮箱和密码；<b>不要自己加引号</b>，系统会补。<br>下面这块是这三行合起来的最终样子，<b>只用来对照，别往手机里粘</b>：</div>
+      <div class="box" data-copy>{"identifier":"账号","password":"密码","label":"我的手机"}</div>
     </div></div>
 
     <div class="step"><div class="n">8</div><div class="c">
@@ -181,7 +191,13 @@
       <span class="act">获取 URL 的内容</span>
       <p>方法 <code>POST</code>，请求头 <code>Content-Type: application/json</code>，请求体选 <b>JSON</b>。</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/bind?token=〔插入变量 令牌〕</div>
-      <div class="box" data-copy>{"zepp_user":"〔插入变量 Z账号〕","zepp_password":"〔插入变量 Z密码〕","note":"主号"}</div>
+      <table>
+        <tr><th>键</th><th>值</th></tr>
+        <tr><td><code>zepp_user</code></td><td>变量 <code>Z账号</code></td></tr>
+        <tr><td><code>zepp_password</code></td><td>变量 <code>Z密码</code></td></tr>
+        <tr><td><code>note</code></td><td>直接打字：<code>主号</code></td></tr>
+      </table>
+      <div class="box" data-copy>{"zepp_user":"Z账号","zepp_password":"Z密码","note":"主号"}</div>
       <p>返回：</p>
       <div class="box" data-copy>成功｜已绑定 主号
 账号ID=3｜余额 5</div>
@@ -203,7 +219,8 @@
       <span class="act">获取 URL 的内容</span>
       <p>POST + JSON 请求体：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup/send</div>
-      <div class="box" data-copy>{"email":"〔插入变量 邮箱〕"}</div>
+      <p>请求体 JSON 只有<b>一行</b>：键 <code>email</code>，值＝「长按 → 插入变量 <code>邮箱</code>」。</p>
+      <div class="box" data-copy>{"email":"邮箱"}</div>
     </div></div>
 
     <div class="step"><div class="n">18</div><div class="c">
@@ -223,7 +240,14 @@
       <span class="act">获取 URL 的内容</span>
       <p>POST + JSON 请求体，返回就是一串 <code>ds_</code> 令牌：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup</div>
-      <div class="box" data-copy>{"email":"〔插入变量 邮箱〕","password":"〔插入变量 密码〕","username":"〔插入变量 用户名〕","code":"〔插入变量 验证码〕"}</div>
+      <table>
+        <tr><th>键</th><th>值</th></tr>
+        <tr><td><code>email</code></td><td>变量 <code>邮箱</code></td></tr>
+        <tr><td><code>password</code></td><td>变量 <code>密码</code></td></tr>
+        <tr><td><code>username</code></td><td>变量 <code>用户名</code></td></tr>
+        <tr><td><code>code</code></td><td>变量 <code>验证码</code></td></tr>
+      </table>
+      <div class="box" data-copy>{"email":"邮箱","password":"密码","username":"用户名","code":"验证码"}</div>
       <p class="goal">新号自动送 10 积分（够绑 1 个号 + 5 天日费）。</p>
     </div></div>
   </section>
