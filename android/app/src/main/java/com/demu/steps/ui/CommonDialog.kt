@@ -75,7 +75,8 @@ var smartInset: Dp = 20.dp
  * MainScreen 据此把悬浮胶囊/底部导航收起来——否则胶囊会盖在弹窗下缘（用户实测截图）。
  */
 object OverlayLayer {
-    var activeDialogs by androidx.compose.runtime.mutableIntStateOf(0)
+    /** 当前显示的弹窗数量（Compose 状态，读写都走 intValue） */
+    val active = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 /**
@@ -112,8 +113,10 @@ fun HyperDialog(
     if (!show) return
     // 弹窗存在期间隐藏底部导航（胶囊层级在弹窗下方，会压住弹窗）
     androidx.compose.runtime.DisposableEffect(Unit) {
-        OverlayLayer.activeDialogs += 1
-        onDispose { OverlayLayer.activeDialogs = (OverlayLayer.activeDialogs - 1).coerceAtLeast(0) }
+        OverlayLayer.active.intValue += 1
+        onDispose {
+            OverlayLayer.active.intValue = (OverlayLayer.active.intValue - 1).coerceAtLeast(0)
+        }
     }
     Popup(
         onDismissRequest = onDismiss,
