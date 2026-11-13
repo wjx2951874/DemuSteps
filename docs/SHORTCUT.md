@@ -1,7 +1,7 @@
 # 快捷指令（iOS Shortcuts）方案
 
 > 取代 2022 年版「运动刷步助手」那套：不再把 API 地址藏在飞书文档第 53 行、
-> 不再用 ikey + pushplus 手工激活、不再在捷径里存 Zepp 账号密码。
+> 不再用 ikey + pushplus 手工激活、不再在捷径里存 Zepp Life 账号密码。
 > 新版捷径约 14 个 action，逻辑全在后端，**改功能不用动捷径、不用重发 iCloud 链接**。
 
 ## 一、接口契约（全部纯文本，方便捷径直接展示）
@@ -79,7 +79,7 @@ POST /api/shortcut/bind?token=…  {"zepp_user":"…","zepp_password":"…","not
 4. 「要求输入」验证码（数字）→ `验证码`；「要求输入」密码 → `密码`；「要求输入」用户名 → `用户名`
 5. 「获取 URL 的内容」POST `/api/shortcut/signup`，JSON 把四个变量填进去 → 得到 `ds_` 令牌
 6. 「存储文件」`Shortcuts/DemuToken.txt`（覆盖）→ 设变量 `令牌`
-7. 绑号： 「要求输入」Zepp 账号 / 密码 → POST `/api/shortcut/bind?token=〔令牌〕`
+7. 绑号： 「要求输入」Zepp Life 账号 / 密码 → POST `/api/shortcut/bind?token=〔令牌〕`
    JSON `{"zepp_user":"…","zepp_password":"…","note":"主号"}` → 首行「成功」，返回里的 `账号ID=` 直接拿去刷步
 
 注意三点：
@@ -182,4 +182,4 @@ curl -s https://step.handemu.com/api/shortcut/status
 
 - 老用户按第三节重新拼一条捷径（或你直接发一条新的 iCloud 链接给他们）；
 - 原激活码不做自动抵扣，若要补偿，用后端「兑换码」批量生成积分发给老用户（需你定额度和名单口径）；
-- 老用户没有 Demu 账户的，先在 App / 网页注册，再绑 Zepp 账号，最后拿令牌。
+- 老用户没有 Demu 账户的，先在 App / 网页注册，再绑 Zepp Life 账号，最后拿令牌。

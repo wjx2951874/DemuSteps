@@ -75,11 +75,11 @@
 - [x] **刷步 Tab 账户卡**：48dp 圆形头像 + 三行信息（账号 · 随机范围 / 点击卡片可编辑账户）+ 34dp 紧凑「刷步」按钮（`Button(height=34.dp)`，Miuix Button 无 contentPadding 参数，仅用 height）
 - [x] **身份卡放大**（设置账户信息页 + 刷步 Tab）：72dp 实心 primary 圆 + 白 Contacts 图标 + displayName Bold 22sp 左对齐
 - [x] **昵称编辑**（`ui/SettingsTab.kt`）：账户信息页 Card 顶部新增「昵称」ArrowPreference → HyperDialog 贴底弹窗输入（take(24)）+ 蓝「保存」→ `Api.updateProfile`（Worker PATCH /api/auth/profile 已有）→ 刷新 me；邮箱/用户名行保留
-- [x] **Zepp 401 根因修复（重要）**：APK 添加账户报「Zepp 验证失败 401」，经矩阵排查（5 UA × 本地/香港 × 6 连试全 401）锁定根因 = **`verify_zepp` 直连登录未加手机号 `+86` 国际前缀**（mimotion 刷步路径 `MiMotionRunner` 自动加 `+86`，而验证路径没有）。`backend/app/zepp_client.py` 新增 `_normalize_zepp_user`：11 位纯数字手机号自动加 `+86`，邮箱不变。**实测**：本地 `verify_zepp("13468328658","w1234567890")` → `('验证通过', True)`；已部署服务器，容器内实测 True + 公网 health ok
-- [x] 文档同步 + commit（b119463 二级页改造 / 7576163 Zepp 修复）+ push main
+- [x] **Zepp Life 401 根因修复（重要）**：APK 添加账户报「Zepp Life 验证失败 401」，经矩阵排查（5 UA × 本地/香港 × 6 连试全 401）锁定根因 = **`verify_zepp` 直连登录未加手机号 `+86` 国际前缀**（mimotion 刷步路径 `MiMotionRunner` 自动加 `+86`，而验证路径没有）。`backend/app/zepp_client.py` 新增 `_normalize_zepp_user`：11 位纯数字手机号自动加 `+86`，邮箱不变。**实测**：本地 `verify_zepp("13468328658","w1234567890")` → `('验证通过', True)`；已部署服务器，容器内实测 True + 公网 health ok
+- [x] 文档同步 + commit（b119463 二级页改造 / 7576163 Zepp Life 修复）+ push main
 - 🔄 **本轮 APK release 构建**：构建被沙箱 Gradle 幽灵锁（Owner PID 13669 持续占 `fileHashes.lock`）卡 3 次 → 改用 `--project-cache-dir /tmp/demu-proj-cache` 绕开（见 HANDOFF §工具链）
 - ⏳ **邮箱改绑**：需 Worker 发码验证流程（旧邮箱发码→填新邮箱→新邮箱发码→改绑），排下一轮
-- ⏳ **管理员面板**：入口已确认放「设置 → DemuAccount 下边」（有 role 才显示）；边界已确认：Zepp 密码可回显、Demu 密码只重置不可查看、管理员邮箱不可自助改绑。待开发（Worker role 字段 + admin 接口 + APK 管理页）
+- ⏳ **管理员面板**：入口已确认放「设置 → DemuAccount 下边」（有 role 才显示）；边界已确认：Zepp Life 密码可回显、Demu 密码只重置不可查看、管理员邮箱不可自助改绑。待开发（Worker role 字段 + admin 接口 + APK 管理页）
 
 ---
 
@@ -87,7 +87,7 @@
 
 > 用户逐屏截图反馈：登录页应是「二级菜单形态」、账户信息页不该出现「设置」标题、报错弹窗应贴底。全部走 Miuix 原生组件、严禁自绘。
 
-- [x] **登录页改 Miuix TopAppBar 二级菜单形态**（`ui/LoginScreen.kt`）：标题「Demu 账户」+ `MiuixBackButton` 返回箭头（不再有「设置」/右上关闭叉）；**大标题走 `largeTitle` 槽**（刷步 Tab 同款范式，随滚动折叠）：登录态「登录你的 Demu 账户」/ 注册态「注册你的 Demu 账户」；副标题白字「登录后才能同步 Zepp 步数与使用自动化」；删除「Demu 刷步」品牌行 + 底部「刷步仅供娱乐」行；登录/注册 TextButton 颜色 primary 蓝 → 默认灰（用户批「啥鬼」）
+- [x] **登录页改 Miuix TopAppBar 二级菜单形态**（`ui/LoginScreen.kt`）：标题「Demu 账户」+ `MiuixBackButton` 返回箭头（不再有「设置」/右上关闭叉）；**大标题走 `largeTitle` 槽**（刷步 Tab 同款范式，随滚动折叠）：登录态「登录你的 Demu 账户」/ 注册态「注册你的 Demu 账户」；副标题白字「登录后才能同步 Zepp Life 步数与使用自动化」；删除「Demu 刷步」品牌行 + 底部「刷步仅供娱乐」行；登录/注册 TextButton 颜色 primary 蓝 → 默认灰（用户批「啥鬼」）
 - [x] **账户信息页**（`ui/SettingsTab.kt`）：顶栏标题即为「账户信息」+ 左上返回箭头（用户截图里的「设置」大标题是旧包产物）；账户卡从「居中头像+居中文本」改为 **小米设置「账号」卡范式**——Card 内头像左 + 名称/账号右左对齐，头像实心 primary + 白色图标
 - [x] **弹窗贴底**：`InfoDialog` 走 `HyperDialog` 默认 **BottomCenter 贴底**（smartInset：固定栏 20dp / 悬浮 88dp）。用户截图居中的「HTTP 1033」弹窗是旧包 + 旧 CF 隧道所致，香港服务器上线后不再出现；新包即贴底
 - [x] **工具链（重要变更）**：项目已升级 **AGP 9.4.1 → 必须 Gradle ≥9.6.0 + JDK 21**。本机可用：`~/.doubao_tools/gradle-9.6.0/bin/gradle` + `~/.doubao_tools/jdk-21.0.12.1+1`（旧 8.10.2 / 8.14.3 全部不可用；JDK17 报 `invalid source release: 21`）
@@ -197,13 +197,13 @@
 
 ## ✅ 上一主线：APK 0.6.1-beta 界面全面打磨 + 后端验证链（2026-10-31）
 
-> 用户深夜下发细化需求并逐项确认交互：「启动直进刷步 Tab」「刷步页大标题下加『Zepp Life 账户』小字分组」「右下角加号（MiuixIcons.Add，KSU 风格）→ 弹贴底安装确认弹窗（备注选填引导填 + Zepp 账号密码，提交前先调 mimotion 验证，验证通过才落库，失败弹错不落库）」「卡片右侧蓝色小按钮白字『刷步』→ 同款贴底弹窗（显示备注/脱敏账号 + 自定义步数/使用随机规则两选，确定即刷并落云端记录）」「点卡片主体 → 账户编辑二级页（改备注+密码，密码不回显、更新后立即验证，账号不可改）」。全部完成并构建交付。
+> 用户深夜下发细化需求并逐项确认交互：「启动直进刷步 Tab」「刷步页大标题下加『Zepp Life 账户』小字分组」「右下角加号（MiuixIcons.Add，KSU 风格）→ 弹贴底安装确认弹窗（备注选填引导填 + Zepp Life 账号密码，提交前先调 mimotion 验证，验证通过才落库，失败弹错不落库）」「卡片右侧蓝色小按钮白字『刷步』→ 同款贴底弹窗（显示备注/脱敏账号 + 自定义步数/使用随机规则两选，确定即刷并落云端记录）」「点卡片主体 → 账户编辑二级页（改备注+密码，密码不回显、更新后立即验证，账号不可改）」。全部完成并构建交付。
 
 ### 后端（已实测通过）
 - [x] `database.py`：`ZeppAccount.note`（≤64，默认 None）+ `ensure_schema()` 幂等 ALTER 补列（SQLite create_all 不 ALTER 已存在表）
 - [x] `zepp_client.py` 新增 `verify_zepp(zepp_user, zepp_password, timeout=15.0)`：直接调 mimotion `login_access_token`（绕开 MiMotionRunner.login() 的模块级 user_tokens 缓存，避免旧密码仍验证通过）；token 为 None 返回失败文案，异常返回类型名
-- [x] `routers/accounts.py` 重写：`AccountIn.note`（≤64）；**create 落库前先 `verify_zepp`**，失败 422「Zepp 验证失败：…」不落库；**PUT 禁止改 zepp_user**（明文不一致 422「Zepp 账号不可修改」）；新密码非空先 `verify_zepp(库内账号明文, 新密码)` 通过才加密覆盖，失败 422；note 可更新（None 不改）；`_to_out` 输出 note
-- [x] **实测**（本地 JWT 冒烟 3/3）：假凭据 POST /api/accounts → **422 {"detail":"Zepp 验证失败：获取accessToken失败 401"}**（真实 Zepp 外网返回）且未落库；缺账号 → 422「请填写 Zepp Life 账号（至少 3 位）」；GET /api/accounts → 200 items:[]
+- [x] `routers/accounts.py` 重写：`AccountIn.note`（≤64）；**create 落库前先 `verify_zepp`**，失败 422「Zepp Life 验证失败：…」不落库；**PUT 禁止改 zepp_user**（明文不一致 422「Zepp Life 账号不可修改」）；新密码非空先 `verify_zepp(库内账号明文, 新密码)` 通过才加密覆盖，失败 422；note 可更新（None 不改）；`_to_out` 输出 note
+- [x] **实测**（本地 JWT 冒烟 3/3）：假凭据 POST /api/accounts → **422 {"detail":"Zepp Life 验证失败：获取accessToken失败 401"}**（真实 Zepp Life 外网返回）且未落库；缺账号 → 422「请填写 Zepp Life 账号（至少 3 位）」；GET /api/accounts → 200 items:[]
 
 ### APK 数据层（已改，随本轮构建编译通过）
 - [x] `Models.kt`：`AccountOut` 加 `note: String? = null`
@@ -217,12 +217,12 @@
   - `MiuixConfirmContent`：`LazyColumn(horizontalAlignment=CenterHorizontally)` 三段式 + 底部 `navigationBarsPadding` 双按钮 Row（spacedBy 16.dp，取消 `secondaryContainer` TextButton / 确认 `textButtonColorsPrimary`）
   - 容器沿用 **`WindowBottomSheet`**（Miuix 官方 `top.yukonga.miuix.kmp.window`，Popup 路线兼容 Root/KernelSU，不引入系统 Dialog）
 - [x] **MiuixBackButton**（新文件）：MiuixIcons.Back + IconButton，TopAppBar startAction 标准用法
-- [x] **StepTab.kt**（大改）：顶部大标题「刷步」28sp Bold；标题下「Zepp Life 账户」`SmallTitle` 分组；右下角 `FloatingActionButton`（MiuixIcons.Add，BottomEnd padding 20，KSU 风格）；FAB 弹窗 = 贴底添加弹窗（备注 TextField 选填 + 提示文案「用于备注，选填」+ Zepp 账号/密码框带显示切换，提交前 loading「正在验证 Zepp 账号…」，验证失败 InfoDialog 报错不落库）；**账号卡重构**：点卡片主体 → 账户编辑二级页（TopAppBar 返回+删除、备注 TextField 可改、密码框不回显可更新+保存后立即验证、账号展示但不可改、随机区间 SliderPreference），卡片右侧蓝色小按钮白字「刷步」（Button 高度 36dp 主色）→ 贴底刷步弹窗（备注/脱敏账号摘要 + `RadioButtonPreference` 自定义步数/使用随机规则两选 + 自定义时步数输入框 + 随机时区间 SliderPreference + 蓝色「开始刷步」）→ 确定即刷并写 StepLog 云端记录；旧两个居中 HyperDialog 确认弹窗已替换为贴底形态
+- [x] **StepTab.kt**（大改）：顶部大标题「刷步」28sp Bold；标题下「Zepp Life 账户」`SmallTitle` 分组；右下角 `FloatingActionButton`（MiuixIcons.Add，BottomEnd padding 20，KSU 风格）；FAB 弹窗 = 贴底添加弹窗（备注 TextField 选填 + 提示文案「用于备注，选填」+ Zepp Life 账号/密码框带显示切换，提交前 loading「正在验证 Zepp Life 账号…」，验证失败 InfoDialog 报错不落库）；**账号卡重构**：点卡片主体 → 账户编辑二级页（TopAppBar 返回+删除、备注 TextField 可改、密码框不回显可更新+保存后立即验证、账号展示但不可改、随机区间 SliderPreference），卡片右侧蓝色小按钮白字「刷步」（Button 高度 36dp 主色）→ 贴底刷步弹窗（备注/脱敏账号摘要 + `RadioButtonPreference` 自定义步数/使用随机规则两选 + 自定义时步数输入框 + 随机时区间 SliderPreference + 蓝色「开始刷步」）→ 确定即刷并写 StepLog 云端记录；旧两个居中 HyperDialog 确认弹窗已替换为贴底形态
 - [x] **AutomationTab.kt**：编辑器改为 `TopAppBar` 二级页（MiuixBackButton 返回 + 蓝色「保存」TextButton）；保存规则弹贴底确认弹窗（InstallerX 范式，MiuixIcons.Timer 图标 + 规则摘要 + 取消/保存）；主列表保持大标题 + FAB + 空态卡
 - [x] **SettingsTab.kt**：Demu 账户改**小米式账号大卡片**（`Card(onClick)` + 40dp 圆角主色图标 + 昵称 + 副文案 + `More` 图标箭头）——Miuix 原生组件零自绘；点击进 `TopAppBar` 二级页「账户信息」查看基本信息（头像/昵称/邮箱/ID，凭据不回显）
 
 ### 付费模型定稿（用户多轮确认，实现待办）
-- [x] 积分归属 **Demu 账户**（总池）；按 **Zepp 账号**独立计费
+- [x] 积分归属 **Demu 账户**（总池）；按 **Zepp Life 账号**独立计费
 - [x] 规则：绑定 **5 积分**；绑定后**前 10 天每天扣 1 积分**（= 当日 25 次请求额度）；**第 11 天起每日 25 次内免费**（文案写「服务规则按当前方案执行，平台保留调整权」，不写永久）；任何时段**超 25 次/日额外扣**（建议每 25 次扣 5 积分，重罚防滥用——正常渐进式刷步一天最多 24 次增量请求，超额必为恶意）
 - [x] 「次」口径 = **一次增量写入请求**（渐进式刷步每小时增量 100~200 步）
 - [x] 试用 = 注册赠送积分（够绑定 + 体验）；充值走爱发电等平台（后期接 Webhook/人工核销）；免费期文案一律不承诺长期
@@ -261,12 +261,12 @@
 
 ---
 
-## 🔄 历史主线：第二轮重构（2026-10-24 晚，多 Zepp 账号 + 自动化规则 + APK 重做）
+## 🔄 历史主线：第二轮重构（2026-10-24 晚，多 Zepp Life 账号 + 自动化规则 + APK 重做）
 
 > 代码已提交并推送 main：commit `f9187f6`（后端 + APK + 文档；`demu-auth-worker/` 未纳入，并发会话维护）。后端干净库冒烟全绿；APK 代码完成但未编译（工具链缺失，见下）。
 
 ### 背景
-用户真机吐槽旧版注册/登录页（不该放服务器网址、主按钮应为蓝色、报错要 Miuix 弹窗、点输入框提示文字消失），并提出新形态：**不登录可进主界面，执行刷步等资格动作才弹登录**；刷步 Tab 管理多个 Zepp 账号卡片；独立「自动化」规则引擎；设置页分「Demu 账户 / 主题 / 关于」三组；两步注册（账号信息 → 昵称）。
+用户真机吐槽旧版注册/登录页（不该放服务器网址、主按钮应为蓝色、报错要 Miuix 弹窗、点输入框提示文字消失），并提出新形态：**不登录可进主界面，执行刷步等资格动作才弹登录**；刷步 Tab 管理多个 Zepp Life 账号卡片；独立「自动化」规则引擎；设置页分「Demu 账户 / 主题 / 关于」三组；两步注册（账号信息 → 昵称）。
 
 ### ✅ 后端（代码落盘 + 本地冒烟全绿）
 - [x] 模型重构（`backend/app/database.py`）：
@@ -307,7 +307,7 @@
 - ✅ **APK 工具链重建 + release 构建**：见上方「APK」节（0.5.0-beta 构建成功并校验）
 - [ ] **全链路验证**（注册→登录→业务接口 200）：隧道与 Worker 均已就绪，缺账号凭据（用户暂未提供，可在 APK 真机上自行验证；若业务接口 401「登录已过期」= Worker 线上 `DEMU_JWT_SECRET` ≠ 刷步 `.env`，需重放 `wrangler secret put DEMU_JWT_SECRET`）
 - [ ] **网页端待迁移新契约**：`web/index.html` 仍调用旧 `/api/zepp`、`/api/cron`，注册体也未带 username；当前对新后端不兼容，本期未改，需按新接口重做
-- [ ] 单账号/批量刷步真实 Zepp 提交待真实账号实测（向作者索取）
+- [ ] 单账号/批量刷步真实 Zepp Life 提交待真实账号实测（向作者索取）
 - [ ] 全链路：account.handemu.com 注册 → token → step.handemu.com 业务接口 200
 
 ---
@@ -336,7 +336,7 @@
 - [x] **液态玻璃悬浮导航栏**：`FloatingNavigationBar + textureBlur + rememberLayerBackdrop`（官方示例方案，backdrop 自捕获在 bottomBar 槽内，不嵌内容 Box）
 - [x] **外观选择**：跟随系统/浅色/深色三档，动态 `ThemeController(ColorSchemeMode.*)`，持久化到 SharedPreferences
 - [x] minSdk 33 / targetSdk 35 / compileSdk 35；applicationId `com.demu.steps`
-- [x] Zepp 凭据绑定走后端加密存储；App 内不存 Zepp 密码明文
+- [x] Zepp Life 凭据绑定走后端加密存储；App 内不存 Zepp Life 密码明文
 
 ### ✅ 账户体系升级：邮箱 + 验证码注册（2026-10-24）
 - [x] `users` 表重构：**email 唯一必填（登录标识）+ email_verified + nickname 可选昵称**（原 username 登录已移除）
@@ -375,7 +375,7 @@
 > 下列旧版验收项基于旧「一人一号 + 单条 cron」契约；本轮后端已改为多账号 + 自动化规则引擎，旧 `/api/zepp`、`/api/cron` 路由已删除，待新 APK 构建后重新验收。
 
 - [ ] 真机安装验收（用户小米 15 / 红米 Note12 Turbo，HyperOS 4 / Android 17）：**待 0.5.0-beta APK 构建后安装**
-- [ ] 真机绑定真实 Zepp 账号 + 手动刷步验证（走公网）
+- [ ] 真机绑定真实 Zepp Life 账号 + 手动刷步验证（走公网）
 - [ ] 自动化规则真实触发验证（规则 → APScheduler → Zepp）
 
 ---
@@ -440,7 +440,7 @@
 | 线上 login/me | login 200 发 token；me 200 返回 id=5 `2864945262@qq.com`（正式验收账号 `Demu账户`） |
 | 跨项目 JWT 互信（生产） | 线上登录 token 调业务后端（同 `DEMU_JWT_SECRET`）`/api/cron`、`/api/zepp` → 均 200 |
 | 公网 cron 读写 | 200，默认值 / 修改后值均正确 |
-| Zepp 绑定 | 真实账号绑定成功，返回脱敏 `134****8658`（历史验证） |
+| Zepp Life 绑定 | 真实账号绑定成功，返回脱敏 `134****8658`（历史验证） |
 | 刷步 5000 步 | 返回 `修改步数（5000）[success]`，用户确认步数已变（历史验证） |
 | 历史记录 | 分页正常，含成功/失败（401 平台风控）记录 |
 | 定时配置 | 每用户独立，`enabled/hour/minute/min_step/max_step` 读写正常 |
@@ -559,7 +559,7 @@ commit `8e849f1`，已推送 main。
 - [x] **C. 「刷步」文字/按钮遮挡**：根因 = Miuix Button 34dp 高 + 内部 padding 垂直裁字 → 刷步按钮 height 改 38dp
 - [x] **E. 执行记录详情（点开看规则/时间 + 美学）**：后端 StepLog 加 `rule_id`/`rule_name` 快照列（database.py + scheduler.py 两处写入 + steps.py history 返回 + ensure_schema ALTER 幂等补列，已部署生效）；APK LogItem 加 ruleId/ruleName；记录卡改**中性卡**（不再整卡蓝/红背景）+ 左侧 4dp 彩色状态条（成功 primary/失败 error，RoundedCornerShape 2dp）+ ChevronForward 箭头可点开；详情用 InstallXStyleDialog singleButton 弹窗 + `DetailRow(title, value)` 私有组件（状态/执行规则/账号/同步步数/执行时间 T 替换空格取 19、失败原因全文 error 色）
 - [x] **H. 付费后端部署 + 开关弹错排查**：billing.py（积分总池/绑定扣 5/前 10 天每日扣 1=25 次额度/第 11 天起 25 次内免费/超额阶梯 2-3-5/渐进式 24 次封顶）+ points.py 九路由（balance/logs/redeem/order/orders + admin codes/orders/verify）已全量部署 VPS 并 curl 冒烟（坏 token 全部返回「登录已过期」401 契约）；step_logs 迁移 rule_id/rule_name 已验证。开关弹错排查结论：后端日志无 500/异常、接口 curl 契约正常，客户端已改为乐观更新+防抖+失败回滚（新包装上后真机再验，疑旧包或网络抖动）
-- [x] **I. 网页端全新重写（Vant 4 + 管理后台）**：`web/index.html` 单文件 SPA（Vue3 + Vant4 + axios CDN），功能：登录/注册/忘记密码（发码倒计时）、积分余额卡、自动化规则（列表/开关/新建/编辑/删除/频率与步数策略表单）、Zepp 账号（绑定/单个刷步/全部刷步/解绑）、执行记录（中性卡+状态条+点开详情弹窗）、积分中心（余额/兑换码兑换/爱发电订单提交/积分流水）、**管理后台**（激活码生成[面额/数量/备注]、激活码列表+搜索[码/备注]+状态过滤+激活信息[谁/何时激活]、订单核销[待核销/已核销/驳回]）；后端补 `GET /api/admin/points/codes`（列表+搜索+激活信息）并修复 admin 接口 `request` 缺 Request 注解导致的 500；已部署上线 `https://step.handemu.com/`（FastAPI 静态托管，health 通过）
+- [x] **I. 网页端全新重写（Vant 4 + 管理后台）**：`web/index.html` 单文件 SPA（Vue3 + Vant4 + axios CDN），功能：登录/注册/忘记密码（发码倒计时）、积分余额卡、自动化规则（列表/开关/新建/编辑/删除/频率与步数策略表单）、Zepp Life 账号（绑定/单个刷步/全部刷步/解绑）、执行记录（中性卡+状态条+点开详情弹窗）、积分中心（余额/兑换码兑换/爱发电订单提交/积分流水）、**管理后台**（激活码生成[面额/数量/备注]、激活码列表+搜索[码/备注]+状态过滤+激活信息[谁/何时激活]、订单核销[待核销/已核销/驳回]）；后端补 `GET /api/admin/points/codes`（列表+搜索+激活信息）并修复 admin 接口 `request` 缺 Request 注解导致的 500；已部署上线 `https://step.handemu.com/`（FastAPI 静态托管，health 通过）
 - [x] **K. 本地通知（用户零配置）**：`StepMonitorService` 前台服务——常驻「刷步服务运行中」通知（START_STICKY 保活）+ 每 10 分钟轮询 `/api/steps/history?page=1&page_size=1`，发现新记录（id 变化）→ 本地通知「自动化执行成功/失败 · 规则名 · 步数」（高低双渠道）；Android 13+ 冷启动一次性请求 POST_NOTIFICATIONS（系统弹窗非配置）；不走推送通道（UMPush/厂商通道需开发者账号+审核，商业化再上）。Manifest 加 FOREGROUND_SERVICE + DATA_SYNC 权限与 service 声明；MainActivity 启动服务
 - [x] **L. 构建验证**：assembleDebug BUILD SUCCESSFUL（卡过 3 处：Miuix Card 无 shape 参数 → cornerRadius=24.dp；Modifier.clip/background 缺 import）→ assembleRelease 构建 + dex 中文串 + aapt badging 校验（0.6.7-beta / 11）
 
@@ -578,7 +578,7 @@ commit `8e849f1`，已推送 main。
 - [x] **长期捷径令牌**：新表 `shortcut_tokens`（只存 sha256 摘要、可吊销、记 last_used_at）；`POST/GET/DELETE /api/shortcut/token` 走 Bearer JWT；解决 JWT 仅 7 天、捷径每周重登的问题
 - [x] **令牌生成页** `web/shortcut/index.html`：`https://step.handemu.com/shortcut/` 邮箱登录（account.handemu.com）→ 签发/复制/吊销令牌
 - [x] **公告免发版**：`data/shortcut_status.json`（service=ok/degraded/down + version + notice + update_url），后端实时读取，改文件即生效
-- [x] **旧版诊断**：拆解 2022 版「运动刷步助手 10」plist（640 action / 140 菜单）——依赖 `free.xwteam.cn` 第三方接口、API 地址藏在飞书文档第 53 行、ikey 三次 base64 + pushplus 手工激活、Zepp 账号密码明文存 Files
+- [x] **旧版诊断**：拆解 2022 版「运动刷步助手 10」plist（640 action / 140 菜单）——依赖 `free.xwteam.cn` 第三方接口、API 地址藏在飞书文档第 53 行、ikey 三次 base64 + pushplus 手工激活、Zepp Life 账号密码明文存 Files
 - [x] 已部署 VPS（备份到 `/root/demusteps/backup/2026-11-13-shortcut/`）：build 13s，`/api/health`、`/api/shortcut/status`、`/shortcut/` 均 200，`shortcut_tokens` 表已建
 - [ ] 待办：用户按 `docs/SHORTCUT.md` 拼 15 action 新捷径；老用户 ikey 授权如何补偿未定
 
@@ -610,10 +610,12 @@ commit `8e849f1`，已推送 main。
 - [x] **捷径内一键登录**：`POST /api/shortcut/login`（邮箱/用户名 + 密码 → 长期令牌，纯文本）——用户不必再去网页复制粘贴；
       捷径把令牌存 `iCloud Drive/Shortcuts/DemuToken.txt`，下次直接复用，密码不落盘；线上已用错误凭据验证返回「失败｜账号或密码错误」
 - [x] **捷径内注册 + 绑号**：`POST /api/shortcut/signup/send`（发邮箱验证码）、`POST /api/shortcut/signup`（注册并直接签发令牌）、
-      `POST /api/shortcut/bind`（校验 Zepp 凭据 + 扣 5 积分绑定）——新用户全程不用开网页；线上校验通过（错误邮箱/无效令牌均返回中文失败原因）
+      `POST /api/shortcut/bind`（校验 Zepp Life 凭据 + 扣 5 积分绑定）——新用户全程不用开网页；线上校验通过（错误邮箱/无效令牌均返回中文失败原因）
 - [x] **一键刷步页 `/quick/`**：主屏图标点一下即刷（全部账号 + 随机步数），免拼捷径；令牌走 `?token=` 或 localStorage，
       失败自动提示「令牌失效/积分不足」，并显示每号步数、余额、用时。已上线 200
 - 说明：iOS 16 拒绝导入未签名 `.shortcut`（签名只能由苹果服务器完成），所以"零拼装"走主屏网页方案，
       极简捷径仍需手动加 3 个动作
 - [x] **捷径手册 `/shortcut/manual/`**：按 iOS 16 动作名索引的完整拼装手册（登录/注册/绑号/刷步/选号/闸门 + 接口一览 + 错误原文对照 + 计费价目 + 坑），
       每段代码块带一键复制、顶部支持关键词搜索；线上 200
+- [x] **文案统一**：所有面向用户的字符串由「Zepp」改为「Zepp Life」（Web/后端错误提示/积分流水理由手册/APK 文案，共 22 个文件）；
+      代码标识符（ZeppAccount、zepp_user 等）未动。线上 bind/run 错误文案已同步

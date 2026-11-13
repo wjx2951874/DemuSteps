@@ -98,7 +98,7 @@ data class AdminOrdersOut(
     val items: List<AdminOrder> = emptyList(),
 )
 
-// ---------- Zepp 多账号 ----------
+// ---------- Zepp Life 多账号 ----------
 
 @Serializable
 data class AccountOut(

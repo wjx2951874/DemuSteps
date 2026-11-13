@@ -32,7 +32,7 @@ cd DemuSteps
 
 # 2. 放好 .env（从旧环境整体复制，含全部键；关键三个值必须一致）
 #   - DEMU_JWT_SECRET：必须与 DemuAccount Worker 线上 secrets 同值（JWT 互信硬前提）
-#   - DEMU_ZEPP_ENC_KEY：Zepp 凭据加密 key，与旧环境相同才能解密库内账号
+#   - DEMU_ZEPP_ENC_KEY：Zepp Life 凭据加密 key，与旧环境相同才能解密库内账号
 #   - DEMU_KEYSTORE_PASSWORD：APK 签名密码（仅构建 APK 用，部署机可留默认占位）
 #   首次全新部署则 cp .env.example .env 后逐项填写
 
@@ -54,7 +54,7 @@ curl https://account.handemu.com/api/auth/send-code -X POST -H "Content-Type: ap
 | 查看日志 | `docker compose logs -f` |
 | 重启 | `docker compose restart` |
 | 升级代码 | `git pull && docker compose up -d --build` |
-| 备份数据 | 备份 `data/` 目录（SQLite 含加密 Zepp 凭据，**加密后仍属敏感数据**，妥善保管） |
+| 备份数据 | 备份 `data/` 目录（SQLite 含加密 Zepp Life 凭据，**加密后仍属敏感数据**，妥善保管） |
 | 证书续期 | 无需操作（Caddy 自动续期；卷 `caddy_data` 保存证书，勿删） |
 
 ## 自动备份与恢复（防小鸡跑路，务必落实）
@@ -84,7 +84,7 @@ cd /root/demusteps && bash scripts/restore.sh
 
 1. **数据**：把旧机的 `data/demu.db` 拷到新机 `data/`（首次启动前放好）——迁移的全部成本
 2. **密钥一致**：`DEMU_JWT_SECRET` 必须与 Worker secrets 相同，否则 APK 登录成功但业务接口 401「登录已过期」
-3. **Zepp 凭据**：若 `DEMU_ZEPP_ENC_KEY` 与新机不同，库内加密凭据无法解密 → 用户在 App 里重新绑定 Zepp 账号即可
+3. **Zepp Life 凭据**：若 `DEMU_ZEPP_ENC_KEY` 与新机不同，库内加密凭据无法解密 → 用户在 App 里重新绑定 Zepp Life 账号即可
 4. **域名**：A 记录改指新机 IP（DNS 生效前可用 `curl --resolve step.handemu.com:443:新IP https://step.handemu.com/api/health` 提前验证）
 5. **release keystore**：`demu-release.jks` 只用于构建 APK，不在部署机
 

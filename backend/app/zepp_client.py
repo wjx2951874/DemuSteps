@@ -17,7 +17,7 @@ _mimotion_main.user_tokens = {}
 
 from main import MiMotionRunner  # noqa: E402
 
-# Zepp 调用串行化：避免同 IP 并发触发 429，也避免 token 缓存写竞争
+# Zepp Life 调用串行化：避免同 IP 并发触发 429，也避免 token 缓存写竞争
 _zepp_lock = threading.Lock()
 
 
@@ -26,7 +26,7 @@ class ZeppError(Exception):
 
 
 def _normalize_zepp_user(user: str) -> str:
-    """Zepp 登录要求手机号带 +86 国际前缀（mimotion 刷步路径会自动加，
+    """Zepp Life 登录要求手机号带 +86 国际前缀（mimotion 刷步路径会自动加，
     但 APK 添加账户的验证接口是直连登录，这里补上，否则返回 401）。"""
     u = (user or "").strip()
     if u.isdigit() and len(u) == 11 and not u.startswith("+86"):

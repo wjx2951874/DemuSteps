@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """Demu 刷步 - Zepp Life 多账号管理路由
 
-- 创建账号前必须通过 Zepp 凭据验证（verify_zepp，只登录不刷步）
+- 创建账号前必须通过 Zepp Life 凭据验证（verify_zepp，只登录不刷步）
 - 更新密码时同样先验证新密码，验证通过才落库
-- Zepp 账号本体不可修改（后期涉及积分/付费归属）
+- Zepp Life 账号本体不可修改（后期涉及积分/付费归属）
 - note 为选填备注名：填了列表显示备注，未填回退脱敏账号
 """
 import asyncio
@@ -86,10 +86,10 @@ async def create_account(
         raise HTTPException(status_code=422, detail="请填写 Zepp Life 密码")
     lo, hi = _validate_range(data.random_min, data.random_max)
 
-    # 添加前必须验证 Zepp 凭据：验证通过才落库，否则返回错误要求检查
+    # 添加前必须验证 Zepp Life 凭据：验证通过才落库，否则返回错误要求检查
     msg, ok = await asyncio.to_thread(verify_zepp, zepp_user, zepp_password)
     if not ok:
-        raise HTTPException(status_code=422, detail=f"Zepp 验证失败：{msg}")
+        raise HTTPException(status_code=422, detail=f"Zepp Life 验证失败：{msg}")
 
     # 积分校验：绑定账号一次性扣 5 积分（余额不足拒绝绑定）
     ok_bind, bind_msg = bind_check_and_charge(db, user.id)
@@ -119,11 +119,11 @@ async def update_account(
 ):
     account = _get_owned(db, user.id, account_id)
 
-    # Zepp 账号本体不可修改（后期涉及积分/付费归属）
+    # Zepp Life 账号本体不可修改（后期涉及积分/付费归属）
     if data.zepp_user is not None:
         new_user = data.zepp_user.strip()
         if new_user != decrypt_zepp_secret(account.zepp_user):
-            raise HTTPException(status_code=422, detail="Zepp 账号不可修改")
+            raise HTTPException(status_code=422, detail="Zepp Life 账号不可修改")
 
     # 密码更新：不回显；更新后立即用新密码验证，验证通过才落库
     new_password = (data.zepp_password or "").strip() if data.zepp_password is not None else None
@@ -133,7 +133,7 @@ async def update_account(
         if not ok:
             hint = ""
             if "401" in (msg or ""):
-                hint = ("。Zepp 返回 401：多数是同一账号短时间重复登录被临时限制，"
+                hint = ("。Zepp Life 返回 401：多数是同一账号短时间重复登录被临时限制，"
                         "等 1~2 分钟再试；也可能密码本身不对")
             raise HTTPException(status_code=422, detail=f"新密码验证失败：{msg}{hint}")
         account.zepp_password = encrypt_zepp_secret(new_password)

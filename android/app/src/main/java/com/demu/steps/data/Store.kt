@@ -1,7 +1,7 @@
 package com.demu.steps.data
 
 /**
- * 本地存储：Demu token / 服务器地址 / 外观与底栏形态 / Zepp 凭据（仅内存，不持久化密码）
+ * 本地存储：Demu token / 服务器地址 / 外观与底栏形态 / Zepp Life 凭据（仅内存，不持久化密码）
  */
 object Store {
     private const val PREFS = "demu_steps"

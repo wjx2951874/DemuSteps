@@ -166,7 +166,7 @@
 
   <!-- ================= C 绑号 ================= -->
   <section id="flow-bind">
-    <h2>C 绑定 Zepp 账号 <span class="tag">3 个动作</span></h2>
+    <h2>C 绑定 Zepp Life 账号 <span class="tag">3 个动作</span></h2>
     <ol>
       <li>「要求输入」→「Zepp Life 账号」→ 变量 <code>Z账号</code></li>
       <li>「要求输入」→「Zepp Life 密码」→ 变量 <code>Z密码</code></li>
@@ -177,7 +177,7 @@
     <p class="muted">返回：</p>
     <div class="box" data-copy>成功｜已绑定 主号
 账号ID=3｜余额 5</div>
-    <div class="note">绑定会<b>先向 Zepp 验证凭据</b>，验证不过直接失败；通过后一次性扣 <b>5 积分</b>。余额不足返回「失败｜绑定账号需要 5 积分…」。</div>
+    <div class="note">绑定会<b>先向 Zepp Life 验证凭据</b>，验证不过直接失败；通过后一次性扣 <b>5 积分</b>。余额不足返回「失败｜绑定账号需要 5 积分…」。</div>
   </section>
 
   <!-- ================= D 刷步 ================= -->
@@ -201,7 +201,7 @@
     <p class="muted">失败返回：</p>
     <div class="box" data-copy>失败｜0/2 没刷上｜余额 27
 主号 × 积分不足（本次刷步需 1 积分，余额 0），请先充值
-小号 × Zepp 登录失败</div>
+小号 × Zepp Life 登录失败</div>
   </section>
 
   <!-- ================= E 可选增强 ================= -->
@@ -271,10 +271,10 @@
       <tr><td><code>失败｜固定步数模式需要传 steps</code></td><td>fixed 没带步数</td><td>补 <code>&steps=</code></td></tr>
       <tr><td><code>失败｜步数需要在 1000 ~ 98800 之间</code></td><td>越界</td><td>按要求输入</td></tr>
       <tr><td><code>失败｜没有匹配的账号…</code></td><td>account 传了不存在的 id</td><td>先拉 accounts 看 id</td></tr>
-      <tr><td><code>失败｜还没有绑定 Zepp 账号…</code></td><td>账号池为空</td><td>走流程 C 绑号</td></tr>
+      <tr><td><code>失败｜还没有绑定 Zepp Life 账号…</code></td><td>账号池为空</td><td>走流程 C 绑号</td></tr>
       <tr><td><code>失败｜积分不足（本次刷步需 X 积分，余额 Y），请先充值</code></td><td>余额不够日费</td><td>充值：6 元=30 积分</td></tr>
       <tr><td><code>失败｜绑定账号需要 5 积分（当前余额 X），请先充值后再绑定</code></td><td>绑号余额不足</td><td>先充 6 元档</td></tr>
-      <tr><td><code>失败｜Zepp 验证失败：…</code></td><td>Zepp 账号/密码不对</td><td>核对小米运动账号</td></tr>
+      <tr><td><code>失败｜Zepp Life 验证失败：…</code></td><td>Zepp Life 账号/密码不对</td><td>核对Zepp Life 账号</td></tr>
       <tr><td><code>失败｜账号或密码错误</code></td><td>Demu 登录失败</td><td>核对邮箱密码</td></tr>
       <tr><td><code>失败｜密码需包含…至少两类</code></td><td>注册密码太弱</td><td>加大小写/数字/符号</td></tr>
       <tr><td><code>失败｜该邮箱已注册，请直接登录</code></td><td>邮箱用过</td><td>改走登录</td></tr>

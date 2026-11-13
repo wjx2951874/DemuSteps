@@ -2,7 +2,7 @@
 """积分计费（2026-11-01 定稿，用户多轮确认）：
 
 规则（用户原话整理）：
-- 积分归属 Demu 账户总池；按 Zepp 账号独立计费
+- 积分归属 Demu 账户总池；按 Zepp Life 账号独立计费
 - 绑定账号：一次性扣 5 积分（余额不足拒绝绑定）
 - 绑定后前 10 天：每天扣 1 积分 = 买当日 25 次请求额度（当日无请求不扣）
 - 第 11 天起：每日 25 次内免费（不写「永久」，文案写平台保留调整权）
@@ -32,7 +32,7 @@ from app.database import (
 
 # ---- 费率常量（可按运营调整） ----
 TRIAL_POINTS = 10      # 注册试用赠送：绑定 5 + 体验 5 天
-BIND_FEE = 5           # 绑定一个 Zepp 账号的费用
+BIND_FEE = 5           # 绑定一个 Zepp Life 账号的费用
 DAILY_FEE = 1          # 前 10 天每日费用（买当日 25 次额度）
 FREE_DAYS = 10         # 绑定后前 N 天收日费
 FREE_REQUESTS = 25     # 每日免费请求次数
@@ -123,7 +123,7 @@ def bind_check_and_charge(db: Session, user_id: int) -> tuple[bool, str]:
     pa = get_point_account(db, user_id)
     if pa.points < BIND_FEE:
         return False, f"绑定账号需要 {BIND_FEE} 积分（当前余额 {pa.points}），请先充值后再绑定"
-    charge(db, user_id, BIND_FEE, BIND_REASON, "绑定 Zepp 账号")
+    charge(db, user_id, BIND_FEE, BIND_REASON, "绑定 Zepp Life 账号")
     return True, ""
 
 
