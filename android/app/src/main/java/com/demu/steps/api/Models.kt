@@ -202,3 +202,60 @@ data class HistoryOut(
 data class ApiError(
     val detail: String? = null,
 )
+
+// ---------- 积分（用户侧，2026-11-01 billing 体系） ----------
+
+@Serializable
+data class PointsOut(
+    val points: Int = 0,
+    @SerialName("balance") val balanceCompat: Int = 0,
+    @SerialName("total_recharged") val totalRecharged: Int = 0,
+    @SerialName("trial_granted") val trialGranted: Boolean = false,
+    @SerialName("used_today") val usedToday: Int = 0,
+    @SerialName("total_used") val totalUsed: Int = 0,
+)
+
+@Serializable
+data class PointLogItem(
+    val delta: Int = 0,
+    val reason: String = "",
+    val ref: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class PointLogsOut(
+    val items: List<PointLogItem> = emptyList(),
+)
+
+@Serializable
+data class RedeemOut(
+    val ok: Boolean = false,
+    val message: String = "",
+    val points: Int = 0,
+)
+
+@Serializable
+data class OrderSubmitOut(
+    val ok: Boolean = false,
+    val message: String = "",
+    @SerialName("order_id") val orderId: Int = 0,
+    val status: String = "pending",
+)
+
+@Serializable
+data class MyOrder(
+    val id: Int,
+    @SerialName("order_no") val orderNo: String = "",
+    val platform: String = "afdian",
+    @SerialName("amount_cny") val amountCny: Float = 0f,
+    val points: Int = 0,
+    val status: String = "pending",
+    val remark: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class MyOrdersOut(
+    val items: List<MyOrder> = emptyList(),
+)

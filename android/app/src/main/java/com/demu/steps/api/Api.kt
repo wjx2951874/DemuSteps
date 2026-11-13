@@ -163,6 +163,29 @@ object Api {
         }, token = token)
     }
 
+    // ---------- 积分（用户侧，2026-11-01 billing 体系） ----------
+    suspend fun pointsBalance(token: String): PointsOut =
+        decode(request("GET", "/api/points/balance", token = token))
+
+    suspend fun pointsLogs(token: String, limit: Int = 50): PointLogsOut =
+        decode(request("GET", "/api/points/logs?limit=$limit", token = token))
+
+    suspend fun redeemPoints(token: String, code: String): RedeemOut =
+        decode(request("POST", "/api/points/redeem", buildJsonObject {
+            put("code", code.trim().uppercase())
+        }, token))
+
+    /** 登记爱发电订单号（待管理员核销） */
+    suspend fun submitPointsOrder(token: String, orderNo: String, amountCny: Float = 0f): OrderSubmitOut =
+        decode(request("POST", "/api/points/order", buildJsonObject {
+            put("order_no", orderNo.trim())
+            put("platform", "afdian")
+            put("amount_cny", amountCny)
+        }, token))
+
+    suspend fun myPointsOrders(token: String): MyOrdersOut =
+        decode(request("GET", "/api/points/orders", token = token))
+
     private fun encode(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
 
     // ---------- Zepp 多账号 ----------

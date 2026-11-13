@@ -1,0 +1,75 @@
+name: Build Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "创建 Release 并上传 APK"
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK components
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" || true
+
+      - name: Decode release keystore
+        run: |
+          echo "${{ secrets.DEMU_KEYSTORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/demu-release.jks"
+          ls -la "$GITHUB_WORKSPACE/demu-release.jks"
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          DEMU_KEYSTORE_FILE: ${{ github.workspace }}/demu-release.jks
+          DEMU_KEYSTORE_PASSWORD: ${{ secrets.DEMU_KEYSTORE_PASSWORD }}
+          DEMU_KEYSTORE_ALIAS: demu
+          GRADLE_OPTS: "-Xmx3g -Dorg.gradle.jvmargs=-Xmx3g"
+        run: gradle assembleRelease --no-daemon
+
+      - name: Verify APK
+        run: |
+          ls -la android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | head -5
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: demu-steps-release
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Create Release
+        if: ${{ inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag: v0.6.8-beta.${{ github.run_number }}
+          name: DemuSteps 0.6.8-beta (build ${{ github.run_number }})
+          body: |
+            自动构建：GitHub Actions
+            - versionCode 12 / versionName 0.6.8-beta
+            - 新增积分中心（余额 / 兑换码 / 爱发电订单 / 流水）
+          files: android/app/build/outputs/apk/release/app-release.apk
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

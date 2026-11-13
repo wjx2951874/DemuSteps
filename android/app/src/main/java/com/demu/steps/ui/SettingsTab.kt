@@ -42,6 +42,8 @@ import com.demu.steps.api.unauthorized
 import com.demu.steps.data.CrashLog
 import com.demu.steps.data.Store
 import kotlinx.serialization.json.Json
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Paid
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -94,8 +96,12 @@ fun SettingsTab(
     }
     var accountPage by remember { mutableStateOf(false) }
     var adminPage by remember { mutableStateOf(false) }
+    var pointsPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
+    // 积分余额（设置页入口 summary 展示；进页拉一次）
+    var pointsBalance by remember { mutableStateOf<Int?>(null) }
+    var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
 
     // 昵称编辑（Worker PATCH /api/auth/profile 已支持）
     var editNickname by remember { mutableStateOf(false) }
@@ -106,14 +112,15 @@ fun SettingsTab(
     var crashPage by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashText = CrashLog.read(context) }
-    // 账户信息 / 平台管理 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
-    LaunchedEffect(accountPage, adminPage, crashPage) {
-        onSubPageChange(accountPage || adminPage || crashPage)
+    // 账户信息 / 平台管理 / 积分中心 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
+    LaunchedEffect(accountPage, adminPage, pointsPage, crashPage) {
+        onSubPageChange(accountPage || adminPage || pointsPage || crashPage)
     }
     // 系统返回：二级页返回列表，不直接退出应用
-    BackHandler(enabled = accountPage || adminPage || crashPage) {
+    BackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
         if (accountPage) accountPage = false
         if (adminPage) adminPage = false
+        if (pointsPage) pointsPage = false
         if (crashPage) crashPage = false
     }
 
@@ -135,6 +142,12 @@ fun SettingsTab(
             Store.meCache = runCatching {
                 Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), me!!)
             }.getOrNull()
+            // 顺带拉积分余额（入口 summary 展示；失败静默，不影响设置页）
+            runCatching {
+                val p = Api.pointsBalance(token)
+                pointsBalance = p.points
+                pointsUsedToday = p.usedToday
+            }
         } catch (e: ApiException) {
             if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取账户信息")
         } catch (e: Exception) {
@@ -202,6 +215,23 @@ fun SettingsTab(
             token = token,
             onBack = { adminPage = false },
             onError = { title, msg -> onError(title, msg) },
+        )
+    } else if (pointsPage && token != null) {
+        PointsPage(
+            token = token,
+            onBack = {
+                pointsPage = false
+                // 返回后刷新余额 summary
+                scope.launch {
+                    runCatching {
+                        val p = Api.pointsBalance(token)
+                        pointsBalance = p.points
+                        pointsUsedToday = p.usedToday
+                    }
+                }
+            },
+            onSessionExpired = onSessionExpired,
+            onError = onError,
         )
     } else if (accountPage && token != null && me != null) {
         Scaffold(
@@ -440,6 +470,55 @@ fun SettingsTab(
             }
         }
         Spacer(Modifier.height(16.dp))
+
+        // ---------- 积分（登录态显示；余额/兑换码/订单/流水在二级页） ----------
+        if (token != null) {
+            GroupTitle("积分")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { pointsPage = true },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Paid,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "积分中心", fontSize = 15.sp)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = pointsBalance?.let { "余额 $it 积分 · 今日已用 ${pointsUsedToday ?: 0} 次 · 兑换/充值" }
+                                ?: "余额加载中 · 兑换码 / 爱发电充值",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        )
+                    }
+                    Icon(
+                        imageVector = MiuixIcons.More,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
 
         // ---------- 主题（与 HyperFlow beta66 SettingsScreen 逐行一致） ----------
         GroupTitle("主题")
