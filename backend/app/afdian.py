@@ -231,14 +231,30 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     remark = order_remark(item)
     n_remark = _norm(remark)
     email = account_email(order.user_id, db)
+    from app.database import AfdianBinding
+
+    afdian_uid = str(item.get("user_private_id") or "").strip()
+    binding = None
+    if afdian_uid:
+        binding = db.query(AfdianBinding).filter(
+            AfdianBinding.afdian_uid == afdian_uid
+        ).first()
+    if binding is not None and binding.user_id != order.user_id:
+        return False, "该爱发电账号已绑定其他 Demu 账户，不能记到这里", 0
+
     contacts = buyer_contacts(item)
     ok_platform = bool(email) and _norm(email) in _norm(contacts)
     ok_email = bool(email) and _norm(email) in n_remark
     ok_code = _norm(proof_code) in n_remark
-    if not (ok_platform or ok_email or ok_code):
-        logger.info("订单 %s 凭证未匹配（remark=%r email=%s）", order_no, remark[:60], email)
+    strong = ok_platform or ok_email or ok_code
+    known = binding is not None and binding.user_id == order.user_id
+
+    if not (strong or known):
+        logger.info("订单 %s 凭证未匹配（remark=%r email=%s uid=%s）",
+                    order_no, remark[:60], email, afdian_uid[:12])
         hint = email or proof_code
-        return False, f"订单留言没有填写本账户邮箱（{hint}），无法确认归属，已转人工核对", 0
+        return False, (f"订单没有身份凭证。请在爱发电留言里填 {hint} 后重新赞助，"
+                       "或等管理员人工核对"), 0
 
     amount = _order_amount(item)
     pts = points_for_order(db, order.user_id, amount)
@@ -252,6 +268,13 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     order.verified_at = datetime.utcnow()
     order.verified_by = 0  # 0 = 系统自动
     order.remark = f"爱发电自动核销，金额 {amount} 元"
+    if afdian_uid and binding is None:
+        try:
+            db.add(AfdianBinding(user_id=order.user_id, afdian_uid=afdian_uid))
+            db.flush()
+            logger.info("绑定爱发电账号 %s -> 用户 %s", afdian_uid[:12], order.user_id)
+        except Exception:
+            db.rollback()
     db.flush()
     logger.info("爱发电自动核销 %s：%.2f 元 -> %d 积分（升级补差规则已计算）",
                 order_no, amount, pts)

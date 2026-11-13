@@ -298,7 +298,7 @@ fun PointsPage(
                     Spacer(Modifier.height(12.dp))
                     TextField(
                         value = orderInput,
-                        onValueChange = { orderInput = it.take(64) },
+                        onValueChange = { orderInput = it.filter { c -> c.isDigit() }.take(40) },
                         label = "爱发电订单号",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -307,9 +307,9 @@ fun PointsPage(
                     Button(
                         onClick = {
                             val no = orderInput.trim()
-                            if (no.length != 17) {
+                            if (no.length < 18) {
                                 keyboard?.hide()
-                                tip("提交失败", "订单号是 17 位数字，请到爱发电订单详情里复制完整单号")
+                                tip("提交失败", "订单号是 20 位以上的长数字，请从爱发电订单详情复制完整")
                                 return@Button
                             }
                             keyboard?.hide()
@@ -328,7 +328,7 @@ fun PointsPage(
                                 busy = false
                             }
                         },
-                        enabled = !busy && orderInput.trim().length == 17,
+                        enabled = !busy && orderInput.trim().length >= 18,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (busy) "处理中…" else "登记订单号") }
