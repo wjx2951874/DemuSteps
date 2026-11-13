@@ -509,32 +509,18 @@ fun SettingsTab(
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-
-        // ---------- 积分（登录态显示；余额/兑换码/订单/流水在二级页） ----------
+        // 积分中心：并入「账户」分组，用设置项行样式（标题 + 右侧数值 + 箭头，和版本号那一行一致）
         if (token != null) {
-            GroupTitle("积分")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { pointsPage = true },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(text = "积分中心", fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+            Spacer(Modifier.height(8.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                ArrowPreference(
+                    title = "积分中心",
+                    summary = pointsBalance?.let { "$it 积分" } ?: "",
+                    onClick = { pointsPage = true },
+                )
             }
-            Spacer(Modifier.height(16.dp))
         }
+        Spacer(Modifier.height(16.dp))
 
         // ---------- 主题（与 HyperFlow beta66 SettingsScreen 逐行一致） ----------
         GroupTitle("主题")
