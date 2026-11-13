@@ -32,6 +32,15 @@ POINT_RATE = float(os.getenv("AFDIAN_POINT_RATE", "4") or 4)
 #   3 元 → 12 积分 = 单号 7 天体验（绑定 5 + 7 天日费 7），余额用完即止
 BONUS_PACKS = {6.0: 30}
 
+# 体验档升级包：3 元体验档（12 积分）之后，再付 4 元按 18 积分入账，
+# 合计 3 + 4 = 7 元 / 30 积分 = 双号长期。
+# 比直接买 6 元档贵 1 元（这 1 元就是体验 7 天+分两期付的成本）：
+#   · 体验用户不会觉得被宰（总价 7 元，只多 1 元，且他真的多用了 7 天）
+#   · 6 元一次买断仍然是全站最低价，锚点不被拆单击穿
+TRIAL_PACK_AMOUNT = 3.0
+TRIAL_UPGRADE_AMOUNT = 4.0
+TRIAL_UPGRADE_POINTS = 18
+
 _UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
        "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
@@ -176,6 +185,24 @@ def points_for_amount(amount: float) -> int:
     return max(int(round(amount * POINT_RATE)), 0)
 
 
+def points_for_order(db: Session, user_id: int, amount: float) -> int:
+    """订单金额 → 到账积分（含 3 元体验档的补差价升级）。
+
+    规则：用户已有 1 笔已核销的 3 元体验单，后面那笔 **4 元**（升级包）按 18 积分入账，
+    3 + 4 = 7 元 = 30 积分 = 双号长期；直接买 6 元仍是 30 积分（更便宜 1 元）。
+    """
+    if amount and round(amount, 2) == TRIAL_UPGRADE_AMOUNT:
+        from app.database import RechargeOrder
+        prior = (db.query(RechargeOrder)
+                 .filter(RechargeOrder.user_id == user_id,
+                         RechargeOrder.status == "verified",
+                         RechargeOrder.amount_cny == TRIAL_PACK_AMOUNT)
+                 .count())
+        if prior >= 1:
+            return TRIAL_UPGRADE_POINTS
+    return points_for_amount(amount)
+
+
 def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     """查爱发电并自动核销本系统里该订单。返回 (是否已入账, 提示, 入账积分)。"""
     from app.billing import ORDER_REASON, credit
@@ -214,7 +241,7 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
         return False, f"订单留言没有填写本账户邮箱（{hint}），无法确认归属，已转人工核对", 0
 
     amount = _order_amount(item)
-    pts = points_for_amount(amount)
+    pts = points_for_order(db, order.user_id, amount)
     if pts <= 0:
         return False, "订单金额为 0，无法折算积分", 0
     credit(db, order.user_id, pts, ORDER_REASON,
@@ -226,7 +253,8 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     order.verified_by = 0  # 0 = 系统自动
     order.remark = f"爱发电自动核销，金额 {amount} 元"
     db.flush()
-    logger.info("爱发电自动核销 %s：%.2f 元 -> %d 积分", order_no, amount, pts)
+    logger.info("爱发电自动核销 %s：%.2f 元 -> %d 积分（升级补差规则已计算）",
+                order_no, amount, pts)
     return True, f"已核销，到账 {pts} 积分", pts
 
 
