@@ -126,6 +126,7 @@
       </table>
       <div class="note">「值」是用<b>长按那个值输入框 → 插入变量</b>来填的，不用手打邮箱和密码；<b>不要自己加引号</b>，系统会补。<br>下面这块是这三行合起来的最终样子，<b>只用来对照，别往手机里粘</b>：</div>
       <div class="box" data-copy>{"identifier":"账号","password":"密码","label":"我的手机"}</div>
+      <div class="tip">哪天这个编辑器让你卡住：<b>请求体换成「表单」</b>，键／值两栏一样填；或者把参数直接拼在 URL 上（<code>?identifier=…&amp;password=…</code>），请求体留空也能跑——三种传法后端都收。<b>但密码别走 URL</b>，会进服务器访问日志。</div>
     </div></div>
 
     <div class="step"><div class="n">8</div><div class="c">
@@ -198,6 +199,7 @@
         <tr><td><code>note</code></td><td>直接打字：<code>主号</code></td></tr>
       </table>
       <div class="box" data-copy>{"zepp_user":"Z账号","zepp_password":"Z密码","note":"主号"}</div>
+      <p class="goal">同样可以改成 URL 传：<code>…/bind?token=…&amp;zepp_user=…&amp;zepp_password=…&amp;note=主号</code>（密码不建议放 URL）。</p>
       <p>返回：</p>
       <div class="box" data-copy>成功｜已绑定 主号
 账号ID=3｜余额 5</div>
