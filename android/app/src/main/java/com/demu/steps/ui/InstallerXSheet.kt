@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -150,9 +151,10 @@ fun MiuixConfirmContent(
     confirmEnabled: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
     LazyColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
     ) {
         item {
             Column(
@@ -162,10 +164,8 @@ fun MiuixConfirmContent(
             ) {
                 if (icon != null) {
                     Box(modifier = Modifier.size(86.dp)) { icon() }
-                } else {
-                    Spacer(modifier = Modifier.size(86.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
-                Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = title,
                     style = MiuixTheme.textStyles.title3,
@@ -191,32 +191,32 @@ fun MiuixConfirmContent(
             }
         }
 
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(top = 24.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    onClick = onCancel,
-                    text = "取消",
-                    colors = ButtonDefaults.textButtonColors(
-                        color = MiuixTheme.colorScheme.secondaryContainer,
-                        textColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                    ),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = onConfirm,
-                    enabled = confirmEnabled,
-                    text = confirmText,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
+    }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(top = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onCancel,
+                text = "取消",
+                colors = ButtonDefaults.textButtonColors(
+                    color = MiuixTheme.colorScheme.secondaryContainer,
+                    textColor = MiuixTheme.colorScheme.onSecondaryContainer,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = onConfirm,
+                enabled = confirmEnabled,
+                text = confirmText,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

@@ -829,14 +829,8 @@ fun StepTab(
                 allowDismiss = !adding,
             ) {
                 MiuixConfirmContent(
-                    icon = {
-                        MiuixIconBlock(
-                            imageVector = MiuixIcons.Contacts,
-                            modifier = Modifier.size(86.dp),
-                            iconSize = 40,
-                        )
-                    },
-                    title = "添加账户",
+                    icon = null,
+                    title = "添加 Zepp Life 账户",
                     tip = "添加前将验证 Zepp 账号与密码，验证通过才会保存",
                     confirmText = if (adding) "验证中…" else "验证并添加",
                     confirmEnabled = !adding,
