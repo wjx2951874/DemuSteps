@@ -30,10 +30,14 @@ jobs:
         run: |
           # runner 预装 SDK 路径固定；setup-android 动作对预装 sdkmanager 版本校验过严会误报，直接手动调用
           export ANDROID_HOME=/usr/local/lib/android/sdk
-          export PATH="$ANDROID_HOME/cmdline-tools/16.0/bin:$ANDROID_HOME/platform-tools:$PATH"
-          sdkmanager --version
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          echo "--- cmdline-tools 目录 ---"
+          ls -d "$ANDROID_HOME"/cmdline-tools/* 2>/dev/null || true
+          SDKMGR="$(find "$ANDROID_HOME" -maxdepth 4 -name sdkmanager -type f 2>/dev/null | head -1)"
+          echo "sdkmanager: $SDKMGR"
+          test -n "$SDKMGR" || { echo "找不到 sdkmanager"; exit 1; }
+          "$SDKMGR" --version
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          sudo "$SDKMGR" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - name: Decode release keystore
