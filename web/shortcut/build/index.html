@@ -416,6 +416,73 @@
     </div></div>
   </section>
 
+  <!-- ========== 阶段 8 ========== -->
+  <section>
+    <h2>阶段 8 · 高级设置（替代旧版那个独立指令） <span class="tag">7 个动作</span></h2>
+    <p class="goal">旧版要靠「安装高级设置指令」来救场（删账户、重建数据）。新版把这些收进同一个快捷指令的一个菜单项里。做之前先跑通 1~44。</p>
+
+    <div class="step"><div class="n">45</div><div class="c">
+      <span class="act">从菜单中选取（放最前）</span>
+      <p>在「阶段 0」的第 1 步之后、现有所有动作之前，加一个菜单，两项：</p>
+      <div class="box" data-copy>刷步
+设置</div>
+      <div class="note">加完之后，把已经拼好的第 2~44 步<b>整体拖进「刷步」这一项下面</b>（长按第一个动作，拖到「刷步」菜单项里，其余会自动跟着）。</div>
+      <div class="tip">嫌每次多点一下：主屏只放这一个图标，长按图标 → 选「在快捷指令中运行」也能进设置；或者干脆保留两个快捷指令，设置那份单独存。</div>
+    </div></div>
+
+    <div class="step"><div class="n">46</div><div class="c">
+      <span class="branch">设置</span>
+      <span class="act">从菜单中选取</span>
+      <p>在「设置」分支里再放一个菜单，四项，名字照抄：</p>
+      <div class="box" data-copy>重新登录
+重新绑定账号
+查看状态
+清空本机记录</div>
+    </div></div>
+
+    <div class="step"><div class="n">47</div><div class="c">
+      <span class="branch">设置 · 重新登录</span>
+      <span class="act">删除文件 + 显示提醒</span>
+      <p>「删除文件」删掉：</p>
+      <div class="box" data-copy>Shortcuts/DemuToken.txt</div>
+      <p>然后「显示提醒」：标题 <code>已清除本地令牌</code>，消息 <code>下次运行会重新走登录/注册菜单。</code></p>
+      <div class="note">旧版这块是「删除激活信息后再重跑」，逻辑一样：只删凭证，不动你绑的号。</div>
+    </div></div>
+
+    <div class="step"><div class="n">48</div><div class="c">
+      <span class="branch">设置 · 重新绑定账号</span>
+      <span class="act">打开 URL</span>
+      <p>跳到网页端（那边有可视化绑号／解绑／看余额）：</p>
+      <div class="box" data-copy>https://step.handemu.com/</div>
+      <p class="goal">绑号要扣 5 积分、密码要验证，弹网页比在快捷指令里填两遍更稳。</p>
+    </div></div>
+
+    <div class="step"><div class="n">49</div><div class="c">
+      <span class="branch">设置 · 查看状态</span>
+      <span class="act">获取 URL 的内容 ×2 + 显示提醒</span>
+      <p>先拉状态，再拉账号列表，然后一条提醒把两段拼起来：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/status</div>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/accounts?token=〔插入变量 令牌〕</div>
+      <p>「显示提醒」消息里插入：<code>service</code>、<code>version</code>、<code>notice</code>，再加账号列表那段。</p>
+      <div class="tip">这就是旧版「无法正常访问主快捷指令时用来诊断」那个用途：一看就知道是服务挂了、令牌废了，还是号没绑。</div>
+    </div></div>
+
+    <div class="step"><div class="n">50</div><div class="c">
+      <span class="branch">设置 · 清空本机记录</span>
+      <span class="act">删除文件 ×2 + 显示提醒</span>
+      <p>删掉这两个文件（服务器上的账号和积分不受影响）：</p>
+      <div class="box" data-copy>Shortcuts/DemuToken.txt
+Shortcuts/DemuNotice.txt</div>
+      <p>「显示提醒」：标题 <code>已清空本机记录</code>，消息 <code>令牌和公告标记都删了，下次运行会重新登录。</code></p>
+    </div></div>
+
+    <div class="step"><div class="n">51</div><div class="c">
+      <span class="act">收尾</span>
+      <p>「设置」这个菜单走完不需要继续刷步——在设置分支最后加一个「停止此快捷指令」。</p>
+      <div class="bad">别让设置分支掉进刷步流程，否则一进设置就白刷一次并扣积分。</div>
+    </div></div>
+  </section>
+
   <section>
     <h2>做完检查这几条</h2>
     <div class="tip">旧版那 30 多条文案我原样提取出来了，包括「好久不见！」「‼️设置账户数据」「随机数不同」这些，要去抄直接看 <a href="/shortcut/copy/" style="color:#9ecbff">旧版文案库</a>。</div>
