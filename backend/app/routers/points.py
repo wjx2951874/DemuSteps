@@ -89,6 +89,7 @@ def get_balance(
     total_used = db.query(sa_func.count(StepLog.id)).filter(
         StepLog.user_id == user.id
     ).scalar() or 0
+    from app.afdian import recharge_code
     return {
         "points": pa.points,
         "balance": pa.points,  # 兼容旧字段名
@@ -96,6 +97,8 @@ def get_balance(
         "trial_granted": pa.trial_granted,
         "used_today": used_today,
         "total_used": total_used,
+        # 充值绑定码：爱发电赞助时填进留言，只有备注匹配才会自动到账
+        "recharge_code": recharge_code(user.id),
     }
 
 
@@ -162,7 +165,11 @@ def submit_order(
                 db.commit()
                 auto_msg = note
             elif note and "未找到" in note:
-                auto_msg = "暂未在爱发电查到该订单，付款后会自动到账"
+                from app.afdian import recharge_code
+                auto_msg = (f"暂未在爱发电查到该订单。赞助时请把 {recharge_code(user.id)} "
+                            "填进留言，系统才能自动核对到账")
+            elif note:
+                auto_msg = note + "，管理员核对后会手动到账"
     except Exception:
         db.rollback()
 

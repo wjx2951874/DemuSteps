@@ -112,6 +112,25 @@ class ShortcutToken(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class LegacyOrder(Base):
+    """老版（2022 快捷指令）付费订单补发记录
+
+    背景：旧捷径用 ikey 激活码授权，那套体系停用；老用户重新注册 Demu 账户后，
+    凭原爱发电订单号领取一枚等值兑换码。一单只能领一次。
+    """
+    __tablename__ = "legacy_orders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_no: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    amount_cny: Mapped[float] = mapped_column(Float, default=0)
+    points: Mapped[int] = mapped_column(Integer, default=0)      # 0 = 按金额×汇率折算
+    remark: Mapped[str] = mapped_column(String(128), default="")
+    claimed_by: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    code: Mapped[str | None] = mapped_column(String(32), nullable=True)  # 发出的兑换码
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 def load_json(text: str, default):
     if not text:
         return default

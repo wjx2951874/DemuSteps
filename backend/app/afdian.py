@@ -29,8 +29,21 @@ _UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
        "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
 
+SECRET = os.getenv("DEMU_JWT_SECRET", "demu-recharge")
+
+
 def enabled() -> bool:
     return bool(USER_ID and TOKEN)
+
+
+def recharge_code(user_id: int) -> str:
+    """每个 Demu 账户固定一个充值绑定码（DMU-XXXXXX）。
+
+    用户在爱发电赞助时把它填进留言/备注，系统核销时比对备注，
+    这样单靠订单号无法把别人的订单记到自己账上。
+    """
+    digest = hashlib.md5(f"demu-recharge:{SECRET}:{user_id}".encode()).hexdigest()
+    return "DMU-" + digest[:6].upper()
 
 
 def query_orders(page: int = 1) -> tuple[list[dict], int]:
@@ -95,6 +108,25 @@ def _order_paid(item: dict) -> bool:
     return str(item.get("status") or "") == "2"
 
 
+def order_remark(item: dict) -> str:
+    """爱发电订单里的留言/备注（不同版本字段名不一，多路兜底）。"""
+    for key in ("remark", "remark_text", "message", "user_remark", "plan_remark"):
+        value = item.get(key)
+        if value:
+            return str(value)
+    extra = item.get("extra")
+    if isinstance(extra, dict):
+        for key in ("remark", "message"):
+            value = extra.get(key)
+            if value:
+                return str(value)
+    return ""
+
+
+def _norm(text: str) -> str:
+    return "".join(ch for ch in text.upper() if ch.isalnum())
+
+
 def points_for_amount(amount: float) -> int:
     return max(int(round(amount * POINT_RATE)), 0)
 
@@ -120,6 +152,13 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
         return False, "爱发电后台未找到该订单", 0
     if not _order_paid(item):
         return False, "该订单在爱发电尚未付款成功", 0
+
+    # 关键：订单必须带上本账户的绑定码，否则谁拿到订单号都能兑换
+    proof = recharge_code(order.user_id)
+    remark = order_remark(item)
+    if _norm(proof) not in _norm(remark):
+        logger.info("订单 %s 备注未匹配绑定码（remark=%r）", order_no, remark[:60])
+        return False, f"订单备注没有本账户绑定码（{proof}），已转人工核对", 0
 
     amount = _order_amount(item)
     pts = points_for_amount(amount)

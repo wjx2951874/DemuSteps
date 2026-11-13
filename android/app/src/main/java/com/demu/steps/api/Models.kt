@@ -215,6 +215,8 @@ data class PointsOut(
     @SerialName("trial_granted") val trialGranted: Boolean = false,
     @SerialName("used_today") val usedToday: Int = 0,
     @SerialName("total_used") val totalUsed: Int = 0,
+    /** 爱发电充值绑定码：赞助时填进留言，系统靠它确认订单归属 */
+    @SerialName("recharge_code") val rechargeCode: String = "",
 )
 
 @Serializable
