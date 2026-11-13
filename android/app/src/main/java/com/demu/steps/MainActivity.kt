@@ -149,9 +149,16 @@ fun DemuApp() {
     var errorMessage by remember { mutableStateOf("") }
 
     val showError: (String, String) -> Unit = { title, message ->
-        errorTitle = title
-        errorMessage = message
-        errorVisible = true
+        // 纯网络问题不弹窗打断：用户已经知道网不好，弹一下毫无信息量（用户原话"这种网络提示有啥用"）
+        val isNetwork = title.contains("网络") || message.contains("网络") ||
+            message.contains("Exception") || message.contains("composition")
+        if (isNetwork) {
+            PlatformHooks.toast(if (title.contains("网络")) title else "网络异常，请稍后重试")
+        } else {
+            errorTitle = title
+            errorMessage = message
+            errorVisible = true
+        }
     }
 
     // 游客触发需要登录的动作：挂起动作并打开登录覆盖层

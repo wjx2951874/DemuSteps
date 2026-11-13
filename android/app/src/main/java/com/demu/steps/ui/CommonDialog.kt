@@ -45,6 +45,20 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+/**
+ * 过滤技术异常文本。
+ * 用户看到「rememberCoroutineScope left the composition」这种话毫无意义（"这种网络提示有啥用"），
+ * 凡是框架/语言层异常一律换成一句人话；业务错误（后端 detail）原样保留。
+ */
+internal fun String.toUserMessage(): String {
+    val markers = listOf(
+        "Exception", "rememberCoroutineScope", "composition", "IllegalState",
+        "StackOverflow", "kotlin.", "java.io", "java.lang", "NullPointer",
+        "HTTP 500", "Internal Server Error", "Undefined",
+    )
+    return if (markers.any { this.contains(it, ignoreCase = true) }) "网络异常，请稍后重试" else this
+}
+
 
 /**
  * 弹窗智能底部间距（对齐 HyperFlow `HyperDialog.kt:211` 的 `var smartInset`）。
@@ -119,10 +133,8 @@ fun HyperDialog(
                     .padding(horizontal = 20.dp)
                     .padding(bottom = if (centered) 0.dp else bottomInset)
                     // 居中弹窗四角圆角；底部弹层只圆上角（InstallerX 贴底样式）
-                    .clip(
-                        if (centered) RoundedCornerShape(28.dp)
-                        else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-                    )
+                    // 四角统一 28dp 圆角（此前底部直角，用户反馈"下方很生硬"）
+                    .clip(RoundedCornerShape(28.dp))
                     .background(
                         if (MiuixTheme.colorScheme.background.luminance() < 0.5f)
                             Color(0xFF262626)
@@ -162,7 +174,7 @@ fun HyperDialog(
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         Text(
-                            text = summary,
+                            text = summary.toUserMessage(),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                             textAlign = TextAlign.Center,
@@ -392,7 +404,7 @@ fun InstallXStyleDialog(
                     .padding(horizontal = 20.dp)
                     .padding(bottom = smartInset)
                     .heightIn(max = 620.dp)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(
                         if (MiuixTheme.colorScheme.background.luminance() < 0.5f)
                             Color(0xFF262626)

@@ -86,3 +86,43 @@ jobs:
           prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      # 网页端与 APK 共用同一份 Kotlin 源码，本地没有 WebAssembly 工具链时统一在 CI 出包
+      - name: Build web distribution (wasmJs)
+        working-directory: webapp
+        run: gradle :composeApp:wasmJsBrowserDistribution --no-daemon
+
+      - name: Upload web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: demu-steps-web
+          path: webapp/composeApp/build/dist/wasmJs/productionExecutable
+
+      - name: Zip web for deploy
+        run: |
+          cd webapp/composeApp/build/dist/wasmJs/productionExecutable
+          tar czf "$GITHUB_WORKSPACE/demu-web.tar.gz" .
+          ls -lh "$GITHUB_WORKSPACE/demu-web.tar.gz"
+
+      - name: Upload deploy tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: demu-steps-web-tar
+          path: demu-web.tar.gz
