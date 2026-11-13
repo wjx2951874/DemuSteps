@@ -149,28 +149,11 @@ fun PointsPage(
                 cornerRadius = 24.dp,
             ) {
                 Column(modifier = Modifier.padding(22.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = DemuIcons.Paid,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = "积分余额",
-                            fontSize = 14.sp,
-                            color = textColor.copy(alpha = 0.75f),
-                        )
-                    }
+                    Text(
+                        text = "积分余额",
+                        fontSize = 14.sp,
+                        color = textColor.copy(alpha = 0.75f),
+                    )
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(

@@ -1,6 +1,9 @@
 package com.demu.steps.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -137,6 +142,8 @@ fun SettingsTab(
     val sScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val crashScroll = MiuixScrollBehavior()
+    // 头像变更计数（换图后触发重组）
+    var avatarTick by remember { mutableIntStateOf(0) }
     val accountScroll = MiuixScrollBehavior()
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
     LaunchedEffect(sScroll) {
@@ -280,19 +287,45 @@ fun SettingsTab(
                             .padding(24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // 头像：可自定义（点一下从相册选图，存本地；没有自定义时用默认图标）
+                        val avatarBmp = remember(avatarTick) { AvatarStore.bitmap() }
                         Box(
                             modifier = Modifier
                                 .size(80.dp)
                                 .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.primary),
+                                .background(MiuixTheme.colorScheme.primary)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    PlatformHooks.pickImage { bytes ->
+                                        if (bytes != null) {
+                                            if (AvatarStore.save(bytes)) {
+                                                avatarTick++
+                                                PlatformHooks.toast("头像已更新")
+                                            } else {
+                                                PlatformHooks.toast("图片太大，请换一张")
+                                            }
+                                        }
+                                    }
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = MiuixIcons.Contacts,
-                                contentDescription = null,
-                                tint = androidx.compose.ui.graphics.Color.White,
-                                modifier = Modifier.size(44.dp),
-                            )
+                            if (avatarBmp != null) {
+                                Image(
+                                    bitmap = avatarBmp,
+                                    contentDescription = "头像",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(80.dp).clip(CircleShape),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = MiuixIcons.Contacts,
+                                    contentDescription = null,
+                                    tint = androidx.compose.ui.graphics.Color.White,
+                                    modifier = Modifier.size(44.dp),
+                                )
+                            }
                         }
                         Spacer(Modifier.width(18.dp))
                         Column {
@@ -501,21 +534,6 @@ fun SettingsTab(
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = DemuIcons.Paid,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = "积分中心", fontSize = 15.sp)
                         Spacer(Modifier.height(2.dp))

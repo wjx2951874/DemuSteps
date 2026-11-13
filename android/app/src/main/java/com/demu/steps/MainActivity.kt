@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -28,6 +29,37 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 class MainActivity : ComponentActivity() {
+    private var imageCallback: ((ByteArray?) -> Unit)? = null
+
+    private val pickImageLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        val cb = imageCallback
+        imageCallback = null
+        if (uri == null) {
+            cb?.invoke(null)
+        } else {
+            cb?.invoke(runCatching { readScaledImage(uri) }.getOrNull())
+        }
+    }
+
+    /** 读入图片并缩放到 320px 内，JPEG 质量 82，避免 Kv 里存大图 */
+    private fun readScaledImage(uri: android.net.Uri): ByteArray {
+        val input = contentResolver.openInputStream(uri) ?: error("无法读取图片")
+        val raw = input.use { it.readBytes() }
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return raw
+        val maxSide = 320
+        val scale = minOf(maxSide.toFloat() / bmp.width, maxSide.toFloat() / bmp.height, 1f)
+        val out = if (scale < 1f) {
+            android.graphics.Bitmap.createScaledBitmap(
+                bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true
+            )
+        } else bmp
+        val bos = java.io.ByteArrayOutputStream()
+        out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos)
+        return bos.toByteArray()
+    }
+
     /** 把系统级能力注入共享 UI（Toast / 外链 / 返回键 / 崩溃日志 / 剪贴板） */
     private fun installPlatformHooks() {
         PlatformHooks.backHandler = { enabled, onBack ->
@@ -42,6 +74,15 @@ class MainActivity : ComponentActivity() {
         PlatformHooks.copyText = { text ->
             val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText("demu", text))
+        }
+        PlatformHooks.decodeImage = { bytes ->
+            runCatching {
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }.getOrNull()
+        }
+        PlatformHooks.pickImage = { cb ->
+            imageCallback = cb
+            runCatching { pickImageLauncher.launch("image/*") }.onFailure { cb(null) }
         }
         PlatformHooks.readCrash = { CrashLog.read(this) }
         PlatformHooks.clearCrash = { CrashLog.clear(this) }

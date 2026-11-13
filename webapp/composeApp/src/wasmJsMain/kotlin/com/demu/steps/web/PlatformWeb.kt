@@ -12,7 +12,9 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.headers
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.browser.localStorage
+import kotlinx.coroutines.launch
 
 /**
  * 网页端平台实现：与 APK 一一对应
@@ -68,6 +70,10 @@ fun installWebPlatform(toast: (String) -> Unit = { webToast(it) }) {
     PlatformHooks.toast = toast
     PlatformHooks.openUrl = { url -> openWindow(url) }
     PlatformHooks.copyText = { text -> copyToClipboard(text) }
+    PlatformHooks.pickImage = { cb -> pickImageFromBrowser(cb) }
+    PlatformHooks.decodeImage = { bytes ->
+        runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+    }
 }
 
 /** 页面内轻提示（Miuix 风格小卡片，右下角浮出） */
@@ -102,3 +108,59 @@ private fun jsExec(code: String) {
 
 @JsFun("(code) => { (0, eval)(code); }")
 external fun evalJs(code: String)
+
+@JsFun("(n) => (window[n] === undefined ? '' : String(window[n]))")
+external fun jsGetGlobal(n: String): String
+
+/** 网页选图：弹系统文件框，读到 dataURL 后放在 window.__demuAvatar 里，由轮询取回 */
+private fun pickImageFromBrowser(cb: (ByteArray?) -> Unit) {
+    jsExec(
+        """
+        (function(){
+          window.__demuAvatar = '';
+          var inp = document.createElement('input');
+          inp.type = 'file'; inp.accept = 'image/*';
+          inp.onchange = function(){
+            var f = inp.files && inp.files[0];
+            if (!f) { window.__demuAvatar = 'cancel'; return; }
+            var r = new FileReader();
+            r.onload = function(){ window.__demuAvatar = String(r.result || 'cancel'); };
+            r.readAsDataURL(f);
+          };
+          inp.click();
+        })()
+        """.trimIndent()
+    )
+    jsLaunch {
+        repeat(120) {
+            kotlinx.coroutines.delay(100)
+            val data = jsGetGlobal("__demuAvatar")
+            if (data.isNotEmpty()) {
+                if (data == "cancel") { cb(null) } else { cb(decodeDataUrl(data)) }
+                window_setEmpty()
+                return@jsLaunch
+            }
+        }
+        cb(null)
+    }
+}
+
+private fun window_setEmpty() {
+    jsExec("window.__demuAvatar = ''")
+}
+
+/** data:image/xxx;base64,AAAA → ByteArray（只保留 base64 段落） */
+@OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+private fun decodeDataUrl(dataUrl: String): ByteArray? {
+    val comma = dataUrl.indexOf(',')
+    if (comma < 0) return null
+    return runCatching {
+        kotlin.io.encoding.Base64.decode(dataUrl.substring(comma + 1))
+    }.getOrNull()
+}
+
+private val webScope = kotlinx.coroutines.MainScope()
+
+private fun jsLaunch(block: suspend () -> Unit) {
+    webScope.launch { block() }
+}

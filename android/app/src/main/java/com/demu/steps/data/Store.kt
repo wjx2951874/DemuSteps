@@ -14,6 +14,7 @@ object Store {
     private const val KEY_RULES_CACHE = "rules_cache"
     private const val KEY_ME_CACHE = "me_cache"
     private const val KEY_POINTS_CACHE = "points_cache"
+    private const val KEY_AVATAR = "avatar_b64"
     const val DEFAULT_BASE_URL = "https://step.handemu.com"
 
     var token: String?
@@ -66,6 +67,13 @@ object Store {
         get() = Kv.store.getString(KEY_ME_CACHE, null)
         set(value) {
             Kv.store.putString(KEY_ME_CACHE, value)
+        }
+
+    /** 自定义头像（Base64 Picture 数据，本地存一份，换账号也保留展示） */
+    var avatar: String?
+        get() = Kv.store.getString(KEY_AVATAR, null)
+        set(value) {
+            Kv.store.putString(KEY_AVATAR, value)
         }
 
     /** 积分余额缓存（JSON）：进积分页先秒显上次数据，再静默刷新（用户要求：别每次进来都转圈） */

@@ -28,6 +28,12 @@ object PlatformHooks {
     /** 清空崩溃日志 */
     var clearCrash: () -> Unit = {}
 
+    /** 选一张图片并回传字节（用户自定义头像用）；取消时回传 null */
+    var pickImage: ((ByteArray?) -> Unit) -> Unit = { cb -> cb(null) }
+
+    /** 把图片字节解码成可绘制位图（各平台实现不同：Android 用 BitmapFactory，网页用 skia） */
+    var decodeImage: (ByteArray) -> androidx.compose.ui.graphics.ImageBitmap? = { null }
+
     /** 显示版本号（APK 取 BuildConfig，网页取构建常量） */
     var versionName: String = "0.6.8-beta"
 }
