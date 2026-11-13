@@ -29,7 +29,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 class MainActivity : ComponentActivity() {
-    private var imageCallback: ((ByteArray?) -> Unit)? = null
+    private var imageCallback: ((String?) -> Unit)? = null
 
     private val pickImageLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     private fun readScaledImage(uri: android.net.Uri): String? {
         val input = contentResolver.openInputStream(uri) ?: error("无法读取图片")
         val raw = input.use { it.readBytes() }
-        val bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return raw
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return null
         val maxSide = 320
         val scale = minOf(maxSide.toFloat() / bmp.width, maxSide.toFloat() / bmp.height, 1f)
         val out = if (scale < 1f) {
