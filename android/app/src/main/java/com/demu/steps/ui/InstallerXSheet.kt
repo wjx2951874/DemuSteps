@@ -220,3 +220,69 @@ fun MiuixConfirmContent(
         }
     }
 }
+
+/** 结果/详情弹层内容：图标块 + 标题 + 副标题 + 内容 + 单个「完成」按钮（InstallerX 安装完成同款）。 */
+@Composable
+fun MiuixResultContent(
+    icon: ImageVector?,
+    title: String,
+    subtitle: String? = null,
+    confirmText: String = "完成",
+    onConfirm: () -> Unit,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    LazyColumn(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        item {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
+            ) {
+                if (icon != null) {
+                    MiuixIconBlock(
+                        imageVector = icon,
+                        modifier = Modifier.size(76.dp),
+                        iconSize = 34,
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = title,
+                    style = MiuixTheme.textStyles.title3,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = subtitle,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+            }
+        }
+        if (content != null) {
+            item {
+                Column(modifier = Modifier.fillMaxWidth()) { content() }
+            }
+        }
+        item {
+            TextButton(
+                onClick = onConfirm,
+                text = confirmText,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(top = 24.dp, bottom = 24.dp),
+            )
+        }
+    }
+}

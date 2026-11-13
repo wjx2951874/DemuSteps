@@ -623,15 +623,17 @@ fun AutomationTab(
                     }
                     // 执行记录详情弹窗：点卡片弹出（规则名 + 完整执行时间 + 账号 + 步数 + 失败原因全文）
                     detailLog?.let { lg ->
-                        InstallXStyleDialog(
+                        OverlayBottomSheet(
                             show = true,
-                            title = "执行详情",
-                            icon = if (lg.success) MiuixIcons.Ok else MiuixIcons.Close,
-                            onDismiss = { detailLog = null },
-                            onConfirm = { detailLog = null },
-                            confirmText = "完成",
-                            singleButton = true,
+                            onDismissRequest = { detailLog = null },
                         ) {
+                            MiuixResultContent(
+                                icon = if (lg.success) MiuixIcons.Ok else MiuixIcons.Close,
+                                title = "执行详情",
+                                subtitle = "规则执行结果",
+                                confirmText = "完成",
+                                onConfirm = { detailLog = null },
+                            ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 DetailRow("状态", if (lg.success) "成功" else "失败")
                                 DetailRow("执行规则", lg.ruleName?.takeIf { it.isNotBlank() } ?: "未命名规则")
@@ -651,6 +653,7 @@ fun AutomationTab(
                                     )
                                 }
                             }
+                                                    }
                         }
                     }
                 }

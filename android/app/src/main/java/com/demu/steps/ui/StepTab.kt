@@ -68,6 +68,7 @@ import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
@@ -821,66 +822,71 @@ fun StepTab(
                 },
             )
 
-            // ---------- 添加账号（InstallerX Revi 同款居中弹窗：表单可滚动 + 取消/验证双按钮） ----------
-            InstallXStyleDialog(
+            // ---------- 添加账号（InstallerX 同款底部弹层：顶部拖拽横杠 + 贴底 + 下滑可关闭） ----------
+            OverlayBottomSheet(
                 show = showAdd,
-                title = "添加账户",
-                icon = MiuixIcons.Contacts,
-                onDismiss = { showAdd = false },
-                onConfirm = { saveAdd() },
-                confirmText = "验证并添加",
-                enabled = !adding,
+                onDismissRequest = { if (!adding) showAdd = false },
+                allowDismiss = !adding,
             ) {
-                Text(
-                    text = "输入 Zepp Life 账号与密码，验证通过后才会保存",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                )
-                Spacer(Modifier.height(20.dp))
-                TextField(
-                    value = addNote,
-                    onValueChange = { addNote = it },
-                    label = "账户名（备注，可不填）",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                TextField(
-                    value = addUser,
-                    onValueChange = { addUser = it },
-                    label = "Zepp Life 账号（手机号 / 邮箱）",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                TextField(
-                    value = addPass,
-                    onValueChange = { addPass = it },
-                    label = "Zepp Life 密码",
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                SliderPreference(
-                    value = addMin,
-                    onValueChange = { addMin = it },
-                    title = "随机步数下限",
-                    valueText = addMin.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
-                SliderPreference(
-                    value = addMax,
-                    onValueChange = { addMax = it },
-                    title = "随机步数上限",
-                    valueText = addMax.toInt().toString(),
-                    valueRange = 1000f..98800f,
-                    steps = 977,
-                )
-                Spacer(Modifier.height(8.dp))
-                MiuixTipCard("添加前将验证 Zepp 账号与密码，验证通过才会保存")
+                MiuixConfirmContent(
+                    icon = {
+                        MiuixIconBlock(
+                            imageVector = MiuixIcons.Contacts,
+                            modifier = Modifier.size(86.dp),
+                            iconSize = 40,
+                        )
+                    },
+                    title = "添加账户",
+                    tip = "添加前将验证 Zepp 账号与密码，验证通过才会保存",
+                    confirmText = if (adding) "验证中…" else "验证并添加",
+                    confirmEnabled = !adding,
+                    onCancel = { if (!adding) showAdd = false },
+                    onConfirm = { saveAdd() },
+                ) {
+                    Spacer(Modifier.height(20.dp))
+                    TextField(
+                        value = addNote,
+                        onValueChange = { addNote = it },
+                        label = "账户名（备注，可不填）",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextField(
+                        value = addUser,
+                        onValueChange = { addUser = it },
+                        label = "Zepp Life 账号（手机号 / 邮箱）",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextField(
+                        value = addPass,
+                        onValueChange = { addPass = it },
+                        label = "Zepp Life 密码",
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SliderPreference(
+                        value = addMin,
+                        onValueChange = { addMin = it },
+                        title = "随机步数下限",
+                        valueText = addMin.toInt().toString(),
+                        valueRange = 1000f..98800f,
+                        steps = 977,
+                    )
+                    SliderPreference(
+                        value = addMax,
+                        onValueChange = { addMax = it },
+                        title = "随机步数上限",
+                        valueText = addMax.toInt().toString(),
+                        valueRange = 1000f..98800f,
+                        steps = 977,
+                    )
+                }
             }
 
             // ---------- 单账号刷步（InstallerX 安装确认页完全复刻：86dp 居中图标 + 粗体标题 + 主色提示卡 + 底部双按钮） ----------
@@ -1008,24 +1014,18 @@ fun StepTab(
 
     // 刷步完成结果弹窗（InstallerX 安装完成弹窗同款：标题 + 计数副标题 + 成功/失败账号卡 + 完成按钮）
     resultState?.let { st ->
-        InstallXStyleDialog(
+        OverlayBottomSheet(
             show = true,
-            title = st.title,
-            onDismiss = { resultState = null },
-            onConfirm = { resultState = null },
-            confirmText = "完成",
-            singleButton = true,
+            onDismissRequest = { resultState = null },
         ) {
-            st.subtitle?.let { sub ->
-                Text(
-                    text = sub,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-            }
+            MiuixResultContent(
+                icon = if (st.items.any { !it.ok }) MiuixIcons.Close else MiuixIcons.Ok,
+                title = st.title,
+                subtitle = st.subtitle,
+                confirmText = "完成",
+                onConfirm = { resultState = null },
+            ) {
+            
             st.items.forEach { item ->
                 // 成功卡：primaryContainer 底 + 对勾；失败卡：errorContainer 底 + 错误图标（InstallerX 同款分色）
                 Card(
@@ -1076,6 +1076,7 @@ fun StepTab(
                     }
                 }
             }
+                    }
         }
     }
 
