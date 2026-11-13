@@ -131,7 +131,11 @@ async def update_account(
         current_user_plain = decrypt_zepp_secret(account.zepp_user)
         msg, ok = await asyncio.to_thread(verify_zepp, current_user_plain, new_password)
         if not ok:
-            raise HTTPException(status_code=422, detail=f"新密码验证失败：{msg}")
+            hint = ""
+            if "401" in (msg or ""):
+                hint = ("。Zepp 返回 401：多数是同一账号短时间重复登录被临时限制，"
+                        "等 1~2 分钟再试；也可能密码本身不对")
+            raise HTTPException(status_code=422, detail=f"新密码验证失败：{msg}{hint}")
         account.zepp_password = encrypt_zepp_secret(new_password)
 
     if data.note is not None:

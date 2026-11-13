@@ -71,6 +71,14 @@ internal fun String.toUserMessage(): String {
 var smartInset: Dp = 20.dp
 
 /**
+ * 覆盖层计数：任何 HyperDialog 显示期间 +1。
+ * MainScreen 据此把悬浮胶囊/底部导航收起来——否则胶囊会盖在弹窗下缘（用户实测截图）。
+ */
+object OverlayLayer {
+    var activeDialogs by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/**
  * HyperFlow 通用弹窗容器（MIUI/HyperOS 风格卡片，Popup 覆盖层实现）。
  *
  * **逐行对齐 HyperFlow `ui/HyperDialog.kt`**，此前本项目版本有 4 处偏差，
@@ -102,6 +110,11 @@ fun HyperDialog(
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     if (!show) return
+    // 弹窗存在期间隐藏底部导航（胶囊层级在弹窗下方，会压住弹窗）
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        OverlayLayer.activeDialogs += 1
+        onDispose { OverlayLayer.activeDialogs = (OverlayLayer.activeDialogs - 1).coerceAtLeast(0) }
+    }
     Popup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
