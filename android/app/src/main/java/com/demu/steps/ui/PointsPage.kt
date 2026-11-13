@@ -268,9 +268,9 @@ fun PointsPage(
                     Button(
                         onClick = {
                             val no = orderInput.trim()
-                            if (no.length < 6) {
+                            if (no.length != 17) {
                                 keyboard?.hide()
-                                tip("提交失败", "订单号太短，请到爱发电订单详情里复制完整订单号")
+                                tip("提交失败", "订单号是 17 位数字，请到爱发电订单详情里复制完整单号")
                                 return@Button
                             }
                             keyboard?.hide()
@@ -289,7 +289,7 @@ fun PointsPage(
                                 busy = false
                             }
                         },
-                        enabled = !busy && orderInput.trim().length >= 6,
+                        enabled = !busy && orderInput.trim().length == 17,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (busy) "处理中…" else "登记订单号") }
