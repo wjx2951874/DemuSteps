@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#0e1014"/>
+<title>DemuSteps 旧版文案库 · 运动刷步助手</title>
+<style>
+  :root{--bg:#0e1014;--card:#171a21;--card2:#1d2129;--line:#2a2f3a;--fg:#eef1f6;--dim:#98a0ae;
+        --ok:#31c46b;--bad:#ff5c5c;--accent:#3b8cff;--warn:#ffb020}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.62 -apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+       padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 40px)}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .lead{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .bar{display:flex;gap:8px;margin:0 0 10px}
+  .bar button{flex:1;border:1px solid var(--line);background:#161a22;color:var(--fg);border-radius:12px;padding:10px;font:inherit;font-size:13px}
+  .bar a{flex:1;text-decoration:none}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+  h2{font-size:16px;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  h2 .tag{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-weight:400}
+  .goal{color:var(--dim);font-size:13px;margin:0 0 8px}
+  .item{margin:10px 0}
+  .meta{font-size:11px;color:#9ecbff;margin-bottom:4px}
+  .box{position:relative;background:#0b0d12;border:1px solid var(--line);border-radius:12px;
+       padding:11px 46px 11px 12px;white-space:pre-wrap;word-break:break-word;
+       font-size:13px;line-height:1.65;color:#dfe6f2}
+  .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
+        font-size:11px;border-radius:8px;padding:5px 9px;cursor:pointer}
+  .copy.ok{color:var(--ok);border-color:var(--ok)}
+  footer{color:var(--dim);font-size:11px;text-align:center;margin-top:18px}
+</style></head><body><div class="wrap">
+<h1>旧版文案库</h1>
+<p class="lead">从 2022 版「运动刷步助手」plist 里原样提取的 31 条文案，按用途分好，可以直接复制进新快捷指令。语感保留原样，没替你改写。</p>
+<div class="bar"><button id="all">复制全部</button><a href="/shortcut/build/"><button style="width:100%">回安装单</button></a></div>
+<section><h2>结果与提示 <span class="tag">6 条</span></h2><p class="goal">刷步完成后的提示，旧版用「显示通知」弹，标题固定「刷步结果」。</p><div class="item"><div class="meta">文本</div><div class="box" data-copy>已同意</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>2026年04月05日</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>正常</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>继续使用</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>不同</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>随机数不同</div></div>
+</section><section><h2>公告与协议 <span class="tag">10 条</span></h2><p class="goal">版本升级、协议确认这类一次性说明，旧版靠飞书文档行号读取；现在改成读 /api/shortcut/status 的 notice。</p><div class="item"><div class="meta">文本</div><div class="box" data-copy>好久不见！
+刚刚，完成了相关API的升级，直接运行即可马上使用，畅享刷步快乐～</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>未同意使用协议，请仔细阅读《运动刷步助手快捷指令使用协议》并继续。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>对协议有疑惑可加入QQ群或在微信公众号内反馈。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>-更新刷步接口</div></div>
+<div class="item"><div class="meta">显示提醒</div><div class="box" data-copy>不再提醒仅当前版本生效，点击确定以继续</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>不再提醒</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️没有安装或验证高级设置指令
+请点击继续安装，期间需要允许运行另一快捷指令。
+
+安装高级设置快捷指令非常重要，在遇到问题无法正常访问主快捷指令的时候，你可以通过该快捷指令来恢复。
+
+安装后需要运行该快捷指令点击验证安装或直接运行高级设置指令自动验证。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>通知</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>提醒</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>高级设置菜单已打开
+若需要使用运动刷步，请关闭高级设置
+若要继续使用高级设置，请进入高级设置</div></div>
+</section><section><h2>账户与步数设置 <span class="tag">5 条</span></h2><p class="goal">引导用户填账号名、步数、上下限的原话，可以直接搬到「要求输入」的提示里。</p><div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️设置账户数据
+iCloud云盘中不存在刷步账户数据，需要按照步骤设置。设置中途请勿退出，至到显示结果。否则会遇到“未找到xxx文件”而报错。
+遇到此类问题请打开高级设置程序，可能会帮助到你。
+
+已经准备就绪请点击“开始设置账户”，开始后将有教程引导，按照教程操作即可，遇到问题请进行反馈。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️设置账户提醒
+首次使用请务必查看教程并按照要求下载Zepp Life进行接下来的设置，获取账号密码后进行写入。
+如果你曾经配置过且可以提供Zepp Life的账号密码请直接写入。
+*支持同时设置两个刷步账户，配置第一个刷步账户后可继续配置第二个刷步账户，请提前准备好第二个账号和密码。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️写入账密前的提醒
+接下来的步骤需要你输入以下信息，请务必准确输入。
+*账户名
+可以随便输入，只是用于区分不同的账户。
+*账号
+按照步骤注册Zepp Life后的邮箱或手机号。
+*密码
+按照步骤在注册Zepp Life时填写的密码，区分大小写。
+‼️特别提醒：如需设置第二个账户，请务必在设置前将两个账户的信息准备好并同时写入，否则可能会出现错误。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️配置账户2的步数逻辑
+可以与账户1的设置相同，也可单独设置账户2的刷步类型。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️账户设置完成
+账户设置完成，现在可以进行刷步操作了，输入的信息会被存储在登录的Apple账户下iCloud云盘中，请放心使用。</div></div>
+</section><section><h2>错误与确认 <span class="tag">2 条</span></h2><p class="goal">需要用户按「确定」才能继续的场景，用「显示提醒」而不是通知。</p><div class="item"><div class="meta">显示提醒</div><div class="box" data-copy>在接下来的系统窗口中选择删除即可完成删除，如果不想要继续可取消</div></div>
+<div class="item"><div class="meta">显示提醒</div><div class="box" data-copy>所有信息已经删除，如果需要再次使用，请重新运行。</div></div>
+</section><section><h2>旧激活流程（已废弃，留档） <span class="tag">8 条</span></h2><p class="goal">ikey 激活码 / pushplus 人工核销已经废弃，这段只作历史对照，别往新快捷指令里抄。</p><div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️需要激活
+当前没有激活，请按照步骤激活
+*无激活码请点击获取激活码
+*已有激活码点击输入激活码完成激活。
+*如果曾经购买过但激活码丢失，请点击获得帮助以找回激活码
+
+如果有任何疑问，请点击获得帮助</div></div>
+<div class="item"><div class="meta">显示通知</div><div class="box" data-copy>正在校验相关信息并将激活信息进行核对，请稍后</div></div>
+<div class="item"><div class="meta">显示提醒</div><div class="box" data-copy>无法完成激活，确保信息正确且网络正常后再试</div></div>
+<div class="item"><div class="meta">显示提醒</div><div class="box" data-copy>已完成激活，建议保留激活码和联系方式，方便后期使用，感谢你的支持。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️无法完成激活
+*激活码不正确或无法使用
+*输入中含有空格，推荐复制粘贴输入
+*请通过指定途径购买激活码
+
+本次激活行为已经被记录并上传至开发者，开发者可能会主动联系你提供帮助。</div></div>
+<div class="item"><div class="meta">文本</div><div class="box" data-copy>‼️无法验证此前的激活信息
+*此前提供的激活信息已经无法用于本次激活验证。
+*请获取新激活码。若此前购买过，则无需再次付费，可点击获取新的激活码来获得帮助。
+*请在获取到新激活码后进行再次激活。
+
+如果有更多问题，请点击更多帮助</div></div>
+<div class="item"><div class="meta">显示提醒</div><div class="box" data-copy>接下来，需要对原激活信息进行删除，否则无法继续，请点击好并在接下来的系统提示上选择删除</div></div>
+<div class="item"><div class="meta">显示提醒</div><div class="box" data-copy>接下来将会重新运行快捷指令，按照步骤将最新的激活码填入激活即可。</div></div>
+</section>
+<footer>提取自 iCloud 原始 plist · 640 actions / 9 显示提醒 / 3 显示通知</footer>
+</div>
+<script>
+document.querySelectorAll('.box[data-copy]').forEach(function(b){
+  var t=document.createElement('button'); t.className='copy'; t.textContent='复制';
+  t.onclick=function(){ var txt=b.textContent.trim();
+    var ok=function(){ t.textContent='已复制'; t.className='copy ok'; setTimeout(function(){t.textContent='复制';t.className='copy';},1200); };
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(ok,fb);}else{fb();}
+    function fb(){var r=document.createRange();r.selectNodeContents(b);var s=getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy')&&ok();}catch(e){t.textContent='长按选中';}};
+  };
+  b.appendChild(t);
+});
+document.getElementById('all').onclick=function(){
+  var t=Array.from(document.querySelectorAll('.box')).map(function(b){return b.textContent.trim();}).join('\n---\n');
+  if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){document.getElementById('all').textContent='已复制';});
+};
+</script></body></html>

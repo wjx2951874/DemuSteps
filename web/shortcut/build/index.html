@@ -241,7 +241,7 @@
 
     <div class="step"><div class="n">23</div><div class="c">
       <span class="act">显示结果</span>
-      <p>输入＝上一步。成功时长这样：</p>
+      <p>输入＝上一步。成功时长这样（加了阶段 6 就改用「显示通知」，这步可删）：</p>
       <div class="box" data-copy>成功｜2/2 已刷｜余额 27
 主号 23,690 步
 小号 18,200 步</div>
@@ -346,8 +346,79 @@
     </div></div>
   </section>
 
+  <!-- ========== 阶段 6 ========== -->
+  <section>
+    <h2>阶段 6 · 提示方式：通知 / 提醒 <span class="tag">4 个动作（恢复旧版菜单）</span></h2>
+    <p class="goal">旧版就是这个菜单：让用户自己选「通知」还是「提醒」。插在第 20 步「结束如果」之后、第 22 步刷步之前。</p>
+
+    <div class="step"><div class="n">36</div><div class="c">
+      <span class="act">从菜单中选取</span>
+      <p>建两项，名字照抄：</p>
+      <div class="box" data-copy>通知
+提醒</div>
+      <p>两个分支各自「设定变量」名称 <code>提示方式</code>，值分别是文本 <code>通知</code>／<code>提醒</code>。</p>
+      <div class="note">两个分支都要各设一次 <code>提示方式</code>。旧版只有这两项，没有第三项。</div>
+    </div></div>
+
+    <div class="step"><div class="n">37</div><div class="c">
+      <span class="act">如果</span>
+      <p>输入＝变量 <code>提示方式</code>，条件「是」，值 <code>通知</code>。</p>
+    </div></div>
+
+    <div class="step"><div class="n">38</div><div class="c">
+      <span class="branch">通知分支</span>
+      <span class="act">显示通知</span>
+      <p>标题填：</p>
+      <div class="box" data-copy>刷步结果</div>
+      <p>正文＝刷步返回的那段文本（长按 → 插入变量 <code>令牌</code> 那一步的结果，也就是第 24 步的输出）。</p>
+      <div class="tip">「显示通知」是横幅，不挡手；「显示提醒」是弹窗，必须点确定。日常刷步用通知更顺，旧版就是这么用的。</div>
+    </div></div>
+
+    <div class="step"><div class="n">39</div><div class="c">
+      <span class="branch b2">提醒分支</span>
+      <span class="act">否则 + 显示提醒 + 结束如果</span>
+      <p>「否则」里放「显示提醒」：标题 <code>‼️成功执行</code>，消息＝刷步结果；最后「结束如果」。</p>
+      <p class="goal">刷步那步的「显示结果」可以删掉，由这两条分支接管展示。</p>
+    </div></div>
+  </section>
+
+  <!-- ========== 阶段 7 ========== -->
+  <section>
+    <h2>阶段 7 · 版本公告（恢复「好久不见！」） <span class="tag">5 个动作</span></h2>
+    <p class="goal">旧版靠飞书文档读行号做升级公告；现在读 <code>/api/shortcut/status</code> 的 <code>updated_at</code>，只有版本真的变了才弹一次。放最前面（第 2 步之前）。</p>
+
+    <div class="step"><div class="n">40</div><div class="c">
+      <span class="act">获取文件</span>
+      <p>路径 <code>Shortcuts/DemuNotice.txt</code>，「如果未找到」设为<b>不显示错误</b>。</p>
+    </div></div>
+
+    <div class="step"><div class="n">41</div><div class="c">
+      <span class="act">获取 URL 的内容</span>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/status</div>
+    </div></div>
+
+    <div class="step"><div class="n">42</div><div class="c">
+      <span class="act">获取字典值</span>
+      <p>键 <code>updated_at</code>，字典＝上一步。</p>
+    </div></div>
+
+    <div class="step"><div class="n">43</div><div class="c">
+      <span class="act">如果</span>
+      <p>输入＝上一步（status 里的 <code>updated_at</code>），条件「<b>不等于</b>」，值＝第 40 步「获取文件」的结果。</p>
+      <p class="goal">意思：服务器上的版本日期和你本地记的不一样 → 说明更新了，弹一次公告。</p>
+    </div></div>
+
+    <div class="step"><div class="n">44</div><div class="c">
+      <span class="act">显示提醒 + 存储文件 + 结束如果</span>
+      <p>「如果」里放：显示提醒（标题 <code>好久不见！</code>，消息＝status 的 <code>notice</code>；为空就用旧版原话）→ 存储文件把第 42 步的 <code>updated_at</code> 写回 <code>Shortcuts/DemuNotice.txt</code>（勾覆盖）→ 结束如果。</p>
+      <div class="box" data-copy>好久不见！
+刚刚，完成了相关API的升级，直接运行即可马上使用，畅享刷步快乐～</div>
+    </div></div>
+  </section>
+
   <section>
     <h2>做完检查这几条</h2>
+    <div class="tip">旧版那 30 多条文案我原样提取出来了，包括「好久不见！」「‼️设置账户数据」「随机数不同」这些，要去抄直接看 <a href="/shortcut/copy/" style="color:#9ecbff">旧版文案库</a>。</div>
     <div class="tip">令牌失效会报 <code>失败｜令牌无效或已吊销，请在 step.handemu.com/shortcut/ 重新获取</code> → 删掉 <code>Shortcuts/DemuToken.txt</code> 再运行，会自动回到菜单重新登录/注册。</div>
     <div class="tip">别先放主屏再跑第一次：第一次会弹菜单和输入框，先在 App 里跑通。</div>
     <div class="bad">键名写错会返回 422 或「缺少字段」（比如 <code>zepp_password</code> 少个 p）。按表核对。</div>
