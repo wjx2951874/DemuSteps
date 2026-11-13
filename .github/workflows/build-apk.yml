@@ -26,13 +26,15 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install SDK components
         run: |
+          # runner 预装 SDK 路径固定；setup-android 动作对预装 sdkmanager 版本校验过严会误报，直接手动调用
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export PATH="$ANDROID_HOME/cmdline-tools/16.0/bin:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager --version
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" || true
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - name: Decode release keystore
         run: |
@@ -42,6 +44,8 @@ jobs:
       - name: Build release APK
         working-directory: android
         env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           DEMU_KEYSTORE_FILE: ${{ github.workspace }}/demu-release.jks
           DEMU_KEYSTORE_PASSWORD: ${{ secrets.DEMU_KEYSTORE_PASSWORD }}
           DEMU_KEYSTORE_ALIAS: demu
@@ -49,6 +53,8 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Verify APK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           ls -la android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | head -5
