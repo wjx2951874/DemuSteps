@@ -39,7 +39,7 @@ def login_access_token(user, password) -> (str | None, str | None):
     cipher_data = encrypt_data(plaintext, HM_AES_KEY, HM_AES_IV)
 
     url1 = 'https://api-user.zepp.com/v2/registrations/tokens'
-    r1 = requests.post(url1, data=cipher_data, headers=headers, allow_redirects=False, timeout=5)
+    r1 = requests.post(url1, data=cipher_data, headers=headers, allow_redirects=False, timeout=15)
     if r1.status_code != 303:
         return None, "登录异常，status: %d" % r1.status_code
     try:

@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
@@ -62,6 +63,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Community
@@ -249,6 +253,7 @@ fun StepTab(
     var editingPage by remember { mutableStateOf<AccountOut?>(null) }
     var editPageNote by remember { mutableStateOf("") }
     var editPagePass by remember { mutableStateOf("") }
+    var editPagePassVisible by remember { mutableStateOf(false) }
     var editPageMin by remember { mutableFloatStateOf(12000f) }
     var editPageMax by remember { mutableFloatStateOf(20000f) }
     var editSaving by remember { mutableStateOf(false) }
@@ -580,14 +585,31 @@ fun StepTab(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
+            // 新密码：默认打码，右侧小眼睛可看明文；留空表示不改密码
             TextField(
                 value = editPagePass,
                 onValueChange = { editPagePass = it },
-                label = "新密码（不回显，留空不修改）",
+                label = "新密码（留空不改）",
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (editPagePassVisible) VisualTransformation.None
+                else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { editPagePassVisible = !editPagePassVisible }) {
+                        Icon(
+                            imageVector = if (editPagePassVisible) MiuixIcons.Hide else MiuixIcons.Show,
+                            contentDescription = if (editPagePassVisible) "隐藏密码" else "显示密码",
+                            tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = "留空表示保持原密码；填了新密码会先登录 Zepp 验证一次，验证不过不会保存。",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
             Spacer(Modifier.height(12.dp))
             SliderPreference(
