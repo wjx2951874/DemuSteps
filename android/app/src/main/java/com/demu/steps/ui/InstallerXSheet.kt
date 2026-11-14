@@ -150,7 +150,7 @@ fun MiuixDialogSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, bottom = 12.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                     .heightIn(max = maxHeightDp.coerceAtLeast(220.dp))
                     .clip(RoundedCornerShape(28.dp))
                     .background(MiuixTheme.colorScheme.background),
