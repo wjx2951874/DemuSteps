@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 // ---------- 账户（DemuAccount） ----------
 
 @Serializable
-@Serializable
 data class LegacyClaimOut(
     val ok: Boolean = false,
     val points: Int = 0,
