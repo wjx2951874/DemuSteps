@@ -129,6 +129,16 @@
 - **恢复**：等客户端 DNS 缓存过期后自动直连新机，日志见 `okhttp/4.12.0` → `POST /api/accounts/1/steps 200`（5.7s）、`GET /api/points/balance 200`；旧机转接已撤、Caddyfile 已还原、443 无监听
 - **经验**：换 IP 后遇到 App 报网络类错误，先确认「请求到底有没有到服务器」，再怀疑代码——`Api.kt` / `Store.kt` 里只有固定域名（`account.handemu.com` / `step.handemu.com`），无任何旧 IP 硬编码
 
+### 迁移后 500 复盘：线上后端落后于仓库（2026-11-14）
+
+- **现象**：DNS 缓存问题解决后，`POST /api/accounts/1/steps` 与 `GET /api/steps/history` 均 500
+- **报错**：`TypeError: 'account_name' is an invalid keyword argument for StepLog`；history 侧为 `AttributeError: 'StepLog' object has no attribute 'account_name'`
+- **根因**：线上 `/root/demusteps/backend` 是「混合状态」——`routers/steps.py`、`routers/legacy.py` 已是新代码（传 `account_name` 备注名快照、管理员验证码导出），但 `database.py` 还是旧版（模型和 `step_logs` 表都没有这一列）。旧机跑的是更早的镜像，所以此前一直正常；新机按源码重建才暴露
+- **修复**：把线上后端对齐到 `origin/main`——`database.py` / `routers/admin.py` / `routers/shortcut.py` / `scheduler.py` 四个文件同步为仓库版本（含 `account_name` 列 + `ensure_schema()` 幂等补列 + admin 邮箱换绑/积分调整/改密码 + `scheduler`/`shortcut` 的 `account_name` 写入），重建镜像后 4 个文件 md5 与仓库逐字节一致
+- **验证**：`/api/health`、`/api/shortcut/status` 200；`/api/steps/history`、`/api/accounts`、`/api/points/balance`、`/api/admin/*` 均 401（契约正常，无 500）；真机刷步成功，新记录带备注名（`id=29`，`account_name=小太阳`）
+- **教训**：**线上任何改动都必须提交回仓库**。线上源码与 git 不一致时，按源码重建镜像会把「半成品」带进生产
+
+
 ## ✅ 当前主线：外观 / 液态玻璃与 HyperFlow 逐项对齐（2026-10-31，接手后第二轮）
 
 > 用户原话：「另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果」。
