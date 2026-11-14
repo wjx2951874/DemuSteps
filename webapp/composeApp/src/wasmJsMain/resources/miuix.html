@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Demu 刷步</title>
+  <style>
+    /* 布局与配色对齐 Miuix 官方 Web 示例的加载页 */
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #303030;
+      --sub: #8c93b0;
+      --track: rgba(0, 0, 0, 0.08);
+      --accent: #3482ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #242424; --fg: #e6e6e6; --sub: #8c93b0; --track: rgba(255,255,255,.14); --accent: #277af7; }
+    }
+    html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: var(--bg); }
+
+    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: var(--bg); color: var(--fg); z-index: 1000; opacity: 1; transition: opacity .3s ease;
+      font-family: MiSans, -apple-system, "PingFang SC", "Segoe UI", Roboto, sans-serif; }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+
+    #loading-card { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; }
+    #loading-logo { width: 72px; height: 72px; border-radius: 18px; display: block; }
+    #loading-title { font-size: 20px; font-weight: 600; letter-spacing: .3px; }
+
+    .loading-row { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .loading-bar { width: 180px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+    .loading-bar-fill { width: 0%; height: 100%; border-radius: 2px; background: var(--accent);
+      transition: width .18s ease-out; }
+    .loading-bar.indet { position: relative; }
+    .loading-bar.indet .loading-bar-fill { width: 38%; animation: indet 1.15s ease-in-out infinite; transition: none; }
+    @keyframes indet { 0% { transform: translateX(-110%); } 100% { transform: translateX(300%); } }
+    .loading-status { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--sub); }
+    .loading-label { letter-spacing: .2px; }
+    .loading-percent { font-variant-numeric: tabular-nums; color: var(--fg); opacity: .75; }
+    .loading-hint { font-size: 12px; color: var(--sub); min-height: 16px; text-align: center; max-width: 260px; line-height: 1.6; }
+
+    .fail-tip { font-size: 15px; font-weight: 500; color: var(--fg); }
+    .fail-desc { font-size: 13px; color: var(--sub); line-height: 1.7; max-width: 280px; text-align: center; }
+    .retry { margin-top: 6px; padding: 10px 28px; border: none; border-radius: 100px;
+      background: var(--accent); color: #fff; font-size: 15px; font-family: inherit; }
+    .lite { display: inline-block; font-size: 13px; color: var(--accent); text-decoration: none; opacity: .9; }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <div id="loading-card">
+      <svg id="loading-logo" viewBox="0 0 108 108" aria-hidden="true">
+        <rect x="0" y="0" width="108" height="108" rx="26" fill="#0068FF"></rect>
+        <circle cx="54" cy="54" r="26" fill="none" stroke="#FFFFFF" stroke-width="5"></circle>
+        <path d="M38,56 L47,45 L55,58 L63,42 L70,54" fill="none" stroke="#FFFFFF"
+              stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+      <div id="loading-title">Demu 刷步</div>
+      <div class="loading-row">
+        <div class="loading-bar"><div class="loading-bar-fill" id="fill"></div></div>
+        <div class="loading-status">
+          <span class="loading-label" id="label">界面</span>
+          <span class="loading-percent" id="pct">0%</span>
+        </div>
+      </div>
+      <div class="loading-hint" id="hint"></div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    var VER = "20261114e";
+    var root = document.getElementById("loading");
+    var card = document.getElementById("loading-card");
+    var fill = document.getElementById("fill");
+    var bar = document.querySelector(".loading-bar");
+    var labelEl = document.getElementById("label");
+    var pctEl = document.getElementById("pct");
+    var hintEl = document.getElementById("hint");
+    var started = false, finished = false;
+    var totalBytes = 0, gotBytes = 0;
+    var shown = 0, target = 0, rafId = 0;
+    var indeterminate = false, downloaded = 0;
+
+    /* 进度条平滑推进，不跳变、不回退（和 Miuix 官方一致的观感） */
+    function tick() {
+      if (indeterminate) {
+        fill.style.width = "";
+        pctEl.textContent = (downloaded / 1048576).toFixed(1) + " MB";
+        rafId = 0;
+        return;
+      }
+      shown += (target - shown) * 0.12;
+      if (target >= 1 && shown > 0.995) shown = 1;
+      fill.style.width = (shown * 100).toFixed(1) + "%";
+      pctEl.textContent = Math.round(shown * 100) + "%";
+      if (shown < 1 && !finished) rafId = requestAnimationFrame(tick);
+      else rafId = 0;
+    }
+    function setTarget(v) {
+      if (v > target) target = v;
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
+
+    function mb(n) { return (n / 1048576).toFixed(1); }
+    function updateHint() {
+      if (totalBytes <= 0) return;
+      hintEl.textContent = indeterminate
+        ? "共 " + mb(totalBytes) + " MB（压缩传输，断线自动重试）"
+        : mb(gotBytes) + " / " + mb(totalBytes) + " MB";
+    }
+
+    function startIndeterminate() {
+      if (indeterminate || started) return;
+      indeterminate = true;
+      bar.classList.add("indet");
+      pctEl.textContent = "0.0 MB";
+      tick();
+    }
+
+    function finish() {
+      if (started) return;
+      started = true;
+      finished = true;
+      clearTimeout(slowTimer);
+      clearInterval(watcher);
+      setTarget(1);
+      pctEl.textContent = "100%";
+      setTimeout(function () {
+        root.classList.add("hidden");
+        setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 320);
+      }, 180);
+    }
+
+    var watcher = setInterval(function () {
+      if (document.querySelector("canvas")) finish();
+    }, 250);
+
+    var slowTimer = setTimeout(function () {
+      if (!started) hintEl.textContent = "网络较慢，正在继续下载…（断了会自动续传）";
+    }, 10000);
+
+    function fail(title, desc) {
+      if (started) return;
+      clearTimeout(slowTimer); clearInterval(watcher);
+      card.innerHTML =
+        '<svg id="loading-logo" viewBox="0 0 108 108" aria-hidden="true">' +
+        '<rect x="0" y="0" width="108" height="108" rx="26" fill="#0068FF"></rect>' +
+        '<circle cx="54" cy="54" r="26" fill="none" stroke="#FFFFFF" stroke-width="5"></circle>' +
+        '<path d="M38,56 L47,45 L55,58 L63,42 L70,54" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>' +
+        '<div class="fail-tip" id="failTitle"></div>' +
+        '<div class="fail-desc" id="failDesc"></div>' +
+        '<button class="retry" id="retryBtn">重新加载</button>' +
+        '<a class="lite" href="classic.html">用轻量版打开</a>';
+      document.getElementById("failTitle").textContent = title;
+      document.getElementById("failDesc").textContent = desc;
+      document.getElementById("retryBtn").onclick = function () { location.reload(); };
+    }
+
+    function hasWebGL() {
+      try {
+        var c = document.createElement("canvas");
+        return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
+      } catch (e) { return false; }
+    }
+
+    /* ---------- IndexedDB：wasm 落本地，第二次起不再下载 ---------- */
+    var DB = "demu-assets", STORE = "files", dbPromise = null;
+    function db() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise(function (resolve, reject) {
+        var req = indexedDB.open(DB, 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore(STORE); };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      });
+      return dbPromise;
+    }
+    function idbGet(key) {
+      return db().then(function (d) {
+        return new Promise(function (resolve) {
+          var r = d.transaction(STORE, "readonly").objectStore(STORE).get(key);
+          r.onsuccess = function () { resolve(r.result || null); };
+          r.onerror = function () { resolve(null); };
+        });
+      }).catch(function () { return null; });
+    }
+    function idbPut(key, value) {
+      return db().then(function (d) {
+        return new Promise(function (resolve) {
+          var r = d.transaction(STORE, "readwrite").objectStore(STORE).put(value, key);
+          r.onsuccess = function () { resolve(true); };
+          r.onerror = function () { resolve(false); };
+        });
+      }).catch(function () { return false; });
+    }
+
+    var origFetch = window.fetch.bind(window);
+
+    /* ---------- 可续传下载：断线从断点继续 ---------- */
+    function download(url) {
+      var chunks = [], received = 0, tries = 0, knownTotal = 0;
+      function attempt() {
+        var headers = {};
+        if (received > 0) headers["Range"] = "bytes=" + received + "-";
+        return origFetch(url, { headers: headers, cache: "no-store" }).then(function (res) {
+          if (res.status !== 200 && res.status !== 206) throw new Error("HTTP " + res.status);
+          if (received > 0 && res.status === 200) {
+            // 服务端没按 Range 返回（例如 gzip 压缩响应）：清空重下，避免拼出损坏文件
+            gotBytes -= received; chunks = []; received = 0; knownTotal = 0; totalBytes = 0;
+          }
+          if (!knownTotal) {
+            var cr = res.headers.get("Content-Range");
+            var len = res.headers.get("Content-Length");
+            knownTotal = cr ? Number(cr.split("/")[1]) : (Number(len) + received);
+            if (knownTotal > 0) { totalBytes += knownTotal; updateHint(); }
+          }
+          if (res.headers.get("Content-Encoding")) startIndeterminate();
+          var reader = res.body.getReader();
+          function pump() {
+            return reader.read().then(function (r) {
+              if (r.done) return;
+              chunks.push(r.value);
+              received += r.value.length;
+              gotBytes += r.value.length;
+              downloaded += r.value.length;
+              if (indeterminate) { tick(); labelEl.textContent = "界面"; }
+              else if (totalBytes > 0) {
+                setTarget(gotBytes / totalBytes);
+                labelEl.textContent = "界面";
+                updateHint();
+              }
+              return pump();
+            });
+          }
+          return pump();
+        }).then(function () {
+          if (knownTotal && received < knownTotal) throw new Error("partial");
+          return new Blob(chunks, { type: "application/wasm" });
+        }).catch(function (err) {
+          tries++;
+          if (tries > 5) throw err;
+          return new Promise(function (r) { setTimeout(r, 900); }).then(attempt);
+        });
+      }
+      return attempt();
+    }
+
+    /* ---------- 拦截 wasm 请求：先本地，再下载落盘 ---------- */
+    // 账户服务同源转发：account.handemu.com 的 CORS 预检返回 503，网页端登录必须走同源代理
+    function toSameOrigin(url) {
+      if (url.indexOf("https://account.handemu.com/api/") === 0) {
+        return "/api/account-proxy/" + url.slice("https://account.handemu.com/api/".length);
+      }
+      return url;
+    }
+
+    // 有些网络层用 XHR，兜底一并改写
+    var origXhrOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      var args = Array.prototype.slice.call(arguments);
+      if (typeof url === "string") args[1] = toSameOrigin(url);
+      return origXhrOpen.apply(this, args);
+    };
+
+    window.fetch = function (input, init) {
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      var same = toSameOrigin(url);
+      if (same !== url) {
+        if (typeof input === "string") input = same;
+        else input = new Request(same, input);
+      }
+      // Google Fonts 在大陆经常被阻断（换来的就是中文变方块），统一换成站内自带字体
+      if (/fonts\.gstatic\.com|fonts\.googleapis\.com/.test(url)) {
+        return origFetch("fonts/DemuSans.ttf", { cache: "force-cache" })
+          .catch(function () { return origFetch(input, init); });
+      }
+      if (!/\.wasm(\?|$)/.test(url)) return origFetch(input, init);
+      var key = url.split("?")[0];
+      return idbGet(key).then(function (hit) {
+        if (hit) {
+          labelEl.textContent = "启动";
+          setTarget(0.92);
+          return new Response(hit, { headers: { "Content-Type": "application/wasm" } });
+        }
+        return download(url).then(function (blob) {
+          idbPut(key, blob);
+          return new Response(blob, { headers: { "Content-Type": "application/wasm" } });
+        });
+      });
+    };
+
+    function boot(force) {
+      var s = document.createElement("script");
+      s.type = "application/javascript";
+      s.src = "demu.js?v=" + VER + (force ? "&r=" + Date.now() : "");
+      s.onerror = function () {
+        if (!force) { boot(true); return; }
+        fail("页面加载失败", "入口文件没有取到。请联网后重试，或改用轻量版。");
+      };
+      document.body.appendChild(s);
+    }
+
+    if (!hasWebGL()) {
+      fail("当前浏览器无法渲染界面",
+           "没有检测到 WebGL。请用 Chrome / Edge / Safari 打开；如果是这些浏览器，请关闭省电模式或开启硬件加速后重试。");
+      return;
+    }
+
+    setTimeout(function () {
+      if (!started) fail("加载超时", "界面资源没在 3 分钟内加载完。请联网后重试，或直接用轻量版。");
+    }, 180000);
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+
+    boot(false);
+  })();
+  </script>
+</body>
+</html>
