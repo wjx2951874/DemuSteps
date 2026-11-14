@@ -12,6 +12,8 @@
 """
 from datetime import datetime, timezone
 
+from app.tzutil import day_start_utc
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import func
@@ -123,7 +125,7 @@ def admin_stats(request: Request, db: Session = Depends(get_db)):
         admin_users_count = db.query(func.count(User.id)).filter(User.is_admin.is_(True)).scalar() or 0
 
     total_exec = db.query(func.count(StepLog.id)).scalar() or 0
-    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = day_start_utc()
     today_exec = db.query(func.count(StepLog.id)).filter(StepLog.created_at >= today_start).scalar() or 0
     success_exec = db.query(func.count(StepLog.id)).filter(StepLog.success.is_(True)).scalar() or 0
     total_points = db.query(func.coalesce(func.sum(PointAccount.points), 0)).scalar() or 0

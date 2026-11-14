@@ -20,6 +20,8 @@ import secrets
 import threading
 import time
 from datetime import date, timedelta, timezone
+
+from app.tzutil import today_cst, today_cst_str, to_cst_date
 from urllib.parse import unquote
 from pathlib import Path
 from typing import Annotated, Optional
@@ -499,7 +501,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
     if err:
         return _text(err)
 
-    today = date.today().strftime("%Y-%m-%d")
+    today = today_cst_str()
     bal = balance(db, uid)
     accts = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).all()
     usages = (
@@ -510,7 +512,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
     used = sum(u.count for u in usages)
     today_cost = -sum(
         p.delta for p in db.query(PointLog).filter(PointLog.user_id == uid).all()
-        if p.delta < 0 and p.created_at is not None and p.created_at.date() == date.today()
+        if p.delta < 0 and p.created_at is not None and to_cst_date(p.created_at) == today_cst()
     )
     lines = [
         f"成功｜余额 {bal} 积分",
@@ -521,7 +523,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         u = next((x for x in usages if x.account_id == a.id), None)
         cnt = u.count if u else 0
         label = a.note or mask_account(decrypt_zepp_secret(a.zepp_user))
-        days = (date.today() - (a.created_at.date() if a.created_at else date.today())).days
+        days = (today_cst() - to_cst_date(a.created_at)).days
         left_days = max(0, FREE_DAYS - days)
         extra = f"｜日费剩 {left_days} 天" if left_days > 0 else "｜已进入免日费期"
         lines.append(f"{label}：今日 {cnt} 次{extra}")

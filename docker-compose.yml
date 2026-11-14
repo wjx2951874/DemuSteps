@@ -12,6 +12,8 @@ services:
       # 容器内监听 0.0.0.0，供 caddy 反向代理访问
       DEMU_HOST: 0.0.0.0
       DEMU_PORT: "3210"
+      # 「今天」一律按北京时间算，避免容器默认 UTC 导致日界挪到早上 8 点
+      TZ: Asia/Shanghai
     volumes:
       # SQLite 数据持久化（含加密 Zepp 凭据；备份此目录即备份全部数据）
       - ./data:/app/data

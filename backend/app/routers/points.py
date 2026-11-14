@@ -17,6 +17,8 @@ import random
 import string
 from datetime import datetime, timezone
 
+from app.tzutil import day_start_utc, today_cst_str
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
@@ -144,7 +146,7 @@ def get_balance(
     grant_trial(db, user.id)
     db.commit()
     pa = get_point_account(db, user.id)
-    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = day_start_utc()
     used_today = db.query(sa_func.count(StepLog.id)).filter(
         StepLog.user_id == user.id, StepLog.created_at >= today_start
     ).scalar() or 0
