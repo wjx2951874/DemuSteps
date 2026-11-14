@@ -791,6 +791,51 @@ const Admin = {
     const records = ref([]);
     const recTotal = ref(0);
     const recPage = ref(1);
+    // 老用户名单（二次验证保护）
+    const lgStats = ref(null);
+    const lgCode = ref("");
+    const lgRows = ref([]);
+    const lgSending = ref(false);
+    const lgBusy = ref(false);
+
+    async function loadLegacyPreview() {
+      try { lgStats.value = await bizReq("get", "/api/admin/legacy/preview"); } catch (e) { toast(e.message); }
+    }
+    async function sendLegacyCode() {
+      if (lgSending.value) return;
+      lgSending.value = true;
+      try {
+        const d = await bizReq("post", "/api/admin/legacy/otp", {});
+        toast("验证码已发到 " + (d.sent_to || "管理员邮箱"));
+      } catch (e) { toast(e.message); } finally { lgSending.value = false; }
+    }
+    async function exportLegacy() {
+      if (!lgCode.value.trim()) return toast("请先填入邮箱收到的 6 位验证码");
+      if (lgBusy.value) return;
+      lgBusy.value = true;
+      try {
+        const d = await bizReq("post", "/api/admin/legacy/export", { code: lgCode.value.trim() });
+        lgRows.value = d.items || [];
+        lgCode.value = "";
+        toast("已导出 " + d.count + " 条");
+      } catch (e) { toast(e.message); } finally { lgBusy.value = false; }
+    }
+    function downloadLegacyCsv() {
+      if (!lgRows.value.length) return;
+      const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+      const head = ["交易单号", "金额(元)", "补发积分", "是否已兑", "兑换账户", "兑换时间"];
+      const lines = [head.map(esc).join(",")];
+      lgRows.value.forEach((r) => lines.push([
+        r.order_no, r.amount_cny, r.points, r.claimed ? "已兑换" : "未兑换",
+        r.claimed_by || "", r.claimed_at || "",
+      ].map(esc).join(",")));
+      const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "老用户单号_" + new Date().toISOString().slice(0, 10) + ".csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    }
 
     async function loadStats() {
       try { stats.value = await bizReq("get", "/api/admin/stats"); } catch (e) { toast(e.message); }
@@ -848,7 +893,7 @@ const Admin = {
         toast(approve ? "已核销，积分已到账" : "已驳回"); loadOrders();
       } catch (e) { toast(e.message); }
     }
-    return { tab, PAGE, stats, users, userTotal, userQ, userStatus, userPage, loadUsers, setRole, setStatus, records, recTotal, recPage, loadRecords, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE: PAGE, loadCodes, loadOrders, gen, verifyOrder, fmtTime };
+    return { tab, PAGE, stats, users, userTotal, userQ, userStatus, userPage, loadUsers, setRole, setStatus, records, recTotal, recPage, loadRecords, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE: PAGE, loadCodes, loadOrders, gen, verifyOrder, fmtTime, lgStats, lgCode, lgRows, lgSending, lgBusy, loadLegacyPreview, sendLegacyCode, exportLegacy, downloadLegacyCsv };
   },
   template: `
     <div class="page">
@@ -973,6 +1018,46 @@ const Admin = {
             <div style="text-align:center;margin-top:8px">
               <van-button v-if="records.length === PAGE" size="mini" plain type="primary" @click="loadRecords(recPage + 1)">加载更多</van-button>
             </div>
+          </div>
+        </van-tab>
+        <van-tab title="老用户名单">
+          <div class="admin-card">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <h3 style="margin:0">统计（免验证码）</h3>
+              <van-button size="mini" plain type="primary" @click="loadLegacyPreview">刷新</van-button>
+            </div>
+            <div v-if="lgStats" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+              <div class="stat-box"><div class="stat-num">{{ lgStats.total }}</div><div class="stat-label">总单数</div></div>
+              <div class="stat-box"><div class="stat-num">{{ lgStats.claimed }}</div><div class="stat-label">已兑换</div></div>
+              <div class="stat-box"><div class="stat-num">{{ lgStats.unclaimed }}</div><div class="stat-label">待兑换</div></div>
+              <div class="stat-box"><div class="stat-num">{{ lgStats.points_pending }}</div><div class="stat-label">待发积分</div></div>
+            </div>
+            <div v-else class="empty" style="padding:16px 0">点「刷新」加载统计</div>
+            <div v-if="lgStats && lgStats.sample && lgStats.sample.length" style="margin-top:12px;font-size:12px;color:var(--muted);line-height:1.9">
+              <div>打码样例：</div>
+              <div v-for="(x, i) in lgStats.sample.slice(0, 5)" :key="i">{{ x.order_no }} · {{ x.points }} 积分 {{ x.claimed ? '· 已兑' : '' }}</div>
+            </div>
+          </div>
+          <div class="admin-card">
+            <h3>导出全量单号（需邮箱验证码）</h3>
+            <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">
+              验证码发到固定的管理员邮箱，10 分钟有效、只能用一次；每次导出都会记审计。
+            </div>
+            <van-button block plain type="primary" :loading="lgSending" @click="sendLegacyCode">发送验证码到管理员邮箱</van-button>
+            <van-field v-model="lgCode" label="验证码" placeholder="6 位数字" type="digit" maxlength="6" style="margin-top:10px" />
+            <van-button block type="primary" round :loading="lgBusy" @click="exportLegacy">验证并导出</van-button>
+            <van-button v-if="lgRows.length" block plain round style="margin-top:10px" @click="downloadLegacyCsv">下载 CSV（{{ lgRows.length }} 条）</van-button>
+          </div>
+          <div class="admin-card" v-if="lgRows.length">
+            <h3>已导出（{{ lgRows.length }} 条）</h3>
+            <div class="code-item" v-for="r in lgRows.slice(0, 30)" :key="r.order_no">
+              <div>
+                <div style="font-family:ui-monospace,Menlo,monospace;font-size:13px">{{ r.order_no }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ r.amount_cny }} 元 · {{ r.points }} 积分</div>
+              </div>
+              <span :class="r.claimed ? 'tag-used' : 'tag-unused'">{{ r.claimed ? '已兑换' : '未兑换' }}</span>
+            </div>
+            <div v-if="lgRows.length > 30" style="font-size:12px;color:var(--muted);margin-top:8px">仅显示前 30 条，完整名单请下载 CSV</div>
           </div>
         </van-tab>
       </van-tabs>

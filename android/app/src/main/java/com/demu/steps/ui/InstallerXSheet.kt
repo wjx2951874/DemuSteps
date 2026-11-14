@@ -1,6 +1,7 @@
 package com.demu.steps.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,26 +114,28 @@ fun MiuixSheetHeader(
 /** 提示卡（InstallerX MiuixInstallerTipCard 复刻）：primaryContainer 25% 底 + 主色 SemiBold 文字。 */
 @Composable
 fun MiuixTipCard(text: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.defaultColors(
-            color = MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-            contentColor = MiuixTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = text,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
+    // 蓝色提示条：浅蓝底 + 1dp 蓝描边 + 主色文字。
+    // 之前的淡蓝卡在深色背景上几乎看不出边界，用户要求「用蓝色那种框更明显」。
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .border(
+                width = 1.dp,
+                color = MiuixTheme.colorScheme.primary.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(14.dp),
             )
-        }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = MiuixTheme.colorScheme.primary,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
@@ -207,8 +210,8 @@ fun MiuixConfirmContent(
     // 标题和提示卡被挤出屏幕（只剩一截提示卡边，顶部像被裁掉）。按钮也固定底部，永远可点。
     // 高度不再写死 560dp：键盘弹出时 560 + 键盘高度会顶出屏幕（弹层整体上移、标题被裁）。
     // 把 imePadding 放在最外层，再读 BoxWithConstraints 的剩余高度算上限，键盘多高都自动让位。
-    Column(modifier = Modifier.fillMaxWidth().imePadding()) {
-      Column(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+      Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp),
@@ -219,9 +222,10 @@ fun MiuixConfirmContent(
             }
             Text(
                 text = title,
-                style = MiuixTheme.textStyles.title3,
+                fontSize = 20.sp,
+                lineHeight = 28.sp,
                 color = MiuixTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -257,23 +261,28 @@ fun MiuixConfirmContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(top = 16.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (cancelVisible) {
-                TextButton(
+                Button(
                     onClick = onCancel,
-                    text = "取消",
-                    colors = ButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.buttonColors(
                         color = MiuixTheme.colorScheme.secondaryContainer,
-                        textColor = MiuixTheme.colorScheme.onSecondaryContainer,
+                        contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
                     ),
                     minWidth = 0.dp,
                     insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    Text(
+                        text = "取消",
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             if (progress != null) {
                 ProgressButton(
