@@ -30,6 +30,8 @@ import com.demu.steps.api.AdminOrder
 import com.demu.steps.api.AdminRecord
 import com.demu.steps.api.AdminStats
 import com.demu.steps.api.AdminUser
+import com.demu.steps.api.LegacyAdminRow
+import com.demu.steps.api.LegacyPreviewOut
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.unauthorized
@@ -68,6 +70,13 @@ fun AdminPage(
     var genResult by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
     var usersPage by remember { mutableStateOf(false) }
+    // 老用户补发名单（全量单号需邮箱验证码）
+    var legacyPreview by remember { mutableStateOf<LegacyPreviewOut?>(null) }
+    var legacyCode by remember { mutableStateOf("") }
+    var legacyRows by remember { mutableStateOf<List<LegacyAdminRow>>(emptyList()) }
+    var legacyMsg by remember { mutableStateOf("") }
+    var legacySending by remember { mutableStateOf(false) }
+    var legacyExporting by remember { mutableStateOf(false) }
 
     // 「用户管理」拆成独立二级页：搜索 + 逐个用户操作，不再和积分、执行记录挤在一页
     if (usersPage) {
@@ -107,12 +116,51 @@ fun AdminPage(
         loaded = true
     }
 
+    fun sendLegacyCode() {
+        if (legacySending) return
+        scope.launch {
+            legacySending = true
+            try {
+                val d = Api.legacyAdminOtp(token)
+                legacyMsg = "验证码已发到 ${d.sentTo}（10 分钟有效，用一次即作废）"
+            } catch (e: ApiException) {
+                if (e.unauthorized) onError("登录已过期", "请重新登录")
+                else onError("发码失败", e.message ?: "请稍后重试（10 分钟内最多 3 次）")
+            } catch (e: Exception) {
+                onError("网络错误", e.message ?: "无法连接服务器，请检查网络后重试")
+            }
+            legacySending = false
+        }
+    }
+
+    fun exportLegacy() {
+        val code = legacyCode.trim()
+        if (code.length < 4) { legacyMsg = "请先填入邮箱收到的验证码"; return }
+        if (legacyExporting) return
+        scope.launch {
+            legacyExporting = true
+            try {
+                val d = Api.legacyAdminExport(token, code)
+                legacyRows = d.items
+                legacyCode = ""
+                legacyMsg = "已导出 ${d.count} 条（含未兑与已兑），导出动作已写审计"
+            } catch (e: ApiException) {
+                if (e.unauthorized) onError("登录已过期", "请重新登录")
+                else onError("导出失败", e.message ?: "验证码错误或已过期，请重新发码")
+            } catch (e: Exception) {
+                onError("网络错误", e.message ?: "无法连接服务器，请检查网络后重试")
+            }
+            legacyExporting = false
+        }
+    }
+
     LaunchedEffect(token) {
         runCatch {
             stats = Api.adminStats(token)
             users = Api.adminUsers(token).items
             records = Api.adminRecords(token).items
             orders = Api.adminOrders(token).items
+            legacyPreview = Api.legacyAdminPreview(token)
             loaded = true
         }
     }
@@ -284,6 +332,99 @@ fun AdminPage(
                                         color = MiuixTheme.colorScheme.primary,
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+
+            // ---------- 老用户补发名单 ----------
+            SectionTitle("老用户补发名单")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    legacyPreview?.let { lp ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            StatBox("总单数", lp.total.toString(), Modifier.weight(1f))
+                            StatBox("已兑", lp.claimed.toString(), Modifier.weight(1f))
+                            StatBox("待兑", lp.unclaimed.toString(), Modifier.weight(1f))
+                            StatBox("待发积分", lp.pointsPending.toString(), Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "2 元旧单按 6 元档补发 30 积分，一单一次，兑后锁死。看全量单号需邮箱验证码。",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                        )
+                    } ?: Text(
+                        text = "点下方按钮加载统计",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { sendLegacyCode() },
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (legacySending) "发送中…" else "发送验证码到管理员邮箱") }
+                    Spacer(Modifier.height(8.dp))
+                    TextField(
+                        value = legacyCode,
+                        onValueChange = { legacyCode = it.filter { c -> c.isDigit() }.take(6) },
+                        label = "6 位验证码",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { exportLegacy() },
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (legacyExporting) "导出中…" else "验证并导出全量单号") }
+                    if (legacyMsg.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = legacyMsg,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.primary,
+                            textAlign = TextAlign.Start,
+                        )
+                    }
+                }
+            }
+            if (legacyRows.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Text(
+                            text = "已导出 ${legacyRows.size} 条（仅显示前 20 条）",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                        legacyRows.take(20).forEach { r ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = r.orderNo, style = MiuixTheme.textStyles.body2)
+                                    Text(
+                                        text = "${r.amountCny} 元 · ${r.points} 积分",
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                    )
+                                }
+                                Text(
+                                    text = if (r.claimed) "已兑换" else "未兑换",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = if (r.claimed) MiuixTheme.colorScheme.primary
+                                            else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                )
                             }
                         }
                     }
