@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -48,6 +49,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -135,46 +137,16 @@ fun MiuixDialogSheet(
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    if (!show) return
-    Dialog(
+    // 回到 Miuix 原生 OverlayBottomSheet：拖拽条、下滑关闭、贴底、inset 全由组件自己处理。
+    // 之前自造 Dialog 面板时，拖拽条只是根装饰条（拖不动、关不掉），窗口也不含导航栏区，
+    // 面板底部看着悬空。键盘漂移的真正原因是 Activity 的 adjustPan —— 已在 Manifest 改 adjustResize。
+    OverlayBottomSheet(
+        show = show,
         onDismissRequest = onDismissRequest,
-        // 只传 usePlatformDefaultWidth：`decorFitsSystemWindows` 在网页（wasm）侧不存在，
-        // 这份源码 APK/Web 共用，照 DemuAccountPage 的做法保持一致。
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().imePadding(),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            val maxHeightDp = with(LocalDensity.current) { constraints.maxHeight.toDp() } - 12.dp
-            // 面板撑满屏宽（Miuix bottom sheet 的 outsideMargin = 0），左右留白交给内容层的
-            // insideMargin 24dp；否则按钮会贴到 16dp 处，和之前 sheet 的 24dp 对不上。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // Dialog 窗口本身已避开导航栏，面板底部不再额外留 12dp，
-                    // 否则按钮会被「窗口 inset + 12dp」抬高一截，和原来贴底的 sheet 对不上。
-                    .heightIn(max = maxHeightDp.coerceAtLeast(220.dp))
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MiuixTheme.colorScheme.background),
-            ) {
-                // 系统同款拖拽条（Miuix DragHandleArea 口径）：24dp 区域居中放 45dp×4dp、圆角 2dp 的条
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(45.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.2f)),
-                    )
-                }
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { content() }
-            }
-        }
-    }
+        cornerRadius = 28.dp,
+        insideMargin = DpSize(24.dp, 0.dp),
+        content = { content() },
+    )
 }
 
 /**
@@ -375,12 +347,11 @@ fun MiuixConfirmContent(
         }
 
         Row(
-            // 底部留白按 InstallerX 的安装弹层（InstallPrepareContent / InstallingContent）：
-            // navigationBarsPadding + 上下各 24dp。手势导航时系统 inset 是 0，这 24dp 就是按钮
-            // 与屏幕底的那段空隙；没有它按钮会紧贴屏幕下沿，整块面板看着「压到底」。
+            // 底部留白按 InstallerX 的 InstallPrepareContent：上下各 24dp。
+            // 导航栏留白交给 OverlayBottomSheet（defaultWindowInsetsPadding），这里再吃一次 inset
+            // 会把按钮整行抬高，面板底部就露出空隙、看着不贴底。
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(top = 24.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -494,7 +465,6 @@ fun MiuixResultContent(
                 colors = ButtonDefaults.textButtonColorsPrimary(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
                     .padding(top = 24.dp, bottom = 24.dp),
             )
         }
