@@ -90,10 +90,11 @@ private val DATE_RE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
 
 /** 刷步来源中文标签：手动 / 统一 / 快捷指令令牌 / 定时任务 */
 internal fun sourceLabel(source: String?): String = when (source) {
-    "batch" -> "统一刷步"
+    "batch" -> "全部刷步"
     "shortcut" -> "快捷指令"
-    "cron" -> "定时任务"
-    else -> "手动刷步"
+    "cron" -> "自定义任务"
+    "web" -> "网页刷步"
+    else -> "App 刷步"
 }
 
 /** 本地缓存 JSON：与 Api 同容错（忽略未知字段），兼容前后端字段演进 */

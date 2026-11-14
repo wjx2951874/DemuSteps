@@ -1,5 +1,6 @@
 package com.demu.steps.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -128,8 +129,9 @@ fun StepsRecordScreen(
         val today = LocalDate.now()
         raw.filter { log ->
             val okSource = when (sourceFilter) {
-                "auto" -> log.source == "cron"
-                "manual" -> log.source == "manual" || log.source == "batch"
+                "app" -> log.source == "manual" || log.source == "batch"
+                "rule" -> log.source == "cron"
+                "web" -> log.source == "web"
                 "shortcut" -> log.source == "shortcut"
                 else -> true
             }
@@ -158,6 +160,9 @@ fun StepsRecordScreen(
         }
     }
 
+    // 记录页是覆盖在首页上的二级层，不给 BackHandler 时系统返回键会直接退出 App
+    BackHandler { onBack() }
+
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         modifier = Modifier.fillMaxSize(),
@@ -185,8 +190,9 @@ fun StepsRecordScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 RecordChip("全部", sourceFilter == "all") { sourceFilter = "all" }
-                RecordChip("自动化执行", sourceFilter == "auto") { sourceFilter = "auto" }
-                RecordChip("手动执行", sourceFilter == "manual") { sourceFilter = "manual" }
+                RecordChip("App 刷步", sourceFilter == "app") { sourceFilter = "app" }
+                RecordChip("自定义任务", sourceFilter == "rule") { sourceFilter = "rule" }
+                RecordChip("网页刷步", sourceFilter == "web") { sourceFilter = "web" }
                 RecordChip("快捷指令", sourceFilter == "shortcut") { sourceFilter = "shortcut" }
             }
 
@@ -326,15 +332,16 @@ private fun RecordRow(log: LogItem, onClick: () -> Unit) {
                     .size(30.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(
-                        if (log.success) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        else MiuixTheme.colorScheme.error.copy(alpha = 0.14f),
+                        if (log.success) MiuixTheme.colorScheme.onBackground.copy(alpha = 0.06f)
+                        else MiuixTheme.colorScheme.error.copy(alpha = 0.10f),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = if (log.success) MiuixIcons.Ok else MiuixIcons.Close,
                     contentDescription = null,
-                    tint = if (log.success) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error,
+                    tint = if (log.success) MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                    else MiuixTheme.colorScheme.error,
                     modifier = Modifier.size(16.dp),
                 )
             }

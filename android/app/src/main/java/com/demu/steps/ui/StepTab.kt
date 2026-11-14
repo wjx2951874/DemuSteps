@@ -803,14 +803,14 @@ fun StepTab(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                        .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.07f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = displayName.take(1).ifBlank { maskAccount(account.account).takeLast(1) },
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))

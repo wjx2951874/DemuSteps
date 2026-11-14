@@ -147,7 +147,7 @@ fun MainScreen(
                         }
                         // 自动化页右上角「i」圆圈：进入自动化执行记录二级页
                         if (selected == 1) {
-                            IconButton(onClick = { recordInitialSource = "auto"; recordOpen = true }) {
+                            IconButton(onClick = { recordInitialSource = "rule"; recordOpen = true }) {
                                 Icon(
                                     imageVector = MiuixIcons.Info,
                                     contentDescription = "执行记录",

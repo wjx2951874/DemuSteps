@@ -5,7 +5,7 @@ import random
 
 from datetime import timedelta, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -34,10 +34,21 @@ class BatchStepsIn(BaseModel):
     steps: int = Field(ge=MIN_STEPS, le=MAX_STEPS)
 
 
+def _client_source(request: Request) -> str:
+    """来源标注：浏览器（网页端）发出的刷步记 web，其余记 manual。
+
+    网页端和 App 共用同一个接口，之前全写死 manual，
+    导致记录页分不出「网页刷步」。
+    """
+    ua = (request.headers.get("user-agent") or "").lower()
+    return "web" if "mozilla" in ua else "manual"
+
+
 @router.post("/api/accounts/{account_id}/steps")
 async def run_single(
     account_id: int,
     data: SingleStepsIn,
+    request: Request,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -74,7 +85,7 @@ async def run_single(
         account_label=label,
         steps=steps,
         success=ok,
-        source="manual",
+        source=_client_source(request),
         message=msg[:500],
     ))
     db.commit()
@@ -84,6 +95,7 @@ async def run_single(
 @router.post("/api/steps/batch")
 async def run_batch(
     data: BatchStepsIn,
+    request: Request,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -106,7 +118,7 @@ async def run_batch(
                 account_label=label,
                 steps=data.steps,
                 success=False,
-                source="batch",
+                source="web" if _client_source(request) == "web" else "batch",
                 message=bill_msg[:500],
             ))
             results.append({
@@ -131,7 +143,7 @@ async def run_batch(
             account_label=label,
             steps=data.steps,
             success=ok,
-            source="batch",
+            source="web" if _client_source(request) == "web" else "batch",
             message=msg[:500],
         ))
         results.append({
