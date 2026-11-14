@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.afdian import points_for_amount
 from app.billing import credit
+from app import admin_otp
 from app.database import LegacyOrder, RedeemCode, utcnow
 from app.deps import CurrentUser, get_current_user, get_db
 from app.routers.points import _require_admin
@@ -66,6 +67,11 @@ class LegacyItem(BaseModel):
 class ImportIn(BaseModel):
     orders: list[LegacyItem] | None = None
     text: str | None = None  # 每行「单号」或「单号,金额」
+    code: str = ""           # 管理员邮箱验证码（敏感操作二次校验）
+
+
+class ExportIn(BaseModel):
+    code: str = ""
 
 
 def _norm(order_no: str) -> str:
@@ -162,10 +168,74 @@ def my_claims(user: CurrentUser = Depends(get_current_user), db: Session = Depen
 
 # ---------- 管理员侧 ----------
 
+@router.post("/api/admin/legacy/otp")
+def send_admin_code(request: Request, db: Session = Depends(get_db)):
+    """给固定管理员邮箱发一枚 6 位验证码（查看/导出/导入单号前必须过这一步）。"""
+    admin = _require_admin(request, db)
+    sent_to = admin_otp.send_code(db, admin.id, "legacy", "查看 / 导出老用户单号名单")
+    return {"ok": True, "sent_to": sent_to, "expires_in": admin_otp.CODE_TTL}
+
+
+@router.post("/api/admin/legacy/export")
+def export_orders(data: ExportIn, request: Request, db: Session = Depends(get_db)):
+    """凭邮箱验证码导出全量单号（一次一码，成功写审计）。"""
+    admin = _require_admin(request, db)
+    admin_otp.verify_code(db, admin.id, "legacy", data.code)
+
+    rows = db.query(LegacyOrder).order_by(LegacyOrder.id).all()
+    items = [
+        {
+            "order_no": r.order_no,
+            "amount_cny": r.amount_cny,
+            "points": r.points or LEGACY_DEFAULT_POINTS,
+            "claimed": r.claimed_by is not None,
+            "claimed_by": r.claimed_by,
+            "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,
+        }
+        for r in rows
+    ]
+    admin_otp.audit(
+        db, admin.id, "legacy.export",
+        f"导出 {len(items)} 条，已兑 {sum(1 for i in items if i['claimed'])} 条",
+        ip=request.client.host if request.client else "",
+        ua=request.headers.get("user-agent", ""),
+    )
+    return {"ok": True, "count": len(items), "items": items}
+
+
+def _mask(no: str) -> str:
+    if len(no) <= 8:
+        return no[:2] + "***"
+    return no[:10] + "****" + no[-4:]
+
+
+@router.get("/api/admin/legacy/preview")
+def preview(request: Request, limit: int = 20, db: Session = Depends(get_db)):
+    """无需验证码的「看一眼」接口：只给统计 + 打码单号，拿不到可用单号。"""
+    _require_admin(request, db)
+    rows = db.query(LegacyOrder).order_by(LegacyOrder.id).all()
+    claimed = [r for r in rows if r.claimed_by is not None]
+    sample = [
+        {"order_no": _mask(r.order_no), "points": r.points or LEGACY_DEFAULT_POINTS,
+         "claimed": r.claimed_by is not None}
+        for r in rows[:max(1, min(limit, 50))]
+    ]
+    return {
+        "total": len(rows),
+        "claimed": len(claimed),
+        "unclaimed": len(rows) - len(claimed),
+        "points_pending": sum((r.points or LEGACY_DEFAULT_POINTS) for r in rows if r.claimed_by is None),
+        "points_issued": sum((r.points or LEGACY_DEFAULT_POINTS) for r in claimed),
+        "sample": sample,
+        "hint": "完整单号需邮箱验证码：POST /api/admin/legacy/otp 发码 → POST /api/admin/legacy/export {code}",
+    }
+
+
 @router.post("/api/admin/legacy/import")
 def import_orders(data: ImportIn, request: Request, db: Session = Depends(get_db)):
-    """批量导入老订单号。幂等：已存在的单号跳过。"""
-    _require_admin(request, db)
+    """批量导入老订单号（需邮箱验证码）。幂等：已存在的单号跳过。"""
+    admin = _require_admin(request, db)
+    admin_otp.verify_code(db, admin.id, "legacy", data.code)
 
     items: list[LegacyItem] = list(data.orders or [])
     for line in (data.text or "").splitlines():
@@ -203,28 +273,9 @@ def import_orders(data: ImportIn, request: Request, db: Session = Depends(get_db
         existing.add(no)
         added += 1
     db.commit()
+    admin_otp.audit(
+        db, admin.id, "legacy.import", f"新增 {added}，跳过 {skipped}",
+        ip=request.client.host if request.client else "",
+        ua=request.headers.get("user-agent", ""),
+    )
     return {"ok": True, "added": added, "skipped": skipped, "total": len(existing)}
-
-
-@router.get("/api/admin/legacy/summary")
-def summary(request: Request, db: Session = Depends(get_db)):
-    _require_admin(request, db)
-    rows = db.query(LegacyOrder).all()
-    claimed = [r for r in rows if r.claimed_by is not None]
-    return {
-        "total": len(rows),
-        "claimed": len(claimed),
-        "unclaimed": len(rows) - len(claimed),
-        "points_issued": sum(r.points or points_for_amount(r.amount_cny) for r in claimed),
-        "items": [
-            {
-                "order_no": r.order_no,
-                "amount_cny": r.amount_cny,
-                "points": r.points or LEGACY_DEFAULT_POINTS,
-                "claimed": r.claimed_by is not None,
-                "code": r.code,
-                "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,
-            }
-            for r in rows
-        ],
-    }
