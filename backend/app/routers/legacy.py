@@ -6,8 +6,9 @@
 迁移方案（用户 2026-11-14 定）：
 1. 老用户先注册/登录 Demu 账户；
 2. 在 /legacy/ 页面（或 App）提交当年付款的订单号（微信交易单号 / 支付宝订单号）；
-3. 校验该订单在补发名单里且未被领过 → 发一枚专属兑换码（一单一次）；
-4. 兑换码在积分中心正常兑换入账，后续走新计费体系。
+3. 校验该订单在补发名单里且未被领过 → 直接按 6 元档（30 积分）入账（一单一次）；
+4. 入账后该订单号立即锁定，任何账户都不能再用它兑换；
+5. 后续走新计费体系。
 
 后台导入：管理员把订单号清单 POST 到 /api/admin/legacy/import，
 支持 {orders:[{order_no, amount_cny}]} 或 {text:"单号,金额\n..."} 两种格式，
@@ -20,6 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.afdian import points_for_amount
+from app.billing import credit
 from app.database import LegacyOrder, RedeemCode, utcnow
 from app.deps import CurrentUser, get_current_user, get_db
 from app.routers.points import _require_admin
@@ -27,6 +29,9 @@ from app.routers.points import _require_admin
 router = APIRouter(tags=["legacy"])
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 去易混字符 0/O/1/I
+# 2022 版旧订单一律按 6 元档（30 积分）补发；单笔 2 元的旧激活码也按 6 元档给
+LEGACY_DEFAULT_POINTS = 30
+LEGACY_REASON = "老用户补发·原快捷指令订单"
 
 
 class ClaimIn(BaseModel):
@@ -61,35 +66,47 @@ def claim(
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """凭原付款订单号（微信/支付宝/爱发电）领取专属兑换码，一单一次。"""
+    """凭原付款订单号（微信交易单号 / 支付宝订单号）直接领取积分，一单一次。
+
+    2026-11-14 起改为「直接入账」：不再发兑换码，校验通过就把 6 元档（30 积分）
+    打进当前账户，并把这枚订单号锁死。
+    """
     no = _norm(data.order_no)
     if not no:
         raise HTTPException(status_code=400, detail="请填写订单号")
 
     rec = db.query(LegacyOrder).filter(LegacyOrder.order_no == no).first()
     if rec is None:
-        raise HTTPException(status_code=404, detail="没有找到这个订单号，请复制当年付款记录里的完整单号（微信：交易单号；支付宝：订单号）")
+        raise HTTPException(
+            status_code=404,
+            detail="没有找到这个订单号：微信请填「交易单号」（28 位左右纯数字），"
+                   "支付宝请填「订单号」；确认当年付过款但提示找不到，请把付款截图发给管理员人工核销",
+        )
     if rec.claimed_by is not None:
-        raise HTTPException(status_code=409, detail="这个订单已经领取过了，一个订单只能领一次")
+        raise HTTPException(
+            status_code=409,
+            detail="这个订单号已经兑换过了，一个订单只能兑换一次",
+        )
 
-    pts = rec.points or points_for_amount(rec.amount_cny)
+    pts = rec.points or LEGACY_DEFAULT_POINTS
     if pts <= 0:
-        raise HTTPException(status_code=409, detail="该订单未登记金额，请联系管理员核对")
+        pts = LEGACY_DEFAULT_POINTS
 
-    code = _new_code()
-    while db.query(RedeemCode).filter(RedeemCode.code == code).first() is not None:
-        code = _new_code()
-
-    db.add(RedeemCode(code=code, points=pts, status="unused", note=f"老用户补发 {no}"))
+    credit(db, user.id, pts, LEGACY_REASON, ref=no)
     rec.claimed_by = user.id
     rec.claimed_at = utcnow()
-    rec.code = code
     db.commit()
+
+    from app.billing import balance as _balance
     return {
         "ok": True,
-        "code": code,
         "points": pts,
-        "message": f"领取成功：{pts} 积分兑换码，请到积分中心兑换",
+        "balance": _balance(db, user.id),
+        "message": (
+            f"感谢你之前对「运动刷步助手」快捷指令的支持！\n"
+            f"{pts} 积分已到账（按 6 元档补发），当前余额 {_balance(db, user.id)} 积分。\n"
+            f"该订单号已锁定，不能再用于兑换。"
+        ),
     }
 
 
@@ -105,7 +122,7 @@ def my_claims(user: CurrentUser = Depends(get_current_user), db: Session = Depen
         {
             "order_no": r.order_no,
             "code": r.code,
-            "points": r.points or points_for_amount(r.amount_cny),
+            "points": r.points or LEGACY_DEFAULT_POINTS,
             "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,
         }
         for r in rows
@@ -172,7 +189,7 @@ def summary(request: Request, db: Session = Depends(get_db)):
             {
                 "order_no": r.order_no,
                 "amount_cny": r.amount_cny,
-                "points": r.points or points_for_amount(r.amount_cny),
+                "points": r.points or LEGACY_DEFAULT_POINTS,
                 "claimed": r.claimed_by is not None,
                 "code": r.code,
                 "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,

@@ -17,6 +17,7 @@
   .wrap{width:100%;max-width:430px}
   h1{font-size:22px;font-weight:700;margin:0 0 8px}
   .lead{color:var(--sub);font-size:13px;margin:0 0 22px;line-height:1.65}
+  .lead b{color:var(--text)}
   .card{background:var(--card);border-radius:var(--radius);padding:18px;margin-bottom:14px;
     box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
   label{display:block;font-size:12px;color:var(--sub);margin:0 0 6px}
@@ -27,9 +28,8 @@
     background:var(--accent);color:#fff;margin-top:2px}
   button:disabled{opacity:.5}
   button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
-  .code{font:22px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:2px;
-    text-align:center;background:var(--card2);border-radius:14px;padding:18px;
-    border:1px solid var(--line);color:var(--ok);word-break:break-all}
+  .big{font:26px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-weight:700;
+    text-align:center;color:var(--ok);padding:6px 0 2px}
   .row{display:flex;gap:10px;margin-top:10px}
   .row button{margin:0}
   .hint{font-size:12px;color:var(--sub);margin-top:12px;line-height:1.7}
@@ -37,8 +37,8 @@
   .list{margin:0;padding:0;list-style:none}
   .list li{padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
   .list li:last-child{border:0}
-  .list .meta{color:var(--sub);font-size:12px}
-  .msg{font-size:13px;margin-top:12px;min-height:18px}
+  .list .meta{color:var(--sub);font-size:12px;word-break:break-all}
+  .msg{font-size:13px;margin-top:12px;min-height:18px;white-space:pre-line}
   .msg.err{color:#ff6b6b}.msg.ok{color:var(--ok)}
   .hidden{display:none}
   .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;
@@ -48,8 +48,8 @@
 <body>
 <div class="wrap">
   <h1>老用户补发</h1>
-  <p class="lead">2022 版「运动刷步助手」的激活码体系已停用。现在改用 Demu 账户：<br>
-  登录后填入当年付款的<b>订单号</b>（微信：「交易单号」；支付宝：「订单号」），<br>即可领取一枚等值兑换码，一单一次。</p>
+  <p class="lead">2022 版「运动刷步助手」快捷指令的老激活码已停用。<br>
+  当年<b>通过微信或支付宝直接付款</b>买过激活码的，现在可以用<b>原交易单号</b>直接兑换最新版工具的资格——按 <b>6 元档</b>补发 <b>30 积分</b>，一单一次，兑换后该订单号立即失效。</p>
 
   <div class="card" id="loginCard">
     <label>Demu 账户（邮箱或用户名）</label>
@@ -61,26 +61,26 @@
   </div>
 
   <div class="card hidden" id="claimCard">
-    <label>付款订单号</label>
-    <input id="orderNo" type="text" placeholder="微信：我-服务-钱包-账单 → 该笔交易单号；支付宝：账单 → 订单号" />
-    <button id="btnClaim">领取兑换码</button>
+    <label>原微信 / 支付宝订单号</label>
+    <input id="orderNo" type="text" inputmode="numeric" placeholder="微信「交易单号」或支付宝「订单号」" />
+    <button id="btnClaim">兑换 30 积分</button>
     <p class="msg" id="claimMsg"></p>
-    <p class="hint">微信：钱包 → 账单 → 找到那笔付款 → 交易单号（28 位左右）；<br>
-支付宝：账单 → 那笔付款 → 订单号；<br>
-找不到就翻当年的付款截图，或把截图发给管理员核对。</p>
+    <p class="hint"><b>微信：</b>我 → 服务 → 钱包 → 账单 → 找到当年那笔 → 交易单号（28 位左右纯数字）<br>
+    <b>支付宝：</b>我的 → 账单 → 找到那笔 → 订单号<br>
+    当年按 2 元买过旧激活码的也算，同样按 6 元档补发。<br>
+    实在翻不到，把付款截图发给管理员人工核销。</p>
   </div>
 
   <div class="card hidden" id="resultCard">
-    <label>你的兑换码</label>
-    <div class="code" id="codeBox"></div>
-    <div class="row">
-      <button id="btnCopy">复制兑换码</button>
-    </div>
-    <p class="hint">积分 <b id="pointsNum">0</b> · 打开 <a href="https://step.handemu.com" style="color:var(--accent)">step.handemu.com</a> 登录后，到「积分中心 → 兑换码」粘贴入账。</p>
+    <label>已到账</label>
+    <div class="big"><span id="pointsNum">30</span> 积分</div>
+    <p class="msg ok" id="thanksMsg" style="text-align:center"></p>
+    <p class="hint" style="text-align:center">当前余额 <b id="balanceNum">0</b> 积分 · 打开
+      <a href="https://step.handemu.com" style="color:var(--accent)">step.handemu.com</a> 即可刷步</p>
   </div>
 
   <div class="card hidden" id="mineCard">
-    <label>已领取记录</label>
+    <label>已兑换记录</label>
     <ul class="list" id="mineList"></ul>
   </div>
 </div>
@@ -122,7 +122,7 @@ async function login() {
 }
 
 async function claim() {
-  const order_no = $("orderNo").value.trim();
+  const order_no = $("orderNo").value.replace(/\s/g, "");
   if (!order_no) return setMsg($("claimMsg"), "请填写订单号", "err");
 
   $("btnClaim").disabled = true;
@@ -134,11 +134,12 @@ async function claim() {
       body: JSON.stringify({ order_no }),
     });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.detail || "领取失败");
-    $("codeBox").textContent = data.code;
+    if (!r.ok) throw new Error(data.detail || "兑换失败");
     $("pointsNum").textContent = data.points;
+    $("balanceNum").textContent = data.balance != null ? data.balance : data.points;
+    $("thanksMsg").textContent = "感谢你之前对「运动刷步助手」快捷指令的支持！\n本单号已锁定，不能再次兑换。";
     $("resultCard").classList.remove("hidden");
-    setMsg($("claimMsg"), "领取成功", "ok");
+    setMsg($("claimMsg"), "兑换成功", "ok");
     $("orderNo").value = "";
     await loadMine();
   } catch (e) {
@@ -156,20 +157,15 @@ async function loadMine() {
   ul.innerHTML = "";
   (data.items || []).forEach((it) => {
     const li = document.createElement("li");
-    li.innerHTML = `<div><span class="pill">${it.order_no}</span> ${it.points} 积分</div>
-      <div class="meta">${it.code}</div>`;
+    li.innerHTML = `<div>已兑换 <b>${it.points}</b> 积分</div>
+      <div class="meta">${it.order_no}${it.claimed_at ? " · " + it.claimed_at.slice(0, 10) : ""}</div>`;
     ul.appendChild(li);
   });
-  if (!ul.children.length) ul.innerHTML = '<li><span class="meta">还没有领取记录</span></li>';
+  if (!ul.children.length) ul.innerHTML = '<li><span class="meta">还没有兑换记录</span></li>';
 }
 
 $("btnLogin").onclick = login;
 $("btnClaim").onclick = claim;
-$("btnCopy").onclick = async () => {
-  try { await navigator.clipboard.writeText($("codeBox").textContent); $("btnCopy").textContent = "已复制"; }
-  catch { $("btnCopy").textContent = "长按手动复制"; }
-  setTimeout(() => { $("btnCopy").textContent = "复制兑换码"; }, 1600);
-};
 </script>
 </body>
 </html>
