@@ -304,7 +304,6 @@ private fun UserActionSheet(
                     }
                 },
                 enabled = !busy && email.trim() != user.email,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
                 insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             )
         }
@@ -339,7 +338,6 @@ private fun UserActionSheet(
                     }
                 },
                 enabled = !busy && password.isNotBlank(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
                 insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             )
         }
@@ -394,7 +392,6 @@ private fun UserActionSheet(
                     }
                 },
                 enabled = !busy && adjust.isNotBlank(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
                 insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             )
         }
