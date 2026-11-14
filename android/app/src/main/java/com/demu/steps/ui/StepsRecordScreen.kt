@@ -191,7 +191,7 @@ fun StepsRecordScreen(
             ) {
                 RecordChip("全部", sourceFilter == "all") { sourceFilter = "all" }
                 RecordChip("App 刷步", sourceFilter == "app") { sourceFilter = "app" }
-                RecordChip("自定义任务", sourceFilter == "rule") { sourceFilter = "rule" }
+                RecordChip("自动化任务", sourceFilter == "rule") { sourceFilter = "rule" }
                 RecordChip("网页刷步", sourceFilter == "web") { sourceFilter = "web" }
                 RecordChip("快捷指令", sourceFilter == "shortcut") { sourceFilter = "shortcut" }
             }
