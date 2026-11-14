@@ -41,6 +41,20 @@ object PlatformHooks {
     /** 当前时间（毫秒），网页端用 kotlinx-datetime 提供 */
     var nowMillis: () -> Long = { 0L }
 
+    /** ISO 时间 → 设备本地日期 "yyyy-MM-dd"（失败返回 null） */
+    var localDateOf: (String?) -> String? = { null }
+
+    /** 设备本地「今天」的 "yyyy-MM-dd" */
+    var todayDate: () -> String = { "" }
+
+    /** 设备本地「今天往前 n 天」的 "yyyy-MM-dd"（n=0 即今天） */
+    var dateDaysAgo: (Int) -> String = { "" }
+
+    /** ISO 时间 → 设备本地 "MM-dd HH:mm" / "yyyy-MM-dd HH:mm" */
+    var formatLocalTime: (String?, Boolean) -> String = { iso, _ ->
+        (iso ?: "").take(16).replace("T", " ")
+    }
+
     /** 客户端标识：APK 记 "app"，网页入口改成 "web"（服务端据此标注刷步来源） */
     var clientTag: String = "app"
 
