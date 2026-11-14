@@ -157,8 +157,15 @@ async function loadMine() {
   ul.innerHTML = "";
   (data.items || []).forEach((it) => {
     const li = document.createElement("li");
-    li.innerHTML = `<div>已兑换 <b>${it.points}</b> 积分</div>
-      <div class="meta">${it.order_no}${it.claimed_at ? " · " + it.claimed_at.slice(0, 10) : ""}</div>`;
+    const head = document.createElement("div");
+    head.append("已兑换 ");
+    const b = document.createElement("b");
+    b.textContent = String(it.points);
+    head.append(b, " 积分");
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = String(it.order_no) + (it.claimed_at ? " · " + it.claimed_at.slice(0, 10) : "");
+    li.append(head, meta);
     ul.appendChild(li);
   });
   if (!ul.children.length) ul.innerHTML = '<li><span class="meta">还没有兑换记录</span></li>';
