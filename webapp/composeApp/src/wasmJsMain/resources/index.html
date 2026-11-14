@@ -10,14 +10,16 @@
     #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
       flex-direction: column; gap: 18px; font-family: MiSans, "PingFang SC", "Noto Sans SC", sans-serif;
       color: #333; padding: 24px; text-align: center; transition: opacity .25s ease; }
-    /* HyperOS 原生十二点渐隐加载 */
+    /* HyperOS 原生十二点渐隐 */
     .miui-dots { position: relative; width: 44px; height: 44px; }
     .miui-dots i { position: absolute; left: 50%; top: 50%; width: 4px; height: 11px;
       margin: -5.5px -2px; border-radius: 2px; background: #3482FF; transform-origin: 2px 5.5px;
       animation: miui-fade 1s linear infinite; }
     @keyframes miui-fade { 0% { opacity: 1; } 100% { opacity: .12; } }
     .name { font-size: 20px; font-weight: 600; letter-spacing: .5px; color: #1A1A1A; }
-    .sub { font-size: 13px; color: #8A8F99; }
+    .sub { font-size: 13px; color: #8A8F99; min-height: 18px; }
+    .bar { width: 168px; height: 3px; border-radius: 3px; background: rgba(52,130,255,.16); overflow: hidden; display: none; }
+    .bar > i { display: block; height: 100%; width: 0%; background: #3482FF; border-radius: 3px; transition: width .2s ease; }
     .tip { font-size: 15px; color: #1A1A1A; font-weight: 500; }
     .desc { font-size: 13px; line-height: 1.7; color: #8A8F99; max-width: 300px; }
     .retry { margin-top: 14px; padding: 10px 26px; border: none; border-radius: 100px;
@@ -35,101 +37,189 @@
     <div class="miui-dots" id="dots" aria-hidden="true"></div>
     <div class="name">Demu 刷步</div>
     <div class="sub" id="status">正在加载…</div>
+    <div class="bar" id="bar"><i id="barfill"></i></div>
   </div>
   <div id="errbox" style="display:none"></div>
 
   <script>
-    (function () {
-      // 生成 12 个点，逐个延迟，形成 HyperOS 原生转圈
-      (function () {
-        var box = document.getElementById("dots");
-        for (var i = 0; i < 12; i++) {
-          var d = document.createElement("i");
-          d.style.transform = "rotate(" + (i * 30) + "deg) translateY(-16px)";
-          d.style.animationDelay = (i * -0.0833) + "s";
-          box.appendChild(d);
-        }
-      })();
-      var splash = document.getElementById("splash");
-      var status = document.getElementById("status");
-      var started = false, tries = 0, slowTimer = null;
+  (function () {
+    var VER = "20261114d";
+    var splash = document.getElementById("splash");
+    var statusEl = document.getElementById("status");
+    var bar = document.getElementById("bar");
+    var fill = document.getElementById("barfill");
+    var started = false;
+    var slowTimer;
+    var totalBytes = 0, gotBytes = 0;
 
-      function markStarted() {
-        if (started) return; started = true;
-        clearTimeout(slowTimer);
-        splash.style.opacity = "0";
-        setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 260);
-      }
-      // 有 canvas 就说明界面已经在渲染，收掉启动页
-      var watcher = setInterval(function () {
-        if (document.querySelector("canvas")) { clearInterval(watcher); markStarted(); }
-      }, 300);
-
-      // 超过 10 秒还没起来：只改文案，绝不自动刷新（弱网下自动刷新会无限重启）
-      slowTimer = setTimeout(function () {
-        if (!started) status.textContent = "网络较慢，正在加载界面资源…";
-      }, 10000);
-
-      // 兜底：120 秒还没出界面（WebGL 被禁用 / wasm 卡死）就给中文提示，不自动刷新
-      setTimeout(function () {
-        if (!started) fail("加载超时", "界面资源没有在 2 分钟内加载完成。请连 Wi-Fi 后点下面按钮重试；如仍不行，请关闭浏览器的省电模式或开启硬件加速。");
-      }, 120000);
-
-      function fail(title, desc) {
-        if (started) return;
-        clearTimeout(slowTimer);
-        clearInterval(watcher);
-        splash.innerHTML =
-          '<div class="tip" id="failTitle"></div>' +
-          '<div class="desc" id="failDesc"></div>' +
-          '<button class="retry" id="retry">重新加载</button>' +
-          '<a class="lite" id="lite" href="classic.html">用轻量版打开</a>';
-        document.getElementById("failTitle").textContent = title;
-        document.getElementById("failDesc").textContent = desc;
-        document.getElementById("retry").onclick = function () { location.reload(); };
-      }
-
-      function hasWebGL() {
-        try {
-          var c = document.createElement("canvas");
-          return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
-        } catch (e) { return false; }
-      }
-
-      // 只有「脚本真的取不到」或「wasm 明确报错」才算失败，网络慢不算
-      window.addEventListener("error", function (e) {
-        var msg = (e && (e.message || (e.error && e.error.message))) || "";
-        if (msg.indexOf("wasm") >= 0 || msg.indexOf("Aborted") >= 0) {
-          if (tries < 1) { tries++; boot(true); return; }
-          fail("界面资源加载失败", "网络中断导致界面文件没下载完。请连 Wi-Fi 或换网络后点下面按钮重试。");
-        }
-      });
-      window.addEventListener("unhandledrejection", function (e) {
-        var msg = String((e && e.reason && (e.reason.message || e.reason)) || "");
-        if (msg.indexOf("wasm") >= 0 || msg.indexOf("Aborted") >= 0) {
-          if (tries < 1) { tries++; boot(true); return; }
-          fail("界面资源加载失败", "网络中断导致界面文件没下载完。请连 Wi-Fi 或换网络后点下面按钮重试。");
-        }
-      });
-
-      function boot(force) {
-        var s = document.createElement("script");
-        s.type = "application/javascript";
-        s.src = "demu.js?v=20261114b" + (force ? "&r=" + Date.now() : "");
-        s.onerror = function () {
-          if (!force) { boot(true); return; }
-          fail("页面加载失败", "没取到界面文件（demu.js）。请检查网络后重试。");
-        };
-        document.body.appendChild(s);
-      }
-
-      if (!hasWebGL()) {
-        fail("当前浏览器无法渲染界面",
-             "没有检测到 WebGL。请用 Chrome / Edge / Safari 打开；如果已经是这些浏览器，请关闭「省电模式」「精简模式」，或开启硬件加速后重试。");
-      } else {
-        boot(false);
+    (function dots() {
+      var box = document.getElementById("dots");
+      for (var i = 0; i < 12; i++) {
+        var d = document.createElement("i");
+        d.style.transform = "rotate(" + (i * 30) + "deg) translateY(-16px)";
+        d.style.animationDelay = (i * -0.0833) + "s";
+        box.appendChild(d);
       }
     })();
+
+    function markStarted() {
+      if (started) return;
+      started = true;
+      clearTimeout(slowTimer);
+      splash.style.opacity = "0";
+      setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 260);
+    }
+    var watcher = setInterval(function () {
+      if (document.querySelector("canvas")) { clearInterval(watcher); markStarted(); }
+    }, 300);
+
+    slowTimer = setTimeout(function () {
+      if (!started) statusEl.textContent = "网络较慢，正在等待界面资源…";
+    }, 12000);
+
+    function showProgress(label) {
+      if (started) return;
+      bar.style.display = "block";
+      var pct = totalBytes > 0 ? Math.min(99, Math.round(gotBytes * 100 / totalBytes)) : 0;
+      fill.style.width = pct + "%";
+      var mb = (gotBytes / 1048576).toFixed(1) + " / " + (totalBytes > 0 ? (totalBytes / 1048576).toFixed(1) : "?") + " MB";
+      statusEl.textContent = (label || "正在下载界面资源") + " " + pct + "% · " + mb;
+    }
+
+    function fail(title, desc) {
+      if (started) return;
+      clearTimeout(slowTimer);
+      clearInterval(watcher);
+      splash.innerHTML =
+        '<div class="tip" id="failTitle"></div>' +
+        '<div class="desc" id="failDesc"></div>' +
+        '<button class="retry" id="retry">重新加载</button>' +
+        '<a class="lite" href="classic.html">用轻量版打开</a>';
+      document.getElementById("failTitle").textContent = title;
+      document.getElementById("failDesc").textContent = desc;
+      document.getElementById("retry").onclick = function () { location.reload(); };
+    }
+
+    function hasWebGL() {
+      try {
+        var c = document.createElement("canvas");
+        return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
+      } catch (e) { return false; }
+    }
+
+    /* ---------- IndexedDB：wasm 落本地，第二次起不再下载 ---------- */
+    var DB = "demu-assets", STORE = "files", dbPromise = null;
+    function db() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise(function (resolve, reject) {
+        var req = indexedDB.open(DB, 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore(STORE); };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      });
+      return dbPromise;
+    }
+    function idbGet(key) {
+      return db().then(function (d) {
+        return new Promise(function (resolve) {
+          var r = d.transaction(STORE, "readonly").objectStore(STORE).get(key);
+          r.onsuccess = function () { resolve(r.result || null); };
+          r.onerror = function () { resolve(null); };
+        });
+      }).catch(function () { return null; });
+    }
+    function idbPut(key, value) {
+      return db().then(function (d) {
+        return new Promise(function (resolve) {
+          var r = d.transaction(STORE, "readwrite").objectStore(STORE).put(value, key);
+          r.onsuccess = function () { resolve(true); };
+          r.onerror = function () { resolve(false); };
+        });
+      }).catch(function () { return false; });
+    }
+
+    /* ---------- 可续传下载：断线从断点继续，不重头 ---------- */
+    function download(url, label) {
+      var chunks = [], received = 0, tries = 0, knownTotal = 0;
+      function attempt() {
+        var headers = {};
+        if (received > 0) headers["Range"] = "bytes=" + received + "-";
+        return origFetch(url, { headers: headers, cache: "no-store" }).then(function (res) {
+          if (res.status !== 200 && res.status !== 206) throw new Error("HTTP " + res.status);
+          if (!knownTotal) {
+            var cr = res.headers.get("Content-Range");
+            var len = res.headers.get("Content-Length");
+            knownTotal = cr ? Number(cr.split("/")[1]) : (Number(len) + received);
+            totalBytes += knownTotal;
+            showProgress(label);
+          }
+          var reader = res.body.getReader();
+          function pump() {
+            return reader.read().then(function (r) {
+              if (r.done) return;
+              chunks.push(r.value);
+              received += r.value.length;
+              gotBytes += r.value.length;
+              showProgress(label);
+              return pump();
+            });
+          }
+          return pump();
+        }).then(function () {
+          if (knownTotal && received < knownTotal) throw new Error("partial");
+          return new Blob(chunks, { type: "application/wasm" });
+        }).catch(function (err) {
+          tries++;
+          if (tries > 5) throw err;
+          return new Promise(function (r) { setTimeout(r, 900); }).then(attempt);
+        });
+      }
+      return attempt();
+    }
+
+    /* ---------- 拦截 wasm 请求：先本地，再下载落盘 ---------- */
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      if (!/\.wasm(\?|$)/.test(url)) return origFetch(input, init);
+      var key = url.split("?")[0];
+      return idbGet(key).then(function (hit) {
+        if (hit) return new Response(hit, { headers: { "Content-Type": "application/wasm" } });
+        return download(url, "正在下载界面").then(function (blob) {
+          idbPut(key, blob);
+          return new Response(blob, { headers: { "Content-Type": "application/wasm" } });
+        });
+      });
+    };
+
+    function boot(force) {
+      var s = document.createElement("script");
+      s.type = "application/javascript";
+      s.src = "demu.js?v=" + VER + (force ? "&r=" + Date.now() : "");
+      s.onerror = function () {
+        if (!force) { boot(true); return; }
+        fail("页面加载失败", "没取到入口文件。请连 Wi-Fi 后重试，或点下面的轻量版。");
+      };
+      document.body.appendChild(s);
+    }
+
+    if (!hasWebGL()) {
+      fail("当前浏览器无法渲染界面",
+           "没有检测到 WebGL。请用 Chrome / Edge / Safari 打开；如果是这些浏览器，请关闭「省电模式」或开启硬件加速后重试。");
+      return;
+    }
+
+    setTimeout(function () {
+      if (!started) fail("加载超时", "界面资源没在 3 分钟内加载完。请连 Wi-Fi 后重试，或直接用轻量版。");
+    }, 180000);
+
+    // 注册离线兜底（第二次起断网也能打开）
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+
+    boot(false);
+  })();
   </script>
 </body>
 </html>
