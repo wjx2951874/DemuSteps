@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 // ---------- 账户（DemuAccount） ----------
 
 @Serializable
-@Serializable
 data class LegacySampleItem(
     @SerialName("order_no") val orderNo: String = "",
     val points: Int = 0,
