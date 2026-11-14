@@ -24,8 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AdminOrder
 import com.demu.steps.api.AdminRecord
 import com.demu.steps.api.AdminStats
@@ -77,6 +79,10 @@ fun AdminPage(
     var legacyMsg by remember { mutableStateOf("") }
     var legacySending by remember { mutableStateOf(false) }
     var legacyExporting by remember { mutableStateOf(false) }
+    // 积分规则文案：用户在「i」里看到的那段，改完立即对全站生效
+    var rulesOpen by remember { mutableStateOf(false) }
+    var rulesDraft by remember { mutableStateOf("") }
+    var rulesSaving by remember { mutableStateOf(false) }
 
     // 「用户管理」拆成独立二级页：搜索 + 逐个用户操作，不再和积分、执行记录挤在一页
     if (usersPage) {
@@ -209,8 +215,19 @@ fun AdminPage(
             )
             Spacer(Modifier.height(14.dp))
 
-            // ---------- 积分管理：兑换码 ----------
+            // ---------- 积分管理：积分规则文案（用户在积分页「i」里看到的内容） ----------
             SectionTitle("积分管理")
+            AdminEntryCard(
+                title = "积分规则文案",
+                subtitle = "用户点积分页右上角 i 看到的就是这段，改完保存立即生效",
+                onClick = {
+                    rulesOpen = true
+                    scope.launch {
+                        rulesDraft = runCatching { Api.adminPointRules(token).rules }.getOrElse { rulesDraft }
+                    }
+                },
+            )
+            Spacer(Modifier.height(14.dp))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
@@ -494,6 +511,67 @@ fun AdminPage(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    // ---------- 积分规则编辑弹窗 ----------
+    MiuixDialogSheet(show = rulesOpen, onDismissRequest = { rulesOpen = false }) {
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
+            Text(
+                text = "积分规则文案",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "留空保存 = 恢复默认文案",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = rulesDraft,
+                onValueChange = { rulesDraft = it },
+                label = "规则内容",
+                useLabelAsPlaceholder = true,
+                maxLines = 14,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { rulesOpen = false },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = if (rulesSaving) "保存中…" else "保存",
+                    onClick = {
+                        if (rulesSaving) return@TextButton
+                        scope.launch {
+                            rulesSaving = true
+                            runCatching {
+                                Api.adminSavePointRules(token, rulesDraft.trim())
+                            }.onSuccess {
+                                rulesOpen = false
+                            }.onFailure { e ->
+                                onError("保存失败", (e as? ApiException)?.message ?: "无法连接服务器，请稍后重试")
+                            }
+                            rulesSaving = false
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
