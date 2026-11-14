@@ -7,112 +7,117 @@
   <title>Demu 刷步</title>
   <style>
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #FAFAFA; }
-    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      flex-direction: column; gap: 20px; font-family: MiSans, "PingFang SC", "Noto Sans SC", sans-serif;
-      color: #333; padding: 24px; text-align: center; }
-    /* MIUI / HyperOS 原生十二点转圈 */
-    .miui-spinner { position: relative; width: 44px; height: 44px; }
-    .miui-spinner i { position: absolute; left: 50%; top: 50%; width: 4px; height: 11px;
-      margin: -5.5px -2px; border-radius: 2px; background: #3482FF; transform-origin: 2px 5.5px;
-      animation: miui-fade 1s linear infinite; }
-    @keyframes miui-fade { 0% { opacity: 1; } 100% { opacity: .12; } }
+    #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 18px; font-family: MiSans, "PingFang SC", "Noto Sans SC", sans-serif;
+      color: #333; padding: 24px; text-align: center; transition: opacity .25s ease; }
+    /* Miuix / MIUI 官方加载指示器：细环 + 环上一点绕圈 */
+    .miui-ring { width: 44px; height: 44px; animation: miui-rotate .8s linear infinite; }
+    @keyframes miui-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .name { font-size: 20px; font-weight: 600; letter-spacing: .5px; color: #1A1A1A; }
-    .sub { font-size: 13px; color: #8A8F99; margin-top: -8px; }
-    .tip { font-size: 14px; line-height: 1.7; color: #333; }
-    .tip .sub { font-size: 12px; margin-top: 6px; }
+    .sub { font-size: 13px; color: #8A8F99; }
+    .tip { font-size: 15px; color: #1A1A1A; font-weight: 500; }
+    .desc { font-size: 13px; line-height: 1.7; color: #8A8F99; max-width: 300px; }
+    .retry { margin-top: 14px; padding: 10px 26px; border: none; border-radius: 100px;
+      background: #3482FF; color: #fff; font-size: 15px; font-family: inherit; }
     @media (prefers-color-scheme: dark) {
       html, body { background: #000; }
-      .name { color: #F2F3F5; }
-      .sub { color: #8A8F99; }
+      .name, .tip { color: #F2F3F5; }
+      .sub, .desc { color: #8A8F99; }
     }
   </style>
 </head>
 <body>
-  <div id="loading">
-    <div class="miui-spinner" aria-hidden="true"></div>
+  <div id="splash">
+    <svg class="miui-ring" viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="22" cy="22" r="20" stroke="#3482FF" stroke-width="1.5" fill="none" opacity=".85"/>
+      <circle cx="22" cy="2.2" r="3.2" fill="#3482FF"/>
+    </svg>
     <div class="name">Demu 刷步</div>
-    <div class="sub">正在加载…</div>
+    <div class="sub" id="status">正在加载…</div>
   </div>
-  <div id="errbox" style="display:none;position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:auto;background:#fff;color:#c00;font:12px monospace;padding:8px;white-space:pre-wrap;z-index:99"></div>
+  <div id="errbox" style="display:none"></div>
 
   <script>
-    // 生成 12 个点：每个点按 30° 摆位，并依次延迟，形成 MIUI 原生转圈
     (function () {
-      var box = document.querySelector(".miui-spinner");
-      for (var i = 0; i < 12; i++) {
-        var d = document.createElement("i");
-        d.style.transform = "rotate(" + (i * 30) + "deg) translateY(-16px)";
-        d.style.animationDelay = (i * -0.0833) + "s";
-        box.appendChild(d);
+      var splash = document.getElementById("splash");
+      var status = document.getElementById("status");
+      var started = false, tries = 0, slowTimer = null;
+
+      function markStarted() {
+        if (started) return; started = true;
+        clearTimeout(slowTimer);
+        splash.style.opacity = "0";
+        setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 260);
       }
-    })();
+      // 有 canvas 就说明界面已经在渲染，收掉启动页
+      var watcher = setInterval(function () {
+        if (document.querySelector("canvas")) { clearInterval(watcher); markStarted(); }
+      }, 300);
 
-    window.__err = "";
-    function rec(s) {
-      window.__err += "\n" + s;
-      var el = document.getElementById("errbox");
-      if (el) { el.textContent = window.__err; el.style.display = "block"; }
-    }
-    window.addEventListener("error", e => rec("ERROR: " + (e.error && e.error.stack || e.message)));
-    window.addEventListener("unhandledrejection", e => rec("REJECT: " + (e.reason && e.reason.stack || e.reason)));
-    var _ce = console.error.bind(console);
-    console.error = function () { rec("CERR: " + Array.prototype.map.call(arguments, function (x) { return (x && x.stack) || String(x); }).join(" ")); _ce.apply(console, arguments); };
+      // 超过 10 秒还没起来：只改文案，绝不自动刷新（弱网下自动刷新会无限重启）
+      slowTimer = setTimeout(function () {
+        if (!started) status.textContent = "网络较慢，正在加载界面资源…";
+      }, 10000);
 
-    function hasWebGL() {
-      try {
-        var c = document.createElement("canvas");
-        return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
-      } catch (e) { return false; }
-    }
-
-    // 弱网兜底：wasm 约 2.5MB（gzip 后），移动网络偶发中断时自动重试，最多 3 次
-    var tries = 0, MAX_TRIES = 3, started = false;
-    function markStarted() {
-      started = true;
-      var el = document.getElementById("loading");
-      if (el && el.parentNode) el.parentNode.removeChild(el);
-    }
-    function boot() {
-      tries++;
-      var s = document.createElement("script");
-      s.type = "application/javascript";
-      s.src = "demu.js" + (tries > 1 ? "?retry=" + tries : "");
-      s.onerror = function () { fail("脚本加载失败"); };
-      document.body.appendChild(s);
-      // 25 秒内没跑起来（wasm 下载被中断）就重试
+      // 兜底：120 秒还没出界面（WebGL 被禁用 / wasm 卡死）就给中文提示，不自动刷新
       setTimeout(function () {
+        if (!started) fail("加载超时", "界面资源没有在 2 分钟内加载完成。请连 Wi-Fi 后点下面按钮重试；如仍不行，请关闭浏览器的省电模式或开启硬件加速。");
+      }, 120000);
+
+      function fail(title, desc) {
         if (started) return;
-        if (document.querySelector("canvas")) { markStarted(); return; }
-        fail("加载中断");
-      }, 25000);
-    }
-    function fail(reason) {
-      if (started) return;
-      if (tries < MAX_TRIES) {
-        rec(reason + "，正在重试（第 " + (tries + 1) + " 次）…");
-        // 清掉上一次失败的脚本，换新 URL 再试
-        document.querySelectorAll('script[src^="demu.js"]').forEach(function (n) { n.remove(); });
-        setTimeout(boot, 800);
-        return;
-      }
-      var el = document.getElementById("loading");
-      if (el) {
-        el.innerHTML =
-          '<div class="tip">页面加载失败</div>' +
-          '<div class="sub">网络不稳定或浏览器内存不足。请连 Wi-Fi 或换网络后点下面按钮重试。</div>' +
-          '<button id="retry" style="margin-top:16px;padding:10px 22px;border:none;border-radius:100px;' +
-          'background:#3482FF;color:#fff;font-size:15px;font-family:inherit">重新加载</button>';
+        clearTimeout(slowTimer);
+        clearInterval(watcher);
+        splash.innerHTML =
+          '<div class="tip" id="failTitle"></div>' +
+          '<div class="desc" id="failDesc"></div>' +
+          '<button class="retry" id="retry">重新加载</button>';
+        document.getElementById("failTitle").textContent = title;
+        document.getElementById("failDesc").textContent = desc;
         document.getElementById("retry").onclick = function () { location.reload(); };
       }
-    }
 
-    if (!hasWebGL()) {
-      document.getElementById("loading").innerHTML =
-        '<div class="tip">当前浏览器未启用 WebGL，无法渲染 Miuix 界面' +
-        '<div class="sub">请用 Chrome / Edge / Safari 打开；若已是这些浏览器，请关闭「省电模式」「精简模式」或开启「硬件加速」后重试。</div></div>';
-    } else {
-      boot();
-    }
+      function hasWebGL() {
+        try {
+          var c = document.createElement("canvas");
+          return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
+        } catch (e) { return false; }
+      }
+
+      // 只有「脚本真的取不到」或「wasm 明确报错」才算失败，网络慢不算
+      window.addEventListener("error", function (e) {
+        var msg = (e && (e.message || (e.error && e.error.message))) || "";
+        if (msg.indexOf("wasm") >= 0 || msg.indexOf("Aborted") >= 0) {
+          if (tries < 1) { tries++; boot(true); return; }
+          fail("界面资源加载失败", "网络中断导致界面文件没下载完。请连 Wi-Fi 或换网络后点下面按钮重试。");
+        }
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        var msg = String((e && e.reason && (e.reason.message || e.reason)) || "");
+        if (msg.indexOf("wasm") >= 0 || msg.indexOf("Aborted") >= 0) {
+          if (tries < 1) { tries++; boot(true); return; }
+          fail("界面资源加载失败", "网络中断导致界面文件没下载完。请连 Wi-Fi 或换网络后点下面按钮重试。");
+        }
+      });
+
+      function boot(force) {
+        var s = document.createElement("script");
+        s.type = "application/javascript";
+        s.src = "demu.js" + (force ? "?r=" + Date.now() : "");
+        s.onerror = function () {
+          if (!force) { boot(true); return; }
+          fail("页面加载失败", "没取到界面文件（demu.js）。请检查网络后重试。");
+        };
+        document.body.appendChild(s);
+      }
+
+      if (!hasWebGL()) {
+        fail("当前浏览器无法渲染界面",
+             "没有检测到 WebGL。请用 Chrome / Edge / Safari 打开；如果已经是这些浏览器，请关闭「省电模式」「精简模式」，或开启硬件加速后重试。");
+      } else {
+        boot(false);
+      }
+    })();
   </script>
 </body>
-</HTML>
+</html>
