@@ -224,6 +224,7 @@ sh status.sh "" "" down                # 只标维护中（ok / degraded / down�
 
 ```
 跑一次
+└ GET /status（第一步）→ service≠ok 就提示维护并停止；再看 updated_at 是否变化 → 弹公告
 └ 令牌空 → 登录 / 注册菜单 → 拿 token 存文件
 └ GET /accounts  → 变量「账号清单」
      包含「失败」？ ── 是 → 输 Zepp Life 账号密码 → POST /bind（扣 5 积分）
