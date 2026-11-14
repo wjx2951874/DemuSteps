@@ -223,6 +223,10 @@ fun DemuApp() {
         CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides fallbackOwner) {
         MainScreen(
             token = token,
+            onTokenUpdate = { fresh ->
+                Store.token = fresh
+                token = fresh
+            },
             themeMode = themeMode,
             onThemeModeChange = { mode ->
                 Store.themeMode = mode

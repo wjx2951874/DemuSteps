@@ -79,6 +79,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun SettingsTab(
     token: String?,
+    onTokenUpdate: (String) -> Unit = {},
     themeMode: Int,
     onThemeModeChange: (Int) -> Unit,
     barStyle: Int,
@@ -316,6 +317,31 @@ fun SettingsTab(
                             }
                     }
                 }
+            },
+            // 换绑邮箱：旧邮箱 + 新邮箱各一个验证码（服务端限制一个月一次）
+            onSendEmailCode = { target, newEmail ->
+                Api.sendChangeEmailCode(t, target, newEmail)
+            },
+            onChangeEmail = { oldCode, newCode, newEmail ->
+                val fresh = Api.changeEmail(t, oldCode, newCode, newEmail)
+                me = fresh
+                Store.meCache = runCatching {
+                    Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), fresh)
+                }.getOrNull()
+                DemuProfile(
+                    nickname = fresh.nickname ?: "",
+                    username = fresh.username ?: "",
+                    email = fresh.email,
+                    avatarUrl = fresh.avatar ?: "",
+                    createdAt = fresh.createdAt ?: "",
+                )
+            },
+            // 修改密码：服务端让旧 token 全部失效并下发新 token，这里必须写回，否则后续请求全 401
+            onChangePassword = { oldPwd, newPwd ->
+                val r = Api.changePassword(t, oldPwd, newPwd)
+                Store.token = r.token
+                onTokenUpdate(r.token)
+                r.message.ifBlank { "密码已更新" }
             },
             savingNickname = savingNickname,
         )
