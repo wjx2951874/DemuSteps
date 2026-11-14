@@ -7,6 +7,7 @@ API 文档：https://afdian.com/api/open/query-order
 """
 from __future__ import annotations
 
+import re
 import hashlib
 import json
 import logging
@@ -117,6 +118,45 @@ def _order_amount(item: dict) -> float:
         return float(item.get("total_amount") or 0)
     except (TypeError, ValueError):
         return 0.0
+
+
+
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+
+
+def _mask_email(mail: str) -> str:
+    if "@" not in mail:
+        return mail
+    name, domain = mail.split("@", 1)
+    keep = name[:1] if name else "*"
+    return f"{keep}***@{domain}"
+
+
+def user_id_by_email(email: str) -> int | None:
+    """按注册邮箱查真实账户 id（D1）；查不到/未配置返回 None。"""
+    email = (email or "").strip().lower()
+    if not email:
+        return None
+    try:
+        from app import d1
+        rows = d1.query("SELECT id FROM users WHERE lower(email) = ? LIMIT 1", [email])
+        if rows:
+            return int(rows[0].get("id"))
+    except Exception:
+        return None
+    return None
+
+
+def foreign_account_in_remark(remark: str, owner_id: int) -> str | None:
+    """留言里如果写了**另一个真实 Demu 账户**的邮箱，返回该邮箱（说明这单本该归别人）。
+
+    留言写了不存在的邮箱、或者写错成不存在的地址时返回 None —— 按订单号放行。
+    """
+    for token in _EMAIL_RE.findall(remark or ""):
+        other = user_id_by_email(token)
+        if other is not None and other != owner_id:
+            return token
+    return None
 
 
 def _order_paid(item: dict) -> bool:
@@ -248,6 +288,13 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     ok_code = _norm(proof_code) in n_remark
     strong = ok_platform or ok_email or ok_code
     known = binding is not None and binding.user_id == order.user_id
+
+    # 抢单保护：留言里写的是「另一个真实存在」的 Demu 邮箱时，这单本该归那个账户，
+    # 不允许别的账户用订单号抢走（写错成不存在的邮箱不受影响，仍按订单号放行）。
+    foreign = foreign_account_in_remark(remark, order.user_id)
+    if foreign:
+        return False, (f"这单留言绑定的是另一个 Demu 账户（{_mask_email(foreign)}），"
+                       "请登录那个账户提交订单号，或让管理员核对归属"), 0
 
     # 没有身份凭证也放行：订单号本身就是凭据（33 位、不可猜），一笔订单只能被登记/核销一次，
     # 谁先提交就归谁。留言里写邮箱/账号/绑定码只是「更快对上」的加分项，没写或写错都不再拦。
