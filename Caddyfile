@@ -1,5 +1,21 @@
 # DemuSteps 香港直连：Caddy 自动 HTTPS（Let's Encrypt 免费证书，自动续期）
-# 域名 A 记录需指向本机公网 IP（103.119.1.178），80/443 对外开放
+# 域名 A 记录需指向本机公网 IP（47.86.39.70），80/443 对外开放
 step.handemu.com {
+    # Miuix Web(Wasm) 产物体积大，显式对 wasm/js/html 做压缩
+    encode zstd gzip {
+        minimum_length 1024
+        match {
+            header Content-Type "application/wasm*"
+            header Content-Type "application/javascript*"
+            header Content-Type "text/html*"
+            header Content-Type "application/json*"
+            header Content-Type "text/css*"
+        }
+    }
+
+    # 入口与 wasm/js 每次都要和服务器核对：否则浏览器会复用旧的 demu.js，看起来像「回退到旧版」
+    @freshness path *.js *.wasm *.html *.map
+    header @freshness Cache-Control "no-cache, must-revalidate"
+
     reverse_proxy backend:3210
 }
