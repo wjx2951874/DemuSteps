@@ -2,7 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b7ef7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%231b7ef7%27/%3E%3C/svg%3E">
 <title>Demu 刷步</title>
 <link rel="stylesheet" href="/vendor/vant.min.css">
 <style>
@@ -19,7 +21,14 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; }
-  #app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--bg); }
+  #app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--bg);
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: appIn .28s ease-out both; }
+  @keyframes appIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (min-width: 820px) {
+    #app { max-width: 720px; box-shadow: 0 0 0 1px rgba(20,40,80,.06), 0 18px 48px rgba(20,40,80,.08); }
+    body { background: #eceff4; }
+  }
   .hidden { display: none !important; }
 
   .auth-wrap { min-height: 100vh; display: flex; flex-direction: column;
@@ -127,10 +136,12 @@
 <script src="/vendor/axios.min.js"></script>
 <script>
 const { createApp, ref, reactive, computed, onMounted } = Vue;
-const AUTH = "https://account.handemu.com";
-const BIZ = "https://step.handemu.com";
+// 账户服务改为同源代理：直连 account.handemu.com 会被 CORS 预检（OPTIONS 返回 503）拦掉
+const AUTH = "/api/account-proxy";
+const BIZ = "";   // 业务接口同源
+const CLIENT_TAG = "web";
 
-const api = axios.create({ timeout: 40000 });
+const api = axios.create({ timeout: 40000, headers: { "X-Client": "web" } });
 function token() { return localStorage.getItem("demu_token") || ""; }
 function withAuth(cfg) { const t = token(); if (t) cfg.headers = Object.assign({ Authorization: "Bearer " + t }, cfg.headers || {}); return cfg; }
 
@@ -145,7 +156,8 @@ async function req(method, base, path, body) {
     throw new Error(msg);
   }
 }
-const authReq = (m, p, b) => req(m, AUTH, p, b);
+// 代理路由是 /api/account-proxy/{path}，而页面里写的是 /api/auth/... → 去掉开头的 /api
+const authReq = (m, p, b) => req(m, AUTH, String(p).replace(/^\/api/, ""), b);
 const bizReq = (m, p, b) => req(m, BIZ, p, b);
 
 function maskAccount(u) { if (!u) return ""; if (u.length <= 3) return "***"; return u.slice(0, 3) + "***" + u.slice(-2); }
