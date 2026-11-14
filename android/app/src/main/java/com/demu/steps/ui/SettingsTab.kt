@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.account.ui.DemuAccountCard
+import com.demu.account.ui.DemuAccountPage
 import com.demu.account.ui.DemuProfile
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
@@ -263,152 +264,61 @@ fun SettingsTab(
             onError = onError,
         )
     } else if (accountPage && token != null && me != null) {
-        Scaffold(
-            containerColor = MiuixTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxSize().nestedScroll(accountScroll.nestedScrollConnection),
-            topBar = {
-                TopAppBar(
-                    largeTitle = "账户信息",
-                    scrollBehavior = accountScroll,
-                    title = "账户信息",
-                    navigationIcon = { MiuixBackButton(onClick = { accountPage = false }) },
-                )
-            },
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(sScroll)
-                    .imePadding()
-                    .padding(paddingValues)
-                    .padding(16.dp),
-            ) {
-                // 账户信息页大卡：共享 DemuAccountCard large 样式
-                DemuAccountCard(
-                    profile = DemuProfile(
-                        nickname = me?.nickname ?: "",
-                        username = me?.username ?: "",
-                        email = me?.email ?: "",
-                        createdAt = me?.createdAt ?: "",
-                    ),
-                    large = true,
-                    avatar = { size ->
-                        DemuAvatar(
-                            size = size,
-                            editable = token != null,
-                            onPicked = { dataUrl ->
-                                if (token != null) {
-                                    scope.launch {
-                                        runCatching { Api.updateAvatar(token, dataUrl) }
-                                            .onSuccess {
-                                                Store.meCache = runCatching {
-                                                    Json { ignoreUnknownKeys = true }
-                                                        .encodeToString(MeOut.serializer(), it)
-                                                }.getOrNull()
-                                                PlatformHooks.toast("头像已同步到 Demu 账户")
-                                            }
-                                            .onFailure {
-                                                PlatformHooks.toast("已保存在本机，同步失败：${it.message ?: "网络异常"}")
-                                            }
-                                    }
-                                }
-                            },
-                        )
-                    },
-                )
-                Spacer(Modifier.height(16.dp))
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        ArrowPreference(
-                            title = "昵称",
-                            summary = me?.nickname?.takeIf { it.isNotBlank() } ?: "点击修改",
-                            onClick = {
-                                nicknameInput = me?.nickname ?: ""
-                                // 点开即收起键盘再展开编辑区，避免键盘和表单一起乱跳
-                                keyboard?.hide()
-                                editNickname = true
-                            },
-                        )
-                        // 内联编辑：直接长在这一行下面（Popup 弹窗读不到输入法高度，永远避不开键盘）
-                        if (editNickname) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                            ) {
-                                TextField(
-                                    value = nicknameInput,
-                                    onValueChange = { nicknameInput = it.take(24) },
-                                    label = "新昵称",
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        onClick = {
-                                            keyboard?.hide()
-                                            editNickname = false
-                                        },
-                                        colors = ButtonDefaults.buttonColors(),
-                                        modifier = Modifier.weight(1f),
-                                    ) { Text("取消") }
-                                    Spacer(Modifier.width(12.dp))
-                                    Button(
-                                        onClick = {
-                                            val t = token ?: return@Button
-                                            val name = nicknameInput.trim()
-                                            if (name.isBlank()) {
-                                                keyboard?.hide()
-                                                onError("提示", "昵称不能为空")
-                                                return@Button
-                                            }
-                                            savingNickname = true
-                                            scope.launch {
-                                                try {
-                                                    me = Api.updateProfile(t, name)
-                                                    Store.meCache = runCatching {
-                                                        Json { ignoreUnknownKeys = true }
-                                                            .encodeToString(MeOut.serializer(), me!!)
-                                                    }.getOrNull()
-                                                    keyboard?.hide()
-                                                    editNickname = false
-                                                } catch (e: ApiException) {
-                                                    if (e.unauthorized) onSessionExpired()
-                                                    else onError("保存失败", e.message ?: "昵称修改失败")
-                                                } catch (_: Exception) {
-                                                    onError("保存失败", "网络错误，请稍后重试")
-                                                }
-                                                savingNickname = false
-                                            }
-                                        },
-                                        colors = ButtonDefaults.buttonColorsPrimary(),
-                                        enabled = !savingNickname,
-                                        modifier = Modifier.weight(1f),
-                                    ) { Text(if (savingNickname) "保存中…" else "保存") }
-                                }
-                                Spacer(Modifier.height(8.dp))
-                            }
+        // 共享 Demu 账户 UI（demu-account-ui）：头像 / 昵称 / 邮箱 / 密码 / 退出都在组件里，
+        // Steps 只给回调，不再自己拼一套表单，免得各 App 界面越走越偏。
+        val t = token!!
+        DemuAccountPage(
+            profile = DemuProfile(
+                nickname = me?.nickname ?: "",
+                username = me?.username ?: "",
+                email = me?.email ?: "",
+                avatarUrl = me?.avatar ?: "",
+                createdAt = me?.createdAt ?: "",
+            ),
+            onBack = { accountPage = false },
+            onLogout = { showLogoutConfirm = true },
+            onUpdateNickname = { newName ->
+                val name = newName.trim()
+                if (name.isBlank()) {
+                    onError("提示", "昵称不能为空")
+                } else {
+                    savingNickname = true
+                    scope.launch {
+                        try {
+                            me = Api.updateProfile(t, name)
+                            Store.meCache = runCatching {
+                                Json { ignoreUnknownKeys = true }
+                                    .encodeToString(MeOut.serializer(), me!!)
+                            }.getOrNull()
+                        } catch (e: ApiException) {
+                            if (e.unauthorized) onSessionExpired() else onError("保存失败", e.message ?: "昵称修改失败")
+                        } catch (_: Exception) {
+                            onError("保存失败", "网络错误，请稍后重试")
                         }
-                        // 以下为只读信息行：无箭头、不可点（用户要求「没法点的不要给带小箭头的感觉」）
-                        InfoRow("邮箱", me?.email ?: "-")
-                        InfoRow("用户名", me?.username ?: "-")
-                        InfoRow("注册时间", me?.createdAt?.replace("T", " ")?.take(16) ?: "-")
+                        savingNickname = false
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                TextButton(
-                    text = "退出登录",
-                    onClick = { showLogoutConfirm = true },
-                    colors = ButtonDefaults.textButtonColors(
-                        textColor = MiuixTheme.colorScheme.error,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(48.dp))
-            }
-
-        }
+            },
+            onPickAvatar = {
+                PlatformHooks.pickImage { dataUrl ->
+                    scope.launch {
+                        runCatching { Api.updateAvatar(t, dataUrl) }
+                            .onSuccess {
+                                me = it
+                                Store.meCache = runCatching {
+                                    Json { ignoreUnknownKeys = true }
+                                        .encodeToString(MeOut.serializer(), it)
+                                }.getOrNull()
+                                PlatformHooks.toast("头像已同步到 Demu 账户")
+                            }
+                            .onFailure {
+                                PlatformHooks.toast("同步失败：${it.message ?: "网络异常"}")
+                            }
+                    }
+                }
+            },
+            savingNickname = savingNickname,
+        )
     } else {
     Column(
         modifier = Modifier
