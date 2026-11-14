@@ -1026,6 +1026,7 @@ fun StepTab(
                                 value = runStepsText,
                                 onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
                                 label = "目标步数（1000 ~ 98800）",
+                                useLabelAsPlaceholder = true,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
