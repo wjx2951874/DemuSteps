@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,7 +72,16 @@ fun MainScreen(
     var recordInitialSource by remember { mutableStateOf("all") }
     // 一级/二级页切换、切 Tab 时强制本帧重绘：内容容器带 graphicsLayer 独立层，
     // 否则切换瞬间会先合成上一页的旧帧，出现「重影闪一下」（用户实测）。
-    LaunchedEffect(subPageVisible, recordOpen, selected) { ScrollTick.value++ }
+    var transitionMask by remember { mutableStateOf(false) }
+    LaunchedEffect(subPageVisible, recordOpen, selected) {
+        ScrollTick.value++
+        // 页面交换的那一帧先盖上同色遮罩，等新版布局落定再撤掉：
+        // 旧页面（含它的大标题层）不会与新页面叠成「整页重影」。
+        transitionMask = true
+        withFrameNanos { }
+        withFrameNanos { }
+        transitionMask = false
+    }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
     val items = remember {
         listOf(
@@ -218,6 +228,11 @@ fun MainScreen(
                         )
                     }
                 }
+            }
+
+            // 切页过渡遮罩（同色，连续背景里几乎不可见，但能挡住上一页残影）
+            if (transitionMask) {
+                Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface))
             }
 
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
