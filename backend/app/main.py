@@ -74,8 +74,13 @@ if WEB_DIR.is_dir():
         if not raw.is_file():
             return JSONResponse({"detail": "Not Found"}, status_code=404)
         gz = WEB_DIR / f"{name}.wasm.gz"
-        accepts = request.headers.get("accept-encoding", "")
+        br = WEB_DIR / f"{name}.wasm.br"
+        accepts = (request.headers.get("accept-encoding", "") or "").lower()
         headers = {"Cache-Control": "no-cache, must-revalidate", "Vary": "Accept-Encoding"}
+        # brotli 比 gzip 再小 23%（13.5MB -> 3.7MB），所有主流浏览器都支持
+        if br.is_file() and "br" in accepts:
+            headers["Content-Encoding"] = "br"
+            return FileResponse(str(br), media_type="application/wasm", headers=headers)
         if gz.is_file() and "gzip" in accepts:
             headers["Content-Encoding"] = "gzip"
             return FileResponse(str(gz), media_type="application/wasm", headers=headers)
