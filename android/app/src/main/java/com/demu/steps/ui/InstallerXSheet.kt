@@ -259,9 +259,13 @@ fun MiuixConfirmContent(
         }
 
         Row(
+            // 底部留白按 InstallerX 的安装弹层（InstallPrepareContent / InstallingContent）：
+            // navigationBarsPadding + 上下各 24dp。手势导航时系统 inset 是 0，这 24dp 就是按钮
+            // 与屏幕底的那段空隙；没有它按钮会紧贴屏幕下沿，整块面板看着「压到底」。
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 16.dp),
+                .navigationBarsPadding()
+                .padding(top = 24.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
