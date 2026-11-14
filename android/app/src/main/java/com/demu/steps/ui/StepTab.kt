@@ -291,6 +291,25 @@ fun StepTab(
     var editSaving by remember { mutableStateOf(false) }
 
     // 单账号刷步弹窗（InstallerX 范式）
+    // 刷步弹层的积分小字：今日已用次数够了就说免单，超了就说会扣，并带上当前余额
+    var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
+    var pointsBalanceNow by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(token, showRun) {
+        val t = token ?: return@LaunchedEffect
+        runCatching { Api.pointsBalance(t) }.onSuccess {
+            pointsUsedToday = it.usedToday
+            pointsBalanceNow = it.points
+        }
+    }
+    val pointHintText = when {
+        pointsUsedToday == null -> "按积分规则计费 · 每日 25 次免费额度"
+        (pointsUsedToday ?: 0) >= 25 ->
+            "今日已用 ${pointsUsedToday} 次，超出 25 次免费额度，本次会按超额档位扣积分" +
+                (pointsBalanceNow?.let { "（余额 $it）" } ?: "")
+        else ->
+            "今日已用 ${pointsUsedToday} / 25 次免费额度，本次不额外扣积分" +
+                (pointsBalanceNow?.let { "（余额 $it）" } ?: "（绑定前 10 天每日 1 积分）")
+    }
     var showRun by remember { mutableStateOf(false) }
     var runningAccount by remember { mutableStateOf<AccountOut?>(null) }
     var runMode by remember { mutableStateOf("fixed") }
@@ -298,6 +317,13 @@ fun StepTab(
 
     // 统一刷步面板
     var showBatch by remember { mutableStateOf(false) }
+    LaunchedEffect(token, showBatch) {
+        val t = token ?: return@LaunchedEffect
+        runCatching { Api.pointsBalance(t) }.onSuccess {
+            pointsUsedToday = it.usedToday
+            pointsBalanceNow = it.points
+        }
+    }
     var batchSteps by remember { mutableFloatStateOf(15000f) }
 
     // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
@@ -997,18 +1023,10 @@ fun StepTab(
                 onDismissRequest = { showRun = false },
             ) {
                 MiuixConfirmContent(
-                    icon = {
-                        StepsBadge(
-                            value = if (runMode == "random") "随机"
-                            else runStepsText.ifBlank { "12000" },
-                        )
-                    },
+                    icon = null,
                     title = "为 ${runningAccount?.note?.takeIf { it.isNotBlank() } ?: maskAccount(runningAccount?.account ?: "")} 刷步",
-                    tip = if (runMode == "random") {
-                        "随机区间 ${runningAccount?.randomMin ?: 0} ~ ${runningAccount?.randomMax ?: 0} 步（可选范围 1000 ~ 98800）"
-                    } else {
-                        "目标 ${runStepsText.ifBlank { "12000" }} 步 · 可选范围 1000 ~ 98800"
-                    },
+                    // 小字：本次大概要不要花积分（不算具体金额，只说档位）
+                    tip = pointHintText,
                     confirmText = "确认刷步",
                     confirmEnabled = !busy,
                     onCancel = { showRun = false },
@@ -1047,11 +1065,9 @@ fun StepTab(
                 onDismissRequest = { showBatch = false },
             ) {
                 MiuixConfirmContent(
-                    icon = {
-                        StepsBadge(value = "${accounts.size}", caption = "个账号")
-                    },
+                    icon = null,
                     title = "为全部 ${accounts.size} 个账号刷步",
-                    tip = "统一写入相同步数 · 可选范围 1000 ~ 98800",
+                    tip = pointHintText,
                     confirmText = "开始刷步",
                     confirmEnabled = !busy,
                     onCancel = { showBatch = false },
