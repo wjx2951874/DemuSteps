@@ -208,9 +208,7 @@ fun MiuixConfirmContent(
     // 高度不再写死 560dp：键盘弹出时 560 + 键盘高度会顶出屏幕（弹层整体上移、标题被裁）。
     // 把 imePadding 放在最外层，再读 BoxWithConstraints 的剩余高度算上限，键盘多高都自动让位。
     Column(modifier = Modifier.fillMaxWidth().imePadding()) {
-      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val maxH = with(androidx.compose.ui.platform.LocalDensity.current) { constraints.maxHeight.toDp() }
-        Column(modifier = Modifier.fillMaxWidth().heightIn(max = (maxH - 20.dp).coerceAtLeast(200.dp))) {
+      Column(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp),
@@ -244,11 +242,13 @@ fun MiuixConfirmContent(
                 Box(modifier = Modifier.fillMaxWidth()) { MiuixTipCard(text = tip) }
             }
         }
-        // 这里不再套 verticalScroll：内容本来就不高，键盘弹出时一旦自动 bringIntoView，
-        // 标题/提示会被整体推出可视区（表现就是「一点输入框整个东西飞出去」）。溢出交给外层 heightIn 兜。
+        // 表单区独立滚动：标题、提示卡和底部按钮固定，不参与 IME 的 bringIntoView。
+        // 这样既不会因为聚焦输入框把标题顶飞，也不会让弹层在首次测量时被撑到接近整屏。
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
                 .padding(top = 12.dp),
         ) {
             if (content != null) content()
@@ -342,7 +342,6 @@ fun MiuixConfirmContent(
             }
         }
         } // end 面板高度约束
-      } // end BoxWithConstraints
     }
 }
 
