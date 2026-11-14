@@ -32,6 +32,10 @@
   html[data-theme="dark"] .stat-box, html[data-theme="dark"] .gen-result { background: #20232a; }
   html[data-theme="dark"] .code-item { border-bottom-color: rgba(255,255,255,.08); }
   html[data-theme="dark"] .detail-fail { background: rgba(229,72,77,.12); }
+  html[data-theme="dark"] .van-popup, html[data-theme="dark"] .van-dialog,
+  html[data-theme="dark"] .van-popup__content { background: var(--card) !important; color: var(--text); }
+  html[data-theme="dark"] .van-cell { background: transparent; }
+  html[data-theme="dark"] .van-cell::after { border-color: rgba(255,255,255,.08); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; }
@@ -90,13 +94,17 @@
   @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
   .loading-box { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 0; }
 
-  .points-card { margin: 16px 16px 4px; border-radius: 18px; padding: 20px;
-    background: linear-gradient(135deg, #1b7ef7, #4e9bff); color: #fff;
-    display: flex; align-items: center; justify-content: space-between; }
-  .points-card .num { font-size: 34px; font-weight: 800; line-height: 1.1; }
-  .points-card .label { font-size: 13px; opacity: .85; margin-top: 4px; }
-  .points-card .btn { background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.4);
-    color: #fff; border-radius: 999px; padding: 8px 18px; font-size: 13px; cursor: pointer; }
+  .points-card { margin: 16px; border-radius: 22px; padding: 22px;
+    background: var(--card); box-shadow: 0 4px 16px rgba(23,43,90,.06); }
+  html[data-theme="dark"] .points-card { background: #1a3a5c; }
+  .points-card .plabel { font-size: 14px; color: var(--muted); }
+  .points-card .num { font-size: 40px; font-weight: 800; line-height: 1.15; margin: 10px 0 16px; }
+  .points-card .unit { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 8px; }
+  .points-card .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .points-card .stat3 .v { font-size: 14px; font-weight: 600; }
+  .points-card .stat3 .k { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .hr { height: 1px; background: var(--bg); margin: 16px 0; }
+  html[data-theme="dark"] .hr { background: rgba(255,255,255,.1); }
 
   .acct-card { background: var(--card); margin: 0 16px 10px; border-radius: 16px; padding: 14px 16px;
     display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 10px rgba(23,43,90,.05); }
@@ -172,6 +180,22 @@ if ("serviceWorker" in navigator) {
     caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }).catch(function(){});
   }
 }
+</script>
+<script>
+/* 外观：auto/light/dark 在页面加载最早期就落到 data-theme，任何路由（含深链）都生效 */
+(function () {
+  var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function resolve(t) { return t === "auto" ? (mq && mq.matches ? "dark" : "light") : t; }
+  function apply(t) { document.documentElement.setAttribute("data-theme", resolve(t)); }
+  window.__setTheme = function (t) { try { localStorage.setItem("demu_theme", t); } catch (e) {} apply(t); };
+  var saved = "auto";
+  try { saved = localStorage.getItem("demu_theme") || "auto"; } catch (e) {}
+  apply(saved);
+  if (mq && mq.addEventListener) mq.addEventListener("change", function () {
+    var t = "auto"; try { t = localStorage.getItem("demu_theme") || "auto"; } catch (e) {}
+    if (t === "auto") apply("auto");
+  });
+})();
 </script>
 </head>
 <body>
@@ -514,13 +538,8 @@ const Home = {
     const theme = ref(localStorage.getItem("demu_theme") || "auto");
     const themeLabel = computed(() => ({ auto: "跟随系统", light: "浅色", dark: "深色" })[theme.value] || "跟随系统");
 
-    function applyTheme(t) {
-      if (t === "auto") document.documentElement.removeAttribute("data-theme");
-      else document.documentElement.setAttribute("data-theme", t);
-      localStorage.setItem("demu_theme", t);
-    }
+    function applyTheme(t) { if (window.__setTheme) window.__setTheme(t); }
     function setTheme(t) { theme.value = t; applyTheme(t); themeDlg.value = false; toast("外观已切换"); }
-    applyTheme(theme.value);
 
     async function refreshMe() {
       try { const m = await authReq("get", "/api/auth/me"); me.value = m; localStorage.setItem("demu_me", JSON.stringify(m)); }
@@ -853,140 +872,179 @@ const Records = {
 };
 
 // ================= 积分中心 =================
+// 与移动端 PointsPage 对齐：余额大卡（今日已用/累计已用/累计充值）→ 兑换码 → 赞助充值 → 我的订单 → 积分流水
+// 右上角 i 打开「积分规则」弹窗，规则正文后端下发，弹窗底部接「老用户补发」。
+const RULES_FALLBACK = `· 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
+  买过 3 元档的，补 4 元升级包到 30 积分（合计 7 元）；2.5 元 = 10 积分
+· 积分归属 Demu 账户（总池），按 Zepp Life 账号独立计次
+· 绑定账号：一次性 5 积分
+· 绑定后前 10 天：每天 1 积分，含当日 25 次请求额度（当天无请求不扣）
+· 第 11 天起：每日 25 次内免费
+· 超额阶梯（跨档才扣，不重复累积）：
+  26~100 次 +2；101~200 次 +3；201~500 次 +5；
+  501 起每 500 次 +5
+· 「次」= 每小时增量写入请求（渐进式一天最多 24 次）
+· 平台保留调整权，规则变更会在应用内公布`;
+
+const reasonLabel = (r) => ({
+  trial: "注册试用赠送", bind: "绑定账号", daily: "每日额度", overuse: "超额请求",
+  redeem: "兑换码兑换", order: "订单充值", admin: "管理员调整",
+}[r] || (r || "积分变动"));
+
+const orderLabel = (o) => o.status === "pending" ? "待核销"
+  : o.status === "verified" ? ("已到账 " + (o.points || 0) + " 积分")
+  : o.status === "void" ? "已驳回" : (o.status || "");
+
 const Points = {
   setup() {
     const balance = ref(null);
     const logs = ref([]);
     const orders = ref([]);
+    const rulesText = ref(RULES_FALLBACK);
+    const afdianUrl = ref("");
     const codeInput = ref("");
-    const orderNo = ref("");
-    const orderAmount = ref("");
+    const busy = ref(false);
+    const rulesDlg = ref(false);
     const legacyNo = ref("");
     const legacyItems = ref([]);
-    const tab = ref(0);
+    const legacyBusy = ref(false);
+
     async function load() {
       try {
-        const [b, l, o, lg] = await Promise.all([
-          bizReq("get", "/api/points/balance"), bizReq("get", "/api/points/logs"), bizReq("get", "/api/points/orders"),
-          bizReq("get", "/api/points/legacy/mine"),
+        const [b, l, o, lg, ru] = await Promise.all([
+          bizReq("get", "/api/points/balance"),
+          bizReq("get", "/api/points/logs"),
+          bizReq("get", "/api/points/orders"),
+          bizReq("get", "/api/points/legacy/mine").catch(() => null),
+          bizReq("get", "/api/points/rules").catch(() => null),
         ]);
         balance.value = b; logs.value = l.items || []; orders.value = o.items || [];
         legacyItems.value = (lg && lg.items) || [];
+        if (ru) {
+          if (ru.rules && ru.rules.trim()) rulesText.value = ru.rules.trim();
+          afdianUrl.value = ru.afdian_url || "";
+        }
       } catch (e) { toast(e.message); }
     }
-    // 老用户补发：原微信/支付宝订单号直兑 30 积分（一单一次，兑后锁死）
+    onMounted(load);
+
+    async function redeem() {
+      const code = codeInput.value.trim();
+      // 本地先拦：比等后端 422 再弹英文 JSON 友好得多（与移动端一致）
+      if (code.length !== 16) return vant.showDialog({ title: "兑换失败", message: "兑换码是 16 位字母数字，请检查是否复制完整" });
+      busy.value = true;
+      try {
+        const d = await bizReq("post", "/api/points/redeem", { code });
+        codeInput.value = "";
+        vant.showDialog({ title: "兑换成功", message: (d && d.message) || ("已到账 " + (d && d.points ? d.points : "") + " 积分") });
+        load();
+      } catch (e) { vant.showDialog({ title: "兑换失败", message: e.message || "兑换码无效" }); }
+      finally { busy.value = false; }
+    }
     async function claimLegacy() {
       const no = legacyNo.value.trim().replace(/\s+/g, "");
-      if (!no) return toast("请输入原微信/支付宝订单号");
-      const ld = vant.showLoadingToast({ message: "兑换中…", forbidClick: true, duration: 0 });
+      if (!no) return vant.showDialog({ title: "兑换失败", message: "请先填写原微信/支付宝订单号" });
+      legacyBusy.value = true;
       try {
         const d = await bizReq("post", "/api/points/legacy/claim", { order_no: no });
         legacyNo.value = "";
-        vant.showDialog({ title: "兑换成功", message: d.message || "30 积分已到账" });
+        vant.showDialog({ title: "兑换成功", message: (d && d.message) || ("30 积分已到账，当前余额 " + ((d && d.balance) || "—") + " 积分") });
         load();
-      } catch (e) { toast(e.message || e.detail || "兑换失败"); } finally { ld.close(); }
+      } catch (e) { vant.showDialog({ title: "兑换失败", message: e.message || "订单号不对" }); }
+      finally { legacyBusy.value = false; }
     }
-    onMounted(load);
-    function copy(txt) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(() => toast("已复制"), () => toast(txt));
-      } else { toast(txt); }
-    }
-    async function redeem() {
-      if (!codeInput.value.trim()) return toast("请输入兑换码");
-      try { const d = await bizReq("post", "/api/points/redeem", { code: codeInput.value.trim() }); toast(d.message || "兑换成功"); codeInput.value = ""; load(); }
-      catch (e) { toast(e.message); }
-    }
-    async function submitOrder() {
-      if (!orderNo.value.trim()) return toast("请输入爱发电订单号");
-      const ld = vant.showLoadingToast({ message: "提交中…", forbidClick: true, duration: 0 });
-      try {
-        await bizReq("post", "/api/points/order", { order_no: orderNo.value.trim(), platform: "afdian", amount_cny: Number(orderAmount.value || 0), points: 0 });
-        toast("订单已提交，等待核销"); orderNo.value = ""; orderAmount.value = ""; load();
-      } catch (e) { toast(e.message); } finally { ld.close(); }
-    }
-    return { balance, logs, orders, codeInput, orderNo, orderAmount, tab, load, redeem, submitOrder, fmtTime, legacyNo, legacyItems, claimLegacy, copy };
+    function openAfdian() { if (afdianUrl.value) location.href = afdianUrl.value; }
+
+    return { balance, logs, orders, rulesText, afdianUrl, codeInput, busy, rulesDlg, legacyNo, legacyItems, legacyBusy,
+      load, redeem, claimLegacy, openAfdian, reasonLabel, orderLabel, fmtTime };
   },
   template: `
     <div class="page">
-      <van-nav-bar title="积分中心" left-arrow class="nav-bar" @click-left="go('#/home')" />
-      <div class="points-card" style="margin-bottom:14px">
-        <div>
-          <div class="num">{{ balance ? balance.balance : '—' }}</div>
-          <div class="label">今日已用 {{ balance ? balance.used_today : 0 }} 次 · 共 {{ balance ? balance.total_used : 0 }} 次</div>
+      <van-nav-bar title="积分中心" left-arrow class="nav-bar" @click-left="go('#/home')">
+        <template #right><van-icon name="info-o" size="20" @click="rulesDlg = true" /></template>
+      </van-nav-bar>
+
+      <!-- 余额大卡 -->
+      <div class="points-card">
+        <div class="plabel">积分余额</div>
+        <div class="num">{{ balance ? balance.points : '—' }}<span class="unit">积分</span></div>
+        <div class="stat3">
+          <div><div class="v">{{ balance ? balance.used_today : '—' }} 次</div><div class="k">今日已用</div></div>
+          <div><div class="v">{{ balance ? balance.total_used : '—' }} 次</div><div class="k">累计已用</div></div>
+          <div><div class="v">{{ balance ? (balance.total_recharged || 0) : '—' }} 积分</div><div class="k">累计充值</div></div>
         </div>
       </div>
-      <div class="admin-card" v-if="balance && (balance.recharge_code || balance.bind_email)" style="margin-bottom:14px">
-        <h3>充值凭证</h3>
-        <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">爱发电下单后，在留言里填「绑定码」或「账户邮箱」，方便核对归属。</div>
-        <div class="code-item" v-if="balance.recharge_code" @click="copy(balance.recharge_code)">
-          <div><div style="font-size:13px;color:var(--muted)">绑定码</div><div class="c">{{ balance.recharge_code }}</div></div>
-          <span style="color:var(--brand);font-size:12px">点击复制</span>
-        </div>
-        <div class="code-item" v-if="balance.bind_email" @click="copy(balance.bind_email)">
-          <div><div style="font-size:13px;color:var(--muted)">账户邮箱</div><div class="c">{{ balance.bind_email }}</div></div>
-          <span style="color:var(--brand);font-size:12px">点击复制</span>
-        </div>
+
+      <!-- 兑换码 -->
+      <div class="section-title">兑换码</div>
+      <div class="admin-card">
+        <van-field v-model="codeInput" label="兑换码" maxlength="24" placeholder="16 位字母数字" clearable />
+        <van-button block type="primary" round style="margin-top:14px" :loading="busy" :disabled="!codeInput.trim()" @click="redeem">兑换</van-button>
       </div>
-      <van-tabs v-model:active="tab">
-        <van-tab title="兑换码">
-          <div class="admin-card">
-            <van-field v-model="codeInput" label="兑换码" placeholder="输入 16 位兑换码" clearable />
-            <van-button block type="primary" round style="margin-top:14px" @click="redeem">立即兑换</van-button>
+
+      <!-- 赞助充值 -->
+      <div class="section-title">赞助充值</div>
+      <div class="admin-card">
+        <div style="font-size:13px;line-height:1.8;color:var(--muted)">
+          在爱发电赞助时，留言里直接写你的 Demu 注册邮箱或账号即可，系统核对后自动到账——不用绑定码，也不用登记订单号。
+        </div>
+        <van-button v-if="afdianUrl" block type="primary" round style="margin-top:14px" @click="openAfdian">去爱发电主页赞助</van-button>
+      </div>
+
+      <!-- 我的订单 -->
+      <template v-if="orders.length">
+        <div class="section-title">我的订单</div>
+        <div class="admin-card">
+          <div class="code-item" v-for="o in orders.slice(0, 5)" :key="o.id">
+            <div>
+              <div style="font-size:13px">{{ o.order_no }}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">{{ fmtTime(o.created_at) }}<span v-if="o.amount_cny > 0"> · {{ o.amount_cny }}元</span></div>
+            </div>
+            <span :style="{ color: o.status === 'verified' ? 'var(--brand)' : 'var(--muted)', fontSize: '12px' }">{{ orderLabel(o) }}</span>
           </div>
-        </van-tab>
-        <van-tab title="爱发电">
-          <div class="admin-card">
-            <van-field v-model="orderNo" label="订单号" placeholder="爱发电订单号" clearable />
-            <van-field v-model="orderAmount" label="金额" type="number" placeholder="支付金额（元）" clearable />
-            <van-button block type="primary" round style="margin-top:14px" @click="submitOrder">提交订单待核销</van-button>
-          </div>
-          <div class="admin-card" v-if="orders.length">
-            <h3>我的订单</h3>
-            <div class="code-item" v-for="o in orders" :key="o.id">
-              <div>
-                <div style="font-weight:600">{{ o.order_no }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(o.created_at) }}</div>
-              </div>
-              <div>
-                <span :class="'tag-' + (o.status === 'verified' ? 'used' : (o.status === 'pending' ? 'disabled' : 'unused'))">{{ o.status === 'verified' ? '已到账 ' + o.points + ' 积分' : (o.status === 'pending' ? '待核销' : '已驳回') }}</span>
-              </div>
+        </div>
+      </template>
+
+      <!-- 积分流水 -->
+      <div class="section-title">积分流水</div>
+      <div class="admin-card">
+        <div v-if="logs.length">
+          <div class="code-item" v-for="l in logs.slice(0, 20)" :key="l.id">
+            <div>
+              <div style="font-size:14px">{{ reasonLabel(l.reason) }}</div>
+              <div v-if="l.ref" style="font-size:11px;color:var(--muted);margin-top:2px">{{ l.ref }}</div>
+            </div>
+            <div style="text-align:right">
+              <div :style="{ color: l.delta >= 0 ? 'var(--brand)' : 'var(--err)', fontWeight: 600, fontSize: '15px' }">{{ l.delta >= 0 ? '+' + l.delta : l.delta }}</div>
+              <div style="font-size:10px;color:var(--muted)">{{ fmtTime(l.created_at) }}</div>
             </div>
           </div>
-        </van-tab>
-        <van-tab title="积分流水">
-          <div class="admin-card" v-if="logs.length">
-            <div class="code-item" v-for="l in logs" :key="l.id">
-              <div>
-                <div style="font-size:14px">{{ l.reason }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(l.created_at) }}</div>
-              </div>
-              <div :style="{ color: l.delta >= 0 ? '#07c160' : '#ee0a24', fontWeight: 700 }">{{ l.delta >= 0 ? '+' : '' }}{{ l.delta }}</div>
-            </div>
+        </div>
+        <div v-else class="empty" style="padding:20px 0"><div>暂无积分流水</div></div>
+      </div>
+
+      <!-- 积分规则弹窗（含老用户补发） -->
+      <van-popup v-model:show="rulesDlg" round position="center" style="width:90%;border-radius:18px;max-height:82vh">
+        <div class="dlg-head"><span class="dlg-title">积分规则</span><van-icon name="cross" class="dlg-close" @click="rulesDlg = false" /></div>
+        <div class="dlg-body">
+          <div style="font-size:13px;line-height:1.8;color:var(--text);white-space:pre-line">{{ rulesText }}</div>
+          <div class="hr"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <span style="font-weight:600">老用户补发</span><span style="font-size:12px;color:var(--brand)">补发 30 积分</span>
           </div>
-          <div v-else class="empty">暂无积分流水</div>
-        </van-tab>
-        <van-tab title="老用户补发">
-          <div class="admin-card">
-            <div style="font-size:13px;color:var(--muted);line-height:1.7">
-              2022 版旧激活码已停用。当年通过微信/支付宝直接付款买过激活码的，用原交易单号兑换，
-              按 6 元档补发 30 积分，一单一次，兑后单号失效。
-            </div>
-            <van-field v-model="legacyNo" label="原微信/支付宝订单号" placeholder="微信「交易单号」或支付宝「订单号」" type="text" clearable style="margin-top:12px" />
-            <van-button block type="primary" round style="margin-top:14px" @click="claimLegacy">兑换 30 积分</van-button>
-          </div>
-          <div class="admin-card" v-if="legacyItems.length">
-            <h3>已兑换记录</h3>
+          <van-field v-model="legacyNo" label="订单编号" placeholder="原微信/支付宝订单号" clearable />
+          <van-button block type="primary" round style="margin-top:12px" :loading="legacyBusy" @click="claimLegacy">兑换 30 积分</van-button>
+          <div v-if="legacyItems.length" style="margin-top:14px">
+            <div style="font-size:13px;color:var(--muted);margin-bottom:6px">已兑换记录</div>
             <div class="code-item" v-for="it in legacyItems" :key="it.order_no">
               <div>
-                <div style="font-weight:600">{{ it.order_no }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">已兑换 {{ it.points }} 积分 · {{ fmtTime(it.claimed_at) }}</div>
+                <div style="font-size:13px">{{ it.order_no }}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px">已兑换 {{ it.points }} 积分 · {{ fmtTime(it.claimed_at) }}</div>
               </div>
-              <div><span class="tag-used">已兑换</span></div>
             </div>
           </div>
-        </van-tab>
-      </van-tabs>
+        </div>
+      </van-popup>
     </div>
   `,
 };
