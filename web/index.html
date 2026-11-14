@@ -929,9 +929,9 @@ const Points = {
     onMounted(load);
 
     async function redeem() {
-      const code = codeInput.value.trim();
+      const code = codeInput.value.trim().replace(/\s+/g, "");
       // 本地先拦：比等后端 422 再弹英文 JSON 友好得多（与移动端一致）
-      if (code.length !== 16) return vant.showDialog({ title: "兑换失败", message: "兑换码是 16 位字母数字，请检查是否复制完整" });
+      if (!/^[A-Za-z0-9]{16}$/.test(code)) return vant.showDialog({ title: "兑换失败", message: "兑换码是 16 位字母数字，请检查是否复制完整" });
       busy.value = true;
       try {
         const d = await bizReq("post", "/api/points/redeem", { code });
@@ -979,7 +979,9 @@ const Points = {
       <div class="section-title">兑换码</div>
       <div class="admin-card">
         <van-field v-model="codeInput" label="兑换码" maxlength="24" placeholder="16 位字母数字" clearable />
-        <van-button block type="primary" round style="margin-top:14px" :loading="busy" :disabled="!codeInput.trim()" @click="redeem">兑换</van-button>
+        <van-button block type="primary" round style="margin-top:14px" :loading="busy" :disabled="busy || codeInput.trim().length < 16" @click="redeem">
+          {{ busy ? '处理中…' : '兑换' }}
+        </van-button>
       </div>
 
       <!-- 赞助充值 -->
