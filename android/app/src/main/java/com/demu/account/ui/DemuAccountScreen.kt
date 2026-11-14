@@ -495,7 +495,7 @@ fun DemuAccountScreen(
                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    InfiniteProgressIndicator(size = 28.dp, color = MiuixTheme.colorScheme.primary)
+                    InfiniteProgressIndicator()
                 }
             }
         }

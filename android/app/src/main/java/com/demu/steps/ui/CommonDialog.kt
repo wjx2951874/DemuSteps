@@ -303,7 +303,7 @@ fun FullScreenLoading(
             ) {
                 InfiniteProgressIndicator(
                     size = indicatorSize,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(if (boxed) 14.dp else 10.dp))
                 Text(
