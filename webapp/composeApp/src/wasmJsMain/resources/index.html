@@ -965,9 +965,12 @@ const Points = {
       try {
         const d = await bizReq("post", "/api/points/order", { order_no: no, platform: "afdian" });
         afdianOrderNo.value = "";
+        const ok = d && d.status === "verified";
         vant.showDialog({
-          title: d && d.status === "verified" ? "已到账" : "已登记",
-          message: (d && d.message) || (d && d.status === "verified" ? "积分已到账" : "订单已登记，稍后自动核对到账"),
+          title: ok ? "兑换成功" : "已提交",
+          message: ok
+            ? ((d.message || "积分已到账") + "，当前余额 " + ((balance.value && balance.value.points) || "—") + " 积分（刷新后更新）")
+            : "订单号已收到，查到这笔付款后会自动到账，不用再提交一次",
         });
         load();
       } catch (e) { vant.showDialog({ title: "提交失败", message: e.message || "订单号不对或已被使用" }); }
