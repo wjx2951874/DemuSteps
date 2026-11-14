@@ -796,11 +796,31 @@ fun StepTab(
                 if (accounts.isEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
-                            modifier = Modifier.padding(24.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(text = "暂无登录账户，请点击右下角加号添加", fontSize = 14.sp)
+                            if (token == null) {
+                                // 未登录：这里不放「暂无账户」的空壳，直接给登录入口
+                                Text(
+                                    text = "登录 Demu 账户后即可添加 Zepp 账号并刷步",
+                                    fontSize = 14.sp,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                Button(
+                                    onClick = { onNeedLogin { } },
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    minWidth = 0.dp,
+                                    insideMargin = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                                ) {
+                                    Text("登录 / 注册", fontSize = 14.sp, lineHeight = 18.sp)
+                                }
+                            } else {
+                                Text(text = "暂无登录账户，请点击右下角加号添加", fontSize = 14.sp)
+                            }
                         }
                     }
                 } else {

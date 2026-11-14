@@ -82,6 +82,9 @@ fun MainScreen(
         withFrameNanos { }
         withFrameNanos { }
         transitionMask = false
+        // 遮罩撤掉后再推一次 tick：胶囊按新布局重录玻璃 backdrop，避免继续吃上一页的旧帧
+        withFrameNanos { }
+        ScrollTick.value++
     }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
     val items = remember {
@@ -161,7 +164,9 @@ fun MainScreen(
         },
         bottomBar = {
             // 普通模式：固定导航栏走槽（内容自动避让）；二级页打开时不显示
-            if (!subPageVisible && !recordOpen && barStyle == 0 && OverlayLayer.active.intValue == 0) {
+            if (!subPageVisible && !recordOpen && barStyle == 0 && !transitionMask &&
+                OverlayLayer.active.intValue == 0
+            ) {
                 LiquidNavBar(
                     selectedTabIndex = selected,
                     onTabSelected = { selected = it },
@@ -257,7 +262,9 @@ fun MainScreen(
 
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
             // 二级页打开时不显示（用户要求：二级页底部 Tab 取消）
-            if (!subPageVisible && !recordOpen && barStyle != 0 && OverlayLayer.active.intValue == 0) {
+            if (!subPageVisible && !recordOpen && barStyle != 0 && !transitionMask &&
+                OverlayLayer.active.intValue == 0
+            ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
