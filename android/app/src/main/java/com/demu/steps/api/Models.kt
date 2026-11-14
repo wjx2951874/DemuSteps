@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 // ---------- 账户（DemuAccount） ----------
 
 @Serializable
-@Serializable
 data class PasswordChangeOut(
     val token: String,
     val email: String = "",
