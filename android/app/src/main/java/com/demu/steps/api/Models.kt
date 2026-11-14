@@ -298,6 +298,8 @@ data class PointsOut(
 data class PointsRulesOut(
     val rules: String = "",
     @SerialName("legacy_points") val legacyPoints: Int = 30,
+    /** 爱发电主页地址（后端可改，用户点「赞助购买」直接跳过去） */
+    @SerialName("afdian_url") val afdianUrl: String = "",
 )
 
 @Serializable

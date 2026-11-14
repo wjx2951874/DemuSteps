@@ -280,9 +280,10 @@ object Api {
         decode(request("GET", "/api/admin/points/rules", token = token))
 
     /** 管理端：保存规则文案（空串 = 恢复默认） */
-    suspend fun adminSavePointRules(token: String, rules: String): PointsRulesOut =
+    suspend fun adminSavePointRules(token: String, rules: String, afdianUrl: String = ""): PointsRulesOut =
         decode(request("POST", "/api/admin/points/rules", buildJsonObject {
             put("rules", rules)
+            put("afdian_url", afdianUrl)
         }, token = token))
 
     /** 积分规则文案（后端可随时改，取不到就用本地默认兜底） */
