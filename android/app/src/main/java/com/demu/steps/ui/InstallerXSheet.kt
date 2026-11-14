@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -151,6 +152,10 @@ fun MiuixConfirmContent(
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     confirmEnabled: Boolean = true,
+    /** 确认按钮里放一个小转圈（执行中），文案由调用方给「刷步中…」 */
+    confirmIndicator: Boolean = false,
+    /** 执行中/出结果时把「取消」收掉，只留一个主按钮 */
+    cancelVisible: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // 标题 + 提示卡固定在弹层顶部，只有表单区滚动：
@@ -193,22 +198,38 @@ fun MiuixConfirmContent(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(
-                onClick = onCancel,
-                text = "取消",
-                colors = ButtonDefaults.textButtonColors(
-                    color = MiuixTheme.colorScheme.secondaryContainer,
-                    textColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
+            if (cancelVisible) {
+                TextButton(
+                    onClick = onCancel,
+                    text = "取消",
+                    colors = ButtonDefaults.textButtonColors(
+                        color = MiuixTheme.colorScheme.secondaryContainer,
+                        textColor = MiuixTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Button(
                 onClick = onConfirm,
                 enabled = confirmEnabled,
-                text = confirmText,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                modifier = Modifier.weight(1f),
-            )
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) {
+                if (confirmIndicator) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        InfiniteProgressIndicator(
+                            size = 20.dp,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
+                        Text(text = confirmText, fontSize = 15.sp, color = MiuixTheme.colorScheme.onPrimary)
+                    }
+                } else {
+                    Text(text = confirmText, fontSize = 15.sp)
+                }
+            }
         }
     }
 }
