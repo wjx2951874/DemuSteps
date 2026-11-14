@@ -740,120 +740,27 @@ fun StepTab(
                 // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle）——
                 // Miuix 的大标题是 TopAppBar 的一部分，会随内容滚动折叠，不能手搓 Text 放滚动区里。
 
-                if (token != null) {
-                GroupTitle("统一刷步")
-                val batchCardColor = if (MiuixTheme.colorScheme.surface.luminance() < 0.5f) {
-                    androidx.compose.ui.graphics.Color(0xFF1A3A5C)
-                } else {
-                    androidx.compose.ui.graphics.Color(0xFFDFF0FF)
-                }
-                val batchTextColor = if (batchCardColor.luminance() < 0.5f) {
-                    androidx.compose.ui.graphics.Color(0xFFFAFAFA)
-                } else {
-                    androidx.compose.ui.graphics.Color(0xFF1A1A1A)
-                }
-                // 一张卡里塞两件事：上面「统一刷步」主操作，下面一行「刷步记录」次级入口。
-                // 旧版记录卡独占一张、16sp 标题 + 12sp 长副标题，看着比主操作还重。
-                Card(
+
+                // 账户分组标题 + 右侧一个紧凑「全部刷步」胶囊（替代原来独占一整块的大卡）
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.defaultColors(color = batchCardColor),
-                    onClick = {
-                        if (accounts.isEmpty()) showInfo("提示", "请先添加 Zepp Life 账号")
-                        else showBatch = true
-                    },
-                    pressFeedbackType = PressFeedbackType.Tilt,
-                    showIndication = true,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Box(Modifier.fillMaxWidth()) {
-                            // 右下角半透明大圆环图标（HyperFlow HomeStatusCard 同款，比旧版缩一圈）
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .offset(x = 30.dp, y = 18.dp),
-                                contentAlignment = Alignment.BottomEnd,
-                            ) {
-                                Icon(
-                                    modifier = Modifier.size(84.dp),
-                                    imageVector = DemuIcons.OkCircle,
-                                    tint = MiuixTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                    contentDescription = null,
-                                )
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "统一刷步",
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = batchTextColor,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = when {
-                                            loading -> "正在加载账号…"
-                                            busy -> "正在为全部 ${accounts.size} 个账号刷步，请稍候…"
-                                            else -> "为全部 ${accounts.size} 个账号刷相同步数"
-                                        },
-                                        fontSize = 12.sp,
-                                        color = batchTextColor.copy(alpha = 0.75f),
-                                    )
-                                }
-                                if (loading || busy) {
-                                    InfiniteProgressIndicator(size = 18.dp, color = MiuixTheme.colorScheme.primary)
-                                }
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .height(1.dp)
-                                .background(batchTextColor.copy(alpha = 0.12f)),
+                    GroupTitle("Zepp Life 账户（${accounts.size}）")
+                    Spacer(Modifier.weight(1f))
+                    if (accounts.size > 1) {
+                        TextButton(
+                            text = "全部刷步",
+                            onClick = { showBatch = true },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            minWidth = 0.dp,
+                            minHeight = 30.dp,
+                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            textStyle = MiuixTheme.textStyles.body2,
+                            modifier = Modifier.padding(end = 12.dp),
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenRecord() }
-                                .padding(horizontal = 16.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Timer,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.size(17.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "刷步记录",
-                                fontSize = 14.sp,
-                                color = batchTextColor,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                text = "手动 / 快捷指令 / 定时",
-                                fontSize = 11.sp,
-                                color = batchTextColor.copy(alpha = 0.55f),
-                            )
-                            Icon(
-                                imageVector = MiuixIcons.ChevronForward,
-                                contentDescription = null,
-                                tint = batchTextColor.copy(alpha = 0.35f),
-                                modifier = Modifier.size(15.dp),
-                            )
-                        }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                } // end 统一刷步（仅登录态展示）
-
-                GroupTitle("Zepp Life 账户（${accounts.size}）")
                 if (accounts.isEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -945,6 +852,34 @@ fun StepTab(
                         }
                         Spacer(Modifier.height(10.dp))
                     }
+                }
+                // 刷步记录：一行小字入口，不占卡片
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenRecord() }
+                        .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Timer,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "刷步记录",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.25f),
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
                 // v0.5.12 同款：悬浮/液态时尾部留 96dp 让最后一行可滚到胶囊上沿；标准导航栏贴底不留白
                 Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
