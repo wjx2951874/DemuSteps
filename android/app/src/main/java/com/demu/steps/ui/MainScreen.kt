@@ -177,7 +177,15 @@ fun MainScreen(
                     // 滚动容器只 invalidate 自身（graphicsLayer 平移），父节点不重绘 →
                     // recordLayer 不重录 → 胶囊采到滚动前的旧帧 → 折射错位/黑块。
                     // 在 DrawScope 建立对全局滚动 tick 的读取依赖，滚动即本节点重绘 → backdrop 重录。
-                    .graphicsLayer { if (!subPageVisible && !recordOpen) ScrollTick.value }
+                    //
+                    // ⚠️ graphicsLayer 必须是「按需挂」而不是「始终挂 + 内部读条件」：
+                    //    只要挂了这个独立层，Compose 就会为它建 RenderNode；一级↔二级切换时
+                    //    Scaffold padding（状态栏 inset / 底栏）变化会让该层尺寸跟着变，
+                    //    RenderNode 会拿旧尺寸的纹理先合成一帧 —— 这就是「整页重影」。
+                    //    二级页/记录页不需要这个层（胶囊此时不显示），直接不带。
+                    .then(
+                        if (!subPageVisible && !recordOpen) Modifier.graphicsLayer { ScrollTick.value } else Modifier,
+                    )
                     .then(
                         // 二级页/记录页不录制 backdrop：胶囊此时不显示，留着旧纹理就是重影来源
                         if (barStyle == 2 && !subPageVisible && !recordOpen) Modifier.layerBackdrop(glassBackdrop) else Modifier,
