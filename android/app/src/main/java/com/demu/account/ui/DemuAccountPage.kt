@@ -45,7 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -115,7 +117,11 @@ fun DemuAccountPage(
     val scroll = MiuixScrollBehavior()
     val sScroll = rememberScrollState()
     var editNickname by remember { mutableStateOf(false) }
-    var nicknameInput by remember { mutableStateOf(profile.nickname) }
+    // 用 TextFieldValue 保留 selection：弹窗一打开光标就落在昵称末尾（最右边），
+    // 而不是 Compose String 重载默认的「文本开头」。
+    var nicknameInput by remember {
+        mutableStateOf(TextFieldValue(profile.nickname, TextRange(profile.nickname.length)))
+    }
 
     BackHandler { onBack() }
 
@@ -158,7 +164,10 @@ fun DemuAccountPage(
                             title = "昵称",
                             value = profile.nickname.takeIf { it.isNotBlank() } ?: "点击修改",
                             onClick = {
-                                nicknameInput = profile.nickname
+                                nicknameInput = TextFieldValue(
+                                    profile.nickname,
+                                    TextRange(profile.nickname.length),
+                                )
                                 editNickname = true
                             },
                         )
@@ -239,7 +248,9 @@ fun DemuAccountPage(
             DemuSheetDialog(title = "修改昵称", onDismiss = { editNickname = false }) {
                 TextField(
                     value = nicknameInput,
-                    onValueChange = { nicknameInput = it.take(24) },
+                    onValueChange = {
+                        nicknameInput = it.copy(text = it.text.take(24), selection = it.selection)
+                    },
                     label = "昵称",
                     singleLine = true,
                     modifier = Modifier
@@ -256,12 +267,12 @@ fun DemuAccountPage(
                     TextButton(
                         text = if (savingNickname) "保存中…" else "保存",
                         onClick = {
-                            val name = nicknameInput.trim()
+                            val name = nicknameInput.text.trim()
                             if (name.isNotBlank()) onUpdateNickname?.invoke(name)
                             editNickname = false
                         },
                         colors = ButtonDefaults.textButtonColorsPrimary(),
-                        enabled = !savingNickname && nicknameInput.trim().isNotBlank(),
+                        enabled = !savingNickname && nicknameInput.text.trim().isNotBlank(),
                         modifier = Modifier.weight(1f),
                     )
                 }
