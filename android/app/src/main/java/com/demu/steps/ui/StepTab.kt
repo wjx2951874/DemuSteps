@@ -309,14 +309,15 @@ fun StepTab(
             pointsBalanceNow = it.points
         }
     }
+    // 提示只说结论，不喊「已用 N / 25 次免费额度」这种报表腔
     val pointHintText = when {
-        pointsUsedToday == null -> "按积分规则计费 · 每日 25 次免费额度"
+        pointsUsedToday == null -> "每日 25 次免费，超出按积分规则计"
         (pointsUsedToday ?: 0) >= 25 ->
-            "今日已用 ${pointsUsedToday} 次，超出 25 次免费额度，本次会按超额档位扣积分" +
-                (pointsBalanceNow?.let { "（余额 $it）" } ?: "")
+            "今日免费额度已用完，本次按规则扣积分" +
+                (pointsBalanceNow?.let { "，余额 $it" } ?: "")
         else ->
-            "今日已用 ${pointsUsedToday} / 25 次免费额度，本次不额外扣积分" +
-                (pointsBalanceNow?.let { "（余额 $it）" } ?: "（绑定前 10 天每日 1 积分）")
+            "今日免费 ${pointsUsedToday}/25，本次不扣积分" +
+                (pointsBalanceNow?.let { " · 余额 $it" } ?: "")
     }
 
     var runningAccount by remember { mutableStateOf<AccountOut?>(null) }
@@ -958,6 +959,7 @@ fun StepTab(
                         runDoneText != null -> runDoneText!!
                         else -> pointHintText
                     },
+                    tipPlain = true,
                     confirmText = when {
                         runInSheet -> "刷步中…"
                         runDoneText != null -> "完成"
@@ -983,30 +985,37 @@ fun StepTab(
                     },
                 ) {
                     if (!runInSheet && runDoneText == null) {
-                    Spacer(Modifier.height(4.dp))
-                    // Miuix 原生圆框单选（HyperOS 协议勾选同款）
-                    RadioButtonPreference(
-                        title = "自定义步数",
-                        selected = runMode == "fixed",
-                        onClick = { runMode = "fixed" },
-                    )
-                    if (runMode == "fixed") {
-                        Spacer(Modifier.height(4.dp))
-                        TextField(
-                            value = runStepsText,
-                            onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
-                            label = "目标步数（1000 ~ 98800）",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        Spacer(Modifier.height(18.dp))
+                        // 两个胶囊切换，不再用两行单选圈——那样太像设置项，跟「点一下就刷」的语境不搭
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    RadioButtonPreference(
-                        title = "使用随机规则",
-                        selected = runMode == "random",
-                        onClick = { runMode = "random" },
-                    )
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MiuixModeChip("固定步数", runMode == "fixed") { runMode = "fixed" }
+                            MiuixModeChip("随机步数", runMode == "random") { runMode = "random" }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        if (runMode == "fixed") {
+                            TextField(
+                                value = runStepsText,
+                                onValueChange = { runStepsText = it.filter { c -> c.isDigit() }.take(5) },
+                                label = "目标步数（1000 ~ 98800）",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            )
+                        } else {
+                            val rMin = runningAccount?.randomMin ?: 1000
+                            val rMax = runningAccount?.randomMax ?: 98800
+                            Text(
+                                text = "每次在 $rMin ~ $rMax 之间取一个步数",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1028,6 +1037,7 @@ fun StepTab(
                         batchDoneText != null -> batchDoneText!!
                         else -> pointHintText
                     },
+                    tipPlain = true,
                     confirmText = when {
                         batchInSheet -> "刷步中…"
                         batchDoneText != null -> "完成"

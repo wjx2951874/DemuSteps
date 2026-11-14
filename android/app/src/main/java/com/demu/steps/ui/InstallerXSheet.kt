@@ -1,10 +1,12 @@
 package com.demu.steps.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,6 +136,41 @@ fun MiuixTipCard(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
+ * 胶囊切换（弹层里的「固定步数 / 随机步数」用）。
+ *
+ * 比两个 RadioButtonPreference 更轻：不占两行、没有那根单选圈，
+ * 选中态也只是主色填充，符合系统里其它胶囊的气质。
+ */
+@Composable
+fun MiuixModeChip(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) MiuixTheme.colorScheme.primary
+                else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.06f),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) MiuixTheme.colorScheme.onPrimary
+            else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+        )
+    }
+}
+
+/**
  * InstallerX InstallConfirmContent 复刻：贴底弹层内的确认内容区。
  *
  * @param icon 86dp 大圆角图标（传 MiuixIconBlock 等）
@@ -150,6 +187,8 @@ fun MiuixConfirmContent(
     icon: @Composable (() -> Unit)?,
     title: String,
     tip: String,
+    /** 提示走「轻提示」（12sp 灰字居中）而不是主色提示卡——日常操作别做得像警告 */
+    tipPlain: Boolean = false,
     confirmText: String,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
@@ -181,7 +220,22 @@ fun MiuixConfirmContent(
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
         }
-        Box(modifier = Modifier.fillMaxWidth()) { MiuixTipCard(text = tip) }
+        if (tip.isNotBlank()) {
+            if (tipPlain) {
+                Text(
+                    text = tip,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 28.dp, vertical = 4.dp),
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxWidth()) { MiuixTipCard(text = tip) }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -208,7 +262,9 @@ fun MiuixConfirmContent(
                         color = MiuixTheme.colorScheme.secondaryContainer,
                         textColor = MiuixTheme.colorScheme.onSecondaryContainer,
                     ),
+                    minWidth = 0.dp,
                     minHeight = 42.dp,
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -216,9 +272,13 @@ fun MiuixConfirmContent(
                 onClick = onConfirm,
                 enabled = confirmEnabled,
                 colors = ButtonDefaults.buttonColorsPrimary(),
-                // 42dp：跟取消键等高，比旧的 48dp 收一圈；文字显式给 lineHeight，
-                // 不会被 Button 继承来的大行高裁掉一截
-                modifier = Modifier.weight(1f).height(42.dp),
+                // 不再用 weight().height(42.dp) 硬压：Miuix Button 自带 insideMargin（垂直不小），
+                // 42dp 装不下 15sp 文案 + 内边距，文字会被裁掉一截（刷步弹层、添加账户弹层都中招）。
+                // 改成 minHeight + 自定义 insideMargin，高度由内容算。
+                minWidth = 0.dp,
+                minHeight = 42.dp,
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
             ) {
                 if (confirmIndicator) {
                     Row(
