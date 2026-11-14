@@ -67,6 +67,8 @@ fun MainScreen(
     var subPageVisible by remember { mutableStateOf(false) }
     // 刷步记录二级页：首页卡片与自动化页右上角「i」都进这一个页面
     var recordOpen by remember { mutableStateOf(false) }
+    // 从自动化页进入默认筛「自动化执行」，从首页进入默认「全部」
+    var recordInitialSource by remember { mutableStateOf("all") }
     // 一级/二级页切换、切 Tab 时强制本帧重绘：内容容器带 graphicsLayer 独立层，
     // 否则切换瞬间会先合成上一页的旧帧，出现「重影闪一下」（用户实测）。
     LaunchedEffect(subPageVisible, recordOpen, selected) { ScrollTick.value++ }
@@ -124,7 +126,7 @@ fun MainScreen(
                     actions = {
                         // 自动化页右上角「i」圆圈：进入自动化执行记录二级页
                         if (selected == 1) {
-                            IconButton(onClick = { recordOpen = true }) {
+                            IconButton(onClick = { recordInitialSource = "auto"; recordOpen = true }) {
                                 Icon(
                                     imageVector = MiuixIcons.Info,
                                     contentDescription = "执行记录",
@@ -164,9 +166,10 @@ fun MainScreen(
                     // 滚动容器只 invalidate 自身（graphicsLayer 平移），父节点不重绘 →
                     // recordLayer 不重录 → 胶囊采到滚动前的旧帧 → 折射错位/黑块。
                     // 在 DrawScope 建立对全局滚动 tick 的读取依赖，滚动即本节点重绘 → backdrop 重录。
-                    .graphicsLayer { ScrollTick.value }
+                    .graphicsLayer { if (!subPageVisible && !recordOpen) ScrollTick.value }
                     .then(
-                        if (barStyle == 2) Modifier.layerBackdrop(glassBackdrop) else Modifier,
+                        // 二级页/记录页不录制 backdrop：胶囊此时不显示，留着旧纹理就是重影来源
+                        if (barStyle == 2 && !subPageVisible && !recordOpen) Modifier.layerBackdrop(glassBackdrop) else Modifier,
                     ),
             ) {
                 when (selected) {
@@ -177,7 +180,7 @@ fun MainScreen(
                         onSessionExpired = onSessionExpired,
                         onError = onError,
                         onSubPageChange = { subPageVisible = it },
-                        onOpenRecord = { recordOpen = true },
+                        onOpenRecord = { recordInitialSource = "all"; recordOpen = true },
                     )
 
                     1 -> AutomationTab(
@@ -211,6 +214,7 @@ fun MainScreen(
                             onBack = { recordOpen = false },
                             onSessionExpired = onSessionExpired,
                             onError = onError,
+                            initialSource = recordInitialSource,
                         )
                     }
                 }
