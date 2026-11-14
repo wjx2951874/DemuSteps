@@ -9,6 +9,8 @@
 | 接口 | 鉴权 | 说明 |
 |---|---|---|
 | `GET /api/shortcut/status` | 无 | 服务状态 / 版本 / 公告，返回 JSON |
+| `GET /api/shortcut/settings` | 令牌 | 账号设置：`id|名称|下限|上限`（可带 `account=id` 过滤） |
+| `POST /api/shortcut/settings` | 令牌 | 保存随机区间 / 备注到服务端，网页与 APP 同源 |
 | `GET /api/shortcut/me` | 令牌 | 余额 / 今日用量与额度 / 账号数 / 令牌到期（纯文本） |
 | `GET /api/shortcut/logs` | 令牌 | 最近 N 条刷步记录，`limit=1~50`（纯文本） |
 | `GET /api/shortcut/accounts` | token | 账号清单，每行 `id｜名称`，首行 `all｜全部账号` |
@@ -216,3 +218,19 @@ sh status.sh "" "" down                # 只标维护中（ok / degraded / down�
 | 计费原子化 | `reserve_request()` 先原子计次+预扣，失败 `release_request()` 退款退次 | **并发绕过阶梯计费**：旧的两段式（预检→执行→结算）会被并发读同一 count，导致 26~100 次那档的 2 积分只扣一次 |
 
 计费仍然只在服务端判定，客户端改不了积分；能拿到的最多是「合法额度内多刷几次」，超额一律先扣费后执行。
+
+
+## 新用户主流程（2026-11-14 定稿）
+
+```
+跑一次
+└ 令牌空 → 登录 / 注册菜单 → 拿 token 存文件
+└ GET /accounts  → 变量「账号清单」
+     包含「失败」？ ── 是 → 输 Zepp Life 账号密码 → POST /bind（扣 5 积分）
+                  └─ 否 → 跳过
+└ GET /run（随机范围读服务端存的 random_min/max）
+```
+
+- 绑号与刷步**同一次运行连着走**，不需要跑第二遍。
+- 没号的人会被闸门挡住，只看到绑号输入；有号的人直接刷。
+- 随机范围不在快捷指令里现填，统一存 `ZeppAccount.random_min/max`，网页端账号卡片、APP 刷步页、快捷指令 `/settings` 三处读同一张表。
