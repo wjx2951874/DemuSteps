@@ -229,6 +229,16 @@ object Api {
     }
 
     // ---------- 积分（用户侧，2026-11-01 billing 体系） ----------
+    /** 老用户补发：原微信/支付宝订单号直兑 30 积分（一单一次，兑后锁死） */
+    suspend fun legacyClaim(token: String, orderNo: String): LegacyClaimOut =
+        decode(request("POST", "/api/points/legacy/claim", buildJsonObject {
+            put("order_no", orderNo)
+        }, token = token))
+
+    /** 老用户补发：我兑过哪些单号 */
+    suspend fun legacyMine(token: String): LegacyMineOut =
+        decode(request("GET", "/api/points/legacy/mine", token = token))
+
     suspend fun pointsBalance(token: String): PointsOut =
         decode(request("GET", "/api/points/balance", token = token))
 
