@@ -4,23 +4,49 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#FAFAFA">
-  <title>DemuSteps</title>
+  <title>Demu 刷步</title>
   <style>
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #FAFAFA; }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      flex-direction: column; gap: 14px; font-family: MiSans, "PingFang SC", sans-serif; color: #666; padding: 24px; text-align: center; }
-    #loading .ring { width: 32px; height: 32px; border-radius: 50%;
-      border: 2px solid #E0E0E0; border-top-color: #3482FF; animation: spin .8s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+      flex-direction: column; gap: 20px; font-family: MiSans, "PingFang SC", "Noto Sans SC", sans-serif;
+      color: #333; padding: 24px; text-align: center; }
+    /* MIUI / HyperOS 原生十二点转圈 */
+    .miui-spinner { position: relative; width: 44px; height: 44px; }
+    .miui-spinner i { position: absolute; left: 50%; top: 50%; width: 4px; height: 11px;
+      margin: -5.5px -2px; border-radius: 2px; background: #3482FF; transform-origin: 2px 5.5px;
+      animation: miui-fade 1s linear infinite; }
+    @keyframes miui-fade { 0% { opacity: 1; } 100% { opacity: .12; } }
+    .name { font-size: 20px; font-weight: 600; letter-spacing: .5px; color: #1A1A1A; }
+    .sub { font-size: 13px; color: #8A8F99; margin-top: -8px; }
     .tip { font-size: 14px; line-height: 1.7; color: #333; }
-    .sub { font-size: 12px; color: #888; margin-top: 6px; }
+    .tip .sub { font-size: 12px; margin-top: 6px; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #000; }
+      .name { color: #F2F3F5; }
+      .sub { color: #8A8F99; }
+    }
   </style>
 </head>
 <body>
-  <div id="loading"><div class="ring"></div><div>正在加载 DemuSteps…</div></div>
+  <div id="loading">
+    <div class="miui-spinner" aria-hidden="true"></div>
+    <div class="name">Demu 刷步</div>
+    <div class="sub">正在加载…</div>
+  </div>
   <div id="errbox" style="display:none;position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:auto;background:#fff;color:#c00;font:12px monospace;padding:8px;white-space:pre-wrap;z-index:99"></div>
 
   <script>
+    // 生成 12 个点：每个点按 30° 摆位，并依次延迟，形成 MIUI 原生转圈
+    (function () {
+      var box = document.querySelector(".miui-spinner");
+      for (var i = 0; i < 12; i++) {
+        var d = document.createElement("i");
+        d.style.transform = "rotate(" + (i * 30) + "deg) translateY(-16px)";
+        d.style.animationDelay = (i * -0.0833) + "s";
+        box.appendChild(d);
+      }
+    })();
+
     window.__err = "";
     function rec(s) {
       window.__err += "\n" + s;
@@ -39,33 +65,54 @@
       } catch (e) { return false; }
     }
 
-    // WebGL 缺失时只提示，不再阻断加载：部分环境（远程桌面 / 精简模式）能靠软件渲染跑起来
-    if (!hasWebGL()) {
-      document.getElementById("loading").innerHTML =
-        '<div class="tip">浏览器未启用硬件加速，界面可能较慢或显示异常</div>' +
-        '<div class="sub">建议用 Chrome / Edge / Safari 打开，并关闭「省电模式」「精简模式」或开启硬件加速。</div>';
+    // 弱网兜底：wasm 约 2.5MB（gzip 后），移动网络偶发中断时自动重试，最多 3 次
+    var tries = 0, MAX_TRIES = 3, started = false;
+    function markStarted() {
+      started = true;
+      var el = document.getElementById("loading");
+      if (el && el.parentNode) el.parentNode.removeChild(el);
     }
-    {
+    function boot() {
+      tries++;
       var s = document.createElement("script");
       s.type = "application/javascript";
-      s.src = "demu.js";
-      s.onerror = function () { rec("demu.js 加载失败"); };
+      s.src = "demu.js" + (tries > 1 ? "?retry=" + tries : "");
+      s.onerror = function () { fail("脚本加载失败"); };
       document.body.appendChild(s);
+      // 25 秒内没跑起来（wasm 下载被中断）就重试
+      setTimeout(function () {
+        if (started) return;
+        if (document.querySelector("canvas")) { markStarted(); return; }
+        fail("加载中断");
+      }, 25000);
+    }
+    function fail(reason) {
+      if (started) return;
+      if (tries < MAX_TRIES) {
+        rec(reason + "，正在重试（第 " + (tries + 1) + " 次）…");
+        // 清掉上一次失败的脚本，换新 URL 再试
+        document.querySelectorAll('script[src^="demu.js"]').forEach(function (n) { n.remove(); });
+        setTimeout(boot, 800);
+        return;
+      }
+      var el = document.getElementById("loading");
+      if (el) {
+        el.innerHTML =
+          '<div class="tip">页面加载失败</div>' +
+          '<div class="sub">网络不稳定或浏览器内存不足。请连 Wi-Fi 或换网络后点下面按钮重试。</div>' +
+          '<button id="retry" style="margin-top:16px;padding:10px 22px;border:none;border-radius:100px;' +
+          'background:#3482FF;color:#fff;font-size:15px;font-family:inherit">重新加载</button>';
+        document.getElementById("retry").onclick = function () { location.reload(); };
+      }
     }
 
-    // 渲染兜底：6 秒内没出现 canvas，说明当前浏览器跑不起 Miuix（多为缺少 WebGL/硬件加速）
-    setTimeout(function () {
-      var canvas = document.querySelector("canvas");
-      if (canvas) return;
-      var box = document.getElementById("loading");
-      if (!box) return;
-      box.innerHTML =
-        '<div class="tip">当前浏览器渲染引擎不可用（缺少 WebGL / 硬件加速）</div>' +
-        '<div class="sub">请用手机 Chrome / Edge / Safari 打开；或先使用经典版页面。</div>' +
-        '<div class="sub" style="margin-top:14px"><a href="/classic.html" style="color:#3482FF;text-decoration:none">进入经典版</a></div>' +
-        (window.__err ? '<div class="sub" style="color:#c00;margin-top:12px;white-space:pre-wrap;text-align:left">' + window.__err.slice(0, 600) + '</div>' : '');
-      box.style.display = "flex";
-    }, 6000);
+    if (!hasWebGL()) {
+      document.getElementById("loading").innerHTML =
+        '<div class="tip">当前浏览器未启用 WebGL，无法渲染 Miuix 界面' +
+        '<div class="sub">请用 Chrome / Edge / Safari 打开；若已是这些浏览器，请关闭「省电模式」「精简模式」或开启「硬件加速」后重试。</div></div>';
+    } else {
+      boot();
+    }
   </script>
 </body>
-</html>
+</HTML>
