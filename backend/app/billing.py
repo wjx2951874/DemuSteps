@@ -169,6 +169,61 @@ def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, 
     return True, "", due
 
 
+def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, str, int]:
+    """刷步前「占位 + 预扣」：并发安全的版本，替代 request_due/settle_request 的两段式。
+
+    为什么改：原来的流程是「先预检、再刷步、成功后才结算」，两个并发请求会
+    读到同一个 count 和同一个 last_tier，于是 26~100 次那档的 2 积分只被扣一次，
+    剩下的全白刷 —— 积分机制能被并发打穿。这里改成：
+      count 先原子 +1 并立即 commit（其他请求马上能看见），再按新 count 算费并**预扣**，
+      余额不够就立刻回滚这次占位并拒绝。刷步失败再调 release_request 退钱退次。
+    """
+    grant_trial(db, user_id)
+    today = date.today().strftime("%Y-%m-%d")
+    u = _usage(db, account_id, today)
+    u.count += 1
+    db.commit()                      # 关键：立即落盘，并发请求才能看到新值
+    db.refresh(u)
+
+    daily_due = 0
+    tier_due = 0
+    acct = db.get(ZeppAccount, account_id)
+    if acct is not None and not u.daily_charged:
+        created_day = acct.created_at.date() if acct.created_at else date.today()
+        if (date.today() - created_day).days < FREE_DAYS:
+            daily_due = DAILY_FEE
+    new_idx = tier_index(u.count)
+    if new_idx > u.last_tier:
+        tier_due = tier_fee(new_idx)
+
+    due = daily_due + tier_due
+    if due > 0:
+        pa = get_point_account(db, user_id)
+        if pa.points < due:
+            u.count -= 1
+            db.commit()
+            return False, f"积分不足（本次刷步需 {due} 积分，余额 {pa.points}），请先充值", 0
+        ref = f"账号 {account_id} 当日第 {u.count} 次请求"
+        if daily_due:
+            charge(db, user_id, daily_due, DAILY_REASON, ref)
+            u.daily_charged = True
+        if tier_due:
+            charge(db, user_id, tier_due, OVERUSE_REASON, ref)
+            u.last_tier = new_idx
+    db.commit()
+    return True, "", due
+
+
+def release_request(db: Session, user_id: int, account_id: int, due: int) -> None:
+    """刷步失败时回滚：次数 -1，预扣的积分原路退回（失败不该收钱）"""
+    today = date.today().strftime("%Y-%m-%d")
+    u = _usage(db, account_id, today)
+    u.count = max(0, u.count - 1)
+    if due > 0:
+        credit(db, user_id, due, "refund", f"账号 {account_id} 刷步失败退款")
+    db.commit()
+
+
 def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None:
     """刷步成功后：计次 + 扣费（日费 + 新档位费，分开记流水）"""
     today = date.today().strftime("%Y-%m-%d")
