@@ -249,8 +249,29 @@
     }
 
     /* ---------- 拦截 wasm 请求：先本地，再下载落盘 ---------- */
+    // 账户服务同源转发：account.handemu.com 的 CORS 预检返回 503，网页端登录必须走同源代理
+    function toSameOrigin(url) {
+      if (url.indexOf("https://account.handemu.com/api/") === 0) {
+        return "/api/account-proxy/" + url.slice("https://account.handemu.com/api/".length);
+      }
+      return url;
+    }
+
+    // 有些网络层用 XHR，兜底一并改写
+    var origXhrOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      var args = Array.prototype.slice.call(arguments);
+      if (typeof url === "string") args[1] = toSameOrigin(url);
+      return origXhrOpen.apply(this, args);
+    };
+
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
+      var same = toSameOrigin(url);
+      if (same !== url) {
+        if (typeof input === "string") input = same;
+        else input = new Request(same, input);
+      }
       // Google Fonts 在大陆经常被阻断（换来的就是中文变方块），统一换成站内自带字体
       if (/fonts\.gstatic\.com|fonts\.googleapis\.com/.test(url)) {
         return origFetch("fonts/DemuSans.ttf", { cache: "force-cache" })

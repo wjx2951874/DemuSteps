@@ -62,6 +62,50 @@ async def no_cache_html(request, call_next):
     return response
 
 
+# 账户服务反向代理：网页端直连 account.handemu.com 会被 CORS 预检拦掉（该服务 OPTIONS 返回 503），
+# 这里做同源转发，网页端把 account.handemu.com 的请求改写成 /api/account-proxy/...
+ACCOUNT_BASE = "https://account.handemu.com"
+
+@app.api_route(
+    "/api/account-proxy/{path:path}",
+    methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    include_in_schema=False,
+)
+async def _account_proxy(path: str, request: Request):
+    import requests as _rq
+    from fastapi.responses import Response as _Resp
+    from starlette.concurrency import run_in_threadpool
+
+    url = f"{ACCOUNT_BASE}/api/{path}"
+    fwd = {
+        k: v
+        for k, v in request.headers.items()
+        if k.lower() in ("content-type", "authorization", "x-client", "accept", "user-agent")
+    }
+    raw = await request.body()
+
+    def _send():
+        return _rq.request(
+            request.method,
+            url,
+            headers=fwd,
+            params=dict(request.query_params),
+            data=raw if request.method in ("POST", "PATCH", "PUT") else None,
+            timeout=30,
+        )
+
+    try:
+        resp = await run_in_threadpool(_send)
+    except Exception as exc:  # 网络失败按 502 返回，前端会展示可读错误
+        return _Resp(content=f'{{"detail":"account service unreachable: {exc}"}}'.encode(),
+                     status_code=502, media_type="application/json")
+    return _Resp(
+        content=resp.content,
+        status_code=resp.status_code,
+        media_type=resp.headers.get("content-type", "application/json"),
+    )
+
+
 # wasm 预压缩直传：跨境带宽很贵，gzip 后 13.5MB -> 约 5MB，
 # 且带 Content-Length，客户端能做准确进度（代价是不可 Range 续传）
 if WEB_DIR.is_dir():
