@@ -9,6 +9,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.delay
 
@@ -129,6 +131,32 @@ object Api {
 
     suspend fun me(token: String): MeOut =
         decode(request("GET", "/api/auth/me", token = token, base = AUTH_BASE_URL))
+
+    /** 换绑邮箱：给旧邮箱（target="old"）或新邮箱（target="new"）发验证码，返回提示文案 */
+    suspend fun sendChangeEmailCode(token: String, target: String, newEmail: String): String {
+        val text = request("POST", "/api/auth/change-email/send-code", buildJsonObject {
+            put("target", target)
+            if (newEmail.isNotBlank()) put("email", newEmail)
+        }, token = token, base = AUTH_BASE_URL)
+        return runCatching {
+            json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.content
+        }.getOrNull() ?: "验证码已发送"
+    }
+
+    /** 换绑邮箱：旧邮箱 + 新邮箱双验证码，一个月只能一次 */
+    suspend fun changeEmail(token: String, oldCode: String, newCode: String, newEmail: String): MeOut =
+        decode(request("POST", "/api/auth/change-email", buildJsonObject {
+            put("oldCode", oldCode)
+            put("newCode", newCode)
+            put("newEmail", newEmail)
+        }, token = token, base = AUTH_BASE_URL))
+
+    /** 修改密码：旧会话全部失效，服务端返回新 token，调用方要写回本地 */
+    suspend fun changePassword(token: String, oldPassword: String, newPassword: String): PasswordChangeOut =
+        decode(request("POST", "/api/auth/change-password", buildJsonObject {
+            put("oldPassword", oldPassword)
+            put("newPassword", newPassword)
+        }, token = token, base = AUTH_BASE_URL))
 
     suspend fun updateProfile(token: String, nickname: String): MeOut =
         decode(request("PATCH", "/api/auth/profile", buildJsonObject {

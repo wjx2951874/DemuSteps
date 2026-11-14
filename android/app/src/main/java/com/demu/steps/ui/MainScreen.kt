@@ -45,6 +45,7 @@ import com.demu.steps.ui.hyperbar.LiquidNavBar
 @Composable
 fun MainScreen(
     token: String?,
+    onTokenUpdate: (String) -> Unit = {},
     themeMode: Int,
     onThemeModeChange: (Int) -> Unit,
     barStyle: Int,
@@ -204,6 +205,7 @@ fun MainScreen(
 
                     else -> SettingsTab(
                         token = token,
+                        onTokenUpdate = onTokenUpdate,
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
                         barStyle = barStyle,
