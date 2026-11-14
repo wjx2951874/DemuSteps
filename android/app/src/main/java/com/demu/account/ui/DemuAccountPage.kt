@@ -953,7 +953,7 @@ internal fun demuFormatDate(epochSec: Long): String {
 }
 
 internal fun demuDaysLeft(epochSec: Long): String {
-    val diff = epochSec - System.currentTimeMillis() / 1000L
+    val diff = epochSec - com.demu.steps.ui.PlatformHooks.nowMillis() / 1000L
     if (diff <= 0) return "已到期"
     return "${(diff / 86400L).toInt()} 天"
 }

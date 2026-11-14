@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     /** 把系统级能力注入共享 UI（Toast / 外链 / 返回键 / 崩溃日志 / 剪贴板） */
     private fun installPlatformHooks() {
+        PlatformHooks.nowMillis = { System.currentTimeMillis() }
         PlatformHooks.backHandler = { enabled, onBack ->
             BackHandler(enabled = enabled) { onBack() }
         }
