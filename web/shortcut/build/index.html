@@ -433,8 +433,10 @@
     <div class="step"><div class="n">46</div><div class="c">
       <span class="branch">设置</span>
       <span class="act">从菜单中选取</span>
-      <p>在「设置」分支里再放一个菜单，四项，名字照抄：</p>
-      <div class="box" data-copy>重新登录
+      <p>在「设置」分支里再放一个菜单，六项，名字照抄：</p>
+      <div class="box" data-copy>查积分
+查记录
+重新登录
 重新绑定账号
 查看状态
 清空本机记录</div>
@@ -484,6 +486,50 @@ Shortcuts/DemuNotice.txt</div>
   </section>
 
   <section>
+    <h2>阶段 9 · 查积分 / 查记录 <span class="tag">4 个动作</span></h2>
+    <p class="goal">产出：不开网页也能看余额、看今天刷了几次、看最近几天刷了多少步。这两步都放进阶段 8 的「设置」菜单对应分支里。</p>
+
+    <div class="step"><div class="n">52</div><div class="c">
+      <span class="branch">设置 · 查积分</span>
+      <span class="act">获取 URL 的内容</span>
+      <p>方法 <b>GET</b>，请求体不填：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/me?token=〔插入变量 令牌〕</div>
+    </div></div>
+
+    <div class="step"><div class="n">53</div><div class="c">
+      <span class="branch">设置 · 查积分</span>
+      <span class="act">显示提醒</span>
+      <p>输入＝上一步。返回长这样：</p>
+      <div class="box" data-copy>成功｜余额 12 积分
+账号 2 个｜今日已刷 1 次｜免费额度 25 次
+今日消耗 1 积分
+主号：今日 1 次｜日费剩 4 天
+小号：今日 0 次｜已进入免日费期
+令牌：我的手机｜有效期至 2027-05-13</div>
+      <div class="tip">看余额够不够下次刷、看日费还剩几天、看令牌什么时候到期——一个动作全解决。</div>
+    </div></div>
+
+    <div class="step"><div class="n">54</div><div class="c">
+      <span class="branch">设置 · 查记录</span>
+      <span class="act">获取 URL 的内容</span>
+      <p>方法 <b>GET</b>；<code>limit</code> 是条数（1~50，默认 10）：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/logs?token=〔插入变量 令牌〕&amp;limit=10</div>
+    </div></div>
+
+    <div class="step"><div class="n">55</div><div class="c">
+      <span class="branch">设置 · 查记录</span>
+      <span class="act">显示提醒</span>
+      <p>输入＝上一步。返回长这样（失败的那条会带原因）：</p>
+      <div class="box" data-copy>成功｜最近 3 条记录
+11-14 02:41 主号 23,690 步
+11-13 22:10 小号 18,200 步
+11-13 21:02 主号 × Zepp Life 验证失败：密码不对
+余额 12 积分</div>
+      <div class="bad">这两个分支查到结果就结束，记得同阶段 8 一样在分支末尾加「<b>停止此快捷指令</b>」，否则会掉进下面的刷步。</div>
+    </div></div>
+  </section>
+
+  <section>
     <h2>做完检查这几条</h2>
     <div class="tip">旧版那 30 多条文案我原样提取出来了，包括「好久不见！」「‼️设置账户数据」「随机数不同」这些，要去抄直接看 <a href="/shortcut/copy/" style="color:#9ecbff">旧版文案库</a>。</div>
     <div class="tip">令牌失效会报 <code>失败｜令牌无效或已吊销，请在 step.handemu.com/shortcut/ 重新获取</code> → 删掉 <code>Shortcuts/DemuToken.txt</code> 再运行，会自动回到菜单重新登录/注册。</div>
@@ -492,7 +538,7 @@ Shortcuts/DemuNotice.txt</div>
     <div class="bad">URL 里 <code>&amp;</code> 前后别加空格、别换行，否则参数被吃掉。</div>
   </section>
 
-  <footer>DemuSteps · 安装单 v2 · 与 <a href="/shortcut/manual/" style="color:#9ecbff">手册</a>、<a href="/quick/" style="color:#9ecbff">一键刷步页</a> 同一套接口</footer>
+  <footer>DemuSteps · 安装单 v4 · 与 <a href="/shortcut/manual/" style="color:#9ecbff">手册</a>、<a href="/quick/" style="color:#9ecbff">一键刷步页</a> 同一套接口</footer>
 </div>
 
 <script>

@@ -16,8 +16,10 @@ import hashlib
 import json
 import os
 import random
-import json
 import secrets
+import threading
+import time
+from datetime import date, timedelta
 from urllib.parse import unquote
 from pathlib import Path
 from typing import Annotated, Optional
@@ -28,9 +30,11 @@ from pydantic import BaseModel
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
-from app.billing import balance, bind_check_and_charge, request_due, settle_request
+from app.billing import (FREE_DAYS, FREE_REQUESTS, balance, bind_check_and_charge,
+                         release_request, reserve_request, request_due, settle_request)
 from app.config import BASE_DIR, MAX_STEPS, MIN_STEPS
-from app.database import ShortcutToken, StepLog, ZeppAccount, utcnow
+from app.database import (AccountDailyUsage, PointLog, ShortcutToken, StepLog,
+                         ZeppAccount, utcnow)
 from app.deps import CurrentUser, get_current_user, get_db
 from app.security import decrypt_zepp_secret, encrypt_zepp_secret
 from app.zepp_client import submit_steps as _submit, verify_zepp
@@ -47,6 +51,44 @@ DEFAULT_STATUS = {
     "update_url": "",             # 有新版本时引导用户打开的链接
     "updated_at": "",
 }
+
+
+# ---------- 防滥用：进程内限速 + 同账号冷却 ----------
+_RATE: dict[str, list[float]] = {}
+_RATE_LOCK = threading.Lock()
+_COOLDOWN: dict[int, float] = {}
+_COOLDOWN_LOCK = threading.Lock()
+RUN_COOLDOWN = 30          # 同一 Zepp Life 账号两次刷步至少间隔（秒），防并发轰炸把号刷封
+TOKEN_DAYS = 180           # 快捷指令令牌有效期（到期提示重新获取）
+
+
+def _rate_ok(key: str, limit: int, window: int) -> bool:
+    """滑动窗口限速：window 秒内同一 key 最多 limit 次"""
+    now = time.time()
+    with _RATE_LOCK:
+        hits = [x for x in _RATE.get(key, []) if now - x < window]
+        if len(hits) >= limit:
+            _RATE[key] = hits
+            return False
+        hits.append(now)
+        _RATE[key] = hits
+        return True
+
+
+def _cooldown_left(account_id: int) -> int:
+    with _COOLDOWN_LOCK:
+        left = int(RUN_COOLDOWN - (time.time() - _COOLDOWN.get(account_id, 0)))
+    return left if left > 0 else 0
+
+
+def _mark_run(account_id: int) -> None:
+    with _COOLDOWN_LOCK:
+        _COOLDOWN[account_id] = time.time()
+
+
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "?")
 
 
 def _text(msg: str) -> PlainTextResponse:
@@ -89,6 +131,11 @@ def _resolve_user(request: Request, token: Optional[str], db: Session):
         .first()
     )
     if row:
+        created = row.created_at
+        if created is not None:
+            age_days = (utcnow() - created.replace(tzinfo=created.tzinfo or utcnow().tzinfo)).days
+            if age_days > TOKEN_DAYS:
+                return None, f"失败｜令牌已过期（{TOKEN_DAYS} 天），请到 step.handemu.com/shortcut/ 重新获取"
         row.last_used_at = utcnow()
         db.commit()
         return row.user_id, None
@@ -165,6 +212,8 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
     快捷指令把登录结果（这串 ds_ 开头的令牌）存到自己的文件里，下次直接复用；
     只有返回 `失败｜...`（令牌失效）时才需要重新登录。
     """
+    if not _rate_ok("login:" + _client_ip(request), 8, 600):
+        return _text("失败｜尝试太频繁，请 10 分钟后再试")
     p = await _params(request)
     identifier = (p.get("identifier") or p.get("email") or "").strip()
     password = p.get("password") or ""
@@ -310,10 +359,18 @@ def run(
         label = acc.note or mask_account(decrypt_zepp_secret(acc.zepp_user))
         plan = random.randint(acc.random_min, acc.random_max) if mode == "random" else steps
 
-        ok_bill, bill_msg, due = request_due(db, uid, acc.id)
+        # 同账号冷却：30 秒内重复刷会被 Zepp 判异常，也能挡住并发轰炸
+        left = _cooldown_left(acc.id)
+        if left > 0:
+            results.append(f"{label} × 刷太快了，{left} 秒后再试")
+            continue
+
+        # 占位 + 预扣（并发安全：先原子计次并落盘，再按新次数算费）
+        ok_bill, bill_msg, due = reserve_request(db, uid, acc.id)
         if not ok_bill:
             results.append(f"{label} × {bill_msg}")
             continue
+        _mark_run(acc.id)
 
         try:
             zepp_user = decrypt_zepp_secret(acc.zepp_user)
@@ -323,10 +380,10 @@ def run(
             msg, ok = f"刷步调用异常：{type(exc).__name__}", False
 
         if ok:
-            settle_request(db, uid, acc.id, due)
             ok_count += 1
             results.append(f"{label} {plan:,} 步")
         else:
+            release_request(db, uid, acc.id, due)   # 失败退次退分
             results.append(f"{label} × {msg[:120]}")
 
         db.add(StepLog(
@@ -347,6 +404,86 @@ def run(
         head = f"失败｜0/{total} 没刷上｜余额 {bal}"
     tail = f"\n提示：{st['notice']}" if st.get("service") == "degraded" and st.get("notice") else ""
     return _text("\n".join([head, *results]) + tail)
+
+
+# ---------- 查积分 / 查记录（快捷指令里直接看，不用开网页） ----------
+
+@router.get("/me")
+def me(request: Request, token: Optional[str] = Query(default=None), db: Session = Depends(get_db)):
+    """账户概览：余额、今日用量与额度、账号数、令牌到期、今日消耗。纯文本。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+
+    today = date.today().strftime("%Y-%m-%d")
+    bal = balance(db, uid)
+    accts = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).all()
+    usages = (
+        db.query(AccountDailyUsage)
+        .filter(AccountDailyUsage.date == today, AccountDailyUsage.account_id.in_([a.id for a in accts] or [0]))
+        .all()
+    )
+    used = sum(u.count for u in usages)
+    today_cost = -sum(
+        p.delta for p in db.query(PointLog).filter(PointLog.user_id == uid).all()
+        if p.delta < 0 and p.created_at is not None and p.created_at.date() == date.today()
+    )
+    lines = [
+        f"成功｜余额 {bal} 积分",
+        f"账号 {len(accts)} 个｜今日已刷 {used} 次｜免费额度 {FREE_REQUESTS} 次",
+        f"今日消耗 {today_cost} 积分",
+    ]
+    for a in accts:
+        u = next((x for x in usages if x.account_id == a.id), None)
+        cnt = u.count if u else 0
+        label = a.note or mask_account(decrypt_zepp_secret(a.zepp_user))
+        days = (date.today() - (a.created_at.date() if a.created_at else date.today())).days
+        left_days = max(0, FREE_DAYS - days)
+        extra = f"｜日费剩 {left_days} 天" if left_days > 0 else "｜已进入免日费期"
+        lines.append(f"{label}：今日 {cnt} 次{extra}")
+    tok = (
+        db.query(ShortcutToken)
+        .filter(ShortcutToken.user_id == uid, ShortcutToken.revoked.is_(False))
+        .order_by(ShortcutToken.id.desc())
+        .first()
+    )
+    if tok and tok.created_at is not None:
+        expire = tok.created_at.replace(tzinfo=None) + timedelta(days=TOKEN_DAYS)
+        lines.append(f"令牌：{tok.label or '未命名'}｜有效期至 {expire.strftime('%Y-%m-%d')}")
+    return _text("\n".join(lines))
+
+
+@router.get("/logs")
+def logs(
+    request: Request,
+    token: Optional[str] = Query(default=None),
+    limit: int = Query(default=10),
+    db: Session = Depends(get_db),
+):
+    """最近刷步记录：`MM-DD HH:MM 主号 23,690 步` / `... × 失败原因`。纯文本。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+    limit = max(1, min(int(limit or 10), 50))
+    rows = (
+        db.query(StepLog)
+        .filter(StepLog.user_id == uid, StepLog.source == "shortcut")
+        .order_by(StepLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+    if not rows:
+        return _text("成功｜最近还没有刷步记录")
+    lines = [f"成功｜最近 {len(rows)} 条记录"]
+    for r in rows:
+        ts = (r.created_at.strftime("%m-%d %H:%M") if r.created_at else "?")
+        if r.success:
+            lines.append(f"{ts} {r.account_label or '账号'} {r.steps:,} 步")
+        else:
+            lines.append(f"{ts} {r.account_label or '账号'} × {(r.message or '失败')[:40]}")
+    bal = balance(db, uid)
+    lines.append(f"余额 {bal} 积分")
+    return _text("\n".join(lines))
 
 
 # ---------- 快捷指令内注册 / 绑定 Zepp Life 账号（让新用户全程不用开网页） ----------
@@ -371,6 +508,8 @@ class BindIn(BaseModel):
 @router.post("/signup/send")
 async def shortcut_signup_send(request: Request):
     """注册第一步：向邮箱发 6 位验证码（转发账户服务）。"""
+    if not _rate_ok("signup:" + _client_ip(request), 3, 600):
+        return _text("失败｜发验证码太频繁，请 10 分钟后再试")
     p = await _params(request)
     email = (p.get("email") or "").strip()
     if "@" not in email:
