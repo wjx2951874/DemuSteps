@@ -147,15 +147,31 @@ fun MiuixDialogSheet(
             contentAlignment = Alignment.BottomCenter,
         ) {
             val maxHeightDp = with(LocalDensity.current) { constraints.maxHeight.toDp() } - 12.dp
-            Box(
+            // 面板撑满屏宽（Miuix bottom sheet 的 outsideMargin = 0），左右留白交给内容层的
+            // insideMargin 24dp；否则按钮会贴到 16dp 处，和之前 sheet 的 24dp 对不上。
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    // Dialog 窗口本身已避开导航栏，面板底部不再额外留 12dp，
+                    // 否则按钮会被「窗口 inset + 12dp」抬高一截，和原来贴底的 sheet 对不上。
                     .heightIn(max = maxHeightDp.coerceAtLeast(220.dp))
                     .clip(RoundedCornerShape(28.dp))
                     .background(MiuixTheme.colorScheme.background),
             ) {
-                content()
+                // 系统同款拖拽条（Miuix DragHandleArea 口径）：24dp 区域居中放 45dp×4dp、圆角 2dp 的条
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(45.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.2f)),
+                    )
+                }
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { content() }
             }
         }
     }
