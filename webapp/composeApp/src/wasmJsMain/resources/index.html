@@ -103,7 +103,7 @@
       function boot(force) {
         var s = document.createElement("script");
         s.type = "application/javascript";
-        s.src = "demu.js" + (force ? "?r=" + Date.now() : "");
+        s.src = "demu.js?v=20261114b" + (force ? "&r=" + Date.now() : "");
         s.onerror = function () {
           if (!force) { boot(true); return; }
           fail("页面加载失败", "没取到界面文件（demu.js）。请检查网络后重试。");
