@@ -1,6 +1,5 @@
 package com.demu.steps.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -161,7 +160,7 @@ fun StepsRecordScreen(
     }
 
     // 记录页是覆盖在首页上的二级层，不给 BackHandler 时系统返回键会直接退出 App
-    BackHandler { onBack() }
+    DemuBackHandler(enabled = true) { onBack() }
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
