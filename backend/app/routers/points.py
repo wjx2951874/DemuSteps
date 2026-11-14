@@ -38,6 +38,8 @@ from demu_auth.models import User
 router = APIRouter(tags=["points"])
 
 # 默认规则文案：管理后台没改过时用它兜底；改过就以库里存的为准
+DEFAULT_AFDIAN_URL = "https://afdian.com/a/demu"
+
 DEFAULT_POINT_RULES = """\
 · 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
   买过 3 元档的，补 4 元升级包到 30 积分（合计 7 元）；2.5 元 = 10 积分
@@ -59,7 +61,13 @@ def point_rules(db: Session = Depends(get_db)):
 
     row = db.get(AppConfig, "points_rules")
     rules = (row.value or "").strip() if row else ""
-    return {"rules": rules or DEFAULT_POINT_RULES, "legacy_points": 30}
+    url_row = db.get(AppConfig, "afdian_url")
+    afdian_url = (url_row.value or "").strip() if url_row else ""
+    return {
+        "rules": rules or DEFAULT_POINT_RULES,
+        "legacy_points": 30,
+        "afdian_url": afdian_url or DEFAULT_AFDIAN_URL,
+    }
 
 
 

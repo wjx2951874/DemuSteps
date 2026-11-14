@@ -83,6 +83,7 @@ fun AdminPage(
     var rulesOpen by remember { mutableStateOf(false) }
     var rulesDraft by remember { mutableStateOf("") }
     var rulesSaving by remember { mutableStateOf(false) }
+    var afdianDraft by remember { mutableStateOf("") }
 
     // 「用户管理」拆成独立二级页：搜索 + 逐个用户操作，不再和积分、执行记录挤在一页
     if (usersPage) {
@@ -223,7 +224,10 @@ fun AdminPage(
                 onClick = {
                     rulesOpen = true
                     scope.launch {
-                        rulesDraft = runCatching { Api.adminPointRules(token).rules }.getOrElse { rulesDraft }
+                        runCatching { Api.adminPointRules(token) }.getOrNull()?.let { r ->
+                            rulesDraft = r.rules
+                            afdianDraft = r.afdianUrl
+                        }
                     }
                 },
             )
@@ -542,6 +546,15 @@ fun AdminPage(
                 maxLines = 14,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = afdianDraft,
+                onValueChange = { afdianDraft = it },
+                label = "爱发电主页地址（如 https://afdian.com/a/xxx）",
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -559,7 +572,7 @@ fun AdminPage(
                         scope.launch {
                             rulesSaving = true
                             runCatching {
-                                Api.adminSavePointRules(token, rulesDraft.trim())
+                                Api.adminSavePointRules(token, rulesDraft.trim(), afdianDraft.trim())
                             }.onSuccess {
                                 rulesOpen = false
                             }.onFailure { e ->

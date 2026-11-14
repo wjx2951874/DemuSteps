@@ -100,6 +100,8 @@ fun PointsPage(
     var showRules by remember { mutableStateOf(false) }
     // 规则文案不写死在客户端：进页面时从后端取（后台随时能改），取不到才回本地兜底
     var rulesText by remember { mutableStateOf(DEFAULT_POINTS_RULES) }
+    // 爱发电主页（后端下发，后台可改；空串则按钮不显示）
+    var afdianUrl by remember { mutableStateOf("") }
 
     fun refresh() {
         scope.launch {
@@ -113,8 +115,10 @@ fun PointsPage(
                 logs = Api.pointsLogs(token).items
                 orders = Api.myPointsOrders(token).items
                 legacyItems = runCatching { Api.legacyMine(token).items }.getOrElse { legacyItems }
-                runCatching { Api.pointsRules().rules }.getOrNull()
-                    ?.takeIf { it.isNotBlank() }?.let { rulesText = it }
+                runCatching { Api.pointsRules() }.getOrNull()?.let { r ->
+                    r.rules.takeIf { it.isNotBlank() }?.let { rulesText = it }
+                    afdianUrl = r.afdianUrl
+                }
             } catch (e: ApiException) {
                 if (e.unauthorized) onSessionExpired()
                 else if (!hasCache) onError("加载失败", e.message ?: "无法获取积分数据")
@@ -267,6 +271,14 @@ fun PointsPage(
                         lineHeight = 19.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )
+                    if (afdianUrl.isNotBlank()) {
+                        Spacer(Modifier.height(14.dp))
+                        Button(
+                            onClick = { PlatformHooks.openUrl(afdianUrl) },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("去爱发电主页赞助") }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -416,19 +428,11 @@ fun PointsPage(
                     color = MiuixTheme.colorScheme.primary,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "2022 版旧激活码已停用。当年通过微信/支付宝直接付款买过激活码的，用原交易单号兑换，一单一次，兑后单号失效。",
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             TextField(
                 value = legacyInput,
                 onValueChange = { legacyInput = it },
-                label = "原微信/支付宝订单号",
+                label = "订单编号",
                 // 之前的黑框就是 label 浮起后那块底色：当占位符用就不会多出一块
                 useLabelAsPlaceholder = true,
                 singleLine = true,

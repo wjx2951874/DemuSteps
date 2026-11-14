@@ -31,6 +31,7 @@ router = APIRouter(tags=["admin"])
 
 class RulesIn(BaseModel):
     rules: str = ""
+    afdian_url: str | None = None
 
 
 @router.get("/api/admin/points/rules")
@@ -39,9 +40,13 @@ def get_point_rules(request: Request, db: Session = Depends(get_db)):
     from app.database import AppConfig
     from app.routers.points import DEFAULT_POINT_RULES
 
+    from app.routers.points import DEFAULT_AFDIAN_URL
+
     row = db.get(AppConfig, "points_rules")
     value = (row.value or "").strip() if row else ""
-    return {"rules": value or DEFAULT_POINT_RULES}
+    url_row = db.get(AppConfig, "afdian_url")
+    url = (url_row.value or "").strip() if url_row else ""
+    return {"rules": value or DEFAULT_POINT_RULES, "afdian_url": url or DEFAULT_AFDIAN_URL}
 
 
 
@@ -454,5 +459,13 @@ def set_point_rules(body: RulesIn, request: Request, db: Session = Depends(get_d
     else:
         row.value = text
         row.updated_at = datetime.utcnow()
+    if body.afdian_url is not None:
+        url = body.afdian_url.strip()
+        urow = db.get(AppConfig, "afdian_url")
+        if urow is None:
+            db.add(AppConfig(key="afdian_url", value=url))
+        else:
+            urow.value = url
+            urow.updated_at = datetime.utcnow()
     db.commit()
     return {"ok": True, "rules": text}
