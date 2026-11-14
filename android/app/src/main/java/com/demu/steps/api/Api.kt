@@ -196,6 +196,27 @@ object Api {
             put("is_admin", isAdmin)
         }, token = token))
 
+    suspend fun adminUserEmail(token: String, userId: Int, email: String): AdminUser =
+        decode(request("POST", "/api/admin/users/$userId/email", buildJsonObject {
+            put("email", email)
+        }, token = token))
+
+    suspend fun adminUserPassword(token: String, userId: Int, password: String): Boolean {
+        request("POST", "/api/admin/users/$userId/password", buildJsonObject {
+            put("password", password)
+        }, token = token)
+        return true
+    }
+
+    suspend fun adminUserPoints(token: String, userId: Int): AdminUserPoints =
+        decode(request("GET", "/api/admin/users/$userId/points", token = token))
+
+    suspend fun adminAdjustPoints(token: String, userId: Int, delta: Int, note: String): Int =
+        decode<AdminPointsResult>(request("POST", "/api/admin/users/$userId/points", buildJsonObject {
+            put("delta", delta)
+            put("note", note)
+        }, token = token)).points
+
     suspend fun adminSetStatus(token: String, userId: Int, status: String): AdminUser =
         decode(request("POST", "/api/admin/users/$userId/status", buildJsonObject {
             put("status", status)
@@ -352,3 +373,43 @@ object Api {
         request("DELETE", "/api/automation/rules/$ruleId", token = token)
     }
 }
+
+
+/** 管理员视角：单个用户的积分与流水 */
+@kotlinx.serialization.Serializable
+data class AdminUserPoints(
+    val points: Int = 0,
+    @kotlinx.serialization.SerialName("total_recharged") val totalRecharged: Int = 0,
+    val logs: List<AdminPointLog> = emptyList(),
+    val codes: List<AdminRedeemLog> = emptyList(),
+    val orders: List<AdminOrderLog> = emptyList(),
+)
+
+@kotlinx.serialization.Serializable
+data class AdminPointLog(
+    val id: Int = 0,
+    val delta: Int = 0,
+    val reason: String = "",
+    val ref: String = "",
+    @kotlinx.serialization.SerialName("created_at") val createdAt: String = "",
+)
+
+@kotlinx.serialization.Serializable
+data class AdminRedeemLog(
+    val code: String = "",
+    val points: Int = 0,
+    val note: String = "",
+    @kotlinx.serialization.SerialName("used_at") val usedAt: String = "",
+)
+
+@kotlinx.serialization.Serializable
+data class AdminOrderLog(
+    @kotlinx.serialization.SerialName("order_no") val orderNo: String = "",
+    val points: Int = 0,
+    val status: String = "",
+    @kotlinx.serialization.SerialName("amount_cny") val amountCny: Double = 0.0,
+    @kotlinx.serialization.SerialName("created_at") val createdAt: String = "",
+)
+
+@kotlinx.serialization.Serializable
+data class AdminPointsResult(val points: Int = 0, val delta: Int = 0)

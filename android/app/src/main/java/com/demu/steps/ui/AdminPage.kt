@@ -67,6 +67,17 @@ fun AdminPage(
     var genNote by remember { mutableStateOf("") }
     var genResult by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
+    var usersPage by remember { mutableStateOf(false) }
+
+    // 「用户管理」拆成独立二级页：搜索 + 逐个用户操作，不再和积分、执行记录挤在一页
+    if (usersPage) {
+        AdminUsersScreen(
+            token = token,
+            onBack = { usersPage = false },
+            onError = onError,
+        )
+        return
+    }
 
     fun runCatch(block: suspend () -> Unit) {
         scope.launch {
@@ -141,78 +152,13 @@ fun AdminPage(
                 Spacer(Modifier.height(14.dp))
             }
 
-            // ---------- 用户管理 ----------
+            // ---------- 用户管理（入口，进二级页） ----------
             SectionTitle("用户管理")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
-                    if (!loaded) {
-                        Text(
-                            text = "加载中…",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    } else if (users.isEmpty()) {
-                        Text(
-                            text = "暂无用户",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    } else {
-                        users.forEach { u ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 10.dp, horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = u.nickname?.takeIf { it.isNotBlank() } ?: u.email,
-                                            style = MiuixTheme.textStyles.body1,
-                                        )
-                                        if (u.isAdmin) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                text = "管理员",
-                                                style = MiuixTheme.textStyles.body2,
-                                                color = MiuixTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "${u.email} · ${u.points}积分 · ${u.execCount}次",
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                                    )
-                                }
-                                TextButton(
-                                    text = if (u.isAdmin) "取消管理员" else "设管理员",
-                                    onClick = {
-                                        runCatch {
-                                            Api.adminSetRole(token, u.id, !u.isAdmin)
-                                            users = Api.adminUsers(token).items
-                                        }
-                                    },
-                                )
-                                TextButton(
-                                    text = if (u.status == "active") "禁用" else "启用",
-                                    onClick = {
-                                        runCatch {
-                                            val next = if (u.status == "active") "disabled" else "active"
-                                            Api.adminSetStatus(token, u.id, next)
-                                            users = Api.adminUsers(token).items
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            AdminEntryCard(
+                title = "全部用户",
+                subtitle = "共 ${users.size} 个账户 · 搜索 · 改邮箱 / 重置密码 / 积分与兑换记录",
+                onClick = { usersPage = true },
+            )
             Spacer(Modifier.height(14.dp))
 
             // ---------- 积分管理：兑换码 ----------
