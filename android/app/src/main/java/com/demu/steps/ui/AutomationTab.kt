@@ -819,11 +819,30 @@ fun AutomationTab(
                 if (rules.isEmpty()) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
-                            modifier = Modifier.padding(24.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(text = "暂无自动化规则，请点击右下角加号新建", fontSize = 14.sp)
+                            if (token == null) {
+                                Text(
+                                    text = "登录 Demu 账户后即可创建自动化任务",
+                                    fontSize = 14.sp,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                Button(
+                                    onClick = { onNeedLogin { } },
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    minWidth = 0.dp,
+                                    insideMargin = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                                ) {
+                                    Text("登录 / 注册", fontSize = 14.sp, lineHeight = 18.sp)
+                                }
+                            } else {
+                                Text(text = "暂无自动化规则，请点击右下角加号新建", fontSize = 14.sp)
+                            }
                         }
                     }
                 } else {
