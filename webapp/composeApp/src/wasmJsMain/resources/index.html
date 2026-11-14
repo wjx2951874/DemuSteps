@@ -94,7 +94,8 @@
   @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
   .loading-box { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 0; }
 
-  .points-card { margin: 16px; border-radius: 22px; padding: 22px;
+  .fee-tip { margin-top:10px; font-size:12px; color:var(--muted); }
+.points-card { margin: 16px; border-radius: 22px; padding: 22px;
     background: var(--card); box-shadow: 0 4px 16px rgba(23,43,90,.06); }
   html[data-theme="dark"] .points-card { background: #1a3a5c; }
   .points-card .plabel { font-size: 14px; color: var(--muted); }
@@ -888,7 +889,7 @@ const RULES_FALLBACK = `· 价目：6 元 = 30 积分（最划算，够两个号
 
 const reasonLabel = (r) => ({
   trial: "注册试用赠送", bind: "绑定账号", daily: "每日额度", overuse: "超额请求",
-  redeem: "兑换码兑换", order: "订单充值", admin: "管理员调整",
+  redeem: "兑换码兑换", order: "订单充值", admin: "管理员调整", refund: "刷步失败退款",
 }[r] || (r || "积分变动"));
 
 const orderLabel = (o) => o.status === "pending" ? "待核销"
@@ -996,6 +997,7 @@ const Points = {
           <div><div class="v">{{ balance ? balance.total_used : '—' }} 次</div><div class="k">累计已用</div></div>
           <div><div class="v">{{ balance ? (balance.total_recharged || 0) : '—' }} 积分</div><div class="k">累计充值</div></div>
         </div>
+        <div class="fee-tip">{{ balance && balance.daily_fee_pending ? ('今日首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分，含当日 25 次额度') : '今日日费已扣过，25 次内不再扣' }}</div>
       </div>
 
       <!-- 兑换码 -->
