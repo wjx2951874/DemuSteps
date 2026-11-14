@@ -562,7 +562,8 @@ fun StepTab(
                 runProgress = 1f
                 runOk = res.ok
                 runDoneText = if (res.ok) {
-                    "已为 $label 刷步 ${if (runMode == "fixed") steps else "随机"} 步"
+                    // 账号已在标题下单独成行，这里只留步数，别再重复账号
+                    "已同步 ${if (runMode == "fixed") steps else "随机"} 步到 Zepp Life"
                 } else {
                     "$label 刷步失败：${shortFailReason(res.message)}"
                 }
