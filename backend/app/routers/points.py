@@ -227,10 +227,8 @@ def submit_order(
             if paid:
                 db.commit()
                 auto_msg = note
-            elif note and "未找到" in note:
-                from app.afdian import recharge_code
-                auto_msg = (f"暂未在爱发电查到该订单。赞助时请把 {recharge_code(user.id)} "
-                            "填进留言，系统才能自动核对到账")
+            elif note and ("还没查到" in note or "未找到" in note):
+                auto_msg = note
             elif note:
                 auto_msg = note + "，管理员核对后会手动到账"
     except Exception:

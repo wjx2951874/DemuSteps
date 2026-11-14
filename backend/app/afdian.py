@@ -221,9 +221,9 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
         logger.warning("爱发电查询失败 %s: %s", order_no, exc)
         return False, "查询爱发电失败", 0
     if item is None:
-        return False, "爱发电后台未找到该订单", 0
+        return False, "还没查到该订单，请确认订单号是否完整（33 位数字），付款成功后一般 1~2 分钟可查到", 0
     if not _order_paid(item):
-        return False, "该订单在爱发电尚未付款成功", 0
+        return False, "该订单还没付款成功，请完成付款后再试", 0
 
     # 关键：订单必须能对上本账户的身份凭证，否则谁拿到订单号都能兑换。
     # 凭证二选一：① 本账户注册邮箱 ② 本账户绑定码
@@ -249,12 +249,11 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     strong = ok_platform or ok_email or ok_code
     known = binding is not None and binding.user_id == order.user_id
 
+    # 没有身份凭证也放行：订单号本身就是凭据（33 位、不可猜），一笔订单只能被登记/核销一次，
+    # 谁先提交就归谁。留言里写邮箱/账号/绑定码只是「更快对上」的加分项，没写或写错都不再拦。
     if not (strong or known):
-        logger.info("订单 %s 凭证未匹配（remark=%r email=%s uid=%s）",
+        logger.info("订单 %s 无凭证匹配，按订单号放行（first-come）；remark=%r email=%s uid=%s",
                     order_no, remark[:60], email, afdian_uid[:12])
-        hint = email or proof_code
-        return False, (f"订单没有身份凭证。请在爱发电留言里填 {hint} 后重新赞助，"
-                       "或等管理员人工核对"), 0
 
     amount = _order_amount(item)
     pts = points_for_order(db, order.user_id, amount)
@@ -278,7 +277,8 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     db.flush()
     logger.info("爱发电自动核销 %s：%.2f 元 -> %d 积分（升级补差规则已计算）",
                 order_no, amount, pts)
-    return True, f"已核销，到账 {pts} 积分", pts
+    label = "已核销" if strong or known else "已按订单号核销"
+    return True, f"{label}，到账 {pts} 积分", pts
 
 
 def sync_pending(db: Session, limit: int = 50) -> tuple[int, int]:
