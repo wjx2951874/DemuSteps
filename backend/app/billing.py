@@ -143,6 +143,26 @@ def _usage(db: Session, account_id: int, today: str) -> AccountDailyUsage:
     return u
 
 
+def daily_fee_pending(db: Session, user_id: int) -> bool:
+    """今天是否还有账号「首次刷步要扣 1 积分」——用于给用户准确提示。
+
+    规则：绑定后前 10 天，每个账号每天第一次请求收 1 积分（含当日 25 次额度）。
+    已经刷过的账号不再收，所以只要有一个账号今天还没刷过，就提示会扣 1 分。
+    """
+    today = today_cst_str()
+    accounts = db.query(ZeppAccount).filter(ZeppAccount.user_id == user_id).all()
+    for acct in accounts:
+        if (today_cst() - to_cst_date(acct.created_at)).days >= FREE_DAYS:
+            continue
+        u = db.query(AccountDailyUsage).filter(
+            AccountDailyUsage.account_id == acct.id,
+            AccountDailyUsage.date == today,
+        ).first()
+        if u is None or not u.daily_charged:
+            return True
+    return False
+
+
 def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, int]:
     """刷步前预检：本次请求成功后需扣多少积分（日费 + 新档位费）。
 
@@ -222,7 +242,11 @@ def release_request(db: Session, user_id: int, account_id: int, due: int) -> Non
     u = _usage(db, account_id, today)
     u.count = max(0, u.count - 1)
     if due > 0:
-        credit(db, user_id, due, "refund", f"账号 {account_id} 刷步失败退款")
+        # 退款只还余额，不能算「充值」（以前走 credit() 会把累计充值一起顶上去）
+        pa = get_point_account(db, user_id)
+        pa.points += due
+        db.add(PointLog(user_id=user_id, delta=due, reason="refund",
+                        ref=f"账号 {account_id} 刷步失败退款"))
     db.commit()
 
 

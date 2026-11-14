@@ -326,16 +326,24 @@ fun StepTab(
     }
     var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
     var pointsBalanceNow by remember { mutableStateOf<Int?>(null) }
+    var pointsDailyFeePending by remember { mutableStateOf(false) }
+    var pointsDailyFee by remember { mutableStateOf(1) }
     LaunchedEffect(token, showRun) {
         val t = token ?: return@LaunchedEffect
         runCatching { Api.pointsBalance(t) }.onSuccess {
             pointsUsedToday = it.usedToday
             pointsBalanceNow = it.points
+            pointsDailyFeePending = it.dailyFeePending
+            pointsDailyFee = it.dailyFee
         }
     }
     // 提示只说结论，不喊「已用 N / 25 次免费额度」这种报表腔
     val pointHintText = when {
         pointsUsedToday == null -> "每日 25 次免费，超出按积分规则计"
+        // 前 10 天每天第一次刷步要扣 1 积分日费，这时不能再说「本次不扣」
+        pointsDailyFeePending && (pointsUsedToday ?: 0) < 25 ->
+            "今日首次刷步扣 ${pointsDailyFee} 积分（含当日 25 次额度，之后不再扣）" +
+                (pointsBalanceNow?.let { " · 余额 $it" } ?: "")
         (pointsUsedToday ?: 0) >= 25 ->
             "今日免费额度已用完，本次按规则扣积分" +
                 (pointsBalanceNow?.let { "，余额 $it" } ?: "")
