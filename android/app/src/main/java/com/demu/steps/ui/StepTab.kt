@@ -735,7 +735,7 @@ fun StepTab(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (editSaving) {
-                    InfiniteProgressIndicator(size = 17.dp, color = MiuixTheme.colorScheme.primary)
+                    InfiniteProgressIndicator(size = 18.dp)
                     Spacer(Modifier.width(8.dp))
                     Text("验证并保存…")
                 } else {

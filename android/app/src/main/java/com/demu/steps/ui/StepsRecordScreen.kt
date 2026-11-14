@@ -239,7 +239,7 @@ fun StepsRecordScreen(
                 loading && raw.isEmpty() -> Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 80.dp),
                     contentAlignment = Alignment.Center,
-                ) { InfiniteProgressIndicator(size = 22.dp, color = MiuixTheme.colorScheme.primary) }
+                ) { InfiniteProgressIndicator() }
 
                 filtered.isEmpty() -> EmptyRecords()
 
@@ -256,7 +256,7 @@ fun StepsRecordScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     ) {
                         if (loadingMore) {
-                            InfiniteProgressIndicator(size = 17.dp, color = MiuixTheme.colorScheme.primary)
+                            InfiniteProgressIndicator(size = 18.dp)
                             Spacer(Modifier.width(8.dp))
                         }
                         Text(if (loadingMore) "加载中…" else "加载更早的记录")
