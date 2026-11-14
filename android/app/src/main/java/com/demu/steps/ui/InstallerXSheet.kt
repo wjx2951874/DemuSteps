@@ -242,11 +242,11 @@ fun MiuixConfirmContent(
                 Box(modifier = Modifier.fillMaxWidth()) { MiuixTipCard(text = tip) }
             }
         }
+        // 这里不再套 verticalScroll：内容本来就不高，键盘弹出时一旦自动 bringIntoView，
+        // 标题/提示会被整体推出可视区（表现就是「一点输入框整个东西飞出去」）。溢出交给外层 heightIn 兜。
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
                 .padding(top = 12.dp),
         ) {
             if (content != null) content()
@@ -269,8 +269,7 @@ fun MiuixConfirmContent(
                         textColor = MiuixTheme.colorScheme.onSecondaryContainer,
                     ),
                     minWidth = 0.dp,
-                    minHeight = 42.dp,
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -278,12 +277,10 @@ fun MiuixConfirmContent(
                 onClick = onConfirm,
                 enabled = confirmEnabled,
                 colors = ButtonDefaults.buttonColorsPrimary(),
-                // 不再用 weight().height(42.dp) 硬压：Miuix Button 自带 insideMargin（垂直不小），
-                // 42dp 装不下 15sp 文案 + 内边距，文字会被裁掉一截（刷步弹层、添加账户弹层都中招）。
-                // 改成 minHeight + 自定义 insideMargin，高度由内容算。
+                // 高度完全交给 Miuix：insideMargin(垂直 12dp) + 15sp/22sp 行高 ≈ 46dp。
+                // 任何 minHeight/height 硬压都会让文字被裁（之前 38/42dp 就是这么踩的）。
                 minWidth = 0.dp,
-                minHeight = 42.dp,
-                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 if (confirmIndicator) {
@@ -298,12 +295,17 @@ fun MiuixConfirmContent(
                         Text(
                             text = confirmText,
                             fontSize = 15.sp,
-                            lineHeight = 18.sp,
+                            lineHeight = 22.sp,
                             color = MiuixTheme.colorScheme.onPrimary,
                         )
                     }
                 } else {
-                    Text(text = confirmText, fontSize = 15.sp, lineHeight = 18.sp)
+                    Text(
+                        text = confirmText,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
