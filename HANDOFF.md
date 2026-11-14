@@ -63,6 +63,7 @@ cd android && DEMU_KEYSTORE_PASSWORD="$(grep '^DEMU_KEYSTORE_PASSWORD=' ../.env 
 - **签名（release）**：keystore `android/demu-release.jks`（gitignore 不入库；100 年有效期，请用户务必备份此文件 + `.env` 里的 `DEMU_KEYSTORE_PASSWORD`，丢了无法升级安装）。签名配置从环境变量读取：`DEMU_KEYSTORE_PASSWORD`（密码，key 与 store 同密），可选 `DEMU_KEYSTORE_FILE`/`DEMU_KEYSTORE_ALIAS`（默认 `../demu-release.jks`/`demu`）
 - **内存注意**：本机 3.9G 内存，`gradle.properties` 已调 `-Xmx2g -XX:MaxMetaspaceSize=768m`（原 -Xmx4g 会直接 OOM 起不来）
 - App 默认业务服务器地址 `https://step.handemu.com`（`Store.kt` 的 `DEFAULT_BASE_URL`），设置页可改；认证固定走 `https://account.handemu.com`（`Api.kt` `AUTH_BASE_URL`）
+- **换服务器 / 换 IP 后排障顺序**（2026-11-14 迁移实战）：App 弹「网络异常，请稍后重试」时，先看请求**有没有到服务器**——uvicorn 只在响应结束才写访问日志，所以「没到」和「卡住」在 `docker logs` 里都表现为没有记录；临时在 Caddy 站点块加 `log` 指令（`caddy reload` 热重载生效）可拿到 UA / 状态 / 耗时。实测最常见的坑是**手机 DNS 缓存旧 IP**（旧机容器一停，请求在客户端就失败），从境外探测点测永远是好的，因此两边现象可以同时成立
 - 构建后必须做产物校验：包名 `com.demu.steps`、minSdk 33、release 签名 DN=CN=DemuSteps、dex 内同时含 `account.handemu.com` 与 `step.handemu.com`（0.6.0 在 classes2）、`versionName 0.6.7-beta / versionCode 11`；**工具链必须 JDK21 + Gradle 9.6.0 全路径**（8.10.2/8.14.3 报 Minimum supported 9.6.0）
 
 ---
