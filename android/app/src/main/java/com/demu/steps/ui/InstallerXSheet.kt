@@ -198,6 +198,8 @@ fun MiuixConfirmContent(
     confirmIndicator: Boolean = false,
     /** 执行中/出结果时把「取消」收掉，只留一个主按钮 */
     cancelVisible: Boolean = true,
+    /** 非空时底部主按钮换成进度按钮（InstallerX 安装过程同款：底色当轨道、进度从左往右填） */
+    progress: Float? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // 标题 + 提示卡固定在弹层顶部，只有表单区滚动：
@@ -273,7 +275,37 @@ fun MiuixConfirmContent(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Button(
+            if (progress != null) {
+                ProgressButton(
+                    progress = progress,
+                    onClick = {},
+                    enabled = false,
+                    minWidth = 0.dp,
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    colors = ProgressButtonDefaults.progressButtonColors(
+                        trackColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.25f),
+                        progressColor = MiuixTheme.colorScheme.primary,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        InfiniteProgressIndicator(
+                            size = 18.dp,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
+                        Text(
+                            text = "${confirmText} ${(progress * 100).toInt()}%",
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            color = Color.White,
+                        )
+                    }
+                }
+            } else Button(
                 onClick = onConfirm,
                 enabled = confirmEnabled,
                 colors = ButtonDefaults.buttonColorsPrimary(),

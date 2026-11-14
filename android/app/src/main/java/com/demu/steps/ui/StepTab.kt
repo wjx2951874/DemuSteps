@@ -297,9 +297,31 @@ fun StepTab(
     // 刷步弹层的积分小字：今日已用次数够了就说免单，超了就说会扣，并带上当前余额
     // 弹层内执行：点「确认刷步」就地变「刷步中…」，做完就在同一层显示结果，不再叠第二层
     var runInSheet by remember { mutableStateOf(false) }
+    var runProgress by remember { mutableStateOf(0f) }
     var runDoneText by remember { mutableStateOf<String?>(null) }
     var batchInSheet by remember { mutableStateOf(false) }
+    var batchProgress by remember { mutableStateOf(0f) }
     var batchDoneText by remember { mutableStateOf<String?>(null) }
+
+    // 刷步是单次 HTTP 请求、拿不到真实进度，就按「爬坡到 90%，完成瞬间 100%」的观感走
+    LaunchedEffect(runInSheet) {
+        if (runInSheet) {
+            runProgress = 0f
+            while (runProgress < 0.9f) {
+                kotlinx.coroutines.delay(70)
+                runProgress = (runProgress + 0.035f).coerceAtMost(0.9f)
+            }
+        }
+    }
+    LaunchedEffect(batchInSheet) {
+        if (batchInSheet) {
+            batchProgress = 0f
+            while (batchProgress < 0.9f) {
+                kotlinx.coroutines.delay(70)
+                batchProgress = (batchProgress + 0.035f).coerceAtMost(0.9f)
+            }
+        }
+    }
     var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
     var pointsBalanceNow by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(token, showRun) {
@@ -533,6 +555,7 @@ fun StepTab(
                     mode = runMode,
                     steps = if (runMode == "fixed") steps else null,
                 )
+                runProgress = 1f
                 runDoneText = if (res.ok) {
                     "已为 $label 刷步 ${if (runMode == "fixed") steps else "随机"} 步"
                 } else {
@@ -549,6 +572,7 @@ fun StepTab(
             } catch (e: Exception) {
                 runDoneText = "$label 刷步失败：网络异常，请检查网络"
             }
+            kotlinx.coroutines.delay(220)
             runInSheet = false
             runningId = null
             busy = false
@@ -949,24 +973,25 @@ fun StepTab(
                 MiuixConfirmContent(
                     icon = null,
                     title = when {
-                        runInSheet -> "正在刷步"
+                        runInSheet -> "正在为 $accountLabel 刷步"
                         runDoneText != null -> "刷步完成"
                         else -> "为 $accountLabel 刷步"
                     },
                     // 执行中小字说明进度，完成后就是结果；未执行时是积分说明
                     tip = when {
-                        runInSheet -> "账号 $accountLabel，正在同步步数，请稍候…"
+                        runInSheet -> "正在同步步数，请稍候…"
                         runDoneText != null -> runDoneText!!
                         else -> pointHintText
                     },
                     tipPlain = true,
                     confirmText = when {
-                        runInSheet -> "刷步中…"
+                        runInSheet -> "正在刷步"
                         runDoneText != null -> "完成"
                         else -> "确认刷步"
                     },
                     confirmEnabled = !runInSheet,
-                    confirmIndicator = runInSheet,
+                    confirmIndicator = false,
+                    progress = if (runInSheet) runProgress else null,
                     // 点了确认就把「取消」收掉，只留一个按钮（刷步中 / 完成）
                     cancelVisible = !runInSheet && runDoneText == null,
                     onCancel = {
@@ -1028,7 +1053,7 @@ fun StepTab(
                 MiuixConfirmContent(
                     icon = null,
                     title = when {
-                        batchInSheet -> "正在统一刷步"
+                        batchInSheet -> "正在为 ${accounts.size} 个账号刷步"
                         batchDoneText != null -> "统一刷步完成"
                         else -> "为全部 ${accounts.size} 个账号刷步"
                     },
@@ -1039,12 +1064,13 @@ fun StepTab(
                     },
                     tipPlain = true,
                     confirmText = when {
-                        batchInSheet -> "刷步中…"
+                        batchInSheet -> "正在刷步"
                         batchDoneText != null -> "完成"
                         else -> "开始刷步"
                     },
                     confirmEnabled = !batchInSheet,
-                    confirmIndicator = batchInSheet,
+                    confirmIndicator = false,
+                    progress = if (batchInSheet) batchProgress else null,
                     cancelVisible = !batchInSheet && batchDoneText == null,
                     onCancel = { showBatch = false },
                     onConfirm = {
