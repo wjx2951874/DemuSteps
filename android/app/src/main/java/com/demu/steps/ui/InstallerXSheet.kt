@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -151,47 +153,37 @@ fun MiuixConfirmContent(
     confirmEnabled: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-    LazyColumn(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-    ) {
-        item {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(top = 16.dp, bottom = 24.dp),
-            ) {
-                if (icon != null) {
-                    Box(modifier = Modifier.size(86.dp)) { icon() }
-                    Spacer(Modifier.height(16.dp))
-                }
-                Text(
-                    text = title,
-                    style = MiuixTheme.textStyles.title3,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
+    // 标题 + 提示卡固定在弹层顶部，只有表单区滚动：
+    // 之前整块塞进 LazyColumn，输入框一聚焦系统就会把它滚进视口，
+    // 标题和提示卡被挤出屏幕（只剩一截提示卡边，顶部像被裁掉）。按钮也固定底部，永远可点。
+    Column(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp),
+        ) {
+            if (icon != null) {
+                Box(modifier = Modifier.size(86.dp)) { icon() }
+                Spacer(Modifier.height(16.dp))
             }
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.title3,
+                color = MiuixTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
         }
-
-        item {
-            MiuixTipCard(text = tip)
+        Box(modifier = Modifier.fillMaxWidth()) { MiuixTipCard(text = tip) }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 12.dp),
+        ) {
+            if (content != null) content()
         }
-
-        if (content != null) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                ) { content() }
-            }
-        }
-
-    }
 
         Row(
             modifier = Modifier
