@@ -30,6 +30,13 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 共享账户数据模型；各项目从自己的 session / `/api/auth/me` 映射过来。 */
+/**
+ * Demu 账户的资料（**只放身份信息**）：昵称、用户名、邮箱、注册时间、头像。
+ *
+ * 权益字段（[vip] / [vipExpire]）仅供**订阅制**服务使用；像 DemuSteps 这种积分制服务
+ * 一律不传、不展示——各服务的会员/额度模型不同，权益不能跨服务共享。
+ * 权益一律由各自服务自己的接口提供（DemuSteps 走 /api/points/balance）。
+ */
 data class DemuProfile(
     val username: String = "",
     val nickname: String = "",
