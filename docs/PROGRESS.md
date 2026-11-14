@@ -109,6 +109,17 @@
 
 ---
 
+## ✅ 迁移至阿里云香港（2026-11-14）
+
+> 旧机 Cloudie 香港 VPS 进入续费周期，业务整体迁至新购阿里云香港 ECS，服务与数据零丢失。
+
+- [x] **新机环境**：`47.86.39.70`（cn-hongkong，Debian 13 / 2核3.6G / 40G），Docker 29.9.3 + Compose v5.7.1
+- [x] **代码与数据搬迁**：`/root/demusteps` 全量（backend / demu-auth / vendor / web / scripts / .env / Caddyfile）；`demu.db` 与旧机 md5 一致（`0969d887…`），`integrity_check = ok`
+- [x] **镜像重建**：`demusteps-backend` 新机构建成功（740M），容器内 `/api/health` 200
+- [x] **DNS + 证书**：A 记录切 `47.86.39.70`（DNS only），Caddy 自动签发 Let's Encrypt（有效期至 2027-02-12）；公网 `/api/health` 200、首页 200（57KB）
+- [x] **备份接管**：cron 每 15 分钟 `backup.sh` + `backup_d1.sh` 于新机运行，18:57 双备份推送成功；旧机 crontab 已清空，避免双推冲突
+- [x] 旧机保留 2–3 天回滚窗口；`root.handemu.com`（云鸢远控）未迁——反代目标 `100.99.247.91:8888` 离线，按要求停用
+
 ## ✅ 当前主线：外观 / 液态玻璃与 HyperFlow 逐项对齐（2026-10-31，接手后第二轮）
 
 > 用户原话：「另外就是它那个切换外观，还有柔光玻璃那个效果和 Hyper Flow 不一样，做成 Hyper Flow 一模一样的效果」。
