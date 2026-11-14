@@ -266,22 +266,17 @@ fun MiuixConfirmContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (cancelVisible) {
+                // 尺寸全部交给 Miuix 默认值：InstallerX-Revived 的 InstallPrepareContent 只给 weight(1f)，
+                // 不传 insideMargin / minHeight / 字号。左右两个用同一组件，高度天然一致、文字不会被裁。
                 Button(
                     onClick = onCancel,
                     colors = ButtonDefaults.buttonColors(
                         color = MiuixTheme.colorScheme.secondaryContainer,
                         contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
                     ),
-                    minWidth = 0.dp,
-                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(
-                        text = "取消",
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
-                        textAlign = TextAlign.Center,
-                    )
+                    Text(text = "取消", color = MiuixTheme.colorScheme.onSecondaryContainer)
                 }
             }
             if (progress != null) {
@@ -289,28 +284,21 @@ fun MiuixConfirmContent(
                     progress = progress,
                     onClick = {},
                     enabled = false,
-                    minWidth = 0.dp,
-                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     colors = ProgressButtonDefaults.progressButtonColors(
-                        trackColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.25f),
+                        trackColor = MiuixTheme.colorScheme.secondaryContainer,
                         progressColor = MiuixTheme.colorScheme.primary,
-                        contentColor = Color.White,
+                        contentColor = MiuixTheme.colorScheme.onPrimary,
                     ),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         InfiniteProgressIndicator(
-                            size = 18.dp,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = MiuixTheme.colorScheme.onPrimary,
                         )
+                        Spacer(Modifier.width(16.dp))
                         Text(
                             text = "${confirmText} ${(progress * 100).toInt()}%",
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            color = Color.White,
+                            color = MiuixTheme.colorScheme.onPrimary,
                         )
                     }
                 }
@@ -318,35 +306,19 @@ fun MiuixConfirmContent(
                 onClick = onConfirm,
                 enabled = confirmEnabled,
                 colors = ButtonDefaults.buttonColorsPrimary(),
-                // 高度完全交给 Miuix：insideMargin(垂直 12dp) + 15sp/22sp 行高 ≈ 46dp。
-                // 任何 minHeight/height 硬压都会让文字被裁（之前 38/42dp 就是这么踩的）。
-                minWidth = 0.dp,
-                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 if (confirmIndicator) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         InfiniteProgressIndicator(
-                            size = 20.dp,
+                            size = 18.dp,
                             color = MiuixTheme.colorScheme.onPrimary,
                         )
-                        Text(
-                            text = confirmText,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            color = MiuixTheme.colorScheme.onPrimary,
-                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = confirmText, color = MiuixTheme.colorScheme.onPrimary)
                     }
                 } else {
-                    Text(
-                        text = confirmText,
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
-                        textAlign = TextAlign.Center,
-                    )
+                    Text(text = confirmText, textAlign = TextAlign.Center)
                 }
             }
         }

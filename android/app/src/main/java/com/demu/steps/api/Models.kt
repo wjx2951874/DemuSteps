@@ -6,6 +6,48 @@ import kotlinx.serialization.Serializable
 // ---------- 账户（DemuAccount） ----------
 
 @Serializable
+@Serializable
+data class LegacySampleItem(
+    @SerialName("order_no") val orderNo: String = "",
+    val points: Int = 0,
+    val claimed: Boolean = false,
+)
+
+@Serializable
+data class LegacyPreviewOut(
+    val total: Int = 0,
+    val claimed: Int = 0,
+    val unclaimed: Int = 0,
+    @SerialName("points_pending") val pointsPending: Int = 0,
+    @SerialName("points_issued") val pointsIssued: Int = 0,
+    val sample: List<LegacySampleItem> = emptyList(),
+    val hint: String = "",
+)
+
+@Serializable
+data class LegacyAdminRow(
+    @SerialName("order_no") val orderNo: String = "",
+    @SerialName("amount_cny") val amountCny: Float = 0f,
+    val points: Int = 0,
+    val claimed: Boolean = false,
+    @SerialName("claimed_by") val claimedBy: Int? = null,
+    @SerialName("claimed_at") val claimedAt: String? = null,
+)
+
+@Serializable
+data class LegacyOtpOut(
+    val ok: Boolean = false,
+    @SerialName("sent_to") val sentTo: String = "",
+    @SerialName("expires_in") val expiresIn: Int = 0,
+)
+
+@Serializable
+data class LegacyExportOut(
+    val ok: Boolean = false,
+    val count: Int = 0,
+    val items: List<LegacyAdminRow> = emptyList(),
+)
+
 data class LegacyClaimOut(
     val ok: Boolean = false,
     val points: Int = 0,
