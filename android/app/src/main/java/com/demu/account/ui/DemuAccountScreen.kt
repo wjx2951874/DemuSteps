@@ -79,6 +79,8 @@ fun DemuAccountScreen(
     showRegister: Boolean = true,
     showReset: Boolean = true,
     embedded: Boolean = false,
+    showBrandHeader: Boolean = true,
+    compactTitle: Boolean = false,
 ) {
     var mode by remember { mutableStateOf(initialMode) }
     var identifier by remember { mutableStateOf("") }
@@ -226,11 +228,13 @@ fun DemuAccountScreen(
     ) {
         val scroll = MiuixScrollBehavior()
         if (!embedded) {
-            TopAppBar(
-                title = "Demu 账户",
-                largeTitle = "Demu 账户",
-                scrollBehavior = scroll,
-                navigationIcon = {
+            if (compactTitle) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = MiuixIcons.Back,
@@ -238,8 +242,23 @@ fun DemuAccountScreen(
                             tint = MiuixTheme.colorScheme.onSurface,
                         )
                     }
-                },
-            )
+                }
+            } else {
+                TopAppBar(
+                    title = "Demu 账户",
+                    largeTitle = "Demu 账户",
+                    scrollBehavior = scroll,
+                    navigationIcon = {
+                        IconButton(onClick = onClose) {
+                            Icon(
+                                imageVector = MiuixIcons.Back,
+                                contentDescription = "返回",
+                                tint = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    },
+                )
+            }
         }
 
         Box(
@@ -257,15 +276,17 @@ fun DemuAccountScreen(
                     .padding(top = 4.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(4.dp))
-                BrandHeader(subtitle)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (compactTitle) 12.dp else 4.dp))
+                if (!compactTitle && showBrandHeader) {
+                    BrandHeader(subtitle)
+                    Spacer(Modifier.height(16.dp))
+                }
 
                 Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                     Column(Modifier.padding(20.dp)) {
                 Text(
                     text = when (mode) {
-                        DemuAuthMode.Login -> "登录Demu账户"
+                        DemuAuthMode.Login -> "登录你的 Demu 账户"
                         DemuAuthMode.Register -> "注册Demu账户"
                         DemuAuthMode.Reset -> "重置密码"
                     },
@@ -495,7 +516,7 @@ fun DemuAccountScreen(
                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    InfiniteProgressIndicator()
+                    InfiniteProgressIndicator(size = 28.dp, color = MiuixTheme.colorScheme.onSurface)
                 }
             }
         }

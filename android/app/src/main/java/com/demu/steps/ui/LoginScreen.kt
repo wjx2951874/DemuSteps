@@ -24,6 +24,8 @@ fun LoginScreen(
         subtitle = "登录后才能同步 Zepp Life 步数与使用自动化",
         onLoggedIn = { session -> onLoggedIn(session.token) },
         onClose = onClose,
+        showBrandHeader = false,
+        compactTitle = true,
     )
 }
 
