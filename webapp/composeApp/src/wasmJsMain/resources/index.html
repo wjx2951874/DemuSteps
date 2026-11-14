@@ -253,7 +253,7 @@
       var url = typeof input === "string" ? input : (input && input.url) || "";
       // Google Fonts 在大陆经常被阻断（换来的就是中文变方块），统一换成站内自带字体
       if (/fonts\.gstatic\.com|fonts\.googleapis\.com/.test(url)) {
-        return origFetch("fonts/NotoSansSC-subset.ttf", { cache: "force-cache" })
+        return origFetch("fonts/DemuSans.ttf", { cache: "force-cache" })
           .catch(function () { return origFetch(input, init); });
       }
       if (!/\.wasm(\?|$)/.test(url)) return origFetch(input, init);
