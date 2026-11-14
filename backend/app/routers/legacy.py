@@ -30,6 +30,8 @@ from app import admin_otp
 from app.database import LegacyOrder, RedeemCode, utcnow
 from app.deps import CurrentUser, get_current_user, get_db
 from app.routers.points import _require_admin
+from datetime import timezone
+from app.timeutil import bj_iso
 
 router = APIRouter(tags=["legacy"])
 
@@ -160,7 +162,7 @@ def my_claims(user: CurrentUser = Depends(get_current_user), db: Session = Depen
             "order_no": r.order_no,
             "code": r.code,
             "points": r.points or LEGACY_DEFAULT_POINTS,
-            "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,
+            "claimed_at": bj_iso(r.claimed_at),
         }
         for r in rows
     ]}
@@ -190,7 +192,7 @@ def export_orders(data: ExportIn, request: Request, db: Session = Depends(get_db
             "points": r.points or LEGACY_DEFAULT_POINTS,
             "claimed": r.claimed_by is not None,
             "claimed_by": r.claimed_by,
-            "claimed_at": r.claimed_at.isoformat() if r.claimed_at else None,
+            "claimed_at": bj_iso(r.claimed_at),
         }
         for r in rows
     ]

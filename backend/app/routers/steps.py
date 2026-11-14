@@ -18,6 +18,7 @@ from app.routers.accounts import _get_owned
 from app.security import decrypt_zepp_secret
 from app.zepp_client import submit_steps
 from demu_auth.security import mask_account
+from app.timeutil import bj_iso
 
 router = APIRouter(tags=["steps"])
 
@@ -205,7 +206,7 @@ def history(
                 "message": r.message,
                 "rule_id": r.rule_id,
                 "rule_name": r.rule_name,
-                "created_at": (r.created_at.replace(tzinfo=timezone.utc).isoformat() if r.created_at else None),
+                "created_at": (bj_iso(r.created_at)),
             }
             for r in rows
         ],

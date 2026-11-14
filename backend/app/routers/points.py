@@ -15,7 +15,7 @@
 """
 import random
 import string
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -34,6 +34,7 @@ from app.database import PointLog, RedeemCode, RechargeOrder
 from app import admin_auth
 from app.deps import CurrentUser, get_current_user, get_db
 from demu_auth.models import User
+from app.timeutil import bj_iso
 
 router = APIRouter(tags=["points"])
 
@@ -183,7 +184,7 @@ def get_logs(
                 "delta": r.delta,
                 "reason": r.reason,
                 "ref": r.ref,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": bj_iso(r.created_at),
             }
             for r in rows
         ]
@@ -265,7 +266,7 @@ def my_orders(
                 "points": r.points,
                 "status": r.status,
                 "remark": r.remark,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": bj_iso(r.created_at),
             }
             for r in rows
         ]
@@ -322,10 +323,10 @@ def admin_codes(
                 "points": r.points,
                 "status": r.status,
                 "used_by": r.used_by,
-                "used_at": r.used_at.isoformat() if r.used_at else None,
-                "expires_at": r.expires_at.isoformat() if r.expires_at else None,
+                "used_at": bj_iso(r.used_at),
+                "expires_at": bj_iso(r.expires_at),
                 "note": r.note,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": bj_iso(r.created_at),
             }
             for r in rows
         ],
@@ -353,7 +354,7 @@ def admin_orders(
                 "amount_cny": r.amount_cny,
                 "points": r.points,
                 "status": r.status,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": bj_iso(r.created_at),
             }
             for r in rows
         ]

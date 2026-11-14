@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.config import MAX_STEPS, MIN_STEPS
 from app.database import AutomationRule, ZeppAccount, load_json
 from app.deps import CurrentUser, get_current_user, get_db
+from datetime import timezone
+from app.timeutil import bj_iso
 
 router = APIRouter(prefix="/api/automation/rules", tags=["automation"])
 
@@ -132,8 +134,8 @@ def _to_out(rule: AutomationRule) -> dict:
         "random_min": rule.random_min,
         "random_max": rule.random_max,
         "per_account": per_account,
-        "created_at": rule.created_at.isoformat() if rule.created_at else None,
-        "updated_at": rule.updated_at.isoformat() if rule.updated_at else None,
+        "created_at": bj_iso(rule.created_at),
+        "updated_at": bj_iso(rule.updated_at),
     }
 
 

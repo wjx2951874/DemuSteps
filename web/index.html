@@ -161,7 +161,7 @@ const authReq = (m, p, b) => req(m, AUTH, String(p).replace(/^\/api/, ""), b);
 const bizReq = (m, p, b) => req(m, BIZ, p, b);
 
 function maskAccount(u) { if (!u) return ""; if (u.length <= 3) return "***"; return u.slice(0, 3) + "***" + u.slice(-2); }
-function fmtTime(s) { if (!s) return "-"; return s.replace("T", " ").slice(0, 19); }
+function fmtTime(s) { if (!s) return "-"; const d = new Date(s); if (isNaN(d.getTime())) return s.replace("T", " ").slice(0, 19); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
 function toast(t) { vant.showToast(t); }
 function confirmDlg(title, msg) { return vant.showConfirmDialog({ title, message: msg }); }
 
