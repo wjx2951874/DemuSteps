@@ -19,5 +19,5 @@ step.handemu.com {
     @freshness path *.js *.wasm *.html *.map
     header @freshness Cache-Control "no-cache, must-revalidate"
 
-    reverse_proxy backend:3210
+    reverse_proxy demu-steps:3210
 }
