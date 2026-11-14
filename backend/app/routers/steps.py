@@ -35,11 +35,17 @@ class BatchStepsIn(BaseModel):
 
 
 def _client_source(request: Request) -> str:
-    """来源标注：浏览器（网页端）发出的刷步记 web，其余记 manual。
+    """来源标注：优先看客户端自报的 `X-Client` 头，UA 只做兜底。
 
-    网页端和 App 共用同一个接口，之前全写死 manual，
-    导致记录页分不出「网页刷步」。
+    - 网页端（Wasm）发 `X-Client: web`
+    - APK 发 `X-Client: app`
+    老版本客户端不带该头时，仍按 UA 里有没有 mozilla 判断，保持兼容。
     """
+    tag = (request.headers.get("x-client") or "").strip().lower()
+    if tag == "web":
+        return "web"
+    if tag == "app":
+        return "manual"
     ua = (request.headers.get("user-agent") or "").lower()
     return "web" if "mozilla" in ua else "manual"
 

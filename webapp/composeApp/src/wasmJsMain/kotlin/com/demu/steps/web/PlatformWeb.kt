@@ -67,6 +67,7 @@ class KtorEngine : HttpEngine {
 fun installWebPlatform(toast: (String) -> Unit = { webToast(it) }) {
     Kv.store = LocalStorageKv()
     Http.engine = KtorEngine()
+    PlatformHooks.clientTag = "web"
     PlatformHooks.toast = toast
     PlatformHooks.openUrl = { url -> openWindow(url) }
     PlatformHooks.copyText = { text -> copyToClipboard(text) }
