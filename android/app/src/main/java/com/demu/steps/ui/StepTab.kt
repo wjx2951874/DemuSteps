@@ -320,6 +320,10 @@ fun StepTab(
     }
 
     var runningAccount by remember { mutableStateOf<AccountOut?>(null) }
+    // 真正在跑的那个账号 id。runningAccount 只是「弹层当前针对谁」，
+    // 之前拿 runningAccount 当执行中标志，导致一打开弹层（还没点开始）按钮就变「刷步中…」，
+    // 取消弹层后又不复位——这是「刷步中状态不对」的根因。
+    var runningId by remember { mutableStateOf<Int?>(null) }
     var runMode by remember { mutableStateOf("fixed") }
     var runStepsText by remember { mutableStateOf("15000") }
 
@@ -520,6 +524,7 @@ fun StepTab(
             val label = maskAccount(account.account)
             runDoneText = null
             runInSheet = true
+            runningId = account.id
             busy = true
             try {
                 val res = Api.runSingle(
@@ -535,6 +540,7 @@ fun StepTab(
             } catch (e: ApiException) {
                 if (e.unauthorized) {
                     showRun = false
+                    runningId = null
                     onSessionExpired()
                 } else {
                     runDoneText = "$label 刷步失败：${e.message ?: "操作失败，请稍后重试"}"
@@ -543,6 +549,7 @@ fun StepTab(
                 runDoneText = "$label 刷步失败：网络异常，请检查网络"
             }
             runInSheet = false
+            runningId = null
             busy = false
         }
     }
@@ -778,7 +785,8 @@ fun StepTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .combinedClickable(
-                                    onClick = { openEditPage(account) },
+                                    // 点击直接刷这个号，长按才进编辑——轻点不再误闯编辑页
+                                    onClick = { openRun(account) },
                                     onLongClick = { openEditPage(account) },
                                 ),
                         ) {
@@ -788,19 +796,20 @@ fun StepTab(
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // 圆形底色图标（HyperFlow EnvItem 同款，做大成 48dp 身份卡样式）
+                                // 文字头像：备注首字（没备注用账号末位），替代原来那个通用人形图标
+                                // —— 人形图标跟谁都不像、还占 48dp；文字头像零网络、零后端改动
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(40.dp)
                                         .clip(CircleShape)
                                         .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(
-                                        imageVector = MiuixIcons.Contacts,
-                                        contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.primary,
-                                        modifier = Modifier.size(26.dp),
+                                    Text(
+                                        text = displayName.take(1).ifBlank { maskAccount(account.account).takeLast(1) },
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MiuixTheme.colorScheme.primary,
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))
@@ -817,12 +826,7 @@ fun StepTab(
                                         fontSize = 13.sp,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                                     )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "点击卡片可编辑账户",
-                                        fontSize = 12.sp,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                                    )
+
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 // 紧凑「刷步」按钮：小尺寸，不占满卡片
@@ -831,7 +835,7 @@ fun StepTab(
                                 Button(
                                     onClick = { openRun(account) },
                                     colors = ButtonDefaults.buttonColorsPrimary(),
-                                    enabled = runningAccount == null,
+                                    enabled = runningId == null,
                                     // 不再用固定 height 硬压：Miuix Button 默认 insideMargin + 继承来的大行高
                                     // 叠起来比 38dp 还高，13sp 的「刷步」会被垂直裁掉一截。
                                     // 改成给 minHeight / insideMargin，高度由内容自己算，文字永远完整。
@@ -842,7 +846,7 @@ fun StepTab(
                                 ) {
                                     // 刷步进行中：按钮变「刷步中…」提示，其他账号按钮禁用防连点
                                     Text(
-                                        text = if (runningAccount?.id == account.id) "刷步中…" else "刷步",
+                                        text = if (runningId == account.id) "刷步中…" else "刷步",
                                         fontSize = 13.sp,
                                         lineHeight = 16.sp,
                                         fontWeight = FontWeight.Medium,
@@ -852,34 +856,6 @@ fun StepTab(
                         }
                         Spacer(Modifier.height(10.dp))
                     }
-                }
-                // 刷步记录：一行小字入口，不占卡片
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenRecord() }
-                        .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Timer,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "刷步记录",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.25f),
-                        modifier = Modifier.size(14.dp),
-                    )
                 }
                 // v0.5.12 同款：悬浮/液态时尾部留 96dp 让最后一行可滚到胶囊上沿；标准导航栏贴底不留白
                 Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
@@ -959,7 +935,13 @@ fun StepTab(
             // ---------- 单账号刷步（InstallerX 安装确认页完全复刻：86dp 居中图标 + 粗体标题 + 主色提示卡 + 底部双按钮） ----------
             OverlayBottomSheet(
                 show = showRun,
-                onDismissRequest = { showRun = false },
+                onDismissRequest = {
+                    // 执行中不允许下滑关闭，避免线程还在跑但界面已经关了
+                    if (runningId == null) {
+                        showRun = false
+                        runningAccount = null
+                    }
+                },
             ) {
                 val accountLabel = runningAccount?.note?.takeIf { it.isNotBlank() }
                     ?: maskAccount(runningAccount?.account ?: "")
@@ -985,10 +967,16 @@ fun StepTab(
                     confirmIndicator = runInSheet,
                     // 点了确认就把「取消」收掉，只留一个按钮（刷步中 / 完成）
                     cancelVisible = !runInSheet && runDoneText == null,
-                    onCancel = { showRun = false },
+                    onCancel = {
+                        if (runningId == null) {
+                            showRun = false
+                            runningAccount = null
+                        }
+                    },
                     onConfirm = {
                         if (runDoneText != null) {
                             showRun = false
+                            runningAccount = null
                         } else {
                             doRunSingle()
                         }
