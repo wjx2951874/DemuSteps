@@ -15,6 +15,10 @@
 重复导入幂等（已存在单号跳过）。
 """
 import random
+import time
+from collections import defaultdict
+
+from fastapi import Request
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -32,6 +36,20 @@ ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 去易混字符 0/O/1/I
 # 2022 版旧订单一律按 6 元档（30 积分）补发；单笔 2 元的旧激活码也按 6 元档给
 LEGACY_DEFAULT_POINTS = 30
 LEGACY_REASON = "老用户补发·原快捷指令订单"
+
+# 进程内限速：同一账户 10 分钟最多试 6 次（挡批量探测单号）
+_TRY_WINDOW = 600
+_TRY_MAX = 6
+_tries: dict[int, list[float]] = defaultdict(list)
+
+
+def _throttle(user_id: int) -> None:
+    now = time.time()
+    q = [t for t in _tries[user_id] if now - t < _TRY_WINDOW]
+    if len(q) >= _TRY_MAX:
+        raise HTTPException(status_code=429, detail="兑换尝试太频繁，请 10 分钟后再试")
+    q.append(now)
+    _tries[user_id] = q
 
 
 class ClaimIn(BaseModel):
@@ -70,10 +88,16 @@ def claim(
 
     2026-11-14 起改为「直接入账」：不再发兑换码，校验通过就把 6 元档（30 积分）
     打进当前账户，并把这枚订单号锁死。
+
+    并发安全：先用一条带 `claimed_by IS NULL` 条件的 UPDATE 原子占位，
+    只有 rowcount==1 的那个请求才有资格入账；另一个请求直接吃 409，
+    避免同一单号被两个账户同时兑走（此前实测过双花）。
     """
     no = _norm(data.order_no)
     if not no:
         raise HTTPException(status_code=400, detail="请填写订单号")
+
+    _throttle(user.id)
 
     rec = db.query(LegacyOrder).filter(LegacyOrder.order_no == no).first()
     if rec is None:
@@ -82,29 +106,36 @@ def claim(
             detail="没有找到这个订单号：微信请填「交易单号」（28 位左右纯数字），"
                    "支付宝请填「订单号」；确认当年付过款但提示找不到，请把付款截图发给管理员人工核销",
         )
-    if rec.claimed_by is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="这个订单号已经兑换过了，一个订单只能兑换一次",
-        )
 
     pts = rec.points or LEGACY_DEFAULT_POINTS
     if pts <= 0:
         pts = LEGACY_DEFAULT_POINTS
 
+    now = utcnow()
+    won = (
+        db.query(LegacyOrder)
+        .filter(LegacyOrder.id == rec.id, LegacyOrder.claimed_by.is_(None))
+        .update({"claimed_by": user.id, "claimed_at": now}, synchronize_session=False)
+    )
+    if won != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="这个订单号已经兑换过了，一个订单只能兑换一次",
+        )
+
     credit(db, user.id, pts, LEGACY_REASON, ref=no)
-    rec.claimed_by = user.id
-    rec.claimed_at = utcnow()
     db.commit()
 
     from app.billing import balance as _balance
+    bal = _balance(db, user.id)
     return {
         "ok": True,
         "points": pts,
-        "balance": _balance(db, user.id),
+        "balance": bal,
         "message": (
             f"感谢你之前对「运动刷步助手」快捷指令的支持！\n"
-            f"{pts} 积分已到账（按 6 元档补发），当前余额 {_balance(db, user.id)} 积分。\n"
+            f"{pts} 积分已到账（按 6 元档补发），当前余额 {bal} 积分。\n"
             f"该订单号已锁定，不能再用于兑换。"
         ),
     }
