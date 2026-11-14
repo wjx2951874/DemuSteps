@@ -293,6 +293,11 @@ fun StepTab(
     // 单账号刷步弹窗（InstallerX 范式）
     var showRun by remember { mutableStateOf(false) }
     // 刷步弹层的积分小字：今日已用次数够了就说免单，超了就说会扣，并带上当前余额
+    // 弹层内执行：点「确认刷步」就地变「刷步中…」，做完就在同一层显示结果，不再叠第二层
+    var runInSheet by remember { mutableStateOf(false) }
+    var runDoneText by remember { mutableStateOf<String?>(null) }
+    var batchInSheet by remember { mutableStateOf(false) }
+    var batchDoneText by remember { mutableStateOf<String?>(null) }
     var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
     var pointsBalanceNow by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(token, showRun) {
@@ -496,6 +501,8 @@ fun StepTab(
         runningAccount = account
         runMode = "fixed"
         runStepsText = account.randomMin.toString().coerceAtMost("98800")
+        runInSheet = false
+        runDoneText = null
         showRun = true
     }
 
@@ -508,76 +515,62 @@ fun StepTab(
             return
         }
         scope.launch {
+            val label = maskAccount(account.account)
+            runDoneText = null
+            runInSheet = true
+            busy = true
             try {
-                busy = true
-                progressTitle = "正在刷步"
-                progressMessage = "账号 ${maskAccount(account.account)}，正在同步步数，请稍候…"
-                progressVisible = true
                 val res = Api.runSingle(
                     t, account.id,
                     mode = runMode,
                     steps = if (runMode == "fixed") steps else null,
                 )
-                busy = false
-                progressVisible = false
-                showRun = false
-                // 结果弹窗：InstallerX 安装完成同款（标题 + 结果卡 + 完成按钮）
-                resultState = RunResultState(
-                    title = if (res.ok) "刷步完成" else "刷步失败",
-                    subtitle = null,
-                    items = listOf(
-                        RunResultItem(
-                            label = maskAccount(account.account),
-                            ok = res.ok,
-                            detail = if (res.ok) "已同步 ${if (runMode == "fixed") steps else "随机"} 步" else shortFailReason(res.message),
-                        )
-                    ),
-                )
+                runDoneText = if (res.ok) {
+                    "已为 $label 刷步 ${if (runMode == "fixed") steps else "随机"} 步"
+                } else {
+                    "$label 刷步失败：${shortFailReason(res.message)}"
+                }
             } catch (e: ApiException) {
-                busy = false
-                progressVisible = false
-                if (e.unauthorized) onSessionExpired() else showInfo("刷步失败", e.message ?: "操作失败，请稍后重试")
+                if (e.unauthorized) {
+                    showRun = false
+                    onSessionExpired()
+                } else {
+                    runDoneText = "$label 刷步失败：${e.message ?: "操作失败，请稍后重试"}"
+                }
             } catch (e: Exception) {
-                busy = false
-                progressVisible = false
-                showInfo("网络错误", "网络异常，请检查网络")
+                runDoneText = "$label 刷步失败：网络异常，请检查网络"
             }
+            runInSheet = false
+            busy = false
         }
     }
 
     fun doBatch() {
         val t = currentToken ?: return
         scope.launch {
+            batchDoneText = null
+            batchInSheet = true
+            busy = true
             try {
-                busy = true
-                progressTitle = "正在统一刷步"
-                progressMessage = "共 ${accounts.size} 个账号，正在逐账号同步步数，请稍候…"
-                progressVisible = true
                 val res = Api.runBatch(t, batchSteps.toInt())
-                busy = false
-                progressVisible = false
-                showBatch = false
-                // 结果弹窗：InstallerX 安装完成同款（标题 + 成功/失败计数副标题 + 每账号结果卡 + 完成按钮）
-                resultState = RunResultState(
-                    title = if (res.failCount == 0) "统一刷步完成" else "部分账号失败",
-                    subtitle = "成功 ${res.okCount} 个，失败 ${res.failCount} 个",
-                    items = res.results.map { r ->
-                        RunResultItem(
-                            label = maskAccount(r.account),
-                            ok = r.ok,
-                            detail = if (r.ok) "已同步 ${batchSteps.toInt()} 步" else shortFailReason(r.message),
-                        )
-                    },
-                )
+                val steps = batchSteps.toInt()
+                batchDoneText = if (res.failCount == 0) {
+                    "已为全部 ${res.okCount} 个账号各刷 $steps 步"
+                } else {
+                    "成功 ${res.okCount} 个、失败 ${res.failCount} 个 · 已刷 $steps 步"
+                }
             } catch (e: ApiException) {
-                busy = false
-                progressVisible = false
-                if (e.unauthorized) onSessionExpired() else showInfo("统一刷步失败", e.message ?: "操作失败，请稍后重试")
+                if (e.unauthorized) {
+                    showBatch = false
+                    onSessionExpired()
+                } else {
+                    batchDoneText = "统一刷步失败：${e.message ?: "操作失败，请稍后重试"}"
+                }
             } catch (e: Exception) {
-                busy = false
-                progressVisible = false
-                showInfo("网络错误", "网络异常，请检查网络")
+                batchDoneText = "统一刷步失败：网络异常，请检查网络"
             }
+            batchInSheet = false
+            busy = false
         }
     }
 
@@ -1023,16 +1016,40 @@ fun StepTab(
                 show = showRun,
                 onDismissRequest = { showRun = false },
             ) {
+                val accountLabel = runningAccount?.note?.takeIf { it.isNotBlank() }
+                    ?: maskAccount(runningAccount?.account ?: "")
                 MiuixConfirmContent(
                     icon = null,
-                    title = "为 ${runningAccount?.note?.takeIf { it.isNotBlank() } ?: maskAccount(runningAccount?.account ?: "")} 刷步",
-                    // 小字：本次大概要不要花积分（不算具体金额，只说档位）
-                    tip = pointHintText,
-                    confirmText = "确认刷步",
-                    confirmEnabled = !busy,
+                    title = when {
+                        runInSheet -> "正在刷步"
+                        runDoneText != null -> "刷步完成"
+                        else -> "为 $accountLabel 刷步"
+                    },
+                    // 执行中小字说明进度，完成后就是结果；未执行时是积分说明
+                    tip = when {
+                        runInSheet -> "账号 $accountLabel，正在同步步数，请稍候…"
+                        runDoneText != null -> runDoneText!!
+                        else -> pointHintText
+                    },
+                    confirmText = when {
+                        runInSheet -> "刷步中…"
+                        runDoneText != null -> "完成"
+                        else -> "确认刷步"
+                    },
+                    confirmEnabled = !runInSheet,
+                    confirmIndicator = runInSheet,
+                    // 点了确认就把「取消」收掉，只留一个按钮（刷步中 / 完成）
+                    cancelVisible = !runInSheet && runDoneText == null,
                     onCancel = { showRun = false },
-                    onConfirm = { doRunSingle() },
+                    onConfirm = {
+                        if (runDoneText != null) {
+                            showRun = false
+                        } else {
+                            doRunSingle()
+                        }
+                    },
                 ) {
+                    if (!runInSheet && runDoneText == null) {
                     Spacer(Modifier.height(4.dp))
                     // Miuix 原生圆框单选（HyperOS 协议勾选同款）
                     RadioButtonPreference(
@@ -1057,6 +1074,7 @@ fun StepTab(
                         selected = runMode == "random",
                         onClick = { runMode = "random" },
                     )
+                    }
                 }
             }
 
@@ -1067,13 +1085,34 @@ fun StepTab(
             ) {
                 MiuixConfirmContent(
                     icon = null,
-                    title = "为全部 ${accounts.size} 个账号刷步",
-                    tip = pointHintText,
-                    confirmText = "开始刷步",
-                    confirmEnabled = !busy,
+                    title = when {
+                        batchInSheet -> "正在统一刷步"
+                        batchDoneText != null -> "统一刷步完成"
+                        else -> "为全部 ${accounts.size} 个账号刷步"
+                    },
+                    tip = when {
+                        batchInSheet -> "共 ${accounts.size} 个账号，正在逐账号同步步数，请稍候…"
+                        batchDoneText != null -> batchDoneText!!
+                        else -> pointHintText
+                    },
+                    confirmText = when {
+                        batchInSheet -> "刷步中…"
+                        batchDoneText != null -> "完成"
+                        else -> "开始刷步"
+                    },
+                    confirmEnabled = !batchInSheet,
+                    confirmIndicator = batchInSheet,
+                    cancelVisible = !batchInSheet && batchDoneText == null,
                     onCancel = { showBatch = false },
-                    onConfirm = { doBatch() },
+                    onConfirm = {
+                        if (batchDoneText != null) {
+                            showBatch = false
+                        } else {
+                            doBatch()
+                        }
+                    },
                 ) {
+                    if (!batchInSheet && batchDoneText == null) {
                     // 账号头像群
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         accounts.take(5).forEach { acc ->
@@ -1115,6 +1154,7 @@ fun StepTab(
                         valueRange = 1000f..98800f,
                         steps = 977,
                     )
+                    }
                 }
             }
         }
