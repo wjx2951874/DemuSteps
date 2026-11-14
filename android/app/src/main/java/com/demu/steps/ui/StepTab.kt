@@ -986,7 +986,9 @@ fun StepTab(
             }
 
             // ---------- 单账号刷步（InstallerX 安装确认页完全复刻：86dp 居中图标 + 粗体标题 + 主色提示卡 + 底部双按钮） ----------
-            OverlayBottomSheet(
+            // 步数输入框会在键盘弹起时把 OverlayBottomSheet 整体平移（ADJUST_PAN），
+            // 换成独立 Dialog 窗口承载：面板贴键盘上沿、不漂、按钮不被遮。
+            MiuixDialogSheet(
                 show = showRun,
                 onDismissRequest = {
                     // 执行中不允许下滑关闭，避免线程还在跑但界面已经关了
