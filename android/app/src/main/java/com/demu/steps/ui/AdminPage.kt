@@ -333,7 +333,7 @@ fun AdminPage(
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "${r.email} · ${r.steps}步 · ${r.source}" +
+                                        text = "${r.email} · ${r.steps}步 · ${sourceLabel(r.source)}" +
                                             (r.ruleName?.let { " · $it" } ?: "") +
                                             " · ${r.createdAt?.take(10) ?: ""}",
                                         style = MiuixTheme.textStyles.body2,
