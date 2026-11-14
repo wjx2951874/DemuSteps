@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -110,6 +114,48 @@ fun MiuixSheetHeader(
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 带键盘输入的底部面板：用独立 `Dialog` 窗口承载，而不是 App 内覆盖层（OverlayBottomSheet）。
+ *
+ * OverlayBottomSheet 是 root scaffold 覆盖层，键盘弹起时窗口被系统 `ADJUST_PAN` 整体平移，
+ * 面板会跟着页面一起漂、底部按钮被遮；独立 Dialog 窗口 + `imePadding()` 才是稳定做法：
+ *  - `usePlatformDefaultWidth = false` + `decorFitsSystemWindows = false` 让窗口自己吃 inset
+ *  - `BoxWithConstraints(imePadding(), BottomCenter)` 由 imePadding 缩约束，读 `maxHeight` 算面板上限
+ *  - 不再自己读 `WindowInsets.ime` 二次相减（那样会算成全屏高，面板飞上去）
+ * 这套参数来自 HyperRecorder 实机验证 + 同作者 HyperFlow / DemuSteps 的实现。
+ */
+@Composable
+fun MiuixDialogSheet(
+    show: Boolean,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (!show) return
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        // 只传 usePlatformDefaultWidth：`decorFitsSystemWindows` 在网页（wasm）侧不存在，
+        // 这份源码 APK/Web 共用，照 DemuAccountPage 的做法保持一致。
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().imePadding(),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            val maxHeightDp = with(LocalDensity.current) { constraints.maxHeight.toDp() } - 12.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, bottom = 12.dp)
+                    .heightIn(max = maxHeightDp.coerceAtLeast(220.dp))
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MiuixTheme.colorScheme.background),
+            ) {
+                content()
             }
         }
     }
