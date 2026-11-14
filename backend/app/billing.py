@@ -19,6 +19,8 @@
 """
 from datetime import date, datetime
 
+from app.tzutil import today_cst, today_cst_str, to_cst_date
+
 from sqlalchemy.orm import Session
 
 from app.database import (
@@ -148,15 +150,15 @@ def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, 
     """
     grant_trial(db, user_id)
     pa = get_point_account(db, user_id)
-    today = date.today().strftime("%Y-%m-%d")
+    today = today_cst_str()
     u = _usage(db, account_id, today)
 
     due = 0
     # 日费：绑定后前 10 天，当日首个请求收 1 积分
     acct = db.get(ZeppAccount, account_id)
     if acct is not None:
-        created_day = acct.created_at.date() if acct.created_at else date.today()
-        days_since = (date.today() - created_day).days
+        created_day = to_cst_date(acct.created_at)
+        days_since = (today_cst() - created_day).days
         if days_since < FREE_DAYS and not u.daily_charged:
             due += DAILY_FEE
     # 超额档位费：跨入新档收新档费用（不重复累积）
@@ -179,7 +181,7 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
       余额不够就立刻回滚这次占位并拒绝。刷步失败再调 release_request 退钱退次。
     """
     grant_trial(db, user_id)
-    today = date.today().strftime("%Y-%m-%d")
+    today = today_cst_str()
     u = _usage(db, account_id, today)
     u.count += 1
     db.commit()                      # 关键：立即落盘，并发请求才能看到新值
@@ -189,8 +191,8 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
     tier_due = 0
     acct = db.get(ZeppAccount, account_id)
     if acct is not None and not u.daily_charged:
-        created_day = acct.created_at.date() if acct.created_at else date.today()
-        if (date.today() - created_day).days < FREE_DAYS:
+        created_day = to_cst_date(acct.created_at)
+        if (today_cst() - created_day).days < FREE_DAYS:
             daily_due = DAILY_FEE
     new_idx = tier_index(u.count)
     if new_idx > u.last_tier:
@@ -216,7 +218,7 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
 
 def release_request(db: Session, user_id: int, account_id: int, due: int) -> None:
     """刷步失败时回滚：次数 -1，预扣的积分原路退回（失败不该收钱）"""
-    today = date.today().strftime("%Y-%m-%d")
+    today = today_cst_str()
     u = _usage(db, account_id, today)
     u.count = max(0, u.count - 1)
     if due > 0:
@@ -226,7 +228,7 @@ def release_request(db: Session, user_id: int, account_id: int, due: int) -> Non
 
 def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None:
     """刷步成功后：计次 + 扣费（日费 + 新档位费，分开记流水）"""
-    today = date.today().strftime("%Y-%m-%d")
+    today = today_cst_str()
     u = _usage(db, account_id, today)
     u.count += 1
     new_idx = tier_index(u.count)
