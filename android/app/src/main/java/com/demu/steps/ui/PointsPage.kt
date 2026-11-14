@@ -254,86 +254,6 @@ fun PointsPage(
             }
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 老用户补发（原微信/支付宝订单号直兑） ----------
-            GroupTitle("老用户补发")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "2022 版旧激活码已停用。当年通过微信/支付宝直接付款买过激活码的，用原交易单号兑换，按 6 元档补发 30 积分，一单一次，兑后单号失效。",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = legacyInput,
-                        onValueChange = { legacyInput = it },
-                        label = "原微信/支付宝订单号",
-                        singleLine = true,
-                        // 单号是纯数字但可能带空格/前缀，别用 Number 键盘限制字符
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val no = legacyInput.trim().replace(" ", "")
-                            if (no.isBlank()) {
-                                keyboard?.hide()
-                                tip("兑换失败", "请先填写原微信/支付宝订单号")
-                                return@Button
-                            }
-                            keyboard?.hide()
-                            legacyBusy = true
-                            scope.launch {
-                                try {
-                                    val r = Api.legacyClaim(token, no)
-                                    legacyInput = ""
-                                    tip("兑换成功", r.message.ifBlank { "30 积分已到账，当前余额 ${r.balance} 积分" })
-                                    refresh()
-                                } catch (e: ApiException) {
-                                    if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "订单号不对")
-                                } catch (_: Exception) {
-                                    tip("网络错误", "无法连接服务器，请稍后重试")
-                                }
-                                legacyBusy = false
-                            }
-                        },
-                        enabled = !legacyBusy && legacyInput.trim().isNotBlank(),
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (legacyBusy) "处理中…" else "兑换 30 积分") }
-                    if (legacyItems.isNotEmpty()) {
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = "已兑换记录",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        legacyItems.forEach { item ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = item.orderNo, fontSize = 13.sp, maxLines = 2)
-                                    Text(
-                                        text = "已兑换 ${item.points} 积分 · ${formatLegacyTime(item.claimedAt)}",
-                                        fontSize = 12.sp,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                                    )
-                                }
-                                Text(
-                                    text = "已兑换",
-                                    fontSize = 12.sp,
-                                    color = MiuixTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
             // ---------- 爱发电充值 ----------
             GroupTitle("爱发电充值")
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -508,6 +428,85 @@ fun PointsPage(
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- 老用户补发（原微信/支付宝订单号直兑） ----------
+            GroupTitle("老用户补发")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "2022 版旧激活码已停用。当年通过微信/支付宝直接付款买过激活码的，用原交易单号兑换，按 6 元档补发 30 积分，一单一次，兑后单号失效。",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextField(
+                        value = legacyInput,
+                        onValueChange = { legacyInput = it },
+                        label = "原微信/支付宝订单号",
+                        singleLine = true,
+                        // 单号是纯数字但可能带空格/前缀，别用 Number 键盘限制字符
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val no = legacyInput.trim().replace(" ", "")
+                            if (no.isBlank()) {
+                                keyboard?.hide()
+                                tip("兑换失败", "请先填写原微信/支付宝订单号")
+                                return@Button
+                            }
+                            keyboard?.hide()
+                            legacyBusy = true
+                            scope.launch {
+                                try {
+                                    val r = Api.legacyClaim(token, no)
+                                    legacyInput = ""
+                                    tip("兑换成功", r.message.ifBlank { "30 积分已到账，当前余额 ${r.balance} 积分" })
+                                    refresh()
+                                } catch (e: ApiException) {
+                                    if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "订单号不对")
+                                } catch (_: Exception) {
+                                    tip("网络错误", "无法连接服务器，请稍后重试")
+                                }
+                                legacyBusy = false
+                            }
+                        },
+                        enabled = !legacyBusy && legacyInput.trim().isNotBlank(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (legacyBusy) "处理中…" else "兑换 30 积分") }
+                    if (legacyItems.isNotEmpty()) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "已兑换记录",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        legacyItems.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = item.orderNo, fontSize = 13.sp, maxLines = 2)
+                                    Text(
+                                        text = "已兑换 ${item.points} 积分 · ${formatLegacyTime(item.claimedAt)}",
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                                    )
+                                }
+                                Text(
+                                    text = "已兑换",
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
                             }
                         }
                     }
