@@ -3,101 +3,138 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#FAFAFA">
+  <meta name="color-scheme" content="light dark">
   <title>Demu 刷步</title>
   <style>
-    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #FAFAFA; }
-    #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      flex-direction: column; gap: 18px; font-family: MiSans, "PingFang SC", "Noto Sans SC", sans-serif;
-      color: #333; padding: 24px; text-align: center; transition: opacity .25s ease; }
-    /* HyperOS 原生十二点渐隐 */
-    .miui-dots { position: relative; width: 44px; height: 44px; }
-    .miui-dots i { position: absolute; left: 50%; top: 50%; width: 4px; height: 11px;
-      margin: -5.5px -2px; border-radius: 2px; background: #3482FF; transform-origin: 2px 5.5px;
-      animation: miui-fade 1s linear infinite; }
-    @keyframes miui-fade { 0% { opacity: 1; } 100% { opacity: .12; } }
-    .name { font-size: 20px; font-weight: 600; letter-spacing: .5px; color: #1A1A1A; }
-    .sub { font-size: 13px; color: #8A8F99; min-height: 18px; }
-    .bar { width: 168px; height: 3px; border-radius: 3px; background: rgba(52,130,255,.16); overflow: hidden; display: none; }
-    .bar > i { display: block; height: 100%; width: 0%; background: #3482FF; border-radius: 3px; transition: width .2s ease; }
-    .tip { font-size: 15px; color: #1A1A1A; font-weight: 500; }
-    .desc { font-size: 13px; line-height: 1.7; color: #8A8F99; max-width: 300px; }
-    .retry { margin-top: 14px; padding: 10px 26px; border: none; border-radius: 100px;
-      background: #3482FF; color: #fff; font-size: 15px; font-family: inherit; }
-    .lite { display: inline-block; margin-top: 14px; font-size: 14px; color: #3482FF; text-decoration: none; }
-    @media (prefers-color-scheme: dark) {
-      html, body { background: #000; }
-      .name, .tip { color: #F2F3F5; }
-      .sub, .desc { color: #8A8F99; }
+    /* 布局与配色对齐 Miuix 官方 Web 示例的加载页 */
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #303030;
+      --sub: #8c93b0;
+      --track: rgba(0, 0, 0, 0.08);
+      --accent: #3482ff;
     }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #242424; --fg: #e6e6e6; --sub: #8c93b0; --track: rgba(255,255,255,.14); --accent: #277af7; }
+    }
+    html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: var(--bg); }
+
+    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: var(--bg); color: var(--fg); z-index: 1000; opacity: 1; transition: opacity .3s ease;
+      font-family: MiSans, -apple-system, "PingFang SC", "Segoe UI", Roboto, sans-serif; }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+
+    #loading-card { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; }
+    #loading-logo { width: 72px; height: 72px; border-radius: 18px; display: block; }
+    #loading-title { font-size: 20px; font-weight: 600; letter-spacing: .3px; }
+
+    .loading-row { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .loading-bar { width: 180px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+    .loading-bar-fill { width: 0%; height: 100%; border-radius: 2px; background: var(--accent);
+      transition: width .18s ease-out; }
+    .loading-status { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--sub); }
+    .loading-label { letter-spacing: .2px; }
+    .loading-percent { font-variant-numeric: tabular-nums; color: var(--fg); opacity: .75; }
+    .loading-hint { font-size: 12px; color: var(--sub); min-height: 16px; text-align: center; max-width: 260px; line-height: 1.6; }
+
+    .fail-tip { font-size: 15px; font-weight: 500; color: var(--fg); }
+    .fail-desc { font-size: 13px; color: var(--sub); line-height: 1.7; max-width: 280px; text-align: center; }
+    .retry { margin-top: 6px; padding: 10px 28px; border: none; border-radius: 100px;
+      background: var(--accent); color: #fff; font-size: 15px; font-family: inherit; }
+    .lite { display: inline-block; font-size: 13px; color: var(--accent); text-decoration: none; opacity: .9; }
   </style>
 </head>
 <body>
-  <div id="splash">
-    <div class="miui-dots" id="dots" aria-hidden="true"></div>
-    <div class="name">Demu 刷步</div>
-    <div class="sub" id="status">正在加载…</div>
-    <div class="bar" id="bar"><i id="barfill"></i></div>
+  <div id="loading">
+    <div id="loading-card">
+      <svg id="loading-logo" viewBox="0 0 108 108" aria-hidden="true">
+        <rect x="0" y="0" width="108" height="108" rx="26" fill="#0068FF"></rect>
+        <circle cx="54" cy="54" r="26" fill="none" stroke="#FFFFFF" stroke-width="5"></circle>
+        <path d="M38,56 L47,45 L55,58 L63,42 L70,54" fill="none" stroke="#FFFFFF"
+              stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+      <div id="loading-title">Demu 刷步</div>
+      <div class="loading-row">
+        <div class="loading-bar"><div class="loading-bar-fill" id="fill"></div></div>
+        <div class="loading-status">
+          <span class="loading-label" id="label">界面</span>
+          <span class="loading-percent" id="pct">0%</span>
+        </div>
+      </div>
+      <div class="loading-hint" id="hint"></div>
+    </div>
   </div>
-  <div id="errbox" style="display:none"></div>
 
   <script>
   (function () {
-    var VER = "20261114d";
-    var splash = document.getElementById("splash");
-    var statusEl = document.getElementById("status");
-    var bar = document.getElementById("bar");
-    var fill = document.getElementById("barfill");
-    var started = false;
-    var slowTimer;
+    var VER = "20261114e";
+    var root = document.getElementById("loading");
+    var card = document.getElementById("loading-card");
+    var fill = document.getElementById("fill");
+    var labelEl = document.getElementById("label");
+    var pctEl = document.getElementById("pct");
+    var hintEl = document.getElementById("hint");
+    var started = false, finished = false;
     var totalBytes = 0, gotBytes = 0;
+    var shown = 0, target = 0, rafId = 0;
 
-    (function dots() {
-      var box = document.getElementById("dots");
-      for (var i = 0; i < 12; i++) {
-        var d = document.createElement("i");
-        d.style.transform = "rotate(" + (i * 30) + "deg) translateY(-16px)";
-        d.style.animationDelay = (i * -0.0833) + "s";
-        box.appendChild(d);
-      }
-    })();
+    /* 进度条平滑推进，不跳变、不回退（和 Miuix 官方一致的观感） */
+    function tick() {
+      shown += (target - shown) * 0.12;
+      if (target >= 1 && shown > 0.995) shown = 1;
+      fill.style.width = (shown * 100).toFixed(1) + "%";
+      pctEl.textContent = Math.round(shown * 100) + "%";
+      if (shown < 1 && !finished) rafId = requestAnimationFrame(tick);
+      else rafId = 0;
+    }
+    function setTarget(v) {
+      if (v > target) target = v;
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    }
 
-    function markStarted() {
+    function mb(n) { return (n / 1048576).toFixed(1); }
+    function updateHint() {
+      if (totalBytes > 0) hintEl.textContent = mb(gotBytes) + " / " + mb(totalBytes) + " MB";
+    }
+
+    function finish() {
       if (started) return;
       started = true;
+      finished = true;
       clearTimeout(slowTimer);
-      splash.style.opacity = "0";
-      setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 260);
+      clearInterval(watcher);
+      setTarget(1);
+      pctEl.textContent = "100%";
+      setTimeout(function () {
+        root.classList.add("hidden");
+        setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 320);
+      }, 180);
     }
+
     var watcher = setInterval(function () {
-      if (document.querySelector("canvas")) { clearInterval(watcher); markStarted(); }
-    }, 300);
+      if (document.querySelector("canvas")) finish();
+    }, 250);
 
-    slowTimer = setTimeout(function () {
-      if (!started) statusEl.textContent = "网络较慢，正在等待界面资源…";
-    }, 12000);
-
-    function showProgress(label) {
-      if (started) return;
-      bar.style.display = "block";
-      var pct = totalBytes > 0 ? Math.min(99, Math.round(gotBytes * 100 / totalBytes)) : 0;
-      fill.style.width = pct + "%";
-      var mb = (gotBytes / 1048576).toFixed(1) + " / " + (totalBytes > 0 ? (totalBytes / 1048576).toFixed(1) : "?") + " MB";
-      statusEl.textContent = (label || "正在下载界面资源") + " " + pct + "% · " + mb;
-    }
+    var slowTimer = setTimeout(function () {
+      if (!started) hintEl.textContent = "网络较慢，正在继续下载…（断了会自动续传）";
+    }, 10000);
 
     function fail(title, desc) {
       if (started) return;
-      clearTimeout(slowTimer);
-      clearInterval(watcher);
-      splash.innerHTML =
-        '<div class="tip" id="failTitle"></div>' +
-        '<div class="desc" id="failDesc"></div>' +
-        '<button class="retry" id="retry">重新加载</button>' +
+      clearTimeout(slowTimer); clearInterval(watcher);
+      card.innerHTML =
+        '<svg id="loading-logo" viewBox="0 0 108 108" aria-hidden="true">' +
+        '<rect x="0" y="0" width="108" height="108" rx="26" fill="#0068FF"></rect>' +
+        '<circle cx="54" cy="54" r="26" fill="none" stroke="#FFFFFF" stroke-width="5"></circle>' +
+        '<path d="M38,56 L47,45 L55,58 L63,42 L70,54" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>' +
+        '<div class="fail-tip" id="failTitle"></div>' +
+        '<div class="fail-desc" id="failDesc"></div>' +
+        '<button class="retry" id="retryBtn">重新加载</button>' +
         '<a class="lite" href="classic.html">用轻量版打开</a>';
       document.getElementById("failTitle").textContent = title;
       document.getElementById("failDesc").textContent = desc;
-      document.getElementById("retry").onclick = function () { location.reload(); };
+      document.getElementById("retryBtn").onclick = function () { location.reload(); };
     }
 
     function hasWebGL() {
@@ -138,8 +175,10 @@
       }).catch(function () { return false; });
     }
 
-    /* ---------- 可续传下载：断线从断点继续，不重头 ---------- */
-    function download(url, label) {
+    var origFetch = window.fetch.bind(window);
+
+    /* ---------- 可续传下载：断线从断点继续 ---------- */
+    function download(url) {
       var chunks = [], received = 0, tries = 0, knownTotal = 0;
       function attempt() {
         var headers = {};
@@ -150,8 +189,7 @@
             var cr = res.headers.get("Content-Range");
             var len = res.headers.get("Content-Length");
             knownTotal = cr ? Number(cr.split("/")[1]) : (Number(len) + received);
-            totalBytes += knownTotal;
-            showProgress(label);
+            if (knownTotal > 0) { totalBytes += knownTotal; updateHint(); }
           }
           var reader = res.body.getReader();
           function pump() {
@@ -160,7 +198,11 @@
               chunks.push(r.value);
               received += r.value.length;
               gotBytes += r.value.length;
-              showProgress(label);
+              if (totalBytes > 0) {
+                setTarget(gotBytes / totalBytes);
+                labelEl.textContent = "界面";
+                updateHint();
+              }
               return pump();
             });
           }
@@ -178,14 +220,22 @@
     }
 
     /* ---------- 拦截 wasm 请求：先本地，再下载落盘 ---------- */
-    var origFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url) || "";
+      // Google Fonts 在大陆经常被阻断（换来的就是中文变方块），统一换成站内自带字体
+      if (/fonts\.gstatic\.com|fonts\.googleapis\.com/.test(url)) {
+        return origFetch("fonts/NotoSansSC-subset.woff2", { cache: "force-cache" })
+          .catch(function () { return origFetch(input, init); });
+      }
       if (!/\.wasm(\?|$)/.test(url)) return origFetch(input, init);
       var key = url.split("?")[0];
       return idbGet(key).then(function (hit) {
-        if (hit) return new Response(hit, { headers: { "Content-Type": "application/wasm" } });
-        return download(url, "正在下载界面").then(function (blob) {
+        if (hit) {
+          labelEl.textContent = "启动";
+          setTarget(0.92);
+          return new Response(hit, { headers: { "Content-Type": "application/wasm" } });
+        }
+        return download(url).then(function (blob) {
           idbPut(key, blob);
           return new Response(blob, { headers: { "Content-Type": "application/wasm" } });
         });
@@ -198,22 +248,21 @@
       s.src = "demu.js?v=" + VER + (force ? "&r=" + Date.now() : "");
       s.onerror = function () {
         if (!force) { boot(true); return; }
-        fail("页面加载失败", "没取到入口文件。请连 Wi-Fi 后重试，或点下面的轻量版。");
+        fail("页面加载失败", "入口文件没有取到。请联网后重试，或改用轻量版。");
       };
       document.body.appendChild(s);
     }
 
     if (!hasWebGL()) {
       fail("当前浏览器无法渲染界面",
-           "没有检测到 WebGL。请用 Chrome / Edge / Safari 打开；如果是这些浏览器，请关闭「省电模式」或开启硬件加速后重试。");
+           "没有检测到 WebGL。请用 Chrome / Edge / Safari 打开；如果是这些浏览器，请关闭省电模式或开启硬件加速后重试。");
       return;
     }
 
     setTimeout(function () {
-      if (!started) fail("加载超时", "界面资源没在 3 分钟内加载完。请连 Wi-Fi 后重试，或直接用轻量版。");
+      if (!started) fail("加载超时", "界面资源没在 3 分钟内加载完。请联网后重试，或直接用轻量版。");
     }, 180000);
 
-    // 注册离线兜底（第二次起断网也能打开）
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(function () {});
     }
