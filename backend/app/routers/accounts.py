@@ -20,6 +20,8 @@ from app.deps import CurrentUser, get_current_user, get_db
 from app.security import decrypt_zepp_secret, encrypt_zepp_secret
 from app.zepp_client import verify_zepp
 from demu_auth.security import mask_account
+from datetime import timezone
+from app.timeutil import bj_iso
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
@@ -47,8 +49,8 @@ def _to_out(account: ZeppAccount) -> dict:
         "note": account.note or "",
         "random_min": account.random_min,
         "random_max": account.random_max,
-        "created_at": account.created_at.isoformat() if account.created_at else None,
-        "updated_at": account.updated_at.isoformat() if account.updated_at else None,
+        "created_at": bj_iso(account.created_at),
+        "updated_at": bj_iso(account.updated_at),
     }
 
 

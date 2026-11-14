@@ -653,3 +653,17 @@ commit `8e849f1`，已推送 main。
       文件路径与接口路径（/shortcut/）不变；线上手册 0 处「捷径」
 - [x] **线性安装单 `/shortcut/build/`**：28 步一条线（阶段 0 准备→1 登录→2 刷步→3 绑号→4 注册→5 闸门→6 可选），
       每步「动作名 + 四项配置 + 复制块 + 自检」；顶部可复制整份清单，手册页已加入口。线上 200
+
+### 时间显示修复（UTC → 北京时间 +08:00）
+
+现象：规则设 2:53 执行，积分流水却显示 18:53 扣费。
+
+排查结论：调度侧没问题——`scheduler.py` 用 `Asia/Shanghai` 匹配 `hour/minute`，实测 `point_logs` 每日扣费集中在 `18:53:35`（UTC），即北京时间次日 `02:53:35`，规则确实按 02:53 执行。
+问题在序列化：库里存 UTC（`utcnow()`），`routers` 里用 `dt.isoformat()` 输出裸字符串（不带时区），客户端直接截取展示 = 显示 UTC，差 8 小时且日期前移一天。
+
+修复：
+1. 新增 `backend/app/timeutil.py` 的 `bj_iso(dt)`：naive UTC → `+08:00` 北京时间 ISO。
+2. `accounts/admin/automation/legacy/points/shortcut/steps` 七个 router 的全部时间字段改用 `bj_iso()`（共 17 处），不再输出裸 UTC。
+3. `web/index.html` 的 `fmtTime()` 改为 `new Date(s)` 后按本地格式化，兼容旧裸串（解析失败回退截取）。
+
+效果：App 积分页/刷步记录（`take(16)` 与 `OffsetDateTime.parse` 两种处理都成立）、网页端均显示北京时间，无需重装 APK。

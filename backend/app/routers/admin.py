@@ -10,7 +10,7 @@
   POST /api/admin/users/{user_id}/status        禁用/启用账号
   GET  /api/admin/records                       全局执行记录（分页）
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -25,6 +25,7 @@ from app import admin_auth, d1
 from app.database import PointAccount, PointLog, RechargeOrder, RedeemCode, StepLog
 from app.deps import CurrentUser, get_current_user, get_db
 from demu_auth.models import User
+from app.timeutil import bj_iso
 
 router = APIRouter(tags=["admin"])
 
@@ -101,7 +102,7 @@ def _dict_from_user(u: User, points: int | None = None, exec_count: int = 0) -> 
         "is_admin": bool(u.is_admin),
         "status": u.status,
         "email_verified": bool(u.email_verified),
-        "created_at": u.created_at.isoformat() if u.created_at else None,
+        "created_at": bj_iso(u.created_at),
         "points": points if points is not None else 0,
         "exec_count": exec_count,
     }
@@ -287,7 +288,7 @@ def admin_records(
                 "source": l.source,
                 "rule_name": l.rule_name,
                 "message": l.message,
-                "created_at": l.created_at.isoformat() if l.created_at else None,
+                "created_at": bj_iso(l.created_at),
             }
             for l in logs
         ],

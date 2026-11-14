@@ -19,7 +19,7 @@ import random
 import secrets
 import threading
 import time
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from urllib.parse import unquote
 from pathlib import Path
 from typing import Annotated, Optional
@@ -39,6 +39,7 @@ from app.deps import CurrentUser, get_current_user, get_db
 from app.security import decrypt_zepp_secret, encrypt_zepp_secret
 from app.zepp_client import submit_steps as _submit, verify_zepp
 from demu_auth.security import decode_token, mask_account
+from app.timeutil import bj_iso
 
 router = APIRouter(prefix="/api/shortcut", tags=["shortcut"])
 
@@ -280,8 +281,8 @@ def list_tokens(user: CurrentUser = Depends(get_current_user), db: Session = Dep
         {
             "id": r.id,
             "label": r.label,
-            "created_at": r.created_at.isoformat() if r.created_at else None,
-            "last_used_at": r.last_used_at.isoformat() if r.last_used_at else None,
+            "created_at": bj_iso(r.created_at),
+            "last_used_at": bj_iso(r.last_used_at),
         }
         for r in rows
     ]}
