@@ -53,3 +53,17 @@ sqlite3 demu.db 'pragma integrity_check'   # 应输出 ok
 - 网页/手册/安装单 → 同上仓库 + Cloudflare KV `DEMU_WEB`（`web.handemu.com`）
 - 状态与公告 → Cloudflare KV `DEMU_STATUS`（不依赖 VPS）
 - Android 安装包 → CI 产物，仓库里只有源码
+
+## 6. 还原后必须核对的 `.env` 关键项
+
+备份里的 `.env` 会原样带回，但下面这几项**少一项就会静默失效**，还原后逐条 grep 确认：
+
+| 变量 | 少了会怎样 | 校验方式 |
+|---|---|---|
+| `DEMU_JWT_SECRET` | 与 account.handemu.com 不同签名 → 所有接口 401「登录已过期」 | 登录 App 后调 `/api/points/balance`，200 即对 |
+| `ADMIN_EMAIL` | 管理端邮箱验证码发不出去 → 无法导出老用户单号（503「管理员邮箱未配置」） | `POST /api/admin/legacy/otp` 应返回 `sent_to` 打码邮箱 |
+| `DEMU_SMTP_USER` / `DEMU_SMTP_PASSWORD` / `DEMU_SMTP_HOST`(=`smtp.qiye.aliyun.com`) / `DEMU_SMTP_PORT`(=`465`) | 验证码邮件发不出、账户注册验证码也发不出 | 发一封测试码，能收到即对 |
+| `DEMU_ZEPP_ENC_KEY` | 已绑的 Zepp Life 密码解不开 → 刷步全失败 | 老账户刷一次步 |
+| `CF_API_TOKEN` / `CF_D1_DATABASE_ID` | D1 每日备份断掉 | `bash scripts/backup_d1.sh` 有输出 |
+
+`ADMIN_EMAIL` 当前值：`2864945262@qq.com`（固定收件人，**不要改成会变的东西**；代码里绝不取「当前登录用户的邮箱」）。
