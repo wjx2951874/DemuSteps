@@ -289,12 +289,17 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     strong = ok_platform or ok_email or ok_code
     known = binding is not None and binding.user_id == order.user_id
 
-    # 抢单保护：留言里写的是「另一个真实存在」的 Demu 邮箱时，这单本该归那个账户，
-    # 不允许别的账户用订单号抢走（写错成不存在的邮箱不受影响，仍按订单号放行）。
+    # 抢单保护：留言里写的是「另一个真实存在」的 Demu 邮箱时，绝不把积分记给那个账户，
+    # 也不直接记给提交者（可能是买家自己填错了）。
+    # 例外：提交者本来就绑定了同一个爱发电买家账号 → 就是同一个人付的款，只是邮箱写错，放行。
     foreign = foreign_account_in_remark(remark, order.user_id)
     if foreign:
-        return False, (f"这单留言绑定的是另一个 Demu 账户（{_mask_email(foreign)}），"
-                       "请登录那个账户提交订单号，或让管理员核对归属"), 0
+        same_payer = binding is not None and binding.user_id == order.user_id
+        if not same_payer:
+            logger.info("订单 %s 留言指向另一个账户（%s），暂缓自动核销", order_no, _mask_email(foreign))
+            return False, (f"留言里写的是另一个 Demu 账户（{_mask_email(foreign)}），"
+                           "系统不会把积分记给那个账户。如果这确实是你付的款、只是联系方 式填错了，"
+                           "用下单时的爱发电账号再提交一次即可自动到账，也可以联系管理员核对"), 0
 
     # 没有身份凭证也放行：订单号本身就是凭据（33 位、不可猜），一笔订单只能被登记/核销一次，
     # 谁先提交就归谁。留言里写邮箱/账号/绑定码只是「更快对上」的加分项，没写或写错都不再拦。
