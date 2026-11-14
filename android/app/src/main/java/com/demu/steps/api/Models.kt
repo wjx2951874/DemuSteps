@@ -6,6 +6,28 @@ import kotlinx.serialization.Serializable
 // ---------- 账户（DemuAccount） ----------
 
 @Serializable
+@Serializable
+data class LegacyClaimOut(
+    val ok: Boolean = false,
+    val points: Int = 0,
+    val balance: Int = 0,
+    val message: String = "",
+)
+
+@Serializable
+data class LegacyClaimItem(
+    @SerialName("order_no") val orderNo: String = "",
+    val points: Int = 0,
+    @SerialName("claimed_at") val claimedAt: String? = null,
+    val code: String? = null,
+)
+
+@Serializable
+data class LegacyMineOut(
+    val items: List<LegacyClaimItem> = emptyList(),
+)
+
+@Serializable
 data class PasswordChangeOut(
     val token: String,
     val email: String = "",
