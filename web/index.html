@@ -1213,13 +1213,21 @@ const Admin = {
         vant.showDialog({ title: "生成成功", message: "已生成 " + d.codes.length + " 个兑换码（各 " + d.points + " 积分）" });
       } catch (e) { toast(e.message); } finally { ld.close(); }
     }
+    async function revokeOrder(o) {
+      try { await confirmDlg("撤回订单", "扣回 " + (o.points || 0) + " 积分并把订单标为已驳回？用户余额可能变负。"); }
+      catch (e) { return; }
+      try {
+        const d = await bizReq("post", "/api/admin/points/orders/" + o.id + "/revoke", { note: "后台撤回" });
+        toast((d && d.message) || "已撤回"); loadOrders();
+      } catch (e) { toast(e.message); }
+    }
     async function verifyOrder(o, approve, pts) {
       try {
         await bizReq("post", "/api/admin/points/orders/" + o.id + "/verify", { approve, points: pts || o.points });
         toast(approve ? "已核销，积分已到账" : "已驳回"); loadOrders();
       } catch (e) { toast(e.message); }
     }
-    return { tab, PAGE, stats, users, userTotal, userQ, userStatus, userPage, loadUsers, setRole, setStatus, records, recTotal, recPage, loadRecords, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE: PAGE, loadCodes, loadOrders, gen, verifyOrder, fmtTime, lgStats, lgCode, lgRows, lgSending, lgBusy, loadLegacyPreview, sendLegacyCode, exportLegacy, downloadLegacyCsv };
+    return { tab, PAGE, stats, users, userTotal, userQ, userStatus, userPage, loadUsers, setRole, setStatus, records, recTotal, recPage, loadRecords, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE: PAGE, loadCodes, loadOrders, gen, verifyOrder, revokeOrder, fmtTime, lgStats, lgCode, lgRows, lgSending, lgBusy, loadLegacyPreview, sendLegacyCode, exportLegacy, downloadLegacyCsv };
   },
   template: `
     <div class="page">
@@ -1324,7 +1332,10 @@ const Admin = {
                 <van-button size="mini" type="success" @click="verifyOrder(o, true, o.points || 10)">核销</van-button>
                 <van-button size="mini" plain type="danger" @click="verifyOrder(o, false)">驳回</van-button>
               </div>
-              <span v-else :class="o.status === 'verified' ? 'tag-used' : 'tag-disabled'">{{ o.status === 'verified' ? '已核销 ' + o.points + ' 积分' : '已驳回' }}</span>
+              <div v-else style="display:flex;gap:8px;align-items:center;flex-shrink:0">
+                <span :class="o.status === 'verified' ? 'tag-used' : 'tag-disabled'">{{ o.status === 'verified' ? '已到账 ' + o.points + ' 积分' : '已驳回' }}</span>
+                <van-button v-if="o.status === 'verified'" size="mini" plain type="danger" @click="revokeOrder(o)">撤回</van-button>
+              </div>
             </div>
           </div>
         </van-tab>

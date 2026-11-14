@@ -286,6 +286,32 @@ def create_order(db: Session, user_id: int, order_no: str, platform: str,
     return True, "订单已登记，等待核销到账", order
 
 
+def revoke_order(db: Session, order_id: int, admin_id: int, note: str = "") -> tuple[bool, str]:
+    """撤回一笔「已到账」的爱发电订单：扣回积分、订单标 void、留痕。
+
+    余额不足也照样扣成负数（这是纠正错误入账，不是消费），账面上宁可负，
+    也不能让错误订单继续挂着显示「已到账」。
+    """
+    from app.database import RechargeOrder
+
+    order = db.get(RechargeOrder, order_id)
+    if order is None:
+        return False, "订单不存在"
+    if order.status != "verified":
+        return False, f"该订单当前是 {order.status}，只有已到账的才能撤回"
+    pts = int(order.points or 0)
+    pa = get_point_account(db, order.user_id)
+    pa.points -= pts
+    if pts > 0 and pa.total_recharged >= pts:
+        pa.total_recharged -= pts
+    db.add(PointLog(user_id=order.user_id, delta=-pts, reason=ADMIN_REASON,
+                    ref=f"撤回订单 {order.order_no}" + (f"：{note}" if note else "")))
+    order.status = "void"
+    order.remark = ((order.remark or "") + f" | 管理员 {admin_id} 撤回" + (f"：{note}" if note else "")).strip()
+    db.flush()
+    return True, f"已撤回，扣回 {pts} 积分（余额 {pa.points}）"
+
+
 def verify_order(db: Session, order_id: int, admin_id: int, approve: bool,
                  points: int | None = None) -> tuple[bool, str]:
     """管理员核销订单：approve=True 且积分入账。返回 (ok, 提示)"""

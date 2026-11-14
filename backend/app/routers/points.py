@@ -31,6 +31,7 @@ from app.billing import (
     create_order,
     redeem_code,
     verify_order,
+    revoke_order,
 )
 from app.database import PointLog, RedeemCode, RechargeOrder
 from app import admin_auth
@@ -370,6 +371,21 @@ def verify_an_order(
 ):
     admin = _require_admin(request, db)
     ok, msg = verify_order(db, order_id, admin.id, data.approve, data.points)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    db.commit()
+    return {"ok": True, "message": msg}
+
+
+class RevokeIn(BaseModel):
+    note: str = Field(default="", max_length=128)
+
+
+@router.post("/api/admin/points/orders/{order_id}/revoke")
+def admin_revoke_order(order_id: int, request: Request, body: RevokeIn | None = None, db: Session = Depends(get_db)):
+    """撤回已到账的爱发电订单（扣回积分，订单置 void）。"""
+    admin = _require_admin(request, db)
+    ok, msg = revoke_order(db, order_id, admin.id, (body.note if body else "") or "")
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     db.commit()
