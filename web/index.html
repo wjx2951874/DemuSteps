@@ -68,7 +68,7 @@
 
   .acct-card { background: var(--card); margin: 0 16px 10px; border-radius: 16px; padding: 14px 16px;
     display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 10px rgba(23,43,90,.05); }
-  .acct-avatar { width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+  .acct-avatar { object-fit: cover; width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
     background: linear-gradient(135deg, #e8f1ff, #d3e5ff); color: var(--brand);
     display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
   .acct-info { flex: 1; min-width: 0; }
@@ -488,7 +488,7 @@ const Home = {
       <div v-show="active === 1">
         <van-nav-bar title="自动化规则" class="nav-bar">
           <template #right>
-            <van-icon name="records" color="#1b7ef7" style="margin-right:18px;font-size:20px" @click="location.hash='#/records'" />
+            <van-icon name="records" color="#1b7ef7" style="margin-right:18px;font-size:20px" @click="go(\'#/records\')" />
             <van-button size="small" type="primary" plain round icon="plus" @click="openCreate">新建规则</van-button>
           </template>
         </van-nav-bar>
@@ -510,27 +510,28 @@ const Home = {
         <van-nav-bar title="设置" class="nav-bar" />
         <template v-if="me">
           <div class="profile-card">
-            <div class="acct-avatar big">{{ (me.nickname || me.username || 'D')[0].toUpperCase() }}</div>
+            <img v-if="me.avatar" class="acct-avatar big" :src="me.avatar" alt="" />
+            <div v-else class="acct-avatar big">{{ (me.nickname || me.username || 'D')[0].toUpperCase() }}</div>
             <div class="profile-info">
               <div class="name">{{ me.nickname || '未设置昵称' }}</div>
               <div class="sub">{{ me.email || '' }}</div>
-              <div class="sub">@{{ me.username }}</div>
+              <div class="sub" v-if="me.username">{{ me.username }}</div>
             </div>
           </div>
         </template>
         <div class="empty" v-else style="padding:28px 0">未登录，<a href="#/login" style="color:var(--brand)">去登录</a></div>
         <van-cell-group inset style="margin-top:14px">
-          <van-cell v-if="me" title="积分余额" :label="'今日已用 ' + (points ? points.used_today : 0) + ' 次'" is-link to="#/points" :value="points ? points.balance : '—'" />
-          <van-cell v-if="me" title="执行记录" is-link to="#/records" />
-          <van-cell v-if="me && isAdmin" title="管理后台" is-link to="#/admin" />
+          <van-cell v-if="me" title="积分余额" :label="'今日已用 ' + (points ? points.used_today : 0) + ' 次'" is-link @click="go('#/points')" :value="points ? points.balance : '—'" />
+          <van-cell v-if="me" title="执行记录" is-link @click="go('#/records')" />
+          <van-cell v-if="me && isAdmin" title="管理后台" is-link @click="go('#/admin')" />
         </van-cell-group>
         <van-cell-group inset style="margin-top:14px">
           <van-cell title="退出登录" is-link @click="logout" />
         </van-cell-group>
-        <div class="about-line">Demu 刷步 · 0.6.7-beta</div>
+        <div class="about-line">Demu 刷步 · 网页版 0.6.8-beta</div>
       </div>
 
-      <van-tabbar v-model="active">
+      <van-tabbar v-model="active" fixed placeholder safe-area-inset-bottom>
         <van-tabbar-item icon="records">刷步</van-tabbar-item>
         <van-tabbar-item icon="clock-o">自动化</van-tabbar-item>
         <van-tabbar-item icon="setting-o">设置</van-tabbar-item>
@@ -621,7 +622,7 @@ const Records = {
   },
   template: `
     <div class="page">
-      <van-nav-bar title="执行记录" left-arrow class="nav-bar" @click-left="location.hash = '#/home'" />
+      <van-nav-bar title="执行记录" left-arrow class="nav-bar" @click-left="go('#/home')" />
       <div v-if="!logs.length" class="empty">暂无执行记录</div>
       <div class="rec-card" v-for="g in logs" :key="g.id" @click="detail = g">
         <div class="rec-dot" :style="{ background: g.success ? '#1b7ef7' : '#ee0a24' }"></div>
@@ -703,7 +704,7 @@ const Points = {
   },
   template: `
     <div class="page">
-      <van-nav-bar title="积分中心" left-arrow class="nav-bar" @click-left="location.hash = '#/home'" />
+      <van-nav-bar title="积分中心" left-arrow class="nav-bar" @click-left="go('#/home')" />
       <div class="points-card" style="margin-bottom:14px">
         <div>
           <div class="num">{{ balance ? balance.balance : '—' }}</div>
@@ -909,7 +910,7 @@ const Admin = {
   },
   template: `
     <div class="page">
-      <van-nav-bar title="管理后台" left-arrow class="nav-bar" @click-left="location.hash = '#/home'" />
+      <van-nav-bar title="管理后台" left-arrow class="nav-bar" @click-left="go('#/home')" />
       <van-tabs v-model:active="tab">
         <van-tab title="概览">
           <div class="admin-card" v-if="stats">
@@ -1101,7 +1102,10 @@ const App = {
   components: { Login, Register, Forgot, Home, Points, Records, Admin },
 };
 
-createApp(App).use(vant).mount("#app");
+const app = createApp(App);
+// 手写 hash 路由：给模板一个 go()，避免 van-cell 的 to= / 模板里的 location.hash 取不到
+app.config.globalProperties.go = (h) => { location.hash = h; };
+app.use(vant).mount("#app");
 </script>
 </body>
 </html>
