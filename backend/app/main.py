@@ -136,6 +136,11 @@ if WEB_DIR.is_dir():
     # Wasm 产物（/miuix/ Miuix Web 预览）需要正确的 MIME，否则浏览器拒绝流式实例化
     import mimetypes as _mt
     _mt.add_type("application/wasm", ".wasm")
+    # 字体必须给真正的字体 MIME：skiko(Skia) 会先看 Content-Type，octet-stream 会被当成无效字体丢弃，
+    # 表现就是「页面自带的字体不生效 → 中文全方块」
+    _mt.add_type("font/ttf", ".ttf")
+    _mt.add_type("font/otf", ".otf")
+    _mt.add_type("font/woff2", ".woff2")
     app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
 
 
