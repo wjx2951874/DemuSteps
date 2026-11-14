@@ -208,6 +208,7 @@ fun MiuixConfirmContent(
                         color = MiuixTheme.colorScheme.secondaryContainer,
                         textColor = MiuixTheme.colorScheme.onSecondaryContainer,
                     ),
+                    minHeight = 42.dp,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -215,7 +216,9 @@ fun MiuixConfirmContent(
                 onClick = onConfirm,
                 enabled = confirmEnabled,
                 colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.weight(1f).height(48.dp),
+                // 42dp：跟取消键等高，比旧的 48dp 收一圈；文字显式给 lineHeight，
+                // 不会被 Button 继承来的大行高裁掉一截
+                modifier = Modifier.weight(1f).height(42.dp),
             ) {
                 if (confirmIndicator) {
                     Row(
@@ -226,10 +229,15 @@ fun MiuixConfirmContent(
                             size = 20.dp,
                             color = MiuixTheme.colorScheme.onPrimary,
                         )
-                        Text(text = confirmText, fontSize = 15.sp, color = MiuixTheme.colorScheme.onPrimary)
+                        Text(
+                            text = confirmText,
+                            fontSize = 15.sp,
+                            lineHeight = 18.sp,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
                     }
                 } else {
-                    Text(text = confirmText, fontSize = 15.sp)
+                    Text(text = confirmText, fontSize = 15.sp, lineHeight = 18.sp)
                 }
             }
         }
