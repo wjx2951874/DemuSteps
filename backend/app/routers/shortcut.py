@@ -96,6 +96,23 @@ def _text(msg: str) -> PlainTextResponse:
     return PlainTextResponse(msg, media_type="text/plain; charset=utf-8")
 
 
+RANDOM_DEFAULT = (18000, 25000)   # 与网页端 / APP 同一套默认随机区间
+
+
+def _parse_range(vmin, vmax) -> tuple[int, int, str]:
+    """解析随机区间：不传就用默认；越界或反了就报错（快捷指令里没有前端校验）"""
+    try:
+        lo = int(vmin) if vmin not in (None, "", 0) else RANDOM_DEFAULT[0]
+        hi = int(vmax) if vmax not in (None, "", 0) else RANDOM_DEFAULT[1]
+    except (TypeError, ValueError):
+        return 0, 0, "失败｜随机步数要填数字"
+    if not (MIN_STEPS <= lo <= MAX_STEPS) or not (MIN_STEPS <= hi <= MAX_STEPS):
+        return 0, 0, f"失败｜随机步数要在 {MIN_STEPS} ~ {MAX_STEPS} 之间"
+    if lo > hi:
+        return 0, 0, "失败｜随机下限不能大于上限"
+    return lo, hi, ""
+
+
 def _load_status() -> dict:
     data = dict(DEFAULT_STATUS)
     try:
@@ -320,6 +337,71 @@ def accounts(request: Request, token: Optional[str] = Query(default=None), db: S
         label = r.note or mask_account(decrypt_zepp_secret(r.zepp_user))
         lines.append(f"{r.id}|{label}")
     return _text("\n".join(lines))
+
+
+@router.get("/settings")
+def get_settings(
+    request: Request,
+    token: Optional[str] = Query(default=None),
+    account: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    """查看账号当前设置：`id|名称|下限|上限`。带 account=id 则只回一条。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+    rows = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).order_by(ZeppAccount.id).all()
+    if account and account.strip() not in ("", "all"):
+        ids = {int(x) for x in account.replace("，", ",").split(",") if x.strip().isdigit()}
+        rows = [r for r in rows if r.id in ids]
+    if not rows:
+        return _text("失败｜没有匹配的账号，请先绑定 Zepp Life 账号")
+    lines = []
+    for r in rows:
+        label = r.note or mask_account(decrypt_zepp_secret(r.zepp_user))
+        lines.append(f"{r.id}|{label}|{r.random_min}|{r.random_max}")
+    return _text("\n".join(lines))
+
+
+@router.post("/settings")
+async def set_settings(
+    request: Request,
+    token: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    """保存刷步设置到服务端（随机区间 / 备注）——快捷指令里改完，网页和 APP 立刻能看到同一份。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+    p = await _params(request)
+
+    account_id = p.get("account_id") or p.get("account") or ""
+    if str(account_id).strip() in ("", "all"):
+        return _text("失败｜要指定账号 id（先用 /accounts 拿清单）")
+    try:
+        aid = int(str(account_id).strip())
+    except ValueError:
+        return _text("失败｜账号 id 要填数字")
+    acc = db.query(ZeppAccount).filter(ZeppAccount.id == aid, ZeppAccount.user_id == uid).first()
+    if acc is None:
+        return _text("失败｜账号不存在，或不是你名下的账号")
+
+    has_range = p.get("random_min") not in (None, "") or p.get("random_max") not in (None, "")
+    if has_range:
+        lo, hi, err2 = _parse_range(p.get("random_min"), p.get("random_max"))
+        if err2:
+            return _text(err2)
+        acc.random_min, acc.random_max = lo, hi
+    note = (p.get("note") or "").strip()
+    if note:
+        acc.note = note[:64]
+    db.commit()
+
+    label = acc.note or mask_account(decrypt_zepp_secret(acc.zepp_user))
+    return _text(
+        f"成功｜{label} 已保存\n"
+        f"随机 {acc.random_min}~{acc.random_max} 步｜网页和 APP 已同步"
+    )
 
 
 @router.get("/run")
@@ -598,6 +680,11 @@ async def shortcut_bind(
     if not zepp_password:
         return _text("失败｜请填写 Zepp Life 密码")
 
+    # 绑号时可顺手把随机范围定好（不传就按网页端同一套默认值 18000~25000）
+    lo, hi, range_err = _parse_range(p.get("random_min"), p.get("random_max"))
+    if range_err:
+        return _text(range_err)
+
     msg, ok = verify_zepp(zepp_user, zepp_password)
     if not ok:
         return _text(f"失败｜Zepp Life 验证失败：{msg}")
@@ -611,11 +698,13 @@ async def shortcut_bind(
         note=note or None,
         zepp_user=encrypt_zepp_secret(zepp_user),
         zepp_password=encrypt_zepp_secret(zepp_password),
-        random_min=MIN_STEPS,
-        random_max=MAX_STEPS,
+        random_min=lo,
+        random_max=hi,
     )
     db.add(acc)
     db.commit()
     db.refresh(acc)
     label = acc.note or mask_account(zepp_user)
-    return _text(f"成功｜已绑定 {label}\n账号ID={acc.id}｜余额 {balance(db, uid)}")
+    return _text(
+        f"成功｜已绑定 {label}\n"
+        f"账号ID={acc.id}｜随机 {lo}~{hi} 步｜余额 {balance(db, uid)}")
