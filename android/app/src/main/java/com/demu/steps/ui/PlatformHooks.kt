@@ -38,6 +38,9 @@ object PlatformHooks {
     var saveAvatar: (String) -> Boolean = { true }
     var loadAvatar: () -> String? = { null }
 
+    /** 客户端标识：APK 记 "app"，网页入口改成 "web"（服务端据此标注刷步来源） */
+    var clientTag: String = "app"
+
     /** 显示版本号（APK 取 BuildConfig，网页取构建常量） */
     var versionName: String = "0.6.8-beta"
 }

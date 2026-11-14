@@ -83,6 +83,7 @@ object Api {
         val engine = Http.engine ?: throw ApiException("网络层未初始化")
         val payload = body?.let { json.encodeToString(JsonObject.serializer(), it) }
         val headers = buildMap {
+            put("X-Client", com.demu.steps.ui.PlatformHooks.clientTag)
             if (token != null) put("Authorization", "Bearer $token")
             if (payload != null) put("Content-Type", "application/json; charset=utf-8")
         }
