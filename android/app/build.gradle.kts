@@ -32,7 +32,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
+            // 本地内存紧张的机器可用 DEMU_NO_MINIFY=1 跳过 R8（仅用于快速出包验证 UI）
+            isMinifyEnabled = System.getenv("DEMU_NO_MINIFY") != "1"
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
