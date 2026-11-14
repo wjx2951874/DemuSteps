@@ -837,3 +837,10 @@ fun GroupTitle(text: String, onTitleClick: (() -> Unit)? = null) {
 - 生产机 **不是 git 仓库**（`/root/demusteps` 是同步目录）：改代码 = sftp 覆盖对应文件 → `docker compose up -d --build backend`。
 - 根路径 `/` 必须是 **Miuix（Kotlin/Wasm）启动页**（仓库内 `webapp/composeApp/src/wasmJsMain/resources/index.html`，Wasm 构建会自带；线上根 `/` 用它覆盖 `web/index.html`；加载 `demu.js` + `8753b39f…wasm` + `bfa5198f…wasm`）；**`classic.html` 才是 Vant 单页版**（含管理后台）。曾有人把 57.9KB 的 Vant 页写成 `index.html`，导致「网页版退回老界面」，恢复办法：`cp web/old/miuix/index.html web/index.html`。
 - 线上 `.env` 必须含 `ADMIN_EMAIL`（当前 `2864945262@qq.com`），否则管理端验证码发不出。
+
+### 客户端来源识别（2026-11-14）
+
+- 客户端统一发请求头 `X-Client: web | app`（`PlatformHooks.clientTag`，APK 默认 app，网页入口置 web）
+- 后端 `backend/app/routers/steps.py::_client_source()` 优先读该头：`web`→`web`，`app`→`manual`；无头时按 UA 是否含 mozilla 兜底
+- `StepLog.source` 仍为 `web / manual / batch / shortcut / cron`，`/api/steps/logs?source=` 可过滤
+- 计费与来源无关，网页与 App 同权
