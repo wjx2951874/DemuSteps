@@ -1,6 +1,7 @@
 package com.demu.steps.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -185,26 +187,33 @@ fun PointsPage(
                         StatCol("累计已用", points?.let { "${it.totalUsed} 次" } ?: "—", textColor, Modifier.weight(1f))
                         StatCol("累计充值", points?.let { "${it.totalRecharged} 积分" } ?: "—", textColor, Modifier.weight(1f))
                     }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
-            // ---------- 服务规则 ----------
-            GroupTitle("服务规则")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "绑定账号 5 积分；绑定后前 10 天每天 1 积分（含当日 25 次额度）；" +
-                            "第 11 天起每日 25 次内免费；超出按档加收。6 元 = 30 积分够两个号长期，3 元 = 12 积分够一个号 7 天。平台保留调整权。",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = { showRules = true },
-                        colors = ButtonDefaults.buttonColors(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("查看完整规则") }
+                    Spacer(Modifier.height(14.dp))
+                    // 充值 / 消耗规则：收进余额卡里的一行入口，不占首屏独立分组
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showRules = true }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "充值 / 消耗规则",
+                            fontSize = 13.sp,
+                            color = textColor.copy(alpha = 0.8f),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "详情",
+                            fontSize = 13.sp,
+                            color = textColor.copy(alpha = 0.6f),
+                        )
+                        Text(
+                            text = " ›",
+                            fontSize = 13.sp,
+                            color = textColor.copy(alpha = 0.6f),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
