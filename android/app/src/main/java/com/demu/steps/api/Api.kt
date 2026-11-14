@@ -249,6 +249,20 @@ object Api {
         }, token = token)
     }
 
+    /** 老用户名单：统计 + 打码样例（免验证码） */
+    suspend fun legacyAdminPreview(token: String): LegacyPreviewOut =
+        decode(request("GET", "/api/admin/legacy/preview", token = token))
+
+    /** 老用户名单：给固定管理员邮箱发 6 位验证码 */
+    suspend fun legacyAdminOtp(token: String): LegacyOtpOut =
+        decode(request("POST", "/api/admin/legacy/otp", buildJsonObject {}, token = token))
+
+    /** 老用户名单：验证码换全量单号（一次一码，后端写审计） */
+    suspend fun legacyAdminExport(token: String, code: String): LegacyExportOut =
+        decode(request("POST", "/api/admin/legacy/export", buildJsonObject {
+            put("code", code.trim())
+        }, token = token))
+
     // ---------- 积分（用户侧，2026-11-01 billing 体系） ----------
     /** 老用户补发：原微信/支付宝订单号直兑 30 积分（一单一次，兑后锁死） */
     suspend fun legacyClaim(token: String, orderNo: String): LegacyClaimOut =
