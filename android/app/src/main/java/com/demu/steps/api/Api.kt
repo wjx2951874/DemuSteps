@@ -275,6 +275,20 @@ object Api {
     suspend fun legacyMine(token: String): LegacyMineOut =
         decode(request("GET", "/api/points/legacy/mine", token = token))
 
+    /** 管理端：读规则文案（管理员） */
+    suspend fun adminPointRules(token: String): PointsRulesOut =
+        decode(request("GET", "/api/admin/points/rules", token = token))
+
+    /** 管理端：保存规则文案（空串 = 恢复默认） */
+    suspend fun adminSavePointRules(token: String, rules: String): PointsRulesOut =
+        decode(request("POST", "/api/admin/points/rules", buildJsonObject {
+            put("rules", rules)
+        }, token = token))
+
+    /** 积分规则文案（后端可随时改，取不到就用本地默认兜底） */
+    suspend fun pointsRules(): PointsRulesOut =
+        decode(request("GET", "/api/points/rules"))
+
     suspend fun pointsBalance(token: String): PointsOut =
         decode(request("GET", "/api/points/balance", token = token))
 

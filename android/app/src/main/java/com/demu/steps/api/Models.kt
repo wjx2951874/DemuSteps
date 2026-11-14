@@ -295,6 +295,12 @@ data class PointsOut(
 )
 
 @Serializable
+data class PointsRulesOut(
+    val rules: String = "",
+    @SerialName("legacy_points") val legacyPoints: Int = 30,
+)
+
+@Serializable
 data class PointLogItem(
     val delta: Int = 0,
     val reason: String = "",

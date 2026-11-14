@@ -32,8 +32,12 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Info
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.LegacyClaimItem
@@ -48,6 +52,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -93,6 +98,8 @@ fun PointsPage(
     var tipBody by remember { mutableStateOf("") }
     var tipShow by remember { mutableStateOf(false) }
     var showRules by remember { mutableStateOf(false) }
+    // 规则文案不写死在客户端：进页面时从后端取（后台随时能改），取不到才回本地兜底
+    var rulesText by remember { mutableStateOf(DEFAULT_POINTS_RULES) }
 
     fun refresh() {
         scope.launch {
@@ -106,6 +113,8 @@ fun PointsPage(
                 logs = Api.pointsLogs(token).items
                 orders = Api.myPointsOrders(token).items
                 legacyItems = runCatching { Api.legacyMine(token).items }.getOrElse { legacyItems }
+                runCatching { Api.pointsRules().rules }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }?.let { rulesText = it }
             } catch (e: ApiException) {
                 if (e.unauthorized) onSessionExpired()
                 else if (!hasCache) onError("加载失败", e.message ?: "无法获取积分数据")
@@ -138,6 +147,16 @@ fun PointsPage(
                 largeTitle = "积分中心",
                 scrollBehavior = titleScroll,
                 navigationIcon = { MiuixBackButton(onClick = onBack) },
+                actions = {
+                    // 右上角 i：积分规则全部收进这个弹窗（页面不再裸放规则长文本）
+                    IconButton(onClick = { showRules = true }) {
+                        Icon(
+                            imageVector = MiuixIcons.Info,
+                            contentDescription = "积分规则",
+                            tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+                        )
+                    }
+                },
             )
         },
     ) { paddingValues ->
@@ -189,33 +208,6 @@ fun PointsPage(
                         StatCol("累计已用", points?.let { "${it.totalUsed} 次" } ?: "—", textColor, Modifier.weight(1f))
                         StatCol("累计充值", points?.let { "${it.totalRecharged} 积分" } ?: "—", textColor, Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(14.dp))
-                    // 充值 / 消耗规则：收进余额卡里的一行入口，不占首屏独立分组
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showRules = true }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "充值 / 消耗规则",
-                            fontSize = 13.sp,
-                            color = textColor.copy(alpha = 0.8f),
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "详情",
-                            fontSize = 13.sp,
-                            color = textColor.copy(alpha = 0.6f),
-                        )
-                        Text(
-                            text = " ›",
-                            fontSize = 13.sp,
-                            color = textColor.copy(alpha = 0.6f),
-                        )
-                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -265,91 +257,16 @@ fun PointsPage(
             }
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 爱发电充值 ----------
-            GroupTitle("爱发电充值")
+            // ---------- 赞助充值（留言只写账户或账号，不再有绑定码/订单号） ----------
+            GroupTitle("赞助充值")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "赞助时在爱发电留言里填写你的注册邮箱或下面的绑定码，3 分钟内系统会自动核对并到账，无需再登记订单号。没填凭证的订单不会自动到账（只凭订单号无法证明这单是你的）。",
+                        text = "在爱发电赞助时，留言里直接写你的 Demu 注册邮箱或账号即可，系统核对后自动到账——不用绑定码，也不用登记订单号。",
                         fontSize = 13.sp,
+                        lineHeight = 19.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )
-                    Spacer(Modifier.height(12.dp))
-                    // 充值绑定码：订单归属凭证（防止别人拿你的订单号来兑换）
-                    val bindCode = points?.rechargeCode.orEmpty()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "我的绑定码",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            )
-                            Text(
-                                text = bindCode.ifBlank { "获取中…" },
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                            // 留言填注册邮箱同样有效（与购买时留下的联系方式一致）
-                            Text(
-                                text = points?.bindEmail?.takeIf { it.isNotBlank() }?.let { "或留言填注册邮箱（$it）" } ?: "",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                        Button(
-                            onClick = {
-                                if (bindCode.isNotBlank()) {
-                                    PlatformHooks.copyText(bindCode)
-                                    PlatformHooks.toast("绑定码已复制")
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(),
-                            enabled = bindCode.isNotBlank(),
-                        ) { Text("复制") }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = orderInput,
-                        onValueChange = { orderInput = it.filter { c -> c.isDigit() }.take(33) },
-                        label = "爱发电订单号",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val no = orderInput.trim()
-                            if (no.length != 33) {
-                                keyboard?.hide()
-                                tip("提交失败", "订单号应为 33 位数字，请从爱发电订单详情重新复制")
-                                return@Button
-                            }
-                            keyboard?.hide()
-                            busy = true
-                            scope.launch {
-                                try {
-                                    val r = Api.submitPointsOrder(token, no)
-                                    orderInput = ""
-                                    tip("已提交", r.message.ifBlank { "订单已登记，等待核销" })
-                                    refresh()
-                                } catch (e: ApiException) {
-                                    if (e.unauthorized) onSessionExpired() else tip("提交失败", e.message ?: "订单号无效")
-                                } catch (_: Exception) {
-                                    tip("网络错误", "无法连接服务器，请稍后重试")
-                                }
-                                busy = false
-                            }
-                        },
-                        enabled = !busy && orderInput.trim().length == 33,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (busy) "处理中…" else "登记订单号") }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -445,84 +362,6 @@ fun PointsPage(
                 }
             }
 
-            // ---------- 老用户补发（原微信/支付宝订单号直兑） ----------
-            GroupTitle("老用户补发")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "2022 版旧激活码已停用。当年通过微信/支付宝直接付款买过激活码的，用原交易单号兑换，按 6 元档补发 30 积分，一单一次，兑后单号失效。",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    TextField(
-                        value = legacyInput,
-                        onValueChange = { legacyInput = it },
-                        label = "原微信/支付宝订单号",
-                        singleLine = true,
-                        // 单号是纯数字但可能带空格/前缀，别用 Number 键盘限制字符
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val no = legacyInput.trim().replace(" ", "")
-                            if (no.isBlank()) {
-                                keyboard?.hide()
-                                tip("兑换失败", "请先填写原微信/支付宝订单号")
-                                return@Button
-                            }
-                            keyboard?.hide()
-                            legacyBusy = true
-                            scope.launch {
-                                try {
-                                    val r = Api.legacyClaim(token, no)
-                                    legacyInput = ""
-                                    tip("兑换成功", r.message.ifBlank { "30 积分已到账，当前余额 ${r.balance} 积分" })
-                                    refresh()
-                                } catch (e: ApiException) {
-                                    if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "订单号不对")
-                                } catch (_: Exception) {
-                                    tip("网络错误", "无法连接服务器，请稍后重试")
-                                }
-                                legacyBusy = false
-                            }
-                        },
-                        enabled = !legacyBusy && legacyInput.trim().isNotBlank(),
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (legacyBusy) "处理中…" else "兑换 30 积分") }
-                    if (legacyItems.isNotEmpty()) {
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = "已兑换记录",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        legacyItems.forEach { item ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = item.orderNo, fontSize = 13.sp, maxLines = 2)
-                                    Text(
-                                        text = "已兑换 ${item.points} 积分 · ${formatLegacyTime(item.claimedAt)}",
-                                        fontSize = 12.sp,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                                    )
-                                }
-                                Text(
-                                    text = "已兑换",
-                                    fontSize = 12.sp,
-                                    color = MiuixTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
             Spacer(Modifier.height(40.dp))
         }
     }
@@ -535,36 +374,133 @@ fun PointsPage(
         onDismiss = { tipShow = false },
     )
 
-    // 完整规则（长文本左对齐，PrivacyDialog 同款观感）
-    HyperDialog(
-        show = showRules,
-        title = "积分规则",
-        onDismiss = { showRules = false },
-    ) {
-        Text(
-            text = """
-                · 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
-                  买过 3 元档的，补 4 元升级包到 30 积分（合计 7 元）；2.5 元 = 10 积分
-                · 积分归属 Demu 账户（总池），按 Zepp Life 账号独立计次
-                · 绑定账号：一次性 5 积分
-                · 绑定后前 10 天：每天 1 积分，含当日 25 次请求额度（当天无请求不扣）
-                · 第 11 天起：每日 25 次内免费
-                · 超额阶梯（跨档才扣，不重复累积）：
-                  26~100 次 +2；101~200 次 +3；201~500 次 +5；
-                  501 起每 500 次 +5
-                · 「次」= 每小时增量写入请求（渐进式一天最多 24 次）
-                · 平台保留调整权，规则变更会在应用内公布
-            """.trimIndent(),
-            fontSize = 13.sp,
-            lineHeight = 20.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f),
-            modifier = Modifier.padding(bottom = 20.dp),
-        )
-        Button(
-            onClick = { showRules = false },
-            colors = ButtonDefaults.buttonColorsPrimary(),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("知道了") }
+    // 积分规则弹窗（右上角 i 打开）：规则文案由后端下发、可随时改；最下方接「老用户补发」。
+    // 换成 Dialog 版面板（MiuixDialogSheet）：里面有输入框，键盘弹起时不会再把整块面板顶飞。
+    MiuixDialogSheet(show = showRules, onDismissRequest = { keyboard?.hide(); showRules = false }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 24.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "积分规则",
+                fontSize = 20.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = rulesText,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(22.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "老用户补发",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "补发 30 积分",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "2022 版旧激活码已停用。当年通过微信/支付宝直接付款买过激活码的，用原交易单号兑换，一单一次，兑后单号失效。",
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = legacyInput,
+                onValueChange = { legacyInput = it },
+                label = "原微信/支付宝订单号",
+                // 之前的黑框就是 label 浮起后那块底色：当占位符用就不会多出一块
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    val no = legacyInput.trim().replace(" ", "")
+                    if (no.isBlank()) {
+                        keyboard?.hide()
+                        tip("兑换失败", "请先填写原微信/支付宝订单号")
+                        return@Button
+                    }
+                    keyboard?.hide()
+                    legacyBusy = true
+                    scope.launch {
+                        try {
+                            val r = Api.legacyClaim(token, no)
+                            legacyInput = ""
+                            tip("兑换成功", r.message.ifBlank { "30 积分已到账，当前余额 ${r.balance} 积分" })
+                            refresh()
+                        } catch (e: ApiException) {
+                            if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "订单号不对")
+                        } catch (_: Exception) {
+                            tip("网络错误", "无法连接服务器，请稍后重试")
+                        }
+                        legacyBusy = false
+                    }
+                },
+                enabled = !legacyBusy && legacyInput.trim().isNotBlank(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (legacyBusy) "处理中…" else "兑换 30 积分") }
+            if (legacyItems.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "已兑换记录",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                legacyItems.forEach { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = item.orderNo, fontSize = 13.sp, maxLines = 2)
+                            Text(
+                                text = "已兑换 ${item.points} 积分 · ${formatLegacyTime(item.claimedAt)}",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                            )
+                        }
+                        Text(
+                            text = "已兑换",
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = { keyboard?.hide(); showRules = false },
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("知道了") }
+        }
     }
 }
 
@@ -598,3 +534,18 @@ private fun reasonLabel(reason: String): String = when (reason) {
 /** 老用户补发改了时间格式：后端给 2026-11-14T04:42:55，只取到分钟 */
 private fun formatLegacyTime(raw: String?): String =
     raw.orEmpty().replace("T", " ").take(16).ifBlank { "-" }
+
+/** 后端还没下发（或网络失败）时的兜底规则文案，和后端 DEFAULT_POINT_RULES 保持一致 */
+private val DEFAULT_POINTS_RULES = """
+· 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
+  买过 3 元档的，补 4 元升级包到 30 积分（合计 7 元）；2.5 元 = 10 积分
+· 积分归属 Demu 账户（总池），按 Zepp Life 账号独立计次
+· 绑定账号：一次性 5 积分
+· 绑定后前 10 天：每天 1 积分，含当日 25 次请求额度（当天无请求不扣）
+· 第 11 天起：每日 25 次内免费
+· 超额阶梯（跨档才扣，不重复累积）：
+  26~100 次 +2；101~200 次 +3；201~500 次 +5；
+  501 起每 500 次 +5
+· 「次」= 每小时增量写入请求（渐进式一天最多 24 次）
+· 平台保留调整权，规则变更会在应用内公布
+""".trimIndent()

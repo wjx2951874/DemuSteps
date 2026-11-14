@@ -386,18 +386,19 @@ fun MiuixConfirmContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (cancelVisible) {
-                // 尺寸全部交给 Miuix 默认值：InstallerX-Revived 的 InstallPrepareContent 只给 weight(1f)，
-                // 不传 insideMargin / minHeight / 字号。左右两个用同一组件，高度天然一致、文字不会被裁。
-                Button(
+                // 与 InstallerX-Revived 的 InstallPrepareContent 完全一致：
+                // TextButton(text = ...) + textButtonColors + 只给 weight(1f)，不传任何尺寸/字号。
+                // 之前用 Button(colors=buttonColors) 混着写，和 TextButton 的默认高度/内边距不是一个基线，
+                // 两个按钮就会一高一矮、文字贴边。
+                TextButton(
                     onClick = onCancel,
-                    colors = ButtonDefaults.buttonColors(
+                    text = "取消",
+                    colors = ButtonDefaults.textButtonColors(
                         color = MiuixTheme.colorScheme.secondaryContainer,
-                        contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
+                        textColor = MiuixTheme.colorScheme.onSecondaryContainer,
                     ),
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(text = "取消", color = MiuixTheme.colorScheme.onSecondaryContainer)
-                }
+                )
             }
             if (progress != null) {
                 ProgressButton(
@@ -422,25 +423,13 @@ fun MiuixConfirmContent(
                         )
                     }
                 }
-            } else Button(
+            } else TextButton(
                 onClick = onConfirm,
+                text = confirmText,
                 enabled = confirmEnabled,
-                colors = ButtonDefaults.buttonColorsPrimary(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
                 modifier = Modifier.weight(1f),
-            ) {
-                if (confirmIndicator) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        InfiniteProgressIndicator(
-                            size = 18.dp,
-                            color = MiuixTheme.colorScheme.onPrimary,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = confirmText, color = MiuixTheme.colorScheme.onPrimary)
-                    }
-                } else {
-                    Text(text = confirmText, textAlign = TextAlign.Center)
-                }
-            }
+            )
         }
         } // end 面板高度约束
     }
