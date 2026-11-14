@@ -135,6 +135,16 @@ fun MainScreen(
                     largeTitleColor = MiuixTheme.colorScheme.onSurface,
                     scrollBehavior = topBarScroll,
                     actions = {
+                        // 首页右上角「i」圆圈：进刷步记录（替代原来列表底部那行入口）
+                        if (selected == 0) {
+                            IconButton(onClick = { recordInitialSource = "all"; recordOpen = true }) {
+                                Icon(
+                                    imageVector = MiuixIcons.Info,
+                                    contentDescription = "刷步记录",
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                         // 自动化页右上角「i」圆圈：进入自动化执行记录二级页
                         if (selected == 1) {
                             IconButton(onClick = { recordInitialSource = "auto"; recordOpen = true }) {

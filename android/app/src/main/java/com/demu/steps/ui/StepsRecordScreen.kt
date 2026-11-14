@@ -100,9 +100,20 @@ fun StepsRecordScreen(
         val t = token ?: return@LaunchedEffect
         loading = true
         try {
-            val h = Api.history(t, page = 1, pageSize = 200)
-            raw = h.items
-            page = 1
+            // 后端 /api/steps/history 的 page_size 上限是 100（超过直接 422「数值超出允许范围」），
+            // 首屏要 200 条做本地筛选，就连续拉两页合并，而不是一次要 200。
+            val first = Api.history(t, page = 1, pageSize = 100)
+            var items = first.items
+            var nextPage = 1
+            if (items.isNotEmpty()) {
+                runCatching {
+                    val second = Api.history(t, page = 2, pageSize = 100)
+                    items = items + second.items
+                    nextPage = 2
+                }
+            }
+            raw = items
+            page = nextPage
         } catch (e: ApiException) {
             if (e.unauthorized) onSessionExpired()
             else if (raw.isEmpty()) onError("加载失败", e.message ?: "无法获取刷步记录")
