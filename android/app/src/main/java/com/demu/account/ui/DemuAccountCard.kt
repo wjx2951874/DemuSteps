@@ -1,8 +1,5 @@
 package com.demu.account.ui
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,7 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -128,14 +125,8 @@ private fun LoginRow(title: String, subtitle: String) {
     }
 }
 
-/** users.avatar 是 data URL（base64 PNG/JPEG），解码成 Bitmap；失败返回 null 走首字母兜底 */
-private fun demuDecodeAvatar(url: String): Bitmap? = runCatching {
-    if (url.isBlank()) return null
-    val base64 = if (url.startsWith("data:")) url.substringAfter("base64,", "") else ""
-    if (base64.isBlank()) return null
-    val bytes = Base64.decode(base64, Base64.DEFAULT)
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-}.getOrNull()
+/** 头像解码：APK 用 BitmapFactory，网页用 skia；失败返回 null 走首字母兜底 */
+private fun demuDecodeAvatar(url: String): ImageBitmap? = PlatformHooks.decodeImage(url)
 
 @Composable
 private fun ProfileRow(
@@ -166,7 +157,7 @@ private fun ProfileRow(
                 avatar(avatarSize)
             } else if (bitmap != null) {
                 Image(
-                    bitmap = bitmap.asImageBitmap(),
+                    bitmap = bitmap,
                     contentDescription = profile.displayName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

@@ -1,9 +1,5 @@
 package com.demu.account.ui
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.Base64
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,12 +47,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.demu.steps.ui.PlatformHooks
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -123,7 +120,7 @@ fun DemuAccountPage(
         mutableStateOf(TextFieldValue(profile.nickname, TextRange(profile.nickname.length)))
     }
 
-    BackHandler { onBack() }
+    com.demu.steps.ui.DemuBackHandler(enabled = true) { onBack() }
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
@@ -646,7 +643,6 @@ private fun DemuSheetDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
         ),
     ) {
         BoxWithConstraints(
@@ -919,7 +915,7 @@ fun DemuAccountAvatar(
     ) {
         if (bitmap != null) {
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = bitmap,
                 contentDescription = name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -937,14 +933,8 @@ fun DemuAccountAvatar(
     }
 }
 
-/** users.avatar 存 data URL（base64），解码成 Bitmap；失败返回 null 走默认图标 */
-private fun demuDecodeAvatar(url: String): Bitmap? = runCatching {
-    if (url.isBlank()) return null
-    val base64 = if (url.startsWith("data:")) url.substringAfter("base64,", "") else ""
-    if (base64.isBlank()) return null
-    val bytes = Base64.decode(base64, Base64.DEFAULT)
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-}.getOrNull()
+/** 头像解码：APK 用 BitmapFactory，网页用 skia；失败返回 null 走默认图标 */
+private fun demuDecodeAvatar(url: String): ImageBitmap? = PlatformHooks.decodeImage(url)
 
 internal fun demuFormatDate(epochSec: Long): String {
     if (epochSec <= 0) return "—"
