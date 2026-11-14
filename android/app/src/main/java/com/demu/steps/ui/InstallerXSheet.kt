@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -202,7 +203,12 @@ fun MiuixConfirmContent(
     // 标题 + 提示卡固定在弹层顶部，只有表单区滚动：
     // 之前整块塞进 LazyColumn，输入框一聚焦系统就会把它滚进视口，
     // 标题和提示卡被挤出屏幕（只剩一截提示卡边，顶部像被裁掉）。按钮也固定底部，永远可点。
-    Column(modifier = Modifier.fillMaxWidth().imePadding().heightIn(max = 560.dp)) {
+    // 高度不再写死 560dp：键盘弹出时 560 + 键盘高度会顶出屏幕（弹层整体上移、标题被裁）。
+    // 把 imePadding 放在最外层，再读 BoxWithConstraints 的剩余高度算上限，键盘多高都自动让位。
+    Column(modifier = Modifier.fillMaxWidth().imePadding()) {
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val maxH = with(androidx.compose.ui.platform.LocalDensity.current) { constraints.maxHeight.toDp() }
+        Column(modifier = Modifier.fillMaxWidth().heightIn(max = (maxH - 20.dp).coerceAtLeast(200.dp))) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp),
@@ -301,6 +307,8 @@ fun MiuixConfirmContent(
                 }
             }
         }
+        } // end 面板高度约束
+      } // end BoxWithConstraints
     }
 }
 

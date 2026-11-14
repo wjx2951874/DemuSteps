@@ -607,6 +607,7 @@ private fun DemuSheetDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .background(Color.Black.copy(alpha = 0.42f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -616,13 +617,14 @@ private fun DemuSheetDialog(
             contentAlignment = Alignment.BottomCenter,
         ) {
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val imePx = WindowInsets.ime.getBottom(density)
-            // 键盘弹出后还剩多少高度；再留出底部 44dp 外距
-            val panelMaxHeight = with(density) { (constraints.maxHeight - imePx).toDp() } - 44.dp
+            // imePadding 已经把这个 Box 的可用高度按键盘缩过一遍，
+            // 所以直接读 constraints.maxHeight 就是「键盘上沿到屏幕顶」的真实剩余高度。
+            // 之前手动读 WindowInsets.ime 再减一次，Dialog 窗口拿不到 insets 时算出全屏高，
+            // 面板就会被键盘顶出屏幕（表现为弹窗整体上移、标题被裁）。
+            val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 44.dp
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
                     // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 44.dp)
                     .heightIn(max = panelMaxHeight.coerceAtLeast(180.dp))
