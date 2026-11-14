@@ -79,6 +79,15 @@
   .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 56px 20px; line-height: 1.8; }
   .empty .ico { font-size: 34px; opacity: .35; display: block; margin-bottom: 12px; }
   .empty .t { color: var(--text); font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .skeleton { pointer-events: none; }
+  .sk, .sk-line { background: linear-gradient(90deg, #eef2f8 25%, #f6f9ff 37%, #eef2f8 63%);
+    background-size: 400% 100%; animation: sk 1.2s ease infinite; }
+  html[data-theme="dark"] .sk, html[data-theme="dark"] .sk-line {
+    background: linear-gradient(90deg, #1e2128 25%, #262a33 37%, #1e2128 63%); background-size: 400% 100%; }
+  .sk { width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; }
+  .sk-line { height: 12px; border-radius: 6px; margin: 6px 0; }
+  .sk-line.w60 { width: 60%; } .sk-line.w40 { width: 40%; }
+  @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
   .loading-box { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 0; }
 
   .points-card { margin: 16px 16px 4px; border-radius: 18px; padding: 20px;
@@ -198,7 +207,7 @@ const authReq = (m, p, b) => req(m, AUTH, String(p).replace(/^\/api/, ""), b);
 const bizReq = (m, p, b) => req(m, BIZ, p, b);
 
 function maskAccount(u) { if (!u) return ""; if (u.length <= 3) return "***"; return u.slice(0, 3) + "***" + u.slice(-2); }
-function fmtTime(s) { if (!s) return "-"; return s.replace("T", " ").slice(0, 19); }
+function fmtTime(s) { if (!s) return "-"; const d = new Date(s); if (isNaN(d.getTime())) return s.replace("T", " ").slice(0, 19); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
 function toast(t) { vant.showToast(t); }
 function confirmDlg(title, msg) { return vant.showConfirmDialog({ title, message: msg }); }
 
@@ -361,10 +370,14 @@ const Forgot = {
 };
 
 // ================= 主界面 =================
+// 页面级缓存：从记录/积分/设置页返回首页时立即复用上次数据，不再空白两秒
+const HomeCache = { accounts: [], rules: [], points: null, loaded: false };
+
 const Home = {
   setup() {
-    const accounts = ref([]);
-    const rules = ref([]);
+    const accounts = ref(HomeCache.accounts || []);
+    const rules = ref(HomeCache.rules || []);
+    const loaded = ref(HomeCache.loaded);
     let _meRaw = null;
     try { _meRaw = JSON.parse(localStorage.getItem("demu_me") || "null"); } catch (e) { localStorage.removeItem("demu_me"); }
     const me = ref(_meRaw);
@@ -391,6 +404,8 @@ const Home = {
         accounts.value = a.items || [];
         rules.value = r.items || [];
         points.value = p;
+        HomeCache.accounts = accounts.value; HomeCache.rules = rules.value; HomeCache.points = p; HomeCache.loaded = true;
+        loaded.value = true;
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
     onMounted(() => {
@@ -572,7 +587,7 @@ const Home = {
     }
     watch(profileDlg, (v) => { if (v) nickInput.value = (me.value && me.value.nickname) || ""; });
     const isAdmin = computed(() => !!(me.value && me.value.is_admin));
-    return { accounts, rules, me, points, active, loading, stepsDlg, stepTarget, stepInput, ruleDlg, ruleEditingId, ruleName, ruleHour, ruleMinute, ruleMode, ruleSteps, ruleLo, ruleHi, ruleFreq, ruleWeekdays, ruleDates, newAcctDlg, acctForm,
+    return { accounts, rules, me, points, active, loading, loaded, stepsDlg, stepTarget, stepInput, ruleDlg, ruleEditingId, ruleName, ruleHour, ruleMinute, ruleMode, ruleSteps, ruleLo, ruleHi, ruleFreq, ruleWeekdays, ruleDates, newAcctDlg, acctForm,
       loadAll, runSingle, doSingle, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, addAccount, deleteAccount, logout, isAdmin, maskAccount,
       profileDlg, themeDlg, pwdDlg, emailDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail };
@@ -586,7 +601,11 @@ const Home = {
             <van-button size="small" type="primary" plain round icon="plus" @click="newAcctDlg = true">添加账号</van-button>
           </template>
         </van-nav-bar>
-        <div v-if="!accounts.length" class="empty"><span class="ico">⌚</span><div class="t">还没有绑定 Zepp Life 账号</div><div>点右上角「添加账号」绑定后即可刷步</div></div>
+        <div v-if="!loaded" class="acct-card skeleton" v-for="n in 3" :key="'sk'+n">
+          <div class="acct-avatar sk"></div>
+          <div class="acct-info"><div class="sk-line w60"></div><div class="sk-line w40"></div></div>
+        </div>
+        <div v-else-if="!accounts.length" class="empty"><span class="ico">⌚</span><div class="t">还没有绑定 Zepp Life 账号</div><div>点右上角「添加账号」绑定后即可刷步</div></div>
         <div class="acct-card" v-for="a in accounts" :key="a.id">
           <div class="acct-avatar">{{ (a.note || maskAccount(a.zepp_user) || 'Z')[0].toUpperCase() }}</div>
           <div class="acct-info">
@@ -612,7 +631,8 @@ const Home = {
             <van-button size="small" type="primary" plain round icon="plus" @click="openCreate">新建规则</van-button>
           </template>
         </van-nav-bar>
-        <div v-if="!rules.length" class="empty"><span class="ico">⏱</span><div class="t">还没有自动化规则</div><div>点右上角「新建规则」，到点自动刷步</div></div>
+        <div v-if="!loaded" class="loading-box">正在加载规则…</div>
+        <div v-else-if="!rules.length" class="empty"><span class="ico">⏱</span><div class="t">还没有自动化规则</div><div>点右上角「新建规则」，到点自动刷步</div></div>
         <van-cell-group inset v-else>
           <van-cell v-for="r in rules" :key="r.id" :title="r.name || '未命名规则'" center
             :label="(r.frequency === 'weekday' ? '工作日' : r.frequency === 'weekend' ? '周末' : r.frequency === 'custom_weekdays' ? '自定义星期' : r.frequency === 'date_list' ? '指定日期' : '每天') + ' ' + String(r.hour).padStart(2,'0') + ':' + String(r.minute).padStart(2,'0') + ' · ' + (r.step_mode === 'random_global' ? (r.random_min + '~' + r.random_max) : (r.fixed_steps + ' 步'))">
