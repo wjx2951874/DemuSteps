@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -162,7 +163,7 @@ fun MiuixConfirmContent(
     // 标题 + 提示卡固定在弹层顶部，只有表单区滚动：
     // 之前整块塞进 LazyColumn，输入框一聚焦系统就会把它滚进视口，
     // 标题和提示卡被挤出屏幕（只剩一截提示卡边，顶部像被裁掉）。按钮也固定底部，永远可点。
-    Column(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().imePadding().heightIn(max = 560.dp)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp),

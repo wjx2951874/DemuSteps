@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -512,6 +513,7 @@ fun AutomationTab(
                     modifier = Modifier
                         .fillMaxSize()
                         // 编辑器二级页：胶囊/backdrop 不显示，滚动不驱动 ScrollTick（每像素全局重绘会卡死滚动）
+                        .imePadding()
                         .verticalScroll(editScroll)
                         .padding(paddingValues)
                         .padding(horizontal = 16.dp),
@@ -806,6 +808,7 @@ fun AutomationTab(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .imePadding()
                     .verticalScroll(listScroll)
                     .padding(16.dp),
             ) {
