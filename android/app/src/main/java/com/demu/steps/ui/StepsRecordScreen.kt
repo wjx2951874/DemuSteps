@@ -53,14 +53,17 @@ import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /**
  * 刷步记录（首页与自动化页共用的二级页）。
  *
- * 支持三种筛选：来源（全部 / 自动化 / 手动 / 快捷指令）、时间（全部 / 今天 / 近 7 天 / 近 30 天）、
- * 账户。列表统一按时间倒序，分页加载更多。
+ * 筛选全部在内存里完成（不走网络）：一次拉最新 200 条，切换来源 / 时间 / 账户立即生效，
+ * 不再每点一下胶囊都等接口回来（旧版卡顿就在这里）。
+ *
+ * @param initialSource 进入时预选的来源：all / auto / manual / shortcut
  */
 @Composable
 fun StepsRecordScreen(
@@ -68,20 +71,19 @@ fun StepsRecordScreen(
     onBack: () -> Unit,
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
+    initialSource: String = "all",
 ) {
     val scope = rememberCoroutineScope()
     val scroll = MiuixScrollBehavior()
 
-    var items by remember { mutableStateOf<List<LogItem>>(emptyList()) }
-    var total by remember { mutableIntStateOf(0) }
+    var raw by remember { mutableStateOf<List<LogItem>>(emptyList()) }
     var page by remember { mutableIntStateOf(1) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
     var detail by remember { mutableStateOf<LogItem?>(null) }
 
-    // 筛选状态：来源 / 时间 / 账户
-    var sourceFilter by remember { mutableStateOf("all") }
+    var sourceFilter by remember { mutableStateOf(initialSource) }
     var daysFilter by remember { mutableIntStateOf(0) }
     var accountFilter by remember { mutableIntStateOf(0) }
 
@@ -90,37 +92,43 @@ fun StepsRecordScreen(
         try {
             accounts = Api.listAccounts(t).items
         } catch (_: Exception) {
-            // 账户列表仅用于筛选，拉不到不影响记录展示
+            // 账户列表只用于筛选，拉不到不影响记录
         }
     }
 
-    LaunchedEffect(token, sourceFilter, daysFilter, accountFilter) {
+    LaunchedEffect(token) {
         val t = token ?: return@LaunchedEffect
         loading = true
         try {
-            val h = Api.history(
-                t,
-                page = 1,
-                pageSize = 40,
-                source = when (sourceFilter) {
-                    "auto" -> "cron"
-                    "manual" -> "manual,batch"
-                    "shortcut" -> "shortcut"
-                    else -> null
-                },
-                accountId = accountFilter.takeIf { it > 0 },
-                days = daysFilter.takeIf { it > 0 },
-            )
-            items = h.items
-            total = h.total
+            val h = Api.history(t, page = 1, pageSize = 200)
+            raw = h.items
             page = 1
         } catch (e: ApiException) {
             if (e.unauthorized) onSessionExpired()
-            else if (items.isEmpty()) onError("加载失败", e.message ?: "无法获取刷步记录")
+            else if (raw.isEmpty()) onError("加载失败", e.message ?: "无法获取刷步记录")
         } catch (e: Exception) {
-            if (items.isEmpty()) onError("网络错误", "网络异常，请检查网络")
+            if (raw.isEmpty()) onError("网络错误", "网络异常，请检查网络")
         }
         loading = false
+    }
+
+    // 本地筛选：切胶囊零延迟
+    val filtered = remember(raw, sourceFilter, daysFilter, accountFilter, loading) {
+        val today = LocalDate.now()
+        raw.filter { log ->
+            val okSource = when (sourceFilter) {
+                "auto" -> log.source == "cron"
+                "manual" -> log.source == "manual" || log.source == "batch"
+                "shortcut" -> log.source == "shortcut"
+                else -> true
+            }
+            val okAccount = accountFilter == 0 || log.accountId == accountFilter
+            val okDays = if (daysFilter == 0) true else {
+                val d = localDateOf(log.createdAt)
+                d != null && !d.isBefore(today.minusDays((daysFilter - 1).toLong()))
+            }
+            okSource && okAccount && okDays
+        }
     }
 
     fun loadMore() {
@@ -130,21 +138,8 @@ fun StepsRecordScreen(
         scope.launch {
             try {
                 val next = page + 1
-                val h = Api.history(
-                    t,
-                    page = next,
-                    pageSize = 40,
-                    source = when (sourceFilter) {
-                        "auto" -> "cron"
-                        "manual" -> "manual,batch"
-                        "shortcut" -> "shortcut"
-                        else -> null
-                    },
-                    accountId = accountFilter.takeIf { it > 0 },
-                    days = daysFilter.takeIf { it > 0 },
-                )
-                items = items + h.items
-                total = h.total
+                val h = Api.history(t, page = next, pageSize = 100)
+                raw = raw + h.items
                 page = next
             } catch (_: Exception) {
             }
@@ -161,14 +156,6 @@ fun StepsRecordScreen(
                 scrollBehavior = scroll,
                 title = "刷步记录",
                 navigationIcon = { MiuixBackButton(onClick = onBack) },
-                actions = {
-                    Text(
-                        text = "共 $total 条",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        modifier = Modifier.padding(end = 16.dp),
-                    )
-                },
             )
         },
     ) { padding ->
@@ -183,7 +170,7 @@ fun StepsRecordScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 RecordChip("全部", sourceFilter == "all") { sourceFilter = "all" }
@@ -197,7 +184,7 @@ fun StepsRecordScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 RecordChip("全部时间", daysFilter == 0) { daysFilter = 0 }
@@ -207,7 +194,7 @@ fun StepsRecordScreen(
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(28.dp)
+                        .height(26.dp)
                         .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.12f)),
                 )
                 RecordChip("全部账户", accountFilter == 0) { accountFilter = 0 }
@@ -217,35 +204,45 @@ fun StepsRecordScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = buildString {
+                    if (loading && raw.isEmpty()) append("加载中…")
+                    else {
+                        append("共 ${filtered.size} 条")
+                        if (filtered.size < raw.size) append("（从 ${raw.size} 条中筛选）")
+                    }
+                },
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                modifier = Modifier.padding(start = 20.dp, bottom = 6.dp),
+            )
 
             when {
-                loading && items.isEmpty() -> Box(
+                loading && raw.isEmpty() -> Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 80.dp),
                     contentAlignment = Alignment.Center,
                 ) { InfiniteProgressIndicator(size = 22.dp, color = MiuixTheme.colorScheme.primary) }
 
-                items.isEmpty() -> EmptyRecords()
+                filtered.isEmpty() -> EmptyRecords()
 
                 else -> {
-                    items.forEach { log ->
+                    filtered.forEach { log ->
                         RecordRow(log) { detail = log }
                         Spacer(Modifier.height(8.dp))
                     }
-                    if (items.size < total) {
-                        Spacer(Modifier.height(4.dp))
-                        Button(
-                            onClick = { loadMore() },
-                            enabled = !loadingMore,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        ) {
-                            if (loadingMore) {
-                                InfiniteProgressIndicator(size = 17.dp, color = MiuixTheme.colorScheme.primary)
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(if (loadingMore) "加载中…" else "加载更多")
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        onClick = { loadMore() },
+                        enabled = !loadingMore,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    ) {
+                        if (loadingMore) {
+                            InfiniteProgressIndicator(size = 17.dp, color = MiuixTheme.colorScheme.primary)
+                            Spacer(Modifier.width(8.dp))
                         }
+                        Text(if (loadingMore) "加载中…" else "加载更早的记录")
                     }
                     Spacer(Modifier.height(32.dp))
                 }
@@ -295,11 +292,17 @@ private fun RecordChip(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     ) {
-        Text(text = text, fontSize = 13.sp, color = fg, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            color = fg,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
     }
 }
 
-/** 单条记录卡片：状态图标 + 账号/步数/来源 + 时间 */
+/** 单条记录卡片 */
 @Composable
 private fun RecordRow(log: LogItem, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onClick)) {
@@ -408,9 +411,19 @@ private fun maskAccountText(raw: String): String {
     return raw.take(3) + "****" + raw.takeLast(4)
 }
 
+/** 记录时间的本地日期（「今天 / 近 N 天」筛选用） */
+private fun localDateOf(iso: String?): LocalDate? {
+    if (iso.isNullOrBlank()) return null
+    return try {
+        OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+    } catch (e: Exception) {
+        null
+    }
+}
+
 /**
  * 后端返回 UTC ISO 时间（带 +00:00），这里换算成设备本地时区显示。
- * 此前直接把 ISO 字符串截取展示，等于显示 UTC，用户看到「下午 6 点执行」而实际是凌晨 2 点。
+ * 此前直接截取 ISO 字符串展示，等于显示 UTC，用户看到「下午 6 点执行」而实际是凌晨 2 点。
  */
 fun formatLocalTime(iso: String?, withYear: Boolean = false): String {
     if (iso.isNullOrBlank()) return ""

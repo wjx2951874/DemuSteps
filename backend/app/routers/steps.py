@@ -175,6 +175,7 @@ def history(
         "items": [
             {
                 "id": r.id,
+                "account_id": r.account_id,
                 "account_label": r.account_label,
                 "steps": r.steps,
                 "success": r.success,
