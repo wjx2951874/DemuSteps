@@ -31,6 +31,8 @@ kotlin {
                 "**/ui/hyperbar/**",
                 // 外壳由网页端自己实现（底栏不同）
                 "**/ui/MainScreen.kt",
+                // 记录二级页依赖 java.time（仅 APK 用，入口在 MainScreen 内）
+                "**/ui/StepsRecordScreen.kt",
             )
             dependencies {
                 implementation("org.jetbrains.compose.runtime:runtime:1.12.0")
@@ -48,6 +50,7 @@ kotlin {
 
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.2")
                 implementation("io.ktor:ktor-client-core:3.3.0")
                 implementation("io.ktor:ktor-client-js:3.3.0")
             }

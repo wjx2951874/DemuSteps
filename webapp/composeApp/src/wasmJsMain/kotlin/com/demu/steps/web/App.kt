@@ -148,7 +148,6 @@ fun WebMainScreen(
                             onSessionExpired = onSessionExpired,
                             onError = onError,
                             onSubPageChange = { subPageVisible = it },
-                            recordOpen = autoRecordOpen,
                             onRecordOpenChange = { autoRecordOpen = it },
                         )
                         else -> SettingsTab(

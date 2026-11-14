@@ -38,6 +38,9 @@ object PlatformHooks {
     var saveAvatar: (String) -> Boolean = { true }
     var loadAvatar: () -> String? = { null }
 
+    /** 当前时间（毫秒），网页端用 kotlinx-datetime 提供 */
+    var nowMillis: () -> Long = { 0L }
+
     /** 客户端标识：APK 记 "app"，网页入口改成 "web"（服务端据此标注刷步来源） */
     var clientTag: String = "app"
 
