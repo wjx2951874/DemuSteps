@@ -472,6 +472,7 @@ def run(
             user_id=uid,
             account_id=acc.id,
             account_label=label,
+            account_name=(account.note or None),
             steps=plan,
             success=ok,
             source="shortcut",

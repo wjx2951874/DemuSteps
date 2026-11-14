@@ -214,6 +214,7 @@ data class LogItem(
     val id: Int,
     @SerialName("account_id") val accountId: Int? = null,
     @SerialName("account_label") val accountLabel: String? = null,
+    @SerialName("account_name") val accountName: String? = null,
     val steps: Int,
     val success: Boolean,
     val source: String,

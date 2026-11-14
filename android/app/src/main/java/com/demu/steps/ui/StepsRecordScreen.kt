@@ -245,7 +245,7 @@ fun StepsRecordScreen(
 
                 else -> {
                     filtered.forEach { log ->
-                        RecordRow(log) { detail = log }
+                        RecordRow(log, nameOf(log, accounts)) { detail = log }
                         Spacer(Modifier.height(8.dp))
                     }
                     Spacer(Modifier.height(4.dp))
@@ -269,14 +269,17 @@ fun StepsRecordScreen(
 
     detail?.let { lg ->
         OverlayBottomSheet(show = true, onDismissRequest = { detail = null }) {
+            // 记录详情不再放大蓝底对勾：成功/失败已经在标题里说清楚了，
+            // 顶部那块 76dp 的蓝色图标在深色页上过于抢眼（用户明确要求去掉）。
             MiuixResultContent(
-                icon = if (lg.success) MiuixIcons.Ok else MiuixIcons.Close,
+                icon = null,
                 title = if (lg.success) "刷步成功" else "刷步失败",
                 subtitle = sourceLabel(lg.source),
                 confirmText = "完成",
                 onConfirm = { detail = null },
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    RecordDetailRow("账户名", nameOf(lg, accounts) ?: "-")
                     RecordDetailRow("账号", lg.accountLabel ?: "-")
                     RecordDetailRow("同步步数", "${lg.steps} 步")
                     RecordDetailRow("来源", sourceLabel(lg.source))
@@ -319,9 +322,14 @@ private fun RecordChip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** 账户名：优先记录里的快照，旧记录（没存账户名）回退到当前账户的备注名 */
+private fun nameOf(log: LogItem, accounts: List<AccountOut>): String? =
+    log.accountName?.takeIf { it.isNotBlank() }
+        ?: accounts.firstOrNull { it.id == log.accountId }?.note?.takeIf { it.isNotBlank() }
+
 /** 单条记录卡片 */
 @Composable
-private fun RecordRow(log: LogItem, onClick: () -> Unit) {
+private fun RecordRow(log: LogItem, fallbackName: String?, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -348,7 +356,9 @@ private fun RecordRow(log: LogItem, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = log.ruleName?.takeIf { it.isNotBlank() } ?: log.accountLabel ?: "账号",
+                    text = fallbackName
+                        ?: log.ruleName?.takeIf { it.isNotBlank() }
+                        ?: log.accountLabel ?: "账号",
                     style = MiuixTheme.textStyles.body1,
                     color = MiuixTheme.colorScheme.onBackground,
                     maxLines = 1,

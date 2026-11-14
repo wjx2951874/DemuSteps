@@ -44,6 +44,7 @@ class StepLog(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
     account_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
     account_label: Mapped[str | None] = mapped_column(String(128), nullable=True)  # 脱敏快照
+    account_name: Mapped[str | None] = mapped_column(String(64), nullable=True)  # 账户备注名快照
     steps: Mapped[int] = mapped_column(Integer, nullable=False)
     success: Mapped[bool] = mapped_column(Boolean, default=False)
     source: Mapped[str] = mapped_column(String(16), default="manual")  # manual / batch / cron
@@ -151,6 +152,8 @@ def ensure_schema() -> None:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN account_id INTEGER"))
         if "account_label" not in columns:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN account_label VARCHAR(128)"))
+        if "account_name" not in columns:
+            conn.execute(text("ALTER TABLE step_logs ADD COLUMN account_name VARCHAR(64)"))
         if "rule_id" not in columns:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN rule_id INTEGER"))
         if "rule_name" not in columns:
