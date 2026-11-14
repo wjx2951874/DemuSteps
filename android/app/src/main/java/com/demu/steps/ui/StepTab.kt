@@ -291,6 +291,7 @@ fun StepTab(
     var editSaving by remember { mutableStateOf(false) }
 
     // 单账号刷步弹窗（InstallerX 范式）
+    var showRun by remember { mutableStateOf(false) }
     // 刷步弹层的积分小字：今日已用次数够了就说免单，超了就说会扣，并带上当前余额
     var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
     var pointsBalanceNow by remember { mutableStateOf<Int?>(null) }
@@ -310,7 +311,7 @@ fun StepTab(
             "今日已用 ${pointsUsedToday} / 25 次免费额度，本次不额外扣积分" +
                 (pointsBalanceNow?.let { "（余额 $it）" } ?: "（绑定前 10 天每日 1 积分）")
     }
-    var showRun by remember { mutableStateOf(false) }
+
     var runningAccount by remember { mutableStateOf<AccountOut?>(null) }
     var runMode by remember { mutableStateOf("fixed") }
     var runStepsText by remember { mutableStateOf("15000") }
