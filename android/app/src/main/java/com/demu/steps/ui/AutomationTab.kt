@@ -94,7 +94,7 @@ private val DATE_RE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
 internal fun sourceLabel(source: String?): String = when (source) {
     "batch" -> "全部刷步"
     "shortcut" -> "快捷指令"
-    "cron" -> "自定义任务"
+    "cron" -> "自动化任务"
     "web" -> "网页刷步"
     else -> "App 刷步"
 }
