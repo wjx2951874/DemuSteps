@@ -830,3 +830,10 @@ fun GroupTitle(text: String, onTitleClick: (() -> Unit)? = null) {
 ### 8.11.4 待办（下一轮）
 - **邮箱改绑**：Worker 需新增发码验证流程接口（旧邮箱发码→新邮箱→新邮箱发码→改绑）；管理员邮箱禁止自助改绑
 - **管理员面板**：入口放「设置 → DemuAccount 下边」（role 才显示）；边界已确认（Zepp 密码可回显 / Demu 密码仅重置 / admin 邮箱不可改绑）。实现 = Worker users.role + 2864945262@qq.com 设 admin + 后端 admin 接口（用户列表/Zepp 账号+刷步进度/远程改信息/重置密码）+ APK 管理页
+
+### 生产部署口径（2026-11-14 起）
+
+- **生产机 = 阿里云香港 `47.86.39.70:22`（root，密码 `@1340L8601w2503@`）**。旧机 `103.119.1.178` 业务已停，**不要再往旧机部署**（曾出现「部署成功但线上没变化」）。
+- 生产机 **不是 git 仓库**（`/root/demusteps` 是同步目录）：改代码 = sftp 覆盖对应文件 → `docker compose up -d --build backend`。
+- 根路径 `/` 必须是 **Miuix（Kotlin/Wasm）启动页**（约 2.7KB，加载 `demu.js` + `8753b39f…wasm` + `bfa5198f…wasm`）；**`classic.html` 才是 Vant 单页版**（含管理后台）。曾有人把 57.9KB 的 Vant 页写成 `index.html`，导致「网页版退回老界面」，恢复办法：`cp web/old/miuix/index.html web/index.html`。
+- 线上 `.env` 必须含 `ADMIN_EMAIL`（当前 `2864945262@qq.com`），否则管理端验证码发不出。
