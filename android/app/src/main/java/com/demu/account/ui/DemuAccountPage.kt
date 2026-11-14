@@ -97,12 +97,17 @@ fun DemuAccountPage(
     onChangeEmail: (suspend (oldCode: String, newCode: String, newEmail: String) -> DemuProfile)? = null,
     /** 修改密码：旧密码 + 新密码；成功返回提示文案，失败抛异常 */
     onChangePassword: (suspend (oldPassword: String, newPassword: String) -> String)? = null,
+    /** 忘记密码：给当前绑定邮箱发重置验证码；成功返回提示文案，失败抛异常 */
+    onSendResetCode: (suspend () -> String)? = null,
+    /** 邮箱验证码重置密码：成功返回新的登录 token，失败抛异常 */
+    onResetPassword: (suspend (code: String, newPassword: String) -> String)? = null,
     savingNickname: Boolean = false,
     logoutHint: String = "",
 ) {
     val scope = rememberCoroutineScope()
     var showEmailChange by remember { mutableStateOf(false) }
     var showPwdChange by remember { mutableStateOf(false) }
+    var showResetPwd by remember { mutableStateOf(false) }
     var emailOverride by remember { mutableStateOf("") }
     val currentEmail = emailOverride.ifBlank { profile.email }
     val scroll = MiuixScrollBehavior()
@@ -261,26 +266,53 @@ fun DemuAccountPage(
             }
         }
 
-        // ---------- 换绑邮箱弹窗：旧邮箱验证码 + 新邮箱验证码，一个月一次 ----------
+        // ---------- 换绑邮箱弹窗：旧邮箱验证码 → 新邮箱 → 新邮箱验证码 ----------
+        // 旧邮箱不输入（账号本来就绑着它，验证码直接发到当前邮箱），
+        // 发送按钮缩到验证码输入框左侧，只显示「获取验证码」，不再是一整行大按钮。
         if (showEmailChange) {
             var newEmail by remember { mutableStateOf("") }
             var oldCode by remember { mutableStateOf("") }
             var newCode by remember { mutableStateOf("") }
             var busy by remember { mutableStateOf(false) }
-            var hint by remember { mutableStateOf("先向当前邮箱发验证码，再向新邮箱发验证码；一个月只能换一次") }
+            var oldSending by remember { mutableStateOf(false) }
+            var newSending by remember { mutableStateOf(false) }
+            var oldSent by remember { mutableStateOf(false) }
+            var newSent by remember { mutableStateOf(false) }
+            var hint by remember { mutableStateOf("换绑后原邮箱立即失效，一个月只能换一次") }
             DemuSheetDialog(title = "换绑邮箱", onDismiss = { if (!busy) showEmailChange = false }) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 380.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
                         text = hint,
                         style = MiuixTheme.textStyles.body2,
                         color = DialogDefaults.summaryColor(),
                     )
+                    // ① 当前邮箱验证码（不用填旧邮箱）
+                    DemuCodeRow(
+                        label = "当前邮箱验证码",
+                        code = oldCode,
+                        onCode = { oldCode = it },
+                        actionText = if (oldSent) "已发送" else "获取",
+                        sending = oldSending,
+                        actionEnabled = !busy && !oldSending,
+                        onSend = {
+                            oldSending = true
+                            scope.launch {
+                                hint = try {
+                                    onSendEmailCode?.invoke("old", "") ?: "验证码已发送到当前邮箱"
+                                } catch (e: Exception) {
+                                    e.message ?: "发送失败"
+                                }
+                                oldSent = hint.contains("已发送")
+                                oldSending = false
+                            }
+                        },
+                    )
+                    // ② 新邮箱
                     TextField(
                         value = newEmail,
                         onValueChange = { newEmail = it.trim() },
@@ -289,58 +321,31 @@ fun DemuAccountPage(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
-                        value = oldCode,
-                        onValueChange = { oldCode = it.take(6) },
-                        label = "旧邮箱验证码",
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        text = "发送验证码到当前邮箱",
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                hint = try {
-                                    onSendEmailCode?.invoke("old", "") ?: "已发送"
-                                } catch (e: Exception) {
-                                    e.message ?: "发送失败"
-                                }
-                                busy = false
-                            }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextField(
-                        value = newCode,
-                        onValueChange = { newCode = it.take(6) },
+                    // ③ 新邮箱验证码
+                    DemuCodeRow(
                         label = "新邮箱验证码",
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        text = "发送验证码到新邮箱",
-                        onClick = {
+                        code = newCode,
+                        onCode = { newCode = it },
+                        actionText = if (newSent) "已发送" else "获取",
+                        sending = newSending,
+                        actionEnabled = !busy && !newSending && newEmail.isNotBlank(),
+                        onSend = {
                             val target = newEmail.trim()
                             if (target.isBlank()) {
                                 hint = "请先填写新邮箱"
                             } else {
-                                busy = true
+                                newSending = true
                                 scope.launch {
                                     hint = try {
-                                        onSendEmailCode?.invoke("new", target) ?: "已发送"
+                                        onSendEmailCode?.invoke("new", target) ?: "验证码已发送到新邮箱"
                                     } catch (e: Exception) {
                                         e.message ?: "发送失败"
                                     }
-                                    busy = false
+                                    newSent = hint.contains("已发送")
+                                    newSending = false
                                 }
                             }
                         },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     Row(modifier = Modifier.fillMaxWidth()) {
                         TextButton(
@@ -368,7 +373,7 @@ fun DemuAccountPage(
                                 }
                             },
                             colors = ButtonDefaults.textButtonColorsPrimary(),
-                            enabled = !busy && oldCode.isNotBlank() && newCode.isNotBlank() && newEmail.isNotBlank(),
+                            enabled = !busy && oldCode.length >= 4 && newCode.length >= 4 && newEmail.isNotBlank(),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -418,6 +423,22 @@ fun DemuAccountPage(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    // 忘记当前密码：改用邮箱验证码重置（走 onResetPassword，不需要旧密码）
+                    if (onResetPassword != null) {
+                        TextButton(
+                            text = "忘记密码？用邮箱验证码重置",
+                            onClick = {
+                                if (!busy) {
+                                    showPwdChange = false
+                                    showResetPwd = true
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColors(
+                                textColor = MiuixTheme.colorScheme.primary,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Row(modifier = Modifier.fillMaxWidth()) {
                         TextButton(
                             text = "取消",
@@ -446,6 +467,100 @@ fun DemuAccountPage(
                             },
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             enabled = !busy && oldPwd.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        // ---------- 邮箱验证码重置密码弹窗（修改密码里的「忘记密码」入口） ----------
+        if (showResetPwd && onResetPassword != null) {
+            var code by remember { mutableStateOf("") }
+            var newPwd by remember { mutableStateOf("") }
+            var confirmPwd by remember { mutableStateOf("") }
+            var busy by remember { mutableStateOf(false) }
+            var sending by remember { mutableStateOf(false) }
+            var sent by remember { mutableStateOf(false) }
+            var hint by remember { mutableStateOf("验证码会发到当前绑定邮箱：" + currentEmail.ifBlank { "-" }) }
+            DemuSheetDialog(title = "找回密码", onDismiss = { if (!busy) showResetPwd = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = hint,
+                        style = MiuixTheme.textStyles.body2,
+                        color = DialogDefaults.summaryColor(),
+                    )
+                    DemuCodeRow(
+                        label = "邮箱验证码",
+                        code = code,
+                        onCode = { code = it },
+                        actionText = if (sent) "已发送" else "获取",
+                        sending = sending,
+                        actionEnabled = !busy && !sending && onSendResetCode != null,
+                        onSend = {
+                            sending = true
+                            scope.launch {
+                                hint = try {
+                                    onSendResetCode?.invoke() ?: "验证码已发送"
+                                } catch (e: Exception) {
+                                    e.message ?: "发送失败"
+                                }
+                                sent = hint.contains("已发送")
+                                sending = false
+                            }
+                        },
+                    )
+                    TextField(
+                        value = newPwd,
+                        onValueChange = { newPwd = it },
+                        label = "新密码（至少 6 位）",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = confirmPwd,
+                        onValueChange = { confirmPwd = it },
+                        label = "确认新密码",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { if (!busy) showResetPwd = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = if (busy) "提交中…" else "重置密码",
+                            onClick = {
+                                when {
+                                    code.length < 4 -> hint = "请填写邮箱验证码"
+                                    newPwd.length < 6 -> hint = "新密码至少 6 位"
+                                    newPwd != confirmPwd -> hint = "两次输入的新密码不一致"
+                                    else -> {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val msg = onResetPassword?.invoke(code.trim(), newPwd)
+                                                showResetPwd = false
+                                                if (!msg.isNullOrBlank()) emailOverride = currentEmail
+                                            } catch (e: Exception) {
+                                                hint = e.message ?: "重置失败"
+                                            }
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = !busy && code.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -494,7 +609,7 @@ private fun DemuSheetDialog(
                     .fillMaxWidth()
                     .imePadding()
                     // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 44.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(DialogDefaults.backgroundColor())
                     .clickable(
@@ -515,6 +630,42 @@ private fun DemuSheetDialog(
                 content()
             }
         }
+    }
+}
+
+/**
+ * 验证码行：左边「获取」小按钮（定宽，不再是一整行大按钮），右边验证码输入框占满剩余宽度。
+ * 换绑邮箱 / 找回密码共用。
+ */
+@Composable
+private fun DemuCodeRow(
+    label: String,
+    code: String,
+    onCode: (String) -> Unit,
+    actionText: String,
+    sending: Boolean,
+    actionEnabled: Boolean,
+    onSend: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TextButton(
+            text = if (sending) "发送中" else actionText,
+            onClick = onSend,
+            enabled = actionEnabled && !sending,
+            modifier = Modifier.width(88.dp).height(52.dp),
+        )
+        TextField(
+            value = code,
+            onValueChange = { v -> onCode(v.filter { it.isDigit() }.take(6)) },
+            label = label,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

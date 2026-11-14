@@ -343,6 +343,17 @@ fun SettingsTab(
                 onTokenUpdate(r.token)
                 r.message.ifBlank { "密码已更新" }
             },
+            // 忘记密码：邮箱验证码重置（不需要旧密码），成功后同样写回新 token
+            onSendResetCode = {
+                Api.forgotCode(me?.email ?: "")
+                "验证码已发送到当前邮箱"
+            },
+            onResetPassword = { code, newPwd ->
+                val r = Api.resetPassword(me?.email ?: "", code, newPwd)
+                Store.token = r.token
+                onTokenUpdate(r.token)
+                r.token
+            },
             savingNickname = savingNickname,
         )
     } else {
