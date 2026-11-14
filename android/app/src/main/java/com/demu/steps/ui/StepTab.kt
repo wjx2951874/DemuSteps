@@ -299,6 +299,8 @@ fun StepTab(
     var runInSheet by remember { mutableStateOf(false) }
     var runProgress by remember { mutableStateOf(0f) }
     var runDoneText by remember { mutableStateOf<String?>(null) }
+    // 结果徽标：null=未出结果（不画），true=对号，false=叉号
+    var runOk by remember { mutableStateOf<Boolean?>(null) }
     var batchInSheet by remember { mutableStateOf(false) }
     var batchProgress by remember { mutableStateOf(0f) }
     var batchDoneText by remember { mutableStateOf<String?>(null) }
@@ -532,6 +534,7 @@ fun StepTab(
         runStepsText = account.randomMin.toString().coerceAtMost("98800")
         runInSheet = false
         runDoneText = null
+        runOk = null
         showRun = true
     }
 
@@ -546,6 +549,7 @@ fun StepTab(
         scope.launch {
             val label = maskAccount(account.account)
             runDoneText = null
+            runOk = null
             runInSheet = true
             runningId = account.id
             busy = true
@@ -556,6 +560,7 @@ fun StepTab(
                     steps = if (runMode == "fixed") steps else null,
                 )
                 runProgress = 1f
+                runOk = res.ok
                 runDoneText = if (res.ok) {
                     "已为 $label 刷步 ${if (runMode == "fixed") steps else "随机"} 步"
                 } else {
@@ -567,9 +572,11 @@ fun StepTab(
                     runningId = null
                     onSessionExpired()
                 } else {
+                    runOk = false
                     runDoneText = "$label 刷步失败：${e.message ?: "操作失败，请稍后重试"}"
                 }
             } catch (e: Exception) {
+                runOk = false
                 runDoneText = "$label 刷步失败：网络异常，请检查网络"
             }
             kotlinx.coroutines.delay(220)
@@ -992,6 +999,14 @@ fun StepTab(
                     ?: maskAccount(runningAccount?.account ?: "")
                 MiuixConfirmContent(
                     icon = null,
+                    // 完成态才画徽标：成功=细环对号，失败=细环叉号
+                    status = if (runDoneText != null) (runOk ?: true) else null,
+                    // 完成后在标题下补一行「账户名 · 脱敏账号」
+                    subtitle = if (runDoneText != null) {
+                        val nm = runningAccount?.note?.takeIf { it.isNotBlank() }
+                        val masked = maskAccount(runningAccount?.account ?: "")
+                        if (nm != null) "$nm · $masked" else masked
+                    } else null,
                     title = when {
                         runInSheet -> "正在为 $accountLabel 刷步"
                         runDoneText != null -> "刷步完成"

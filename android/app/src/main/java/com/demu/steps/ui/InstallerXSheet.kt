@@ -1,5 +1,6 @@
 package com.demu.steps.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -111,6 +115,38 @@ fun MiuixSheetHeader(
     }
 }
 
+/**
+ * 状态徽标：细圆环 + 环内对号（成功）/ 叉号（失败）。
+ * 之前是 76dp 蓝底方块 + 白勾，用户嫌难看；现在只留 2dp 细环 + 2.6dp 线条，
+ * 跟加载器（细环 + 环上点）同一套语言：轻、不抢标题。
+ */
+@Composable
+fun MiuixStatusBadge(
+    ok: Boolean,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 58.dp,
+) {
+    val color = if (ok) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error
+    Canvas(modifier = modifier.size(size)) {
+        val stroke = 2.dp.toPx()
+        drawCircle(
+            color = color,
+            radius = (this.size.minDimension - stroke) / 2f,
+            style = Stroke(width = stroke),
+        )
+        val w = this.size.width
+        val h = this.size.height
+        val line = 2.6.dp.toPx()
+        if (ok) {
+            drawLine(color, Offset(w * 0.30f, h * 0.52f), Offset(w * 0.43f, h * 0.66f), strokeWidth = line, cap = StrokeCap.Round)
+            drawLine(color, Offset(w * 0.43f, h * 0.66f), Offset(w * 0.72f, h * 0.35f), strokeWidth = line, cap = StrokeCap.Round)
+        } else {
+            drawLine(color, Offset(w * 0.35f, h * 0.35f), Offset(w * 0.65f, h * 0.65f), strokeWidth = line, cap = StrokeCap.Round)
+            drawLine(color, Offset(w * 0.65f, h * 0.35f), Offset(w * 0.35f, h * 0.65f), strokeWidth = line, cap = StrokeCap.Round)
+        }
+    }
+}
+
 /** 提示卡（InstallerX MiuixInstallerTipCard 复刻）：primaryContainer 25% 底 + 主色 SemiBold 文字。 */
 @Composable
 fun MiuixTipCard(text: String, modifier: Modifier = Modifier) {
@@ -188,8 +224,12 @@ fun MiuixModeChip(
  */
 @Composable
 fun MiuixConfirmContent(
-    icon: @Composable (() -> Unit)?,
+    icon: @Composable (() -> Unit)? = null,
+    /** 非空时在标题上方画一枚细环状态徽标（true=对号 / false=叉号），比之前的 76dp 蓝底方块干净得多 */
+    status: Boolean? = null,
     title: String,
+    /** 标题下的第二行小字（如「小太阳 · 134****8658」：账户名 + 脱敏账号） */
+    subtitle: String? = null,
     tip: String,
     /** 提示走「轻提示」（12sp 灰字居中）而不是主色提示卡——日常操作别做得像警告 */
     tipPlain: Boolean = false,
@@ -216,7 +256,10 @@ fun MiuixConfirmContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 14.dp),
         ) {
-            if (icon != null) {
+            if (status != null) {
+                MiuixStatusBadge(ok = status, size = 58.dp)
+                Spacer(Modifier.height(14.dp))
+            } else if (icon != null) {
                 Box(modifier = Modifier.size(86.dp)) { icon() }
                 Spacer(Modifier.height(16.dp))
             }
@@ -229,6 +272,17 @@ fun MiuixConfirmContent(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
+            if (subtitle != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
         }
         if (tip.isNotBlank()) {
             if (tipPlain) {
