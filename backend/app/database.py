@@ -245,6 +245,15 @@ class RechargeOrder(Base):
     verified_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class AppConfig(Base):
+    """可随时修改的配置（积分规则文案等）：管理后台改完立即生效，不用重新发版"""
+    __tablename__ = "app_config"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
 class AccountDailyUsage(Base):
     """账号当日刷步次数与计费进度（自然日 00:00 重置）"""
     __tablename__ = "account_daily_usage"

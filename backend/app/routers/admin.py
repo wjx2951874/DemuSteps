@@ -29,6 +29,22 @@ from demu_auth.models import User
 router = APIRouter(tags=["admin"])
 
 
+class RulesIn(BaseModel):
+    rules: str = ""
+
+
+@router.get("/api/admin/points/rules")
+def get_point_rules(request: Request, db: Session = Depends(get_db)):
+    _require_admin(request, db)
+    from app.database import AppConfig
+    from app.routers.points import DEFAULT_POINT_RULES
+
+    row = db.get(AppConfig, "points_rules")
+    value = (row.value or "").strip() if row else ""
+    return {"rules": value or DEFAULT_POINT_RULES}
+
+
+
 def _hash_password(password: str) -> str:
     """与 Cloudflare Worker 完全一致的格式：pbkdf2$100000$<b64 salt>$<b64 digest>"""
     salt = secrets.token_bytes(16)
@@ -422,3 +438,21 @@ def admin_adjust_points(user_id: int, body: PointsAdjustIn, request: Request, db
     )
     db.commit()
     return {"points": new_balance, "delta": body.delta}
+
+
+@router.post("/api/admin/points/rules")
+def set_point_rules(body: RulesIn, request: Request, db: Session = Depends(get_db)):
+    """保存积分规则文案（空字符串 = 恢复默认）"""
+    _require_admin(request, db)
+    from app.database import AppConfig
+
+    text = (body.rules or "").strip()
+    row = db.get(AppConfig, "points_rules")
+    if row is None:
+        row = AppConfig(key="points_rules", value=text)
+        db.add(row)
+    else:
+        row.value = text
+        row.updated_at = datetime.utcnow()
+    db.commit()
+    return {"ok": True, "rules": text}

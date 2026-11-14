@@ -37,6 +37,31 @@ from demu_auth.models import User
 
 router = APIRouter(tags=["points"])
 
+# 默认规则文案：管理后台没改过时用它兜底；改过就以库里存的为准
+DEFAULT_POINT_RULES = """\
+· 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
+  买过 3 元档的，补 4 元升级包到 30 积分（合计 7 元）；2.5 元 = 10 积分
+· 积分归属 Demu 账户（总池），按 Zepp Life 账号独立计次
+· 绑定账号：一次性 5 积分
+· 绑定后前 10 天：每天 1 积分，含当日 25 次请求额度（当天无请求不扣）
+· 第 11 天起：每日 25 次内免费
+· 超额阶梯（跨档才扣，不重复累积）：
+  26~100 次 +2；101~200 次 +3；201~500 次 +5；
+  501 起每 500 次 +5
+· 「次」= 每小时增量写入请求（渐进式一天最多 24 次）
+· 平台保留调整权，规则变更会在应用内公布"""
+
+
+@router.get("/api/points/rules")
+def point_rules(db: Session = Depends(get_db)):
+    """积分规则（用户侧）：文案存在 app_config，管理后台可随时改"""
+    from app.database import AppConfig
+
+    row = db.get(AppConfig, "points_rules")
+    rules = (row.value or "").strip() if row else ""
+    return {"rules": rules or DEFAULT_POINT_RULES, "legacy_points": 30}
+
+
 
 def _require_admin(request, db: Session) -> CurrentUser:
     """管理员判定以 Demu 账户服务（D1）为准（见 app.admin_auth）"""
