@@ -10,15 +10,19 @@
     #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
       flex-direction: column; gap: 18px; font-family: MiSans, "PingFang SC", "Noto Sans SC", sans-serif;
       color: #333; padding: 24px; text-align: center; transition: opacity .25s ease; }
-    /* Miuix / MIUI 官方加载指示器：细环 + 环上一点绕圈 */
-    .miui-ring { width: 44px; height: 44px; animation: miui-rotate .8s linear infinite; }
-    @keyframes miui-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    /* HyperOS 原生十二点渐隐加载 */
+    .miui-dots { position: relative; width: 44px; height: 44px; }
+    .miui-dots i { position: absolute; left: 50%; top: 50%; width: 4px; height: 11px;
+      margin: -5.5px -2px; border-radius: 2px; background: #3482FF; transform-origin: 2px 5.5px;
+      animation: miui-fade 1s linear infinite; }
+    @keyframes miui-fade { 0% { opacity: 1; } 100% { opacity: .12; } }
     .name { font-size: 20px; font-weight: 600; letter-spacing: .5px; color: #1A1A1A; }
     .sub { font-size: 13px; color: #8A8F99; }
     .tip { font-size: 15px; color: #1A1A1A; font-weight: 500; }
     .desc { font-size: 13px; line-height: 1.7; color: #8A8F99; max-width: 300px; }
     .retry { margin-top: 14px; padding: 10px 26px; border: none; border-radius: 100px;
       background: #3482FF; color: #fff; font-size: 15px; font-family: inherit; }
+    .lite { display: inline-block; margin-top: 14px; font-size: 14px; color: #3482FF; text-decoration: none; }
     @media (prefers-color-scheme: dark) {
       html, body { background: #000; }
       .name, .tip { color: #F2F3F5; }
@@ -28,10 +32,7 @@
 </head>
 <body>
   <div id="splash">
-    <svg class="miui-ring" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r="20" stroke="#3482FF" stroke-width="1.5" fill="none" opacity=".85"/>
-      <circle cx="22" cy="2.2" r="3.2" fill="#3482FF"/>
-    </svg>
+    <div class="miui-dots" id="dots" aria-hidden="true"></div>
     <div class="name">Demu 刷步</div>
     <div class="sub" id="status">正在加载…</div>
   </div>
@@ -39,6 +40,16 @@
 
   <script>
     (function () {
+      // 生成 12 个点，逐个延迟，形成 HyperOS 原生转圈
+      (function () {
+        var box = document.getElementById("dots");
+        for (var i = 0; i < 12; i++) {
+          var d = document.createElement("i");
+          d.style.transform = "rotate(" + (i * 30) + "deg) translateY(-16px)";
+          d.style.animationDelay = (i * -0.0833) + "s";
+          box.appendChild(d);
+        }
+      })();
       var splash = document.getElementById("splash");
       var status = document.getElementById("status");
       var started = false, tries = 0, slowTimer = null;
@@ -71,7 +82,8 @@
         splash.innerHTML =
           '<div class="tip" id="failTitle"></div>' +
           '<div class="desc" id="failDesc"></div>' +
-          '<button class="retry" id="retry">重新加载</button>';
+          '<button class="retry" id="retry">重新加载</button>' +
+          '<a class="lite" id="lite" href="classic.html">用轻量版打开</a>';
         document.getElementById("failTitle").textContent = title;
         document.getElementById("failDesc").textContent = desc;
         document.getElementById("retry").onclick = function () { location.reload(); };
