@@ -33,6 +33,9 @@
     .loading-bar { width: 180px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
     .loading-bar-fill { width: 0%; height: 100%; border-radius: 2px; background: var(--accent);
       transition: width .18s ease-out; }
+    .loading-bar.indet { position: relative; }
+    .loading-bar.indet .loading-bar-fill { width: 38%; animation: indet 1.15s ease-in-out infinite; transition: none; }
+    @keyframes indet { 0% { transform: translateX(-110%); } 100% { transform: translateX(300%); } }
     .loading-status { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--sub); }
     .loading-label { letter-spacing: .2px; }
     .loading-percent { font-variant-numeric: tabular-nums; color: var(--fg); opacity: .75; }
@@ -72,15 +75,23 @@
     var root = document.getElementById("loading");
     var card = document.getElementById("loading-card");
     var fill = document.getElementById("fill");
+    var bar = document.querySelector(".loading-bar");
     var labelEl = document.getElementById("label");
     var pctEl = document.getElementById("pct");
     var hintEl = document.getElementById("hint");
     var started = false, finished = false;
     var totalBytes = 0, gotBytes = 0;
     var shown = 0, target = 0, rafId = 0;
+    var indeterminate = false, downloaded = 0;
 
     /* 进度条平滑推进，不跳变、不回退（和 Miuix 官方一致的观感） */
     function tick() {
+      if (indeterminate) {
+        fill.style.width = "";
+        pctEl.textContent = (downloaded / 1048576).toFixed(1) + " MB";
+        rafId = 0;
+        return;
+      }
       shown += (target - shown) * 0.12;
       if (target >= 1 && shown > 0.995) shown = 1;
       fill.style.width = (shown * 100).toFixed(1) + "%";
@@ -95,7 +106,18 @@
 
     function mb(n) { return (n / 1048576).toFixed(1); }
     function updateHint() {
-      if (totalBytes > 0) hintEl.textContent = mb(gotBytes) + " / " + mb(totalBytes) + " MB";
+      if (totalBytes <= 0) return;
+      hintEl.textContent = indeterminate
+        ? "共 " + mb(totalBytes) + " MB（压缩传输，断线自动重试）"
+        : mb(gotBytes) + " / " + mb(totalBytes) + " MB";
+    }
+
+    function startIndeterminate() {
+      if (indeterminate || started) return;
+      indeterminate = true;
+      bar.classList.add("indet");
+      pctEl.textContent = "0.0 MB";
+      tick();
     }
 
     function finish() {
@@ -185,12 +207,17 @@
         if (received > 0) headers["Range"] = "bytes=" + received + "-";
         return origFetch(url, { headers: headers, cache: "no-store" }).then(function (res) {
           if (res.status !== 200 && res.status !== 206) throw new Error("HTTP " + res.status);
+          if (received > 0 && res.status === 200) {
+            // 服务端没按 Range 返回（例如 gzip 压缩响应）：清空重下，避免拼出损坏文件
+            gotBytes -= received; chunks = []; received = 0; knownTotal = 0; totalBytes = 0;
+          }
           if (!knownTotal) {
             var cr = res.headers.get("Content-Range");
             var len = res.headers.get("Content-Length");
             knownTotal = cr ? Number(cr.split("/")[1]) : (Number(len) + received);
             if (knownTotal > 0) { totalBytes += knownTotal; updateHint(); }
           }
+          if (res.headers.get("Content-Encoding")) startIndeterminate();
           var reader = res.body.getReader();
           function pump() {
             return reader.read().then(function (r) {
@@ -198,7 +225,9 @@
               chunks.push(r.value);
               received += r.value.length;
               gotBytes += r.value.length;
-              if (totalBytes > 0) {
+              downloaded += r.value.length;
+              if (indeterminate) { tick(); labelEl.textContent = "界面"; }
+              else if (totalBytes > 0) {
                 setTarget(gotBytes / totalBytes);
                 labelEl.textContent = "界面";
                 updateHint();

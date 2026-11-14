@@ -62,6 +62,26 @@ async def no_cache_html(request, call_next):
     return response
 
 
+# wasm 预压缩直传：跨境带宽很贵，gzip 后 13.5MB -> 约 5MB，
+# 且带 Content-Length，客户端能做准确进度（代价是不可 Range 续传）
+if WEB_DIR.is_dir():
+    from fastapi.responses import FileResponse
+    from fastapi import Request
+
+    @app.get("/{name}.wasm", include_in_schema=False)
+    async def _wasm(name: str, request: Request):
+        raw = WEB_DIR / f"{name}.wasm"
+        if not raw.is_file():
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        gz = WEB_DIR / f"{name}.wasm.gz"
+        accepts = request.headers.get("accept-encoding", "")
+        headers = {"Cache-Control": "no-cache, must-revalidate", "Vary": "Accept-Encoding"}
+        if gz.is_file() and "gzip" in accepts:
+            headers["Content-Encoding"] = "gzip"
+            return FileResponse(str(gz), media_type="application/wasm", headers=headers)
+        return FileResponse(str(raw), media_type="application/wasm", headers=headers)
+
+
 # 网页端（HyperOS 风格单页）由 FastAPI 托管；必须保持在所有 API 路由之后
 if WEB_DIR.is_dir():
     # Wasm 产物（/miuix/ Miuix Web 预览）需要正确的 MIME，否则浏览器拒绝流式实例化
