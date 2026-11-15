@@ -326,46 +326,48 @@ fun StepTab(
     }
     var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
     var pointsBalanceNow by remember { mutableStateOf<Int?>(null) }
-    var pointsDailyFeePendingIds by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var pointsUsage by remember { mutableStateOf<List<AccountUsageOut>>(emptyList()) }
     var pointsDailyFee by remember { mutableStateOf(1) }
     LaunchedEffect(token, showRun) {
         val t = token ?: return@LaunchedEffect
         runCatching { Api.pointsBalance(t) }.onSuccess {
             pointsUsedToday = it.usedToday
             pointsBalanceNow = it.points
-            pointsDailyFeePendingIds = it.dailyFeePendingIds
+            pointsUsage = it.accountUsage
             pointsDailyFee = it.dailyFee
         }
     }
-    // 日费是「分账户」的：必须点名是哪个 Zepp Life 账户要扣，不能只说「今日首次扣 1 分」
-    fun acctLabel(a: AccountOut): String =
-        listOfNotNull(a.note?.takeIf { it.isNotBlank() }, a.account.takeIf { it.isNotBlank() })
-            .joinToString(" · ")
-
+    // 标题已经写明是哪个账户，这里只说「今日第几次、这次扣多少」，不再重复账户名
     val balanceSuffix: String = pointsBalanceNow?.let { " · 余额 $it" } ?: ""
 
-    // 未开始时的积分说明（单账号）：写明账户名 + 脱敏账号 + 今天到底扣不扣
+    fun usageOf(acct: AccountOut?): AccountUsageOut? =
+        acct?.let { a -> pointsUsage.firstOrNull { it.id == a.id } }
+
+    // 单账号：本次是今天第 N 次（25 次内免费则明说不扣）
     fun pointHintFor(acct: AccountOut?): String {
-        val used = pointsUsedToday ?: return "每日 25 次免费，超出按积分规则计"
-        val label = acct?.let { "「${acctLabel(it)}」" } ?: "该账户"
-        return when {
-            used >= 25 -> "今日免费额度已用完，${label}本次按规则扣积分$balanceSuffix"
-            acct != null && acct.id in pointsDailyFeePendingIds ->
-                "${label}今日首次刷步扣 ${pointsDailyFee} 积分（含当日 25 次额度，之后不再扣）$balanceSuffix"
-            else -> "${label}今日日费已扣过，25 次内不再扣$balanceSuffix"
+        val u = usageOf(acct)
+        if (u == null) {
+            val used = pointsUsedToday ?: return "每日 25 次免费，超出按积分规则计"
+            return "今日第 ${used + 1} 次" + balanceSuffix
         }
+        val dueText = when {
+            u.nextDue <= 0 && u.nextNo <= u.freeRequests -> "25 次内免费，本次不扣积分"
+            u.nextDue <= 0 -> "本档费用已扣过，本次不扣积分"
+            else -> "本次扣 ${u.nextDue} 积分"
+        }
+        return "今日第 ${u.nextNo} 次 · $dueText$balanceSuffix"
     }
 
-    // 批量：列出本次仍要扣日费的账号，别让用户以为「一次扣一次」
+    // 批量：各账号各自计次，只给合计，不逐个点名
     fun batchPointHint(): String {
-        val used = pointsUsedToday ?: return "每日 25 次免费，超出按积分规则计"
-        val pending = accounts.filter { it.id in pointsDailyFeePendingIds }
-        return when {
-            used >= 25 -> "今日免费额度已用完，本次按规则扣积分$balanceSuffix"
-            pending.isEmpty() -> "今日日费都已扣过，25 次内不再扣$balanceSuffix"
-            else -> "本次 ${pending.size} 个账号今日首次刷步，各扣 ${pointsDailyFee} 积分（含各自 25 次额度）：" +
-                pending.joinToString("、") { acctLabel(it) } + balanceSuffix
+        if (pointsUsage.isEmpty()) {
+            val used = pointsUsedToday ?: return "每日 25 次免费，超出按积分规则计"
+            return "今日第 ${used + 1} 次" + balanceSuffix
         }
+        val total = pointsUsage.sumOf { it.nextDue }
+        val range = "${pointsUsage.minOf { it.nextNo }}~${pointsUsage.maxOf { it.nextNo }}"
+        val dueText = if (total > 0) "合计扣 $total 积分" else "本次不扣积分"
+        return "共 ${pointsUsage.size} 个账号，今日第 $range 次 · $dueText$balanceSuffix"
     }
 
     var runningAccount by remember { mutableStateOf<AccountOut?>(null) }
@@ -383,7 +385,7 @@ fun StepTab(
         runCatching { Api.pointsBalance(t) }.onSuccess {
             pointsUsedToday = it.usedToday
             pointsBalanceNow = it.points
-            pointsDailyFeePendingIds = it.dailyFeePendingIds
+            pointsUsage = it.accountUsage
             pointsDailyFee = it.dailyFee
         }
     }

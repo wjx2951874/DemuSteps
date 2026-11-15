@@ -293,10 +293,23 @@ data class PointsOut(
     /** 仍欠日费的账号 id（日费分账户，提示要能点名） */
     @SerialName("daily_fee_pending_ids") val dailyFeePendingIds: List<Int> = emptyList(),
     @SerialName("daily_fee") val dailyFee: Int = 1,
+    /** 每个账号今日第几次、下一次要不要扣钱 */
+    @SerialName("account_usage") val accountUsage: List<AccountUsageOut> = emptyList(),
     /** 爱发电充值绑定码：赞助时填进留言，系统靠它确认订单归属 */
     @SerialName("recharge_code") val rechargeCode: String = "",
     /** 账户注册邮箱（脱敏）：留言填邮箱同样可确认归属 */
     @SerialName("bind_email") val bindEmail: String = "",
+)
+
+@Serializable
+data class AccountUsageOut(
+    val id: Int = 0,
+    val used: Int = 0,
+    @SerialName("next_no") val nextNo: Int = 1,
+    @SerialName("daily_due") val dailyDue: Int = 0,
+    @SerialName("tier_due") val tierDue: Int = 0,
+    @SerialName("next_due") val nextDue: Int = 0,
+    @SerialName("free_requests") val freeRequests: Int = 25,
 )
 
 @Serializable
