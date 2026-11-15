@@ -141,7 +141,7 @@ def get_balance(
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    from app.billing import DAILY_FEE, daily_fee_pending, get_point_account, grant_trial
+    from app.billing import DAILY_FEE, daily_fee_pending, daily_fee_pending_ids, get_point_account, grant_trial
     from app.database import StepLog
     from sqlalchemy import func as sa_func
     grant_trial(db, user.id)
@@ -165,6 +165,7 @@ def get_balance(
         # 今天还有没有「首次刷步扣 1 积分」的日费待扣（前端据此给准确提示）
         "daily_fee": DAILY_FEE,
         "daily_fee_pending": daily_fee_pending(db, user.id),
+        "daily_fee_pending_ids": daily_fee_pending_ids(db, user.id),
         "has_accounts": db.query(ZeppAccount).filter(ZeppAccount.user_id == user.id).count() > 0,
         # 充值凭证：绑定码 + 账户邮箱（爱发电留言里填任一即可确认归属）
         "recharge_code": recharge_code(user.id),

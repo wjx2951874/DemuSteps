@@ -143,13 +143,14 @@ def _usage(db: Session, account_id: int, today: str) -> AccountDailyUsage:
     return u
 
 
-def daily_fee_pending(db: Session, user_id: int) -> bool:
-    """今天是否还有账号「首次刷步要扣 1 积分」——用于给用户准确提示。
+def daily_fee_pending_ids(db: Session, user_id: int) -> list[int]:
+    """今天仍要收「首次刷步 1 积分」的账号 id 列表（日费是分账户的，不能只给一个布尔）。
 
-    规则：绑定后前 10 天，每个账号每天第一次请求收 1 积分（含当日 25 次额度）。
-    已经刷过的账号不再收，所以只要有一个账号今天还没刷过，就提示会扣 1 分。
+    规则：绑定后前 10 天，每个账号每天第一次请求收 1 积分（含当日 25 次额度）；
+    已经刷过的账号当天不再收。前端据此点名提示「哪个账号会扣」。
     """
     today = today_cst_str()
+    out: list[int] = []
     accounts = db.query(ZeppAccount).filter(ZeppAccount.user_id == user_id).all()
     for acct in accounts:
         if (today_cst() - to_cst_date(acct.created_at)).days >= FREE_DAYS:
@@ -159,8 +160,12 @@ def daily_fee_pending(db: Session, user_id: int) -> bool:
             AccountDailyUsage.date == today,
         ).first()
         if u is None or not u.daily_charged:
-            return True
-    return False
+            out.append(acct.id)
+    return out
+
+
+def daily_fee_pending(db: Session, user_id: int) -> bool:
+    return bool(daily_fee_pending_ids(db, user_id))
 
 
 def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, int]:
