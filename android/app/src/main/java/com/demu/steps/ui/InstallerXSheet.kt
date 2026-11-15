@@ -35,9 +35,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -262,6 +263,9 @@ fun MiuixConfirmContent(
     /** 非空时在标题上方画一枚细环状态徽标（true=对号 / false=叉号），比之前的 76dp 蓝底方块干净得多 */
     status: Boolean? = null,
     title: String,
+    /** 标题字号 / 字重：默认 20sp 半粗；刷步确认页需要更醒目时可放大加粗 */
+    titleSize: TextUnit = 20.sp,
+    titleWeight: FontWeight = FontWeight.SemiBold,
     /** 标题下的第二行小字（如「小太阳 · 134****8658」：账户名 + 脱敏账号） */
     subtitle: String? = null,
     tip: String,
@@ -299,10 +303,10 @@ fun MiuixConfirmContent(
             }
             Text(
                 text = title,
-                fontSize = 20.sp,
-                lineHeight = 28.sp,
+                fontSize = titleSize,
+                lineHeight = titleSize * 1.35f,
                 color = MiuixTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = titleWeight,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )

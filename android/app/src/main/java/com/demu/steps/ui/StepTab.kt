@@ -1023,13 +1023,16 @@ fun StepTab(
                         runDoneText != null -> "刷步完成"
                         else -> "为 $accountLabel 刷步"
                     },
+                    titleSize = 23.sp,
+                    titleWeight = FontWeight.Bold,
                     // 执行中小字说明进度，完成后就是结果；未执行时是积分说明
                     tip = when {
                         runInSheet -> "正在同步步数，请稍候…"
                         runDoneText != null -> runDoneText!!
                         else -> pointHintText
                     },
-                    tipPlain = true,
+                    // 未执行时的积分说明用蓝色提示框（与其它确认页一致），执行中/完成仍用灰字
+                    tipPlain = runInSheet || runDoneText != null,
                     confirmText = when {
                         runInSheet -> "正在刷步"
                         runDoneText != null -> "完成"
@@ -1104,12 +1107,14 @@ fun StepTab(
                         batchDoneText != null -> "统一刷步完成"
                         else -> "为全部 ${accounts.size} 个账号刷步"
                     },
+                    titleSize = 23.sp,
+                    titleWeight = FontWeight.Bold,
                     tip = when {
                         batchInSheet -> "共 ${accounts.size} 个账号，正在逐账号同步步数，请稍候…"
                         batchDoneText != null -> batchDoneText!!
                         else -> pointHintText
                     },
-                    tipPlain = true,
+                    tipPlain = batchInSheet || batchDoneText != null,
                     confirmText = when {
                         batchInSheet -> "正在刷步"
                         batchDoneText != null -> "完成"
