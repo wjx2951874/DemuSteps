@@ -171,6 +171,7 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
             "next_due": daily_due + tier_due,
             "free_requests": FREE_REQUESTS,
             "within_free_days": within_free_days,
+            "daily_fee_paid": (acct.paid_days or 0) * DAILY_FEE,
         })
     return out
 
