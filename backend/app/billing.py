@@ -158,7 +158,7 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
         next_no = used + 1
         new_idx = tier_index(next_no)
         tier_due = tier_fee(new_idx) if new_idx > last_tier else 0
-        within_free_days = (today_cst() - to_cst_date(acct.created_at)).days < FREE_DAYS
+        within_free_days = (acct.paid_days or 0) < FREE_DAYS
         daily_due = 0
         if within_free_days and not (u and u.daily_charged):
             daily_due = DAILY_FEE
@@ -178,14 +178,14 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
 def daily_fee_pending_ids(db: Session, user_id: int) -> list[int]:
     """今天仍要收「首次刷步 1 积分」的账号 id 列表（日费是分账户的，不能只给一个布尔）。
 
-    规则：绑定后前 10 天，每个账号每天第一次请求收 1 积分（含当日 25 次额度）；
-    已经刷过的账号当天不再收。前端据此点名提示「哪个账号会扣」。
+    规则：每个账号累计 10 个「付费刷步日」（当天第一次请求收 1 积分，含当日 25 次额度）；
+    没刷的日子不消耗天数。已经刷过的账号当天不再收。
     """
     today = today_cst_str()
     out: list[int] = []
     accounts = db.query(ZeppAccount).filter(ZeppAccount.user_id == user_id).all()
     for acct in accounts:
-        if (today_cst() - to_cst_date(acct.created_at)).days >= FREE_DAYS:
+        if (acct.paid_days or 0) >= FREE_DAYS:
             continue
         u = db.query(AccountDailyUsage).filter(
             AccountDailyUsage.account_id == acct.id,
@@ -214,9 +214,7 @@ def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, 
     # 日费：绑定后前 10 天，当日首个请求收 1 积分
     acct = db.get(ZeppAccount, account_id)
     if acct is not None:
-        created_day = to_cst_date(acct.created_at)
-        days_since = (today_cst() - created_day).days
-        if days_since < FREE_DAYS and not u.daily_charged:
+        if (acct.paid_days or 0) < FREE_DAYS and not u.daily_charged:
             due += DAILY_FEE
     # 超额档位费：跨入新档收新档费用（不重复累积）
     new_idx = tier_index(u.count + 1)
@@ -247,10 +245,8 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
     daily_due = 0
     tier_due = 0
     acct = db.get(ZeppAccount, account_id)
-    if acct is not None and not u.daily_charged:
-        created_day = to_cst_date(acct.created_at)
-        if (today_cst() - created_day).days < FREE_DAYS:
-            daily_due = DAILY_FEE
+    if acct is not None and not u.daily_charged and (acct.paid_days or 0) < FREE_DAYS:
+        daily_due = DAILY_FEE
     new_idx = tier_index(u.count)
     if new_idx > u.last_tier:
         tier_due = tier_fee(new_idx)
@@ -266,6 +262,9 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
         if daily_due:
             charge(db, user_id, daily_due, DAILY_REASON, ref)
             u.daily_charged = True
+            if acct is not None:
+                # 只有真扣了日费才记一个「已付费刷步日」，没刷的日子不消耗天数
+                acct.paid_days = (acct.paid_days or 0) + 1
         if tier_due:
             charge(db, user_id, tier_due, OVERUSE_REASON, ref)
             u.last_tier = new_idx
@@ -284,6 +283,12 @@ def release_request(db: Session, user_id: int, account_id: int, due: int) -> Non
         pa.points += due
         db.add(PointLog(user_id=user_id, delta=due, reason="refund",
                         ref=f"账号 {account_id} 刷步失败退款"))
+    # 当日第一次请求就失败：这笔日费没换来服务，撤销这个「已付费刷步日」，别让用户白掉一天
+    if u.count == 0 and u.daily_charged:
+        u.daily_charged = False
+        acct = db.get(ZeppAccount, account_id)
+        if acct is not None and (acct.paid_days or 0) > 0:
+            acct.paid_days -= 1
     db.commit()
 
 
@@ -300,6 +305,9 @@ def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None
     if not u.daily_charged and due >= DAILY_FEE:
         u.daily_charged = True
         charge(db, user_id, DAILY_FEE, DAILY_REASON, ref)
+        acct = db.get(ZeppAccount, account_id)
+        if acct is not None:
+            acct.paid_days = (acct.paid_days or 0) + 1
         due -= DAILY_FEE
     # 超额档位费
     if due > 0:

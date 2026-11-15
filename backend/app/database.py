@@ -32,6 +32,9 @@ class ZeppAccount(Base):
     random_max: Mapped[int] = mapped_column(Integer, default=25000)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    # 已付过日费的「刷步日」个数（上限 10）：只有当天真的扣了 1 积分才 +1，
+    # 没刷的日子不计入，所以 10 天会按实际使用顺延，不是绑定时钟的 10 个自然日。
+    paid_days: Mapped[int] = mapped_column(Integer, default=0)
 
     user: Mapped[User] = relationship()
 
@@ -163,6 +166,23 @@ def ensure_schema() -> None:
         with engine.begin() as conn:
             if "note" not in zcolumns:
                 conn.execute(text("ALTER TABLE zepp_accounts ADD COLUMN note VARCHAR(64)"))
+            if "paid_days" not in zcolumns:
+                conn.execute(text("ALTER TABLE zepp_accounts ADD COLUMN paid_days INTEGER DEFAULT 0"))
+                # 历史账号按流水里已扣过的日费条数回填（每条 daily 流水 = 一个已付费刷步日）
+                try:
+                    ids = conn.execute(text("SELECT id FROM zepp_accounts")).fetchall()
+                    for row in ids:
+                        aid = int(row[0])
+                        cnt = conn.execute(
+                            text("SELECT COUNT(*) FROM point_logs WHERE reason='daily' AND ref LIKE :p"),
+                            {"p": f"账号 {aid} 当日第%"},
+                        ).scalar() or 0
+                        conn.execute(
+                            text("UPDATE zepp_accounts SET paid_days = :n WHERE id = :i"),
+                            {"n": min(int(cnt), 10), "i": aid},
+                        )
+                except Exception:
+                    pass
     if "automation_rules" in inspector.get_table_names():
         acolumns = {c["name"] for c in inspector.get_columns("automation_rules")}
         with engine.begin() as conn:
