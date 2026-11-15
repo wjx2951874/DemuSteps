@@ -94,7 +94,11 @@
   @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
   .loading-box { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 0; }
 
-  .fee-tip { margin-top:10px; font-size:12px; color:var(--muted); }
+  .fee-tip { margin-top:12px; padding:8px 10px; border-radius:10px; font-size:12.5px; line-height:1.5;
+    background:#eef4ff; color:#2b6cff; display:flex; gap:6px; align-items:flex-start; }
+  .fee-tip .dot { width:6px; height:6px; border-radius:50%; background:#2b6cff; margin-top:5px; flex-shrink:0; }
+  html[data-theme="dark"] .fee-tip { background:rgba(43,108,255,.16); color:#9dbcff; }
+  html[data-theme="dark"] .fee-tip .dot { background:#9dbcff; }
 .points-card { margin: 16px; border-radius: 22px; padding: 22px;
     background: var(--card); box-shadow: 0 4px 16px rgba(23,43,90,.06); }
   html[data-theme="dark"] .points-card { background: #1a3a5c; }
@@ -997,7 +1001,8 @@ const Points = {
           <div><div class="v">{{ balance ? balance.total_used : '—' }} 次</div><div class="k">累计已用</div></div>
           <div><div class="v">{{ balance ? (balance.total_recharged || 0) : '—' }} 积分</div><div class="k">累计充值</div></div>
         </div>
-        <div class="fee-tip">{{ balance && balance.daily_fee_pending ? ('今日首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分，含当日 25 次额度') : '今日日费已扣过，25 次内不再扣' }}</div>
+        <div class="fee-tip"><span class="dot"></span><span>{{ balance && !balance.has_accounts ? '绑定账号后，每天首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分（含 25 次额度）'
+          : (balance && balance.daily_fee_pending ? ('今日首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分，含当日 25 次额度，之后不再扣') : '今日日费已扣过，25 次内不再扣') }}</span></div>
       </div>
 
       <!-- 兑换码 -->
