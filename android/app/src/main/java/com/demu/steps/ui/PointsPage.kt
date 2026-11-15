@@ -266,7 +266,7 @@ fun PointsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "在爱发电赞助时，留言里直接写你的 Demu 注册邮箱或账号即可，系统核对后自动到账——不用绑定码，也不用登记订单号。",
+                        text = "在爱发电赞助时，留言里直接写你的 Demu 注册邮箱或账号即可，系统核对后自动到账，不用绑定码。没写留言、或写错了也没关系——拿到订单号后在下面对认领。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
@@ -279,6 +279,61 @@ fun PointsPage(
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("去爱发电主页赞助") }
                     }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // ---------- 爱发电订单号认领（只填订单号，金额与积分由后端按真实订单换算） ----------
+            GroupTitle("爱发电订单")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "在爱发电付款后，把 33 位订单号填在这里即可认领；金额和积分按真实订单自动换算，不用自己填。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextField(
+                        value = orderInput,
+                        onValueChange = { v -> orderInput = v.filter { it.isDigit() }.take(33) },
+                        label = "爱发电订单号（33 位数字）",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val no = orderInput.trim()
+                            if (!Regex("^\\d{33}$").matches(no)) {
+                                keyboard?.hide()
+                                tip("订单号不对", "爱发电订单号是 33 位数字，请检查是否复制完整")
+                                return@Button
+                            }
+                            keyboard?.hide()
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val r = Api.submitPointsOrder(token, no)
+                                    orderInput = ""
+                                    tip(
+                                        if (r.status == "verified") "兑换成功" else "已提交",
+                                        r.message.ifBlank { "订单已提交" },
+                                    )
+                                    refresh()
+                                } catch (e: ApiException) {
+                                    if (e.unauthorized) onSessionExpired()
+                                    else tip("提交失败", e.message ?: "订单号不对或已被使用")
+                                } catch (_: Exception) {
+                                    tip("网络错误", "无法连接服务器，请稍后重试")
+                                }
+                                busy = false
+                            }
+                        },
+                        enabled = !busy && orderInput.trim().length >= 33,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (busy) "处理中…" else "认领订单") }
                 }
             }
             Spacer(Modifier.height(16.dp))
