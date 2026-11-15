@@ -143,6 +143,36 @@ def _usage(db: Session, account_id: int, today: str) -> AccountDailyUsage:
     return u
 
 
+def account_usage(db: Session, user_id: int) -> list[dict]:
+    """每个 Zepp Life 账号今天的计次情况 + 下一次请求的费用，供前端给「今日第 N 次」提示。"""
+    today = today_cst_str()
+    out: list[dict] = []
+    accounts = db.query(ZeppAccount).filter(ZeppAccount.user_id == user_id).all()
+    for acct in accounts:
+        u = db.query(AccountDailyUsage).filter(
+            AccountDailyUsage.account_id == acct.id,
+            AccountDailyUsage.date == today,
+        ).first()
+        used = u.count if u else 0
+        last_tier = u.last_tier if u else 0
+        next_no = used + 1
+        new_idx = tier_index(next_no)
+        tier_due = tier_fee(new_idx) if new_idx > last_tier else 0
+        daily_due = 0
+        if (today_cst() - to_cst_date(acct.created_at)).days < FREE_DAYS and not (u and u.daily_charged):
+            daily_due = DAILY_FEE
+        out.append({
+            "id": acct.id,
+            "used": used,
+            "next_no": next_no,
+            "daily_due": daily_due,
+            "tier_due": tier_due,
+            "next_due": daily_due + tier_due,
+            "free_requests": FREE_REQUESTS,
+        })
+    return out
+
+
 def daily_fee_pending_ids(db: Session, user_id: int) -> list[int]:
     """今天仍要收「首次刷步 1 积分」的账号 id 列表（日费是分账户的，不能只给一个布尔）。
 
