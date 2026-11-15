@@ -312,6 +312,8 @@ data class AccountUsageOut(
     @SerialName("free_requests") val freeRequests: Int = 25,
     /** 是否还在「绑定后前 10 天」：这段时间的 25 次是付了 1 积分日费换来的，不能叫免费 */
     @SerialName("within_free_days") val withinFreeDays: Boolean = false,
+    /** 已累计扣掉的日费积分（满 10 分后进入免费期） */
+    @SerialName("daily_fee_paid") val dailyFeePaid: Int = 0,
 )
 
 @Serializable
