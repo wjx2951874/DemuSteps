@@ -310,6 +310,8 @@ data class AccountUsageOut(
     @SerialName("tier_due") val tierDue: Int = 0,
     @SerialName("next_due") val nextDue: Int = 0,
     @SerialName("free_requests") val freeRequests: Int = 25,
+    /** 是否还在「绑定后前 10 天」：这段时间的 25 次是付了 1 积分日费换来的，不能叫免费 */
+    @SerialName("within_free_days") val withinFreeDays: Boolean = false,
 )
 
 @Serializable

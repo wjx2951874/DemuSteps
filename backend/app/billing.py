@@ -158,8 +158,9 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
         next_no = used + 1
         new_idx = tier_index(next_no)
         tier_due = tier_fee(new_idx) if new_idx > last_tier else 0
+        within_free_days = (today_cst() - to_cst_date(acct.created_at)).days < FREE_DAYS
         daily_due = 0
-        if (today_cst() - to_cst_date(acct.created_at)).days < FREE_DAYS and not (u and u.daily_charged):
+        if within_free_days and not (u and u.daily_charged):
             daily_due = DAILY_FEE
         out.append({
             "id": acct.id,
@@ -169,6 +170,7 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
             "tier_due": tier_due,
             "next_due": daily_due + tier_due,
             "free_requests": FREE_REQUESTS,
+            "within_free_days": within_free_days,
         })
     return out
 
