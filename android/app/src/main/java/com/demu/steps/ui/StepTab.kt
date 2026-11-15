@@ -326,30 +326,46 @@ fun StepTab(
     }
     var pointsUsedToday by remember { mutableStateOf<Int?>(null) }
     var pointsBalanceNow by remember { mutableStateOf<Int?>(null) }
-    var pointsDailyFeePending by remember { mutableStateOf(false) }
+    var pointsDailyFeePendingIds by remember { mutableStateOf<List<Int>>(emptyList()) }
     var pointsDailyFee by remember { mutableStateOf(1) }
     LaunchedEffect(token, showRun) {
         val t = token ?: return@LaunchedEffect
         runCatching { Api.pointsBalance(t) }.onSuccess {
             pointsUsedToday = it.usedToday
             pointsBalanceNow = it.points
-            pointsDailyFeePending = it.dailyFeePending
+            pointsDailyFeePendingIds = it.dailyFeePendingIds
             pointsDailyFee = it.dailyFee
         }
     }
-    // 提示只说结论，不喊「已用 N / 25 次免费额度」这种报表腔
-    val pointHintText = when {
-        pointsUsedToday == null -> "每日 25 次免费，超出按积分规则计"
-        // 前 10 天每天第一次刷步要扣 1 积分日费，这时不能再说「本次不扣」
-        pointsDailyFeePending && (pointsUsedToday ?: 0) < 25 ->
-            "今日首次刷步扣 ${pointsDailyFee} 积分（含当日 25 次额度，之后不再扣）" +
-                (pointsBalanceNow?.let { " · 余额 $it" } ?: "")
-        (pointsUsedToday ?: 0) >= 25 ->
-            "今日免费额度已用完，本次按规则扣积分" +
-                (pointsBalanceNow?.let { "，余额 $it" } ?: "")
-        else ->
-            "今日免费 ${pointsUsedToday}/25，本次不扣积分" +
-                (pointsBalanceNow?.let { " · 余额 $it" } ?: "")
+    // 日费是「分账户」的：必须点名是哪个 Zepp Life 账户要扣，不能只说「今日首次扣 1 分」
+    fun acctLabel(a: AccountOut): String =
+        listOfNotNull(a.note?.takeIf { it.isNotBlank() }, a.account.takeIf { it.isNotBlank() })
+            .joinToString(" · ")
+
+    val balanceSuffix: String = pointsBalanceNow?.let { " · 余额 $it" } ?: ""
+
+    // 未开始时的积分说明（单账号）：写明账户名 + 脱敏账号 + 今天到底扣不扣
+    fun pointHintFor(acct: AccountOut?): String {
+        val used = pointsUsedToday ?: return "每日 25 次免费，超出按积分规则计"
+        val label = acct?.let { "「${acctLabel(it)}」" } ?: "该账户"
+        return when {
+            used >= 25 -> "今日免费额度已用完，${label}本次按规则扣积分$balanceSuffix"
+            acct != null && acct.id in pointsDailyFeePendingIds ->
+                "${label}今日首次刷步扣 ${pointsDailyFee} 积分（含当日 25 次额度，之后不再扣）$balanceSuffix"
+            else -> "${label}今日日费已扣过，25 次内不再扣$balanceSuffix"
+        }
+    }
+
+    // 批量：列出本次仍要扣日费的账号，别让用户以为「一次扣一次」
+    fun batchPointHint(): String {
+        val used = pointsUsedToday ?: return "每日 25 次免费，超出按积分规则计"
+        val pending = accounts.filter { it.id in pointsDailyFeePendingIds }
+        return when {
+            used >= 25 -> "今日免费额度已用完，本次按规则扣积分$balanceSuffix"
+            pending.isEmpty() -> "今日日费都已扣过，25 次内不再扣$balanceSuffix"
+            else -> "本次 ${pending.size} 个账号今日首次刷步，各扣 ${pointsDailyFee} 积分（含各自 25 次额度）：" +
+                pending.joinToString("、") { acctLabel(it) } + balanceSuffix
+        }
     }
 
     var runningAccount by remember { mutableStateOf<AccountOut?>(null) }
@@ -367,6 +383,8 @@ fun StepTab(
         runCatching { Api.pointsBalance(t) }.onSuccess {
             pointsUsedToday = it.usedToday
             pointsBalanceNow = it.points
+            pointsDailyFeePendingIds = it.dailyFeePendingIds
+            pointsDailyFee = it.dailyFee
         }
     }
     var batchSteps by remember { mutableFloatStateOf(15000f) }
@@ -1029,7 +1047,7 @@ fun StepTab(
                     tip = when {
                         runInSheet -> "正在同步步数，请稍候…"
                         runDoneText != null -> runDoneText!!
-                        else -> pointHintText
+                        else -> pointHintFor(runningAccount)
                     },
                     // 未执行时的积分说明用蓝色提示框（与其它确认页一致），执行中/完成仍用灰字
                     tipPlain = runInSheet || runDoneText != null,
@@ -1112,7 +1130,7 @@ fun StepTab(
                     tip = when {
                         batchInSheet -> "共 ${accounts.size} 个账号，正在逐账号同步步数，请稍候…"
                         batchDoneText != null -> batchDoneText!!
-                        else -> pointHintText
+                        else -> batchPointHint()
                     },
                     tipPlain = batchInSheet || batchDoneText != null,
                     confirmText = when {

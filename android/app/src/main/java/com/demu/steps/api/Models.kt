@@ -290,6 +290,8 @@ data class PointsOut(
     @SerialName("total_used") val totalUsed: Int = 0,
     /** 今日首次刷步还要不要扣日费（绑定后前 10 天，每账号每天 1 积分） */
     @SerialName("daily_fee_pending") val dailyFeePending: Boolean = false,
+    /** 仍欠日费的账号 id（日费分账户，提示要能点名） */
+    @SerialName("daily_fee_pending_ids") val dailyFeePendingIds: List<Int> = emptyList(),
     @SerialName("daily_fee") val dailyFee: Int = 1,
     /** 爱发电充值绑定码：赞助时填进留言，系统靠它确认订单归属 */
     @SerialName("recharge_code") val rechargeCode: String = "",
