@@ -521,7 +521,8 @@ def run(
     total = len(rows)
     bal = balance(db, uid)
     if ok_count == total:
-        head = f"成功｜{total} 个号都刷好了 · 余额 {bal}"
+        head = (f"成功｜刷好了 · 余额 {bal}" if total == 1
+                else f"成功｜{total} 个号都刷好了 · 余额 {bal}")
     elif ok_count == 0:
         head = f"失败｜这次一个都没刷上 · 余额 {bal} · 没扣分，可以直接再点一次"
     else:
@@ -562,8 +563,8 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         label = _safe_label(a)
         days = (today_cst() - to_cst_date(a.created_at)).days
         left_days = max(0, FREE_DAYS - days)
-        extra = f"｜日费剩 {left_days} 天" if left_days > 0 else "｜已进入免日费期"
-        lines.append(f"· {label}：今天 {cnt} 次{extra}")
+        extra = f" · 日费剩 {left_days} 天" if left_days > 0 else " · 已进入免日费期"
+        lines.append(f"· {label}：今天 {cnt} 次{extra.replace('｜', ' · ')}")
     tok = (
         db.query(ShortcutToken)
         .filter(ShortcutToken.user_id == uid, ShortcutToken.revoked.is_(False))
