@@ -53,7 +53,7 @@
     </div></div>
   </section>
   <section>
-    <h2>阶段 2 · 拿令牌（登录 / 注册两条路） <span class="tag">20 步</span></h2>
+    <h2>阶段 2 · 拿令牌（登录 / 注册两条路） <span class="tag">15 步</span></h2>
     <p class="goal">产出：令牌存进本地文件。第一次运行会弹菜单让你选「登录已有账号」还是「注册新账号」，之后不再问。</p>
 
     <div class="step"><div class="n">8</div><div class="c">
@@ -73,7 +73,7 @@
       <p>在「如果」里面加这个动作，建<b>两个菜单项</b>，名字照抄：</p>
       <div class="box" data-copy>登录已有账号
 注册新账号</div>
-      <div class="note">点菜单项会展开它自己的分支区：<b>5~8 步放「登录已有账号」，9~16 步放「注册新账号」</b>。</div>
+      <div class="note">点菜单项会展开它自己的分支区：<b>11~14 步放「登录已有账号」，15~17 步放「注册新账号」（注册只打开网页，不输验证码）</b>。</div>
     </div></div>
 
     <div class="step"><div class="n">11</div><div class="c">
@@ -115,65 +115,26 @@
 
     <div class="step"><div class="n">15</div><div class="c">
       <span class="branch b2">注册新账号</span>
-      <span class="act">要求输入 + 设定变量</span>
-      <p>提示「<b>要注册的邮箱</b>」→「设定变量」名称 <code>邮箱</code>。</p>
+      <span class="act">打开 URL</span>
+      <p>注册直接走网页，别在快捷指令里输验证码：</p>
+      <div class="box" data-copy>https://step.handemu.com/#/register</div>
+      <p>网页上填邮箱、收验证码、设密码和用户名，30 秒一条线做完。</p>
     </div></div>
 
     <div class="step"><div class="n">16</div><div class="c">
       <span class="branch b2">注册新账号</span>
-      <span class="act">获取 URL 的内容</span>
-      <p>POST + 请求体 JSON，<b>一行</b>：键 <code>email</code> → 值 变量 <code>邮箱</code>。</p>
-      <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup/send</div>
+      <span class="act">显示提醒</span>
+      <p>标题「去网页注册」，消息「注册好回来自动登录：关掉网页，再点一次主屏图标，这次选「登录已有账号」」。</p>
+      <div class="note">为什么不在这里注册：邮箱验证码要来回切 App 抄 6 位数，还常被系统弹窗打断，网页一条流程更稳、出错也好重来。</div>
     </div></div>
 
     <div class="step"><div class="n">17</div><div class="c">
       <span class="branch b2">注册新账号</span>
-      <span class="act">显示提醒</span>
-      <p>标题「验证码已发送」，消息「去邮箱收 6 位验证码，10 分钟内有效」。</p>
-      <div class="note">这里若返回 <code>失败｜该邮箱已注册…</code>，说明这邮箱早就有号了 → 回菜单选「登录已有账号」。</div>
+      <span class="act">停止此快捷指令</span>
+      <p>注册分支到此为止，别落到下面的「存储文件」——网页注册完还没登录，这会儿没有令牌可存。</p>
     </div></div>
 
     <div class="step"><div class="n">18</div><div class="c">
-      <span class="branch b2">注册新账号</span>
-      <span class="act">要求输入 + 设定变量</span>
-      <p>提示「<b>6 位验证码</b>」，类型「<b>数字</b>」→「设定变量」名称 <code>验证码</code>。</p>
-    </div></div>
-
-    <div class="step"><div class="n">19</div><div class="c">
-      <span class="branch b2">注册新账号</span>
-      <span class="act">要求输入 + 设定变量</span>
-      <p>提示「<b>设置密码（6-16 位，含大小写/数字/符号至少两类）</b>」→「设定变量」名称 <code>密码</code>。</p>
-    </div></div>
-
-    <div class="step"><div class="n">20</div><div class="c">
-      <span class="branch b2">注册新账号</span>
-      <span class="act">要求输入 + 设定变量</span>
-      <p>提示「<b>用户名（4-16 位小写字母/数字/下划线）</b>」→「设定变量」名称 <code>用户名</code>。</p>
-    </div></div>
-
-    <div class="step"><div class="n">21</div><div class="c">
-      <span class="branch b2">注册新账号</span>
-      <span class="act">获取 URL 的内容</span>
-      <p>POST + 请求体 JSON，四行：</p>
-      <table>
-        <tr><th>键</th><th>值</th></tr>
-        <tr><td><code>email</code></td><td>变量 <code>邮箱</code></td></tr>
-        <tr><td><code>password</code></td><td>变量 <code>密码</code></td></tr>
-        <tr><td><code>username</code></td><td>变量 <code>用户名</code></td></tr>
-        <tr><td><code>code</code></td><td>变量 <code>验证码</code></td></tr>
-      </table>
-      <div class="box" data-copy>https://step.handemu.com/api/shortcut/signup</div>
-      <p>返回直接就是令牌，不用再登录一次。</p>
-    </div></div>
-
-    <div class="step"><div class="n">22</div><div class="c">
-      <span class="branch b2">注册新账号</span>
-      <span class="act">设定变量</span>
-      <p>名称 <code>令牌</code>，输入＝<b>上一步</b>。</p>
-      <div class="note">两个分支都要各设一次 <code>令牌</code>，否则出了菜单变量是空的。</div>
-    </div></div>
-
-    <div class="step"><div class="n">23</div><div class="c">
       <span class="act">存储文件</span>
       <p><b>这一步要放在「从菜单中选取」外面</b>——两个分支走完都会执行到它，共用一处：</p>
       <p>把 <code>令牌</code> 存到 <code>Shortcuts/DemuToken.txt</code>，打开「<b>覆盖</b>」。</p>
@@ -189,12 +150,12 @@
       <div class="tip">位置不对就长按这个动作，从注册分支里拖到菜单下方、与菜单平级。</div>
     </div></div>
 
-    <div class="step"><div class="n">24</div><div class="c">
+    <div class="step"><div class="n">19</div><div class="c">
       <span class="act">否则</span>
       <p>回到最外层「如果」底部，加「否则」。</p>
     </div></div>
 
-    <div class="step"><div class="n">25</div><div class="c">
+    <div class="step"><div class="n">20</div><div class="c">
       <span class="act">设定变量</span>
       <p>在「否则」里：名称 <code>令牌</code>，输入＝<b>第 2 步「获取文件」的结果</b>。</p>
       <p class="goal">含义：本地已有令牌 → 直接复用，什么都不问。</p>
@@ -203,12 +164,12 @@
       显示提醒「令牌文件坏了，请重新登录」→ 停止此快捷指令」，或者手动删文件重跑。</div>
     </div></div>
 
-    <div class="step"><div class="n">26</div><div class="c">
+    <div class="step"><div class="n">21</div><div class="c">
       <span class="act">结束如果</span>
       <p>加「结束如果」收尾。</p>
     </div></div>
 
-    <div class="step"><div class="n">27</div><div class="c">
+    <div class="step"><div class="n">22</div><div class="c">
       <span class="act">显示提醒（验证用）</span>
       <p>在「结束如果」后加一条提醒，消息＝<code>令牌</code>。跑通后删掉。</p>
     </div></div>
@@ -219,7 +180,7 @@
     <h2>阶段 3 · 绑 Zepp Life 号（没号才走） <span class="tag">4 步</span></h2>
     <p class="goal">放在阶段 2 最后（「结束如果」）之后。没号的新用户会被下面两道闸门拦住，绑完直接往下走就是刷步，不用再跑第二遍。</p>
 
-        <div class="step"><div class="n">28</div><div class="c">
+        <div class="step"><div class="n">23</div><div class="c">
       <span class="branch">闸门</span>
       <span class="act">获取 URL 的内容 → 设定变量</span>
       <p>方法 <b>GET</b>，结果存成变量 <code>账号清单</code>：</p>
@@ -227,7 +188,7 @@
       <div class="note">有号时第一行是 <code>all|全部账号</code>；一个号都没有才会出现「失败｜还没有绑定 Zepp Life 账号…」。下面就用这个「失败」判断。</div>
     </div></div>
 
-    <div class="step"><div class="n">29</div><div class="c">
+    <div class="step"><div class="n">24</div><div class="c">
       <span class="branch">闸门</span>
       <span class="act">如果 → 否则 → 结束如果</span>
       <p>条件：<code>账号清单</code> <b>包含</b>「<b>失败</b>」。</p>
@@ -235,13 +196,13 @@
       <div class="bad">要用「包含」，别用「等于」：清单里有账号行，等于永远比不出来。</div>
     </div></div>
 
-<div class="step"><div class="n">30</div><div class="c">
+<div class="step"><div class="n">25</div><div class="c">
       <span class="act">要求输入 + 设定变量</span>
       <p>提示「<b>Zepp Life 账号</b>」（手机号或邮箱）→ 变量 <code>Z账号</code>；<br>提示「<b>Zepp Life 密码</b>」→ 变量 <code>Z密码</code>。</p>
       <div class="note">账号要和 Zepp Life 里能登录的一致（手机号带不带 +86 由服务端补，直接填 11 位即可）。</div>
     </div></div>
 
-    <div class="step"><div class="n">31</div><div class="c">
+    <div class="step"><div class="n">26</div><div class="c">
       <span class="act">获取 URL 的内容</span>
       <p>POST + 请求体 JSON：</p>
       <table>
@@ -265,13 +226,13 @@
     <h2>阶段 4 · 刷步 <span class="tag">2 步</span></h2>
     <p class="goal">产出：能刷、能看到结果</p>
 
-    <div class="step"><div class="n">32</div><div class="c">
+    <div class="step"><div class="n">27</div><div class="c">
       <span class="act">获取 URL 的内容</span>
       <p>方法 <b>GET</b>，请求体不填：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/run?token=〔插入变量 令牌〕&amp;account=all&amp;mode=random</div>
     </div></div>
 
-    <div class="step"><div class="n">33</div><div class="c">
+    <div class="step"><div class="n">28</div><div class="c">
       <span class="act">显示结果</span>
       <p>输入＝上一步。成功时长这样（之后加了「提示方式」那阶段，就改用「显示通知」，这步可删）：</p>
       <div class="box" data-copy>成功｜2/2 已刷｜余额 27
@@ -284,37 +245,37 @@
     <h2>阶段 5 · 维护闸门 <span class="tag">5 步</span></h2>
     <p class="goal">放最末尾（刷步之后）：先出结果，再检查服务端是否维护，不拖慢启动。</p>
 
-    <div class="step"><div class="n">34</div><div class="c">
+    <div class="step"><div class="n">29</div><div class="c">
       <span class="act">获取 URL 的内容</span>
       <p>GET：</p>
       <div class="box" data-copy>https://status.handemu.com/api/shortcut/status</div>
     </div></div>
 
-    <div class="step"><div class="n">35</div><div class="c">
+    <div class="step"><div class="n">30</div><div class="c">
       <span class="act">获取字典值</span>
       <p>键 <code>service</code>，字典＝<b>上一步</b>。</p>
     </div></div>
 
-    <div class="step"><div class="n">36</div><div class="c">
+    <div class="step"><div class="n">31</div><div class="c">
       <span class="act">如果</span>
       <p>输入＝上一步，条件「是」，值 <code>down</code>。</p>
     </div></div>
 
-    <div class="step"><div class="n">37</div><div class="c">
+    <div class="step"><div class="n">32</div><div class="c">
       <span class="act">显示提醒 + 停止此快捷指令</span>
       <p>消息写「服务维护中，稍后再试」；然后「停止此快捷指令」。</p>
     </div></div>
 
-    <div class="step"><div class="n">38</div><div class="c">
+    <div class="step"><div class="n">33</div><div class="c">
       <span class="act">结束如果</span>
-      <p>收尾。想启动就拦，把 26~30 整体拖到最前面、第 2 步之前。</p>
+      <p>收尾。想启动就拦，把 29~33 整体拖到最前面、第 2 步之前。</p>
     </div></div>
   </section>
   <section>
     <h2>阶段 6 · 可选：选账号 / 选步数 <span class="tag">5 步</span></h2>
     <p class="goal">只在你想每次手动挑号、挑步数时才加。</p>
 
-    <div class="step"><div class="n">39</div><div class="c">
+    <div class="step"><div class="n">34</div><div class="c">
       <span class="act">获取 URL 的内容</span>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/accounts?token=〔插入变量 令牌〕</div>
       <p>返回（首行固定「全部账号」）：</p>
@@ -323,26 +284,26 @@
 3|小号</div>
     </div></div>
 
-    <div class="step"><div class="n">40</div><div class="c">
+    <div class="step"><div class="n">35</div><div class="c">
       <span class="act">拆分文本 → 从列表中选择</span>
       <p>「拆分文本」分隔符「<b>新建行</b>」→「从列表中选择」（提示「刷哪个号」）。</p>
     </div></div>
 
-    <div class="step"><div class="n">41</div><div class="c">
+    <div class="step"><div class="n">36</div><div class="c">
       <span class="act">拆分文本 → 从列表中获取项目 → 设定变量</span>
       <p>「拆分文本」分隔符「<b>自定义</b>」填 <code>|</code> →「从列表中获取项目」选「第一个项目」→「设定变量」名称 <code>账号ID</code>。</p>
     </div></div>
 
-    <div class="step"><div class="n">42</div><div class="c">
+    <div class="step"><div class="n">37</div><div class="c">
       <span class="act">从菜单中选取</span>
       <p>建两项「随机步数」「指定步数」：<br>随机分支：文本填 <code>random</code> → 设定变量 <code>模式</code>；<br>指定分支：要求输入（数字，提示「刷多少步 1000~98800」）→ 变量 <code>步数</code>，文本填 <code>fixed</code> → 变量 <code>模式</code>。</p>
       <div class="note">两个分支各设一次 <code>模式</code>。</div>
       <div class="tip">选「随机步数」时<b>不用在这里填范围</b>：范围读服务端存的那份（默认 18000~25000），要改去高级设置 →「设刷步范围」或网页端改，两边看到的是同一份。</div>
     </div></div>
 
-    <div class="step"><div class="n">43</div><div class="c">
+    <div class="step"><div class="n">38</div><div class="c">
       <span class="act">改 URL</span>
-      <p>把第 22 步的 URL 换成：</p>
+      <p>把第 27 步的 URL 换成：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/run?token=〔插入变量 令牌〕&amp;account=〔插入变量 账号ID〕&amp;mode=〔插入变量 模式〕&amp;steps=〔插入变量 步数〕</div>
     </div></div>
   </section>
@@ -350,7 +311,7 @@
     <h2>阶段 7 · 提示方式：通知 / 提醒 <span class="tag">4 步</span></h2>
     <p class="goal">旧版就是这个菜单：让用户自己选「通知」还是「提醒」。放在刷步动作之后（刷完再提示，不拖慢启动）。</p>
 
-    <div class="step"><div class="n">44</div><div class="c">
+    <div class="step"><div class="n">39</div><div class="c">
       <span class="act">从菜单中选取</span>
       <p>建两项，名字照抄：</p>
       <div class="box" data-copy>通知
@@ -359,12 +320,12 @@
       <div class="note">两个分支都要各设一次 <code>提示方式</code>。旧版只有这两项，没有第三项。</div>
     </div></div>
 
-    <div class="step"><div class="n">45</div><div class="c">
+    <div class="step"><div class="n">40</div><div class="c">
       <span class="act">如果</span>
       <p>输入＝变量 <code>提示方式</code>，条件「是」，值 <code>通知</code>。</p>
     </div></div>
 
-    <div class="step"><div class="n">46</div><div class="c">
+    <div class="step"><div class="n">41</div><div class="c">
       <span class="branch">通知分支</span>
       <span class="act">显示通知</span>
       <p>标题填：</p>
@@ -373,7 +334,7 @@
       <div class="tip">「显示通知」是横幅，不挡手；「显示提醒」是弹窗，必须点确定。日常刷步用通知更顺，旧版就是这么用的。</div>
     </div></div>
 
-    <div class="step"><div class="n">47</div><div class="c">
+    <div class="step"><div class="n">42</div><div class="c">
       <span class="branch b2">提醒分支</span>
       <span class="act">否则 + 显示提醒 + 结束如果</span>
       <p>「否则」里放「显示提醒」：标题 <code>‼️成功执行</code>，消息＝刷步结果；最后「结束如果」。</p>
@@ -384,7 +345,7 @@
     <h2>阶段 8 · 高级设置（替代旧版那个独立指令） <span class="tag">9 步</span></h2>
     <p class="goal">旧版要靠「安装高级设置指令」来救场（删账户、重建数据）。新版把这些收进同一个快捷指令的一个菜单项里。做之前先跑通 1~44。</p>
 
-    <div class="step"><div class="n">48</div><div class="c">
+    <div class="step"><div class="n">43</div><div class="c">
       <span class="act">从菜单中选取（放最前）</span>
       <p>在「阶段 0」的第 1 步之后、现有所有动作之前，加一个菜单，两项：</p>
       <div class="box" data-copy>刷步
@@ -393,7 +354,7 @@
       <div class="tip">嫌每次多点一下：主屏只放这一个图标，长按图标 → 选「在快捷指令中运行」也能进设置；或者干脆保留两个快捷指令，设置那份单独存。</div>
     </div></div>
 
-    <div class="step"><div class="n">49</div><div class="c">
+    <div class="step"><div class="n">44</div><div class="c">
       <span class="branch">设置</span>
       <span class="act">从菜单中选取</span>
       <p>在「设置」分支里再放一个菜单，七项，名字照抄：</p>
@@ -406,7 +367,7 @@
 清空本机记录</div>
     </div></div>
 
-    <div class="step"><div class="n">50</div><div class="c">
+    <div class="step"><div class="n">45</div><div class="c">
       <span class="branch">设置 · 重新登录</span>
       <span class="act">删除文件 + 显示提醒</span>
       <p>「删除文件」删掉：</p>
@@ -415,7 +376,7 @@
       <div class="note">旧版这块是「删除激活信息后再重跑」，逻辑一样：只删凭证，不动你绑的号。</div>
     </div></div>
 
-    <div class="step"><div class="n">51</div><div class="c">
+    <div class="step"><div class="n">46</div><div class="c">
       <span class="branch">设置 · 重新绑定账号</span>
       <span class="act">打开 URL</span>
       <p>跳到网页端（那边有可视化绑号／解绑／看余额）：</p>
@@ -423,7 +384,7 @@
       <p class="goal">绑号要扣 5 积分、密码要验证，弹网页比在快捷指令里填两遍更稳。</p>
     </div></div>
 
-    <div class="step"><div class="n">52</div><div class="c">
+    <div class="step"><div class="n">47</div><div class="c">
       <span class="branch">设置 · 查看状态</span>
       <span class="act">获取 URL 的内容 ×2 + 显示提醒</span>
       <p>先拉状态，再拉账号列表，然后一条提醒把两段拼起来：</p>
@@ -433,7 +394,7 @@
       <div class="tip">这就是旧版「无法正常访问主快捷指令时用来诊断」那个用途：一看就知道是服务挂了、令牌废了，还是号没绑。</div>
     </div></div>
 
-    <div class="step"><div class="n">53</div><div class="c">
+    <div class="step"><div class="n">48</div><div class="c">
       <span class="branch">设置 · 清空本机记录</span>
       <span class="act">删除文件 ×2 + 显示提醒</span>
       <p>删掉这两个文件（服务器上的账号和积分不受影响）：</p>
@@ -442,7 +403,7 @@ Shortcuts/DemuNotice.txt</div>
       <p>「显示提醒」：标题 <code>已清空本机记录</code>，消息 <code>令牌和公告标记都删了，下次运行会重新登录。</code></p>
     </div></div>
 
-    <div class="step"><div class="n">54</div><div class="c">
+    <div class="step"><div class="n">49</div><div class="c">
       <span class="branch">设置 · 设刷步范围</span>
       <span class="act">要求输入 ×2</span>
       <p>第一问「随机下限」（数字，默认 <code>18000</code>）→ 变量 <code>下限</code>；<br>
@@ -450,7 +411,7 @@ Shortcuts/DemuNotice.txt</div>
       <div class="note">范围 1000~98800，下限不能大于上限。只在你改的时候走这一步。</div>
     </div></div>
 
-    <div class="step"><div class="n">55</div><div class="c">
+    <div class="step"><div class="n">50</div><div class="c">
       <span class="branch">设置 · 设刷步范围</span>
       <span class="act">获取 URL 的内容</span>
       <p>POST + 请求体 JSON，四个键：</p>
@@ -468,7 +429,7 @@ Shortcuts/DemuNotice.txt</div>
       <div class="tip">这一份设置和网页端账号卡片、APP 刷步页<b>读的是同一张表</b>：从哪边改，另一边登录后看到的都是最新那组。</div>
     </div></div>
 
-    <div class="step"><div class="n">56</div><div class="c">
+    <div class="step"><div class="n">51</div><div class="c">
       <span class="act">收尾</span>
       <p>「设置」这个菜单走完不需要继续刷步——在设置分支最后加一个「停止此快捷指令」。</p>
       <div class="bad">别让设置分支掉进刷步流程，否则一进设置就白刷一次并扣积分。</div>
@@ -478,34 +439,33 @@ Shortcuts/DemuNotice.txt</div>
     <h2>阶段 9 · 查积分 / 查记录 <span class="tag">4 步</span></h2>
     <p class="goal">产出：不开网页也能看余额、看今天刷了几次、看最近几天刷了多少步。这两步都放进阶段 8 的「设置」菜单对应分支里。</p>
 
-    <div class="step"><div class="n">57</div><div class="c">
+    <div class="step"><div class="n">52</div><div class="c">
       <span class="branch">设置 · 查积分</span>
       <span class="act">获取 URL 的内容</span>
       <p>方法 <b>GET</b>，请求体不填：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/me?token=〔插入变量 令牌〕</div>
     </div></div>
 
-    <div class="step"><div class="n">58</div><div class="c">
+    <div class="step"><div class="n">53</div><div class="c">
       <span class="branch">设置 · 查积分</span>
       <span class="act">显示提醒</span>
       <p>输入＝上一步。返回长这样：</p>
-      <div class="box" data-copy>成功｜余额 12 积分
-账号 2 个｜今日已刷 1 次｜免费额度 25 次
-今日消耗 1 积分
-主号：今日 1 次｜日费剩 4 天
-小号：今日 0 次｜已进入免日费期
-令牌：我的手机｜有效期至 2027-05-13</div>
+      <div class="box" data-copy>成功｜余额 25 积分 · 2 个号
+今天合计 11 次 · 消耗 0 积分 · 额度按每个号各 25 次算
+· 小太阳：今天 8/25 次 · 已进入免日费期
+· 心有暖阳：今天 3/25 次 · 已进入免日费期
+· 令牌：我的手机 · 有效期至 2027-05-12</div>
       <div class="tip">看余额够不够下次刷、看日费还剩几天、看令牌什么时候到期——一个动作全解决。</div>
     </div></div>
 
-    <div class="step"><div class="n">59</div><div class="c">
+    <div class="step"><div class="n">54</div><div class="c">
       <span class="branch">设置 · 查记录</span>
       <span class="act">获取 URL 的内容</span>
       <p>方法 <b>GET</b>；<code>limit</code> 是条数（1~50，默认 10）：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/logs?token=〔插入变量 令牌〕&amp;limit=10</div>
     </div></div>
 
-    <div class="step"><div class="n">60</div><div class="c">
+    <div class="step"><div class="n">55</div><div class="c">
       <span class="branch">设置 · 查记录</span>
       <span class="act">显示提醒</span>
       <p>输入＝上一步。返回长这样（失败的那条会带原因）：</p>
@@ -515,6 +475,63 @@ Shortcuts/DemuNotice.txt</div>
 11-13 21:02 主号 × Zepp Life 验证失败：密码不对
 余额 12 积分</div>
       <div class="bad">这两个分支查到结果就结束，记得同阶段 8 一样在分支末尾加「<b>停止此快捷指令</b>」，否则会掉进下面的刷步。</div>
+    </div></div>
+  </section>
+  <section>
+    <h2>阶段 10 · 充值 / 兑换码 / 每日战报（可选） <span class="tag">6 步</span></h2>
+    <p class="goal">产出：不打开网页也能充积分、兑码、看昨天刷得怎么样。全挂到阶段 8 的「设置」菜单下，各占一个分支，末尾都加「停止此快捷指令」。</p>
+
+    <div class="step"><div class="n">56</div><div class="c">
+      <span class="branch">设置 · 充值</span>
+      <span class="act">获取 URL 的内容</span>
+      <p>方法 <b>GET</b>：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/recharge?token=〔插入变量 令牌〕</div>
+      <p>它会把你的爱发电地址、专属绑定码、注册邮箱一次列出来，不用记。</p>
+    </div></div>
+
+    <div class="step"><div class="n">57</div><div class="c">
+      <span class="branch">设置 · 充值</span>
+      <span class="act">显示结果 + 打开 URL</span>
+      <p>先「显示结果」（输入＝上一步），让地址和绑定码露出来；再「打开 URL」：</p>
+      <div class="box" data-copy>https://afdian.com/a/demu</div>
+      <p>赞助时把留言写上绑定码或注册邮箱，付完一般几十秒自动到账。</p>
+      <div class="note">已经付过但没到账：回到菜单选「已付·登记订单号」，把爱发电那串 33 位订单号贴进来，服务端当场去对账。</div>
+    </div></div>
+
+    <div class="step"><div class="n">58</div><div class="c">
+      <span class="branch">设置 · 已付登记</span>
+      <span class="act">要求输入 + 获取 URL 的内容</span>
+      <p>提示「爱发电订单号（33 位）」，类型「文本」→ 变量 <code>订单号</code>。再用 <b>POST</b> 请求（参数拼在 URL 上，请求体留空）：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/order?token=〔插入变量 令牌〕&amp;order_no=〔插入变量 订单号〕</div>
+    </div></div>
+
+    <div class="step"><div class="n">59</div><div class="c">
+      <span class="branch">设置 · 已付登记</span>
+      <span class="act">显示提醒 + 停止此快捷指令</span>
+      <p>输入＝上一步。能对上付款会直接告诉你到账多少、现在多少积分；对不上就只收下订单号等人工核对。</p>
+      <div class="note">返回里带 <code>失败｜</code> 说明订单号不对或已登记过，去网页「我的订单」能看到全部记录。</div>
+    </div></div>
+
+    <div class="step"><div class="n">60</div><div class="c">
+      <span class="branch">设置 · 兑换码</span>
+      <span class="act">要求输入 + 获取 URL 的内容 + 显示提醒</span>
+      <p>提示「兑换码」→ 变量 <code>兑换码</code>，再 <b>POST</b>：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/redeem?token=〔插入变量 令牌〕&amp;code=〔插入变量 兑换码〕</div>
+      <p>下一步「显示提醒」直接展示结果。成功长这样：</p>
+      <div class="box" data-copy>成功｜兑换成功，到账 30 积分 · 现在 55 积分 · 可以继续刷了</div>
+      <div class="bad">失败多半是码输错或已经用过：<code>失败｜兑换码无效 · 码别带空格，也别重复用</code>。连着试错会被限速，歇几分钟再来。</div>
+    </div></div>
+
+    <div class="step"><div class="n">61</div><div class="c">
+      <span class="branch">设置 · 每日战报</span>
+      <span class="act">获取 URL 的内容 + 显示通知</span>
+      <p>方法 <b>GET</b>，然后在「自动化」里设成每天早上跑一次、通知结果：</p>
+      <div class="box" data-copy>https://step.handemu.com/api/shortcut/digest?token=〔插入变量 令牌〕</div>
+      <p>返回长这样：</p>
+      <div class="box" data-copy>成功｜昨天 2 个号刷好了 · 一共 33,208 步
+今天已用 11 次 · 每个号各 25 次额度 · 余额 25 积分
+· 小太阳、心有暖阳</div>
+      <div class="tip">比每天手动点一下更省事：早上手机自己推一句昨晚战绩，顺手就知道要不要补刷。</div>
     </div></div>
   </section>
   <section>
