@@ -573,7 +573,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
     )
     if tok and tok.created_at is not None:
         expire = tok.created_at.replace(tzinfo=None) + timedelta(days=TOKEN_DAYS)
-        lines.append(f"令牌：{tok.label or '未命名'}｜有效期至 {expire.strftime('%Y-%m-%d')}")
+        lines.append(f"· 令牌：{tok.label or '未命名'} · 有效期至 {expire.strftime('%Y-%m-%d')}")
     return _text("\n".join(lines))
 
 
@@ -597,14 +597,14 @@ def logs(
         .all()
     )
     if not rows:
-        return _text("成功｜最近还没有刷步记录")
-    lines = [f"成功｜最近 {len(rows)} 条记录"]
+        return _text("成功｜还没刷过 · 点一下主屏图标就能刷")
+    lines = [f"成功｜最近 {len(rows)} 条"]
     for r in rows:
         ts = (r.created_at.strftime("%m-%d %H:%M") if r.created_at else "?")
         if r.success:
-            lines.append(f"{ts} {r.account_label or '账号'} {r.steps:,} 步")
+            lines.append(f"· {ts} {r.account_label or '账号'} {r.steps:,} 步")
         else:
-            lines.append(f"{ts} {r.account_label or '账号'} × {(r.message or '失败')[:40]}")
+            lines.append(f"· {ts} {r.account_label or '账号'}：{(r.message or '没刷上')[:40]}")
     bal = balance(db, uid)
     lines.append(f"余额 {bal} 积分")
     return _text("\n".join(lines))
