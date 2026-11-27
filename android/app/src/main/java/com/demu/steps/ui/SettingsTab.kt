@@ -136,7 +136,7 @@ fun SettingsTab(
     LaunchedEffect(Unit) { crashText = PlatformHooks.readCrash() }
     // 二级页走独立窗口：主界面顶栏/底栏不再隐藏（隐藏即重排，退出时就是那一下闪）
     LaunchedEffect(accountPage, adminPage, pointsPage, crashPage) {
-        onSubPageChange(false)
+        onSubPageChange(accountPage || adminPage || pointsPage || crashPage)
     }
     // 系统返回：二级页返回列表，不直接退出应用
     DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
