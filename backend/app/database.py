@@ -92,7 +92,18 @@ class AutomationRule(Base):
     random_max: Mapped[int] = mapped_column(Integer, default=25000)
     per_account: Mapped[str] = mapped_column(Text, default="")  # JSON
 
-    last_run_date: Mapped[str | None] = mapped_column(String(10), default=None)  # 当日去重 YYYY-MM-DD
+    last_run_date: Mapped[str | None] = mapped_column(String(10), default=None)  # 当日去重 YYYY-MM-DD（旧字段，兼容保留）
+    last_run_key: Mapped[str | None] = mapped_column(String(64), default=None)  # 当日去重键 YYYY-MM-DD#slot
+
+    # 2026-11 自动化增强：多时段 + 随机窗口 + 重试 + 错峰 + 分段 + 每 N 天 / 每月
+    slots: Mapped[str] = mapped_column(Text, default="")          # JSON [{"t":"HH:MM","window":0,"stages":1,"gap":5}]
+    retry_count: Mapped[int] = mapped_column(Integer, default=0)   # 失败重试次数 0~3
+    retry_gap: Mapped[int] = mapped_column(Integer, default=10)    # 重试间隔（分钟）
+    stagger_seconds: Mapped[int] = mapped_column(Integer, default=0)  # 账号错峰（秒）
+    skip_done: Mapped[bool] = mapped_column(Boolean, default=False)   # 当天已成功则跳过
+    every_n_days: Mapped[int] = mapped_column(Integer, default=1)     # 每 N 天（配合 frequency=every_n_days）
+    anchor_date: Mapped[str | None] = mapped_column(String(10), default=None)  # 每 N 天的锚点日期
+    monthly_days: Mapped[str] = mapped_column(String(64), default="")  # 每月几号，逗号分隔
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
@@ -188,6 +199,24 @@ def ensure_schema() -> None:
         with engine.begin() as conn:
             if "name" not in acolumns:
                 conn.execute(text("ALTER TABLE automation_rules ADD COLUMN name VARCHAR(64) DEFAULT ''"))
+            if "last_run_key" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN last_run_key VARCHAR(64)"))
+            if "slots" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN slots TEXT DEFAULT ''"))
+            if "retry_count" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN retry_count INTEGER DEFAULT 0"))
+            if "retry_gap" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN retry_gap INTEGER DEFAULT 10"))
+            if "stagger_seconds" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN stagger_seconds INTEGER DEFAULT 0"))
+            if "skip_done" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN skip_done BOOLEAN DEFAULT 0"))
+            if "every_n_days" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN every_n_days INTEGER DEFAULT 1"))
+            if "anchor_date" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN anchor_date VARCHAR(10)"))
+            if "monthly_days" not in acolumns:
+                conn.execute(text("ALTER TABLE automation_rules ADD COLUMN monthly_days VARCHAR(64) DEFAULT ''"))
     # 付费相关新表：create_all 幂等（已存在表跳过，新表创建）
     Base.metadata.create_all(bind=engine)
 

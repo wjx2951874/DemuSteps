@@ -224,6 +224,14 @@ data class PerAccountStep(
 )
 
 @Serializable
+data class RuleSlot(
+    val t: String = "22:00",
+    val window: Int = 0,
+    val stages: Int = 1,
+    val gap: Int = 5,
+)
+
+@Serializable
 data class RuleOut(
     val id: Int,
     val name: String = "",
@@ -239,6 +247,14 @@ data class RuleOut(
     @SerialName("random_min") val randomMin: Int = 18000,
     @SerialName("random_max") val randomMax: Int = 25000,
     @SerialName("per_account") val perAccount: Map<String, PerAccountStep> = emptyMap(),
+    val slots: List<RuleSlot> = emptyList(),
+    @SerialName("retry_count") val retryCount: Int = 0,
+    @SerialName("retry_gap") val retryGap: Int = 10,
+    @SerialName("stagger_seconds") val staggerSeconds: Int = 0,
+    @SerialName("skip_done") val skipDone: Boolean = false,
+    @SerialName("every_n_days") val everyNDays: Int = 1,
+    @SerialName("anchor_date") val anchorDate: String? = null,
+    @SerialName("monthly_days") val monthlyDays: List<Int> = emptyList(),
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
 )
