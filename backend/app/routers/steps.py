@@ -73,6 +73,9 @@ async def run_single(
     ok_bill, bill_msg, due = request_due(db, user.id, account.id)
     if not ok_bill:
         raise HTTPException(status_code=402, detail=bill_msg)
+    # 计费预检的写入立即落盘释放写锁：后面的 Zepp 网络请求最长几十秒，
+    # 不能让它把 SQLite 写锁带走（否则并发写请求会 database is locked）
+    db.commit()
 
     zepp_user = decrypt_zepp_secret(account.zepp_user)
     zepp_password = decrypt_zepp_secret(account.zepp_password)
@@ -137,7 +140,10 @@ async def run_batch(
                 "steps": data.steps,
                 "message": bill_msg,
             })
+            db.commit()  # 失败日志立即落盘，同时释放写锁
             continue
+        # 同上：计费写入先落盘，再走网络
+        db.commit()
         async with _step_lock:
             try:
                 msg, ok = await asyncio.to_thread(submit_steps, zepp_user, zepp_password, data.steps)
@@ -163,7 +169,7 @@ async def run_batch(
             "steps": data.steps,
             "message": msg,
         })
-    db.commit()
+        db.commit()  # 每个账号一轮就落盘，避免长事务
 
     return {"ok_count": ok_count, "fail_count": len(accounts) - ok_count, "results": results, "points_left": balance(db, user.id)}
 

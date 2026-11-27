@@ -47,10 +47,14 @@ def verify_zepp(zepp_user: str, zepp_password: str, timeout: float = 15.0) -> tu
     zepp_user = _normalize_zepp_user(zepp_user)
     if not zepp_user.strip() or not zepp_password:
         return "请填写 Zepp Life 账号和密码", False
+    old_default_timeout = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(timeout)
     try:
         token, msg = zepp_helper.login_access_token(zepp_user.strip(), zepp_password)
     except Exception as exc:
         return f"验证异常：{type(exc).__name__}", False
+    finally:
+        socket.setdefaulttimeout(old_default_timeout)
     if token is None:
         return (msg or "账号或密码错误，请检查后重试"), False
     return "验证通过", True
