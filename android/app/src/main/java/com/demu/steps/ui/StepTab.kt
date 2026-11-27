@@ -89,6 +89,13 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.IntOffset
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -290,6 +297,8 @@ fun StepTab(
     onSubPageChange: (Boolean) -> Unit,
     /** 打开「刷步记录」二级页（与自动化页右上角 i 同一个页面） */
     onOpenRecord: () -> Unit = {},
+    /** 打开「刷步记录」并按该账户预筛选（账户卡片长按菜单第二项） */
+    onOpenRecordForAccount: (Int) -> Unit = {},
 ) {
     // 直接从本地缓存起渲染：切 Tab 重建时不会先空一帧再填（省掉一次可见的「闪空」）
     var accounts by remember {
@@ -540,6 +549,11 @@ fun StepTab(
             }
         }
     }
+
+    // 账户卡片长按菜单（Miuix OverlayListPopup，锚在长按位置）
+    var menuAcc by remember { mutableStateOf<AccountOut?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuPos by remember { mutableStateOf(Offset.Zero) }
 
     fun openEditPage(account: AccountOut) {
         editingPage = account
@@ -993,13 +1007,28 @@ fun StepTab(
                 } else {
                     accounts.forEach { account ->
                         val displayName = account.note?.takeIf { it.isNotBlank() } ?: account.account
+                        Box {
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .pointerInput(account.id) {
+                                    // 只记录按下坐标（长按菜单要锚在这个位置），不消费事件
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val ev = awaitPointerEvent()
+                                            if (ev.type == PointerEventType.Press) {
+                                                menuPos = ev.changes.first().position
+                                            }
+                                        }
+                                    }
+                                }
                                 .combinedClickable(
-                                    // 点击直接刷这个号，长按才进编辑——轻点不再误闯编辑页
+                                    // 点击直接刷这个号；长按弹「编辑账户 / 刷步记录」菜单
                                     onClick = { openRun(account) },
-                                    onLongClick = { openEditPage(account) },
+                                    onLongClick = {
+                                        menuAcc = account
+                                        menuOpen = true
+                                    },
                                 ),
                         ) {
                             Row(
@@ -1073,6 +1102,33 @@ fun StepTab(
                                     )
                                 }
                             }
+                        }
+                        if (menuAcc?.id == account.id) {
+                            // 锚点放在长按点，菜单就从那一处展开
+                            Box(
+                                modifier = Modifier
+                                    .offset { IntOffset(menuPos.x.toInt(), menuPos.y.toInt()) }
+                                    .size(1.dp),
+                            ) {
+                                OverlayListPopup(
+                                    show = menuOpen,
+                                    alignment = PopupPositionProvider.Align.BottomStart,
+                                    minWidth = 152.dp,
+                                    onDismissRequest = { menuOpen = false },
+                                ) {
+                                    ListPopupColumn {
+                                        StepMenuRow("编辑账户") {
+                                            menuOpen = false
+                                            openEditPage(account)
+                                        }
+                                        StepMenuRow("刷步记录") {
+                                            menuOpen = false
+                                            onOpenRecordForAccount(account.id)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         }
                         Spacer(Modifier.height(10.dp))
                     }
@@ -1451,6 +1507,24 @@ private fun StepNumberField(title: String, value: Int, onChange: (Int) -> Unit) 
             },
             singleLine = true,
             modifier = Modifier.width(120.dp),
+        )
+    }
+}
+
+/** 账户长按菜单的一行（Miuix 列表弹层内的选项） */
+@Composable
+private fun StepMenuRow(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            color = MiuixTheme.colorScheme.onSurface,
         )
     }
 }

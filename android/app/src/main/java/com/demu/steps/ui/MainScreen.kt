@@ -74,6 +74,8 @@ fun MainScreen(
     var recordOpen by remember { mutableStateOf(false) }
     // 从自动化页进入默认筛「自动化执行」，从首页进入默认「全部」
     var recordInitialSource by remember { mutableStateOf("all") }
+    // 从账户卡片长按菜单进来时按账户预筛选；从首页 i 进来则为 null（全部账户）
+    var recordAccountId by remember { mutableStateOf<Int?>(null) }
     // 任何二级页（含刷步记录）打开时，主页顶栏/底栏整体让位：记录页自己就是大标题页面，
     // 不能再出现上面压着一个「刷步」小标题
     val anySubPage = subPageVisible || recordOpen
@@ -142,7 +144,7 @@ fun MainScreen(
                     actions = {
                         // 首页右上角「i」圆圈：进刷步记录（替代原来列表底部那行入口）
                         if (selected == 0) {
-                            IconButton(onClick = { recordInitialSource = "all"; recordOpen = true }) {
+                            IconButton(onClick = { recordInitialSource = "all"; recordAccountId = null; recordOpen = true }) {
                                 Icon(
                                     imageVector = MiuixIcons.Info,
                                     contentDescription = "刷步记录",
@@ -236,7 +238,12 @@ fun MainScreen(
                             onSessionExpired = onSessionExpired,
                             onError = onError,
                             onSubPageChange = { subPageVisible = it },
-                            onOpenRecord = { recordInitialSource = "all"; recordOpen = true },
+                            onOpenRecord = { recordInitialSource = "all"; recordAccountId = null; recordOpen = true },
+                            onOpenRecordForAccount = { id ->
+                                recordInitialSource = "all"
+                                recordAccountId = id
+                                recordOpen = true
+                            },
                         )
                     }
 
@@ -278,6 +285,7 @@ fun MainScreen(
                             onSessionExpired = onSessionExpired,
                             onError = onError,
                             initialSource = recordInitialSource,
+                            initialAccountId = recordAccountId,
                         )
                     }
                 }
