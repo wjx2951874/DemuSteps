@@ -21,7 +21,7 @@ import threading
 import time
 from datetime import date, timedelta, timezone
 
-from app.tzutil import today_cst, today_cst_str, to_cst_date
+from app.tzutil import day_start_utc, today_cst, today_cst_str, to_cst_date
 from urllib.parse import unquote
 from pathlib import Path
 from typing import Annotated, Optional
@@ -35,8 +35,8 @@ from sqlalchemy.orm import Session
 from app.billing import (FREE_DAYS, FREE_REQUESTS, balance, bind_check_and_charge,
                          release_request, reserve_request, request_due, settle_request)
 from app.config import BASE_DIR, MAX_STEPS, MIN_STEPS
-from app.database import (AccountDailyUsage, PointLog, ShortcutToken, StepLog,
-                         ZeppAccount, utcnow)
+from app.database import (AccountDailyUsage, AppConfig, PointLog, ShortcutToken,
+                         StepLog, ZeppAccount, utcnow)
 from app.deps import CurrentUser, get_current_user, get_db
 from app.security import decrypt_zepp_secret, encrypt_zepp_secret
 from app.zepp_client import submit_steps as _submit, verify_zepp
@@ -750,3 +750,125 @@ async def shortcut_bind(
     return _text(
         f"成功｜已绑定 {label}\n"
         f"账号ID={acc.id}｜随机 {lo}~{hi} 步｜余额 {balance(db, uid)}")
+
+
+# ---------- 兑换码 / 充值引导 / 订单登记 / 每日战报 ----------
+
+@router.post("/redeem")
+async def shortcut_redeem(request: Request, db: Session = Depends(get_db)):
+    """兑换码入账：粘个码就行，成功直接把新余额告诉用户。"""
+    p = await _params(request)
+    uid, err = _resolve_user(request, p.get("token"), db)
+    if err:
+        return _text(err)
+    if not _rate_ok(f"redeem:{uid}", 8, 600):
+        return _text("失败｜试得有点勤 · 歇 10 分钟再来一次")
+    code = (p.get("code") or "").strip()
+    if not code:
+        return _text("失败｜没看到兑换码 · 把码粘进输入框再来一遍")
+    from app.billing import redeem_code
+    ok, msg = redeem_code(db, uid, code)
+    if not ok:
+        db.rollback()
+        return _text(f"失败｜{msg} · 码别带空格，也别重复用")
+    db.commit()
+    return _text(f"成功｜{msg} · 现在 {balance(db, uid)} 积分 · 可以继续刷了")
+
+
+@router.get("/recharge")
+def shortcut_recharge(request: Request, token: Optional[str] = Query(default=None),
+                      db: Session = Depends(get_db)):
+    """充值引导：给出爱发电地址 + 这个人的绑定码/邮箱，让他复制粘贴不费脑。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+    from app import afdian
+    from app.routers.points import DEFAULT_AFDIAN_URL
+    row = db.get(AppConfig, "afdian_url")
+    url = (getattr(row, "value", None) or "").strip() or DEFAULT_AFDIAN_URL
+    code = afdian.recharge_code(uid)
+    email = afdian._mask_email(afdian.account_email(uid, db) or "")
+    lines = [
+        "成功｜充值两步就走完",
+        f"· 赞助：{url}",
+        f"· 留言写「{code}」或者你的注册邮箱 {email or '（未填）'}，系统自动认你的号",
+        "· 付完回来点「已付·登记订单号」，把 33 位订单号贴进来就自动到账",
+        f"· 现在余额 {balance(db, uid)} 积分",
+    ]
+    return _text("\n".join(lines))
+
+
+@router.post("/order")
+async def shortcut_order(request: Request, db: Session = Depends(get_db)):
+    """爱发电订单号登记：当场去对账，能确认付款就直接入账。"""
+    p = await _params(request)
+    uid, err = _resolve_user(request, p.get("token"), db)
+    if err:
+        return _text(err)
+    if not _rate_ok(f"order:{uid}", 6, 600):
+        return _text("失败｜登记得太勤 · 等 10 分钟再试")
+    order_no = (p.get("order_no") or p.get("order") or "").strip()
+    if len(order_no) < 10:
+        return _text("失败｜订单号看着不全 · 爱发电订单页上那一长串，复制全再发")
+    from app.billing import create_order
+    ok, msg, order = create_order(db, uid, order_no, "afdian")
+    if not ok:
+        db.rollback()
+        return _text(f"失败｜{msg} · 换个订单号，或者去网页「我的订单」看记录")
+    db.commit()
+    auto = ""
+    try:
+        from app import afdian
+        if afdian.enabled():
+            paid, note, _pts = afdian.auto_verify(db, order.order_no)
+            if paid:
+                db.commit()
+                auto = note
+    except Exception:
+        db.rollback()
+    if auto:
+        return _text(f"成功｜{auto} · 现在 {balance(db, uid)} 积分")
+    return _text(f"成功｜订单号收下了 · 核对到账会记进积分流水，现在余额 {balance(db, uid)} 积分")
+
+
+@router.get("/digest")
+def shortcut_digest(request: Request, token: Optional[str] = Query(default=None),
+                    db: Session = Depends(get_db)):
+    """每日战报：昨天刷得怎么样 + 今天还剩多少额度，适合挂定时自动化。"""
+    uid, err = _resolve_user(request, token, db)
+    if err:
+        return _text(err)
+    a_start = day_start_utc() - timedelta(days=1)
+    t_start = day_start_utc()
+    rows = (
+        db.query(StepLog)
+        .filter(StepLog.user_id == uid, StepLog.created_at >= a_start, StepLog.created_at < t_start)
+        .all()
+    )
+    good = [r for r in rows if r.success]
+    bad = [r for r in rows if not r.success]
+    total = sum((r.steps or 0) for r in good)
+    labels = {r.account_label or "账号" for r in good}
+    today = today_cst_str()
+    accts = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).all()
+    usages = (
+        db.query(AccountDailyUsage)
+        .filter(AccountDailyUsage.date == today,
+                AccountDailyUsage.account_id.in_([a.id for a in accts] or [0]))
+        .all()
+    )
+    used = sum(u.count for u in usages)
+    if not rows:
+        head = "成功｜昨天一个号都没刷 · 今天点一下就能补回来"
+    elif total <= 0:
+        head = f"成功｜昨天刷了 {len(good)} 个号，但没记到步数"
+    else:
+        head = f"成功｜昨天 {len(labels)} 个号刷好了 · 一共 {total:,} 步"
+    lines = [head]
+    if bad:
+        first = (bad[0].message or "原因没记下来")[:24]
+        lines.append(f"· 另有 {len(bad)} 次没刷上（{first}）")
+    lines.append(f"今天已用 {used} 次 · 每个号各 {FREE_REQUESTS} 次额度 · 余额 {balance(db, uid)} 积分")
+    if accts:
+        lines.append("· " + "、".join(_safe_label(a) for a in accts[:4]))
+    return _text("\n".join(lines))
