@@ -17,8 +17,8 @@ android {
         targetSdk = 35
         // 10 = 大标题改 Miuix TopAppBar(largeTitle) + 分组小字改 HyperFlow GroupTitle
         // 11 = 0.6.7-beta：本地缓存 + 刷步进度框 + 遮罩 0.2 + 网络错误根治 + 版本号正式对外可辨
-        versionCode = 12
-        versionName = "0.6.8-beta"
+        versionCode = 13
+        versionName = "0.6.9-beta"
     }
 
     signingConfigs {
