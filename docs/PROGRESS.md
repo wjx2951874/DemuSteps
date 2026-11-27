@@ -688,3 +688,16 @@ ThreadPoolExecutor → submit_steps(zepp_client.py:67)
 1. 上述 7 处全部加 `timeout=15`。
 2. `scheduler.py` 增加 `_tick_guarded` 包装 + 看门狗线程：单次 tick 超过 15 分钟未结束即 `os._exit(1)`，由 Docker `restart: unless-stopped` 自动拉起自愈。
 3. 重启容器解卡，验证：`_tick_guarded` 恢复每分钟成功执行、无 skipped；黑洞地址请求按预期 15.0s 抛 `ConnectTimeout`；Zepp 正常请求 1.09s；`/api/health` 与首页均 200。
+
+### 稳定化加固批次（2026-11-27，承接调度器卡死复盘）
+
+同一根因的结构性隐患一次性清掉：
+
+1. **调度事务边界**（`scheduler.py`）：`_tick` 拆成三段——计费预检短事务（写完立即 commit 释放写锁）→ Zepp 网络刷步（不持有任何数据库锁）→ 结算+写日志短事务；每个账号独立处理，单账号异常不影响其它账号；`last_run_date` 单独短事务落库。彻底消除「写锁被网络请求拖住」的路径。
+2. **SQLite 参数**（`demu_auth/database.py`）：连接时 `journal_mode=WAL`、`busy_timeout=30000`、`synchronous=NORMAL`，读写可并行，锁等待 5s→30s。切换前停容器做过 `wal_checkpoint`，`integrity_check=ok`，残留 `demu.db-journal` 已清理。
+3. **爱发电对账**（`afdian.py`）：`sync_new_orders` / `sync_pending` 改为**逐单 commit**，网络查询不再被上一条的写事务夹住。
+4. **看门狗扩展**（`scheduler.py`）：由只监控 `_tick` 改为同时监控 `_tick` 与 `_afdian_sync`，任一超过 15 分钟未结束即退出进程触发容器重启。
+5. **备份脚本**（`scripts/backup.sh` / `backup_d1.sh`）：两个脚本共用 `/tmp/demusteps_backup.lock`，`flock -w 180` 串行（避免同仓 git push 并发冲突）；`docker exec` 与 `curl` 全部加 `timeout`，DB 忙时不再堆叠进程。
+6. **超时真正生效**（`zepp_client.py`）：`submit_steps` 的 `timeout` 参数此前是摆设，现在用 `socket.setdefaulttimeout` 兜底并在结束后还原。
+
+验证：`journal_mode=wal / busy_timeout=30000 / synchronous=1`；`_tick` 每分钟 `executed successfully`，无 skipped；`BACKUP_OK` 正常，并发跑第二个备份会等锁而不是叠加；`/api/health` 与首页 200。

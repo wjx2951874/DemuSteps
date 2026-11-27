@@ -8,6 +8,13 @@
 #   - /root/demusteps/backup/ 已初始化为 git 仓库，remote origin 指向备份仓库
 set -e
 
+# 防重入：与 backup_d1.sh 共用同一把锁（两者都往同一个 git 仓库 push，必须串行）
+exec 9>/tmp/demusteps_backup.lock
+if ! flock -w 180 9; then
+    echo "BACKUP_SKIP $(date +%Y%m%d-%H%M) 已有备份进程持锁超过 180s，本次跳过"
+    exit 0
+fi
+
 APP=/root/demusteps
 BACKUP_DIR=$APP/backup
 STAMP=$(date +%Y%m%d-%H%M)
@@ -17,8 +24,8 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$BACKUP_DIR"
 
 # 1. 在线安全导出 SQLite（Python backup API，容错回退 docker cp）
-if docker exec demu-steps python -c 'import sqlite3; s=sqlite3.connect("/app/data/demu.db"); d=sqlite3.connect("/tmp/demu_backup_live.db"); s.backup(d); d.close(); s.close()' 2>/dev/null; then
-    docker cp demu-steps:/tmp/demu_backup_live.db "$TMP/demu.db" >/dev/null 2>&1
+if timeout 120 docker exec demu-steps python -c 'import sqlite3; s=sqlite3.connect("/app/data/demu.db"); d=sqlite3.connect("/tmp/demu_backup_live.db"); s.backup(d); d.close(); s.close()' 2>/dev/null; then
+    timeout 60 docker cp demu-steps:/tmp/demu_backup_live.db "$TMP/demu.db" >/dev/null 2>&1
 else
     cp "$APP/data/demu.db" "$TMP/demu.db"
 fi
