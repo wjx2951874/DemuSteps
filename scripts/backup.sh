@@ -27,7 +27,11 @@ mkdir -p "$BACKUP_DIR"
 if timeout 120 docker exec demu-steps python -c 'import sqlite3; s=sqlite3.connect("/app/data/demu.db"); d=sqlite3.connect("/tmp/demu_backup_live.db"); s.backup(d); d.close(); s.close()' 2>/dev/null; then
     timeout 60 docker cp demu-steps:/tmp/demu_backup_live.db "$TMP/demu.db" >/dev/null 2>&1
 else
+    # 兜底：WAL 模式下直接拷主库会丢最近的写入，必须连 -wal 一起拷再 checkpoint
+    echo "BACKUP_WARN 在线导出失败，改用 WAL 感知冷拷贝"
     cp "$APP/data/demu.db" "$TMP/demu.db"
+    [ -f "$APP/data/demu.db-wal" ] && cp "$APP/data/demu.db-wal" "$TMP/demu.db-wal"
+    python3 -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.close()" "$TMP/demu.db"
 fi
 
 # 2. 连同 .env 一起打包

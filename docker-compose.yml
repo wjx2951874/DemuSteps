@@ -18,6 +18,11 @@ services:
       # SQLite 数据持久化（含加密 Zepp 凭据；备份此目录即备份全部数据）
       - ./data:/app/data
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
 
   caddy:
     image: caddy:2-alpine
@@ -32,6 +37,11 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
 
 volumes:
   caddy_data:
