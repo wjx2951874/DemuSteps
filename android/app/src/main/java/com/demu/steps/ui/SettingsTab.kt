@@ -276,7 +276,27 @@ fun SettingsTab(
         // 共享 Demu 账户 UI（demu-account-ui）：头像 / 昵称 / 邮箱 / 密码 / 退出都在组件里，
         // Steps 只给回调，不再自己拼一套表单，免得各 App 界面越走越偏。
         val t = token!!
-        SubPageWindow(show = true, onDismiss = { accountPage = false }) {
+        // 退出确认框必须渲染在【这个二级页窗口】里：
+        // 放在外层组合会被主窗口的宿主接走，然后被本窗口整个盖住（点了退出什么都不弹）。
+        SubPageWindow(
+            show = true,
+            onDismiss = { accountPage = false },
+            overlay = {
+                ConfirmDialog(
+                    title = "退出登录",
+                    message = "确定退出当前账户吗？",
+                    confirmText = "退出",
+                    cancelText = "取消",
+                    show = showLogoutConfirm,
+                    onDismiss = { showLogoutConfirm = false },
+                    onConfirm = {
+                        showLogoutConfirm = false
+                        accountPage = false
+                        onLogout()
+                    },
+                )
+            },
+        ) {
         DemuAccountPage(
             profile = DemuProfile(
                 nickname = me?.nickname ?: "",
@@ -523,21 +543,6 @@ fun SettingsTab(
 
     // 昵称保存中：全屏加载（居中 64dp 大转圈）
     FullScreenLoading(show = savingNickname)
-
-    ConfirmDialog(
-        title = "退出登录",
-        message = "确定退出当前账户吗？",
-        confirmText = "退出",
-        cancelText = "取消",
-        show = showLogoutConfirm,
-        onDismiss = { showLogoutConfirm = false },
-        onConfirm = {
-            // 退出时同步关闭账户二级页：触发 LaunchedEffect(accountPage) → onSubPageChange(false)
-            // 恢复底部 Tab 栏与正常 insets，避免「退出后 Tab 消失、页面划不走」
-            accountPage = false
-            onLogout()
-        },
-    )
 
     // 隐私说明弹窗：HyperFlow SettingsScreen 同款（左对齐正文 + 「知道了」大按钮），
     // 不走 InfoDialog——后者正文居中且强制 20dp 间距，长段落观感与 HyperFlow 不一致
