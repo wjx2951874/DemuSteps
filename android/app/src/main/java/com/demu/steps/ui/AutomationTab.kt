@@ -678,18 +678,12 @@ fun AutomationTab(
                                 "every_n_days" to "每 N 天",
                                 "monthly" to "每月指定几天",
                             )
-                            OverlaySpinnerPreference(
+                            WindowSpinner(
                                 title = "执行频率",
-                                summary = freqOptions.firstOrNull { it.first == frequency }?.second ?: "每天",
-                                items = freqOptions.map { (v, lb) ->
-                                    DropdownItem(
-                                        text = lb,
-                                        selected = v == frequency,
-                                        onClick = { frequency = v },
-                                    )
-                                },
+                                currentText = freqOptions.firstOrNull { it.first == frequency }?.second ?: "每天",
+                                options = freqOptions.map { it.second },
                                 selectedIndex = freqOptions.indexOfFirst { it.first == frequency }.coerceAtLeast(0),
-                                onSelectedIndexChange = { i -> frequency = freqOptions[i].first },
+                                onSelect = { i -> frequency = freqOptions[i].first },
                             )
                         }
                     }
@@ -801,7 +795,7 @@ fun AutomationTab(
                             Text(text = "执行时段", fontSize = 14.sp)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "一天可设多个时段，同一时段当天只执行一次",
+                                text = "时段 = 当天的触发时刻（时:分），到点自动刷一次；每个时段当天只执行一次",
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                             )
@@ -1268,13 +1262,11 @@ private fun IntegerSpinner(
     onSelect: (Int) -> Unit,
 ) {
     val index = options.indexOf(selected).let { if (it < 0) 0 else it }
-    OverlaySpinnerPreference(
+    WindowSpinner(
         title = title,
-        summary = label(selected),
-        items = options.map { v ->
-            DropdownItem(text = label(v), selected = v == selected, onClick = { onSelect(v) })
-        },
+        currentText = label(selected),
+        options = options.map(label),
         selectedIndex = index,
-        onSelectedIndexChange = { i -> onSelect(options[i]) },
+        onSelect = { i -> onSelect(options[i]) },
     )
 }
