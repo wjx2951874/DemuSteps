@@ -331,6 +331,7 @@ fun StepTab(
     var editPagePass by remember { mutableStateOf("") }
     var editPagePassVisible by remember { mutableStateOf(false) }
     var editRandom by remember { mutableStateOf(true) }
+    var editMenuVisible by remember { mutableStateOf(false) }
     var editPageMin by remember { mutableFloatStateOf(12000f) }
     var editPageMax by remember { mutableFloatStateOf(20000f) }
     var editSaving by remember { mutableStateOf(false) }
@@ -578,8 +579,8 @@ fun StepTab(
                 } else if (editPagePass.isNotBlank()) {
                     // 填了新密码才会触发 Zepp 登录验证：失败时给出面向用户的固定文案，不甩 401 原始串
                     showInfo(
-                        "无法更新该账户的密码",
-                        "新密码无法通过验证，请检查输入的密码；若密码正确但无法通过验证，请过一段时间后重试",
+                        "密码不正确",
+                        "无法更换：当前 Zepp Life 密码验证未通过。请先确认/修改密码后再保存。",
                     )
                 } else {
                     showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
@@ -718,6 +719,17 @@ fun StepTab(
                     scrollBehavior = editScroll,
                     title = "编辑账户",
                     navigationIcon = { MiuixBackButton(onClick = { editingPage = null }) },
+                    actions = {
+                        // 删除收进右上角三点：点开是 Miuix 悬浮小面板，不再在页底摆一条大红按钮
+                        IconButton(onClick = { editMenuVisible = true }) {
+                            Icon(
+                                imageVector = MiuixIcons.More,
+                                contentDescription = "更多",
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    },
                 )
             },
         ) { paddingValues ->
@@ -739,21 +751,21 @@ fun StepTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(52.dp)
                             .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            .background(MiuixTheme.colorScheme.secondaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = MiuixIcons.Contacts,
                             contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
+                            tint = MiuixTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                     Spacer(Modifier.width(14.dp))
@@ -774,25 +786,17 @@ fun StepTab(
             GroupTitle("账户信息")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(
-                        text = "账户名（备注）",
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                    )
                     TextField(
                         value = editPageNote,
                         onValueChange = { editPageNote = it },
+                        label = "账户名（备注，可不填）",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(
-                        text = "新密码",
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                    )
                     TextField(
+                        label = "新密码（留空不改）",
                         value = editPagePass,
                         onValueChange = { editPagePass = it },
                         singleLine = true,
@@ -854,25 +858,6 @@ fun StepTab(
                 } else {
                     Text("保存")
                 }
-            }
-            Spacer(Modifier.height(32.dp))
-            // 删除挪到页面最底下、缩成一行小字，不再做成和保存同级的整条按钮
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                TextButton(
-                    text = "删除账号",
-                    onClick = {
-                        confirmTitle = "删除账号"
-                        confirmMessage = "确定删除 ${editing.note?.takeIf { it.isNotBlank() } ?: editing.account} 吗？关联的自动化规则也会移除引用。"
-                        confirmAction = { confirmDelete() }
-                        confirmVisible = true
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        textColor = MiuixTheme.colorScheme.error.copy(alpha = 0.65f),
-                    ),
-                )
             }
             Spacer(Modifier.height(40.dp))
         }
@@ -1398,6 +1383,35 @@ fun StepTab(
                 }
             }
                     }
+        }
+    }
+
+    if (editMenuVisible) {
+        val target = editingPage
+        HyperDialog(
+            show = true,
+            onDismiss = { editMenuVisible = false },
+            centered = true,
+        ) {
+            TextButton(
+                text = "删除账号",
+                onClick = {
+                    editMenuVisible = false
+                    if (target != null) {
+                        confirmTitle = "删除账号"
+                        confirmMessage = "确定删除 ${target.note?.takeIf { it.isNotBlank() } ?: target.account} 吗？关联的自动化规则也会移除引用。"
+                        confirmAction = { confirmDelete() }
+                        confirmVisible = true
+                    }
+                },
+                colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(
+                text = "取消",
+                onClick = { editMenuVisible = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
