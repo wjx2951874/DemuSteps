@@ -323,7 +323,6 @@ fun AutomationTab(
         if (frequency == "every_n_days" && !DATE_RE.matches(anchorDate.trim())) return "每 N 天的起始日期格式应为 YYYY-MM-DD"
         if (frequency == "monthly" && monthlyText.split(",").mapNotNull { it.trim().toIntOrNull() }.none { it in 1..31 }) return "请填写每月执行的日期（1~31）"
         if (slots.isEmpty()) return "请至少添加一个执行时段"
-        if (slots.size > 6) return "最多 6 个时段"
         val slotTimeRe = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
         if (slots.any { !slotTimeRe.matches(it.t.trim()) }) return "时段格式应为 HH:MM"
         if (slots.map { it.t.trim() }.toSet().size != slots.size) return "时段不能重复"
@@ -830,10 +829,6 @@ fun AutomationTab(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Button(
                                     onClick = {
-                                        if (slots.size >= 6) {
-                                            showInfo("提示", "最多 6 个时段")
-                                            return@Button
-                                        }
                                         val lastParts = slots.lastOrNull()?.t?.split(":")
                                         val lastH = lastParts?.getOrNull(0)?.toIntOrNull() ?: 21
                                         val lastM = lastParts?.getOrNull(1)?.toIntOrNull() ?: 0
