@@ -22,9 +22,12 @@ BJ_TZ = pytz.timezone("Asia/Shanghai")
 
 _scheduler: BackgroundScheduler | None = None
 
-# 单次 _tick 的运行状态：用于卡死自愈（请求已全部带超时，这里是兜底）
-_tick_state = {"running": False, "started_at": 0.0}
-_TICK_TIMEOUT_SECONDS = 900  # 单次 tick 超过 15 分钟视为卡死
+# 后台任务运行状态：用于卡死自愈（网络请求已全部带超时，这里是最后兜底）
+_JOB_STATE = {
+    "tick": {"running": False, "started_at": 0.0},
+    "afdian": {"running": False, "started_at": 0.0},
+}
+_JOB_TIMEOUT_SECONDS = 900  # 单个任务超过 15 分钟未结束视为卡死
 
 
 
@@ -75,8 +78,98 @@ def _resolve_steps(rule: AutomationRule, account: ZeppAccount, entry: dict | Non
     return random.randint(account.random_min, account.random_max)
 
 
+def _mark_rule_run(rule_id: int, today: str) -> None:
+    """短事务落 last_run_date：不与网络请求共用事务。"""
+    db = SessionLocal()
+    try:
+        rule = db.get(AutomationRule, rule_id)
+        if rule is not None:
+            rule.last_run_date = today
+            db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.warning("rule=%s 写入 last_run_date 失败：%s", rule_id, exc)
+    finally:
+        db.close()
+
+
+def _write_step_log(rule, account, steps: int, ok: bool, msg: str,
+                    label: str, account_name: str | None, due: int = 0) -> int | None:
+    """短事务写刷步日志（成功时一并结算积分），返回结算后余额。"""
+    db = SessionLocal()
+    try:
+        if ok and due:
+            settle_request(db, rule.user_id, account.id, due)
+        db.add(StepLog(
+            user_id=rule.user_id,
+            account_id=account.id,
+            account_label=label,
+            account_name=account_name,
+            steps=steps,
+            success=ok,
+            source="cron",
+            message=(msg or "")[:500],
+            rule_id=rule.id,
+            rule_name=rule.name or None,
+        ))
+        db.commit()
+        return balance(db, rule.user_id)
+    except Exception as exc:
+        db.rollback()
+        logger.warning("rule=%s account=%s 写刷步日志失败：%s", getattr(rule, "id", "?"),
+                       getattr(account, "id", "?"), exc)
+        return None
+    finally:
+        db.close()
+
+
+def _run_account(rule, account, entry: dict | None) -> None:
+    """单账号一轮：计费预检（短事务）→ 网络刷步（不持锁）→ 结算写日志（短事务）。
+
+    关键约束：Zepp 网络请求必须发生在事务之外，否则 SQLite 写锁会被网络耗时拖住，
+    App 端写请求会撞 database is locked，严重时整个调度器卡死。
+    """
+    steps = _resolve_steps(rule, account, entry)
+    zepp_user = decrypt_zepp_secret(account.zepp_user)
+    zepp_pwd = decrypt_zepp_secret(account.zepp_password)
+    label = mask_account(zepp_user)
+    account_name = account.note or None
+
+    # 1) 计费预检：写库后立刻 commit 释放锁
+    db = SessionLocal()
+    try:
+        ok_bill, bill_msg, due = request_due(db, rule.user_id, account.id)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.warning("rule=%s account=%s 计费预检异常：%s", rule.id, account.id, exc)
+        return
+    finally:
+        db.close()
+
+    if not ok_bill:
+        _write_step_log(rule, account, steps, False, bill_msg, label, account_name)
+        logger.warning("rule=%s account=%s 积分不足跳过: %s", rule.id, account.id, bill_msg)
+        return
+
+    # 2) 网络刷步：此刻不持有任何数据库锁
+    try:
+        msg, ok = submit_steps(zepp_user, zepp_pwd, steps, timeout=40)
+    except Exception as exc:
+        msg, ok = f"自动化刷步异常：{type(exc).__name__}", False
+
+    # 3) 结算 + 日志：短事务
+    left = _write_step_log(rule, account, steps, ok, msg, label, account_name, due)
+    logger.info("rule=%s account=%s steps=%s ok=%s msg=%s points_left=%s",
+                rule.id, account.id, steps, ok, (msg or "")[:120], left)
+
+
 def _tick() -> None:
-    """每分钟检查一次：到点、频率命中且当日未执行的规则执行一次。"""
+    """每分钟检查一次：到点、频率命中且当日未执行的规则执行一次。
+
+    事务边界：所有网络请求（Zepp 刷卡/提交步数）都必须发生在事务之外。
+    历史事故：写事务 + 无超时网络请求把 SQLite 写锁持有 10 小时，调度器整体卡死。
+    """
     now = datetime.now(BJ_TZ)
     today = now.strftime("%Y-%m-%d")
     hour, minute = now.hour, now.minute
@@ -92,79 +185,39 @@ def _tick() -> None:
             )
             .all()
         )
-        for rule in rules:
-            if rule.last_run_date == today:
-                continue
-            if not _frequency_match(rule, now):
-                continue
+    finally:
+        db.close()
 
-            target_ids = _parse_int_list(rule.account_ids)
+    for rule in rules:
+        if rule.last_run_date == today:
+            continue
+        if not _frequency_match(rule, now):
+            continue
+
+        target_ids = _parse_int_list(rule.account_ids)
+        db = SessionLocal()
+        try:
             query = db.query(ZeppAccount).filter(ZeppAccount.user_id == rule.user_id)
             if target_ids:
                 query = query.filter(ZeppAccount.id.in_(target_ids))
             accounts = query.all()
+        finally:
+            db.close()
 
-            if not accounts:
-                logger.warning("rule=%s user=%s 无可用账号，跳过", rule.id, rule.user_id)
-                rule.last_run_date = today
-                db.commit()
-                continue
+        if not accounts:
+            logger.warning("rule=%s user=%s 无可用账号，跳过", rule.id, rule.user_id)
+            _mark_rule_run(rule.id, today)
+            continue
 
-            per_account = load_json(rule.per_account, {})
-            for account in accounts:
-                entry = per_account.get(str(account.id))
-                steps = _resolve_steps(rule, account, entry)
-                zepp_user = decrypt_zepp_secret(account.zepp_user)
-                zepp_pwd = decrypt_zepp_secret(account.zepp_password)
-                label = mask_account(zepp_user)
-                # 积分计费预检：余额不足该账号跳过（记录失败，不阻塞其它账号/规则）
-                ok_bill, bill_msg, due = request_due(db, rule.user_id, account.id)
-                if not ok_bill:
-                    db.add(StepLog(
-                        user_id=rule.user_id,
-                        account_id=account.id,
-                        account_label=label,
-                        account_name=(account.note or None),
-                        steps=steps,
-                        success=False,
-                        source="cron",
-                        message=bill_msg[:500],
-                        rule_id=rule.id,
-                        rule_name=rule.name or None,
-                    ))
-                    logger.warning(
-                        "rule=%s account=%s 积分不足跳过: %s",
-                        rule.id, account.id, bill_msg,
-                    )
-                    continue
-                try:
-                    msg, ok = submit_steps(zepp_user, zepp_pwd, steps, timeout=40)
-                except Exception as exc:
-                    msg, ok = f"自动化刷步异常：{type(exc).__name__}", False
-                if ok:
-                    settle_request(db, rule.user_id, account.id, due)
-                db.add(StepLog(
-                    user_id=rule.user_id,
-                    account_id=account.id,
-                    account_label=label,
-                    account_name=(account.note or None),
-                    steps=steps,
-                    success=ok,
-                    source="cron",
-                    message=msg[:500],
-                    rule_id=rule.id,
-                    rule_name=rule.name or None,
-                ))
-                logger.info(
-                    "rule=%s account=%s steps=%s ok=%s msg=%s points_left=%s",
-                    rule.id, account.id, steps, ok, msg[:120],
-                    balance(db, rule.user_id),
-                )
+        per_account = load_json(rule.per_account, {})
+        for account in accounts:
+            try:
+                _run_account(rule, account, per_account.get(str(account.id)))
+            except Exception as exc:
+                logger.warning("rule=%s account=%s 执行异常：%s",
+                               getattr(rule, "id", "?"), getattr(account, "id", "?"), exc)
 
-            rule.last_run_date = today
-            db.commit()
-    finally:
-        db.close()
+        _mark_rule_run(rule.id, today)
 
 
 def _afdian_sync() -> None:
@@ -190,30 +243,37 @@ def _afdian_sync() -> None:
         db.close()
 
 
-def _tick_guarded() -> None:
-    """_tick 的带状态包装，供看门狗判断是否卡死。"""
-    _tick_state["running"] = True
-    _tick_state["started_at"] = time.time()
-    try:
-        _tick()
-    finally:
-        _tick_state["running"] = False
-        _tick_state["started_at"] = 0.0
+def _guarded(name: str, fn):
+    """给后台任务包一层运行状态，供看门狗判断卡死。"""
+    def wrapper() -> None:
+        st = _JOB_STATE[name]
+        st["running"] = True
+        st["started_at"] = time.time()
+        try:
+            fn()
+        finally:
+            st["running"] = False
+            st["started_at"] = 0.0
+    wrapper.__name__ = f"{fn.__name__}_guarded"
+    return wrapper
 
 
 def _watchdog_loop() -> None:
-    """每 30 秒检查一次：_tick 卡死超过 15 分钟就退出进程，交给 Docker 重启自愈。"""
+    """每 30 秒检查：任一后台任务卡死超过 15 分钟就退出进程，交给 Docker 重启自愈。"""
     while True:
         time.sleep(30)
-        if not _tick_state["running"]:
-            continue
-        stuck = time.time() - _tick_state["started_at"]
-        if stuck > _TICK_TIMEOUT_SECONDS:
-            logger.error("_tick 已卡住 %d 秒（无超时请求/锁等待），退出进程触发容器重启自愈", int(stuck))
-            try:
-                os._exit(1)
-            except Exception:
-                pass
+        now_ts = time.time()
+        for name, st in _JOB_STATE.items():
+            if not st["running"]:
+                continue
+            stuck = now_ts - st["started_at"]
+            if stuck > _JOB_TIMEOUT_SECONDS:
+                logger.error("%s 已卡住 %d 秒（无超时网络请求或锁等待），退出进程触发容器重启自愈",
+                             name, int(stuck))
+                try:
+                    os._exit(1)
+                except Exception:
+                    pass
 
 
 def start_scheduler() -> None:
@@ -221,10 +281,10 @@ def start_scheduler() -> None:
     if _scheduler is not None:
         return
     _scheduler = BackgroundScheduler(timezone="Asia/Shanghai", daemon=True)
-    _scheduler.add_job(_tick_guarded, "interval", seconds=60, id="demu_cron_tick",
+    _scheduler.add_job(_guarded("tick", _tick), "interval", seconds=60, id="demu_cron_tick",
                        max_instances=1, coalesce=True)
     threading.Thread(target=_watchdog_loop, name="demu-tick-watchdog", daemon=True).start()
-    _scheduler.add_job(_afdian_sync, "interval", minutes=3,
+    _scheduler.add_job(_guarded("afdian", _afdian_sync), "interval", minutes=3,
                        id="demu_afdian_sync", max_instances=1, coalesce=True)
     _scheduler.start()
     logger.info("自动化调度器已启动")

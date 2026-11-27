@@ -344,9 +344,13 @@ def sync_pending(db: Session, limit: int = 50) -> tuple[int, int]:
             .all())
     ok = 0
     for r in rows:
-        if auto_verify(db, r.order_no)[0]:
-            ok += 1
-    db.commit()
+        try:
+            if auto_verify(db, r.order_no)[0]:
+                ok += 1
+        finally:
+            # 每单结束就 commit：auto_verify 内部会查爱发电（网络），
+            # 不能把上一单的写事务带到下一次网络请求里
+            db.commit()
     return ok, len(rows)
 
 
@@ -422,7 +426,7 @@ def sync_new_orders(db: Session) -> int:
         if afdian_uid and bind is None:
             db.add(AfdianBinding(user_id=buyer_id, afdian_uid=afdian_uid))
         created += 1
+        db.commit()  # 每单立即落盘：下面的网络查询不再被本事务的写锁挡住
         logger.info("主动入账订单 %s -> 用户 %s，%d 积分", no, buyer_id, pts)
 
-    db.commit()
     return created

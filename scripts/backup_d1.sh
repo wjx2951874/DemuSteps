@@ -9,6 +9,13 @@
 # 说明：走 CF 官方 export API（file 模式返回 R2 签名下载链接），无需 node/wrangler
 set -e
 
+# 防重入：与 backup.sh 共用同一把锁（同一个 git 仓库，push 不能并发）
+exec 9>/tmp/demusteps_backup.lock
+if ! flock -w 180 9; then
+    echo "D1_BACKUP_SKIP $(date +%Y%m%d-%H%M) 已有备份进程持锁超过 180s，本次跳过"
+    exit 0
+fi
+
 CF_ACCOUNT=f7ef343bb134c6856c799e81d43ca14d
 CF_DB=facd34c4-a726-4a19-9e68-746469f150cf
 TOKEN_FILE=/root/.cf_d1_token
@@ -20,7 +27,7 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$BACKUP_DIR"
 
 # 1. 请求 D1 导出（file 模式），取签名下载链接
-URL=$(curl -s -X POST \
+URL=$(timeout 90 curl -s -X POST \
   "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/d1/database/$CF_DB/export" \
   -H "Authorization: Bearer $(cat "$TOKEN_FILE")" \
   -H "Content-Type: application/json" \
@@ -28,7 +35,7 @@ URL=$(curl -s -X POST \
   | python3 -c "import sys,json; d=json.load(sys.stdin); assert d['success'], d.get('errors'); print(d['result']['signed_url'])")
 
 # 2. 下载 SQL 全量导出
-curl -s "$URL" -o "$TMP/demu-account.sql"
+timeout 120 curl -s "$URL" -o "$TMP/demu-account.sql"
 
 # 3. 打包加密（与刷步备份同一密码，便于统一保管）
 tar czf "$TMP/demu-account.tar.gz" -C "$TMP" demu-account.sql

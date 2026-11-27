@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Demu 刷步 - Zepp Life 刷步核心（复用开源 mimotion，不重写协议）"""
+import socket
 import sys
 import threading
 from pathlib import Path
@@ -61,10 +62,15 @@ def submit_steps(zepp_user: str, zepp_password: str, steps: int, timeout: float 
     if runner.invalid:
         return runner.error, False
 
-    # login_and_post_step 内部使用 requests 无超时，这里通过全局锁保证串行，
-    # 网络异常由外层捕获转成可读错误
-    with _zepp_lock:
-        msg, ok = runner.login_and_post_step(steps, steps)
+    # vendor 内部 requests 已带 timeout=15；这里再用 socket 默认超时兜底，
+    # 防止任何遗漏的阻塞读把线程挂死（调用已被 _zepp_lock 串行化）
+    old_default_timeout = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(timeout)
+    try:
+        with _zepp_lock:
+            msg, ok = runner.login_and_post_step(steps, steps)
+    finally:
+        socket.setdefaulttimeout(old_default_timeout)
     detail = runner.log_str.strip().splitlines()[-1] if runner.log_str.strip() else ""
     full_msg = f"{msg}" + (f" | {detail}" if detail and detail not in msg else "")
     return full_msg, ok
