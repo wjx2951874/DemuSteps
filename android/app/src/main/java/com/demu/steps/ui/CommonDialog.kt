@@ -139,7 +139,8 @@ fun HyperDialog(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(12.dp))
+                // 提示文字到按钮之间收一口：12dp 看着像断了一截
+                Spacer(Modifier.height(6.dp))
             }
             content()
         }
