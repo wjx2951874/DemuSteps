@@ -1031,33 +1031,13 @@ fun AutomationTab(
 
                     when (stepMode) {
                         "fixed" -> Card(modifier = Modifier.fillMaxWidth()) {
-                            SliderPreference(
-                                value = fixedSteps,
-                                onValueChange = { fixedSteps = it },
-                                title = "固定步数",
-                                valueText = fixedSteps.toInt().toString(),
-                                valueRange = 1000f..98800f,
-                                steps = 977,
-                            )
+                            StepNumberField("固定步数", fixedSteps.toInt()) { fixedSteps = it.toFloat() }
                         }
 
                         "random_global" -> Card(modifier = Modifier.fillMaxWidth()) {
-                            SliderPreference(
-                                value = randomMin,
-                                onValueChange = { randomMin = it },
-                                title = "随机步数下限",
-                                valueText = randomMin.toInt().toString(),
-                                valueRange = 1000f..98800f,
-                                steps = 977,
-                            )
-                            SliderPreference(
-                                value = randomMax,
-                                onValueChange = { randomMax = it },
-                                title = "随机步数上限",
-                                valueText = randomMax.toInt().toString(),
-                                valueRange = 1000f..98800f,
-                                steps = 977,
-                            )
+                            StepNumberField("随机步数下限", randomMin.toInt()) { randomMin = it.toFloat() }
+                            ItemDivider()
+                            StepNumberField("随机步数上限", randomMax.toInt()) { randomMax = it.toFloat() }
                         }
 
                         else -> targetAccounts().forEach { a ->
@@ -1091,31 +1071,17 @@ fun AutomationTab(
                                         },
                                     )
                                     if (edit.mode == "fixed") {
-                                        SliderPreference(
-                                            value = edit.steps.toFloat(),
-                                            onValueChange = { perEdits[a.id] = edit.copy(steps = it.toInt()) },
-                                            title = "固定步数",
-                                            valueText = edit.steps.toString(),
-                                            valueRange = 1000f..98800f,
-                                            steps = 977,
-                                        )
+                                        StepNumberField("固定步数", edit.steps) {
+                                            perEdits[a.id] = edit.copy(steps = it)
+                                        }
                                     } else {
-                                        SliderPreference(
-                                            value = edit.min.toFloat(),
-                                            onValueChange = { perEdits[a.id] = edit.copy(min = it.toInt()) },
-                                            title = "随机下限",
-                                            valueText = edit.min.toString(),
-                                            valueRange = 1000f..98800f,
-                                            steps = 977,
-                                        )
-                                        SliderPreference(
-                                            value = edit.max.toFloat(),
-                                            onValueChange = { perEdits[a.id] = edit.copy(max = it.toInt()) },
-                                            title = "随机上限",
-                                            valueText = edit.max.toString(),
-                                            valueRange = 1000f..98800f,
-                                            steps = 977,
-                                        )
+                                        StepNumberField("随机下限", edit.min) {
+                                            perEdits[a.id] = edit.copy(min = it)
+                                        }
+                                        ItemDivider()
+                                        StepNumberField("随机上限", edit.max) {
+                                            perEdits[a.id] = edit.copy(max = it)
+                                        }
                                     }
                                 }
                             }
@@ -1364,5 +1330,32 @@ private fun CheckRow(
         Checkbox(state = ToggleableState(checked), onClick = null)
         Spacer(Modifier.width(16.dp))
         Text(text = label, fontSize = 16.sp)
+    }
+}
+
+/**
+ * 步数输入行：直接填数字，替代原来那条滑块（拖不准、还占两行）。
+ * 只收数字、自动夹到 1000..98800；粘贴/删除中间态不会把外面状态写成 0。
+ */
+@Composable
+private fun StepNumberField(title: String, value: Int, onChange: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = title, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        TextField(
+            value = text,
+            onValueChange = { s ->
+                val digits = s.filter { it.isDigit() }.take(6)
+                text = digits
+                digits.toIntOrNull()?.let { onChange(it.coerceIn(1000, 98800)) }
+            },
+            singleLine = true,
+            modifier = Modifier.width(120.dp),
+        )
     }
 }
