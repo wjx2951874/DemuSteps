@@ -276,19 +276,19 @@ fun SettingsTab(
         // 共享 Demu 账户 UI（demu-account-ui）：头像 / 昵称 / 邮箱 / 密码 / 退出都在组件里，
         // Steps 只给回调，不再自己拼一套表单，免得各 App 界面越走越偏。
         val t = token!!
-        // 退出确认框必须渲染在【这个二级页窗口】里：
-        // 放在外层组合会被主窗口的宿主接走，然后被本窗口整个盖住（点了退出什么都不弹）。
+        // 退出确认框：二级页现在画在主窗口里（见 SubPageWindow 注释），
+        // Miuix 的 OverlayDialog 宿主就在同一个窗口的根 Scaffold 上，
+        // 所以这里直接用原生 ConfirmDialog 即可，弹层正常显示在二级页之上。
         SubPageWindow(
             show = true,
             onDismiss = { accountPage = false },
             overlay = {
-                // 用独立窗口的确认框：OverlayDialog 的宿主在二级页窗口里拿不到，
-                // 会退回到主窗口的宿主上、被本窗口盖住（点退出什么都不弹）。
-                WindowConfirmDialog(
+                ConfirmDialog(
                     title = "退出登录",
                     message = "确定退出当前账户吗？",
                     confirmText = "退出",
                     cancelText = "取消",
+                    confirmDanger = true,
                     show = showLogoutConfirm,
                     onDismiss = { showLogoutConfirm = false },
                     onConfirm = {

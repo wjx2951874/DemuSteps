@@ -678,12 +678,18 @@ fun AutomationTab(
                                 "every_n_days" to "每 N 天",
                                 "monthly" to "每月指定几天",
                             )
-                            WindowSpinner(
+                            val freqIndex = freqOptions.indexOfFirst { it.first == frequency }.coerceAtLeast(0)
+                            OverlaySpinnerPreference(
                                 title = "执行频率",
-                                currentText = freqOptions.firstOrNull { it.first == frequency }?.second ?: "每天",
-                                options = freqOptions.map { it.second },
-                                selectedIndex = freqOptions.indexOfFirst { it.first == frequency }.coerceAtLeast(0),
-                                onSelect = { i -> frequency = freqOptions[i].first },
+                                items = freqOptions.mapIndexed { i, o ->
+                                    DropdownItem(
+                                        text = o.second,
+                                        selected = i == freqIndex,
+                                        onClick = { frequency = o.first },
+                                    )
+                                },
+                                selectedIndex = freqIndex,
+                                onSelectedIndexChange = { i -> frequency = freqOptions[i].first },
                             )
                         }
                     }
@@ -1262,11 +1268,16 @@ private fun IntegerSpinner(
     onSelect: (Int) -> Unit,
 ) {
     val index = options.indexOf(selected).let { if (it < 0) 0 else it }
-    WindowSpinner(
+    OverlaySpinnerPreference(
         title = title,
-        currentText = label(selected),
-        options = options.map(label),
+        items = options.mapIndexed { i, v ->
+            DropdownItem(
+                text = label(v),
+                selected = i == index,
+                onClick = { onSelect(v) },
+            )
+        },
         selectedIndex = index,
-        onSelect = { i -> onSelect(options[i]) },
+        onSelectedIndexChange = { i -> onSelect(options[i]) },
     )
 }
