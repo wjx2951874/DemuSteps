@@ -566,10 +566,11 @@ fun StepTab(
                 )
                 editSaving = false
                 editingPage = null
+                // 保存结果用系统 Toast，不再弹居中的对话框（位置难看、还要点确定）
                 if (editPagePass.isNotBlank()) {
-                    showInfo("已保存", "备注与密码已更新，新密码已验证通过")
+                    PlatformHooks.toast("备注与密码已更新")
                 } else {
-                    showInfo("已保存", "账户信息已更新")
+                    PlatformHooks.toast("账户信息已更新")
                 }
                 loadAccounts()
             } catch (e: ApiException) {
