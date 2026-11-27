@@ -17,12 +17,8 @@ android {
         targetSdk = 35
         // 10 = 大标题改 Miuix TopAppBar(largeTitle) + 分组小字改 HyperFlow GroupTitle
         // 11 = 0.6.7-beta：本地缓存 + 刷步进度框 + 遮罩 0.2 + 网络错误根治 + 版本号正式对外可辨
-        versionCode = 14
+        versionCode = 13
         versionName = "0.6.9-beta"
-        // 极光推送：AppKey 走 gradle.properties / -PJPUSH_APPKEY，缺省留空则不初始化（不会崩）
-        manifestPlaceholders["JPUSH_APPKEY"] = (project.findProperty("JPUSH_APPKEY") as String?) ?: ""
-        manifestPlaceholders["JPUSH_CHANNEL"] = "developer-default"
-        buildConfigField("String", "JPUSH_APPKEY", "\"${(project.findProperty("JPUSH_APPKEY") as String?) ?: ""}\"")
     }
 
     signingConfigs {
@@ -82,10 +78,6 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
-
-    // 极光推送（自动化执行结果通知；清后台靠厂商通道兜底）
-    implementation(files("libs/jpush-6.3.1.aar"))
-    implementation(files("libs/jcore-5.6.0.aar"))
 
     // ===== 弹窗兜底返回分发器（HyperFlow beta31 同款，消除"点弹窗就崩"）=====
     // Miuix 弹窗/菜单被提升到根 Scaffold 的独立 composition 后读不到
