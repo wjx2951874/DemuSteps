@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -71,18 +72,12 @@ fun MainScreen(
     var recordOpen by remember { mutableStateOf(false) }
     // 从自动化页进入默认筛「自动化执行」，从首页进入默认「全部」
     var recordInitialSource by remember { mutableStateOf("all") }
-    // 一级/二级页切换、切 Tab 时强制本帧重绘：内容容器带 graphicsLayer 独立层，
-    // 否则切换瞬间会先合成上一页的旧帧，出现「重影闪一下」（用户实测）。
-    var transitionMask by remember { mutableStateOf(false) }
+    // 一级/二级页切换、切 Tab 后让玻璃 backdrop 重录一次。
+    // 原来这里是「盖同色遮罩 3 帧 + 推两次 tick」：遮罩本身就是切页时那一下闪，
+    // 两次 tick 等于整屏离屏重录两遍。现在改成等两帧（新布局落定）后只重录一次。
     LaunchedEffect(subPageVisible, recordOpen, selected) {
-        // 页面交换的那一帧先盖上同色遮罩，等新版布局落定再撤掉：
-        // 旧页面（含它的大标题层）不会与新页面叠成「整页重影」。
-        transitionMask = true
         withFrameNanos { }
         withFrameNanos { }
-        transitionMask = false
-        // 只推一次 tick：原先这里推了两次，等于整屏玻璃 backdrop 录两遍，
-        // 低端机上光这一步就是几十毫秒的掉帧——切换卡顿的主要来源。
         ScrollTick.value++
     }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
@@ -210,39 +205,48 @@ fun MainScreen(
                         if (barStyle == 2 && !subPageVisible && !recordOpen) Modifier.layerBackdrop(glassBackdrop) else Modifier,
                     ),
             ) {
+                // 每个 Tab 用独立的 saveable 作用域：切走时保存滚动位置等可保存状态，
+                // 切回时恢复。原来越切越跳回顶部，大标题也跟着重新展开——这也是「闪」的一部分。
+                val tabStates = rememberSaveableStateHolder()
                 when (selected) {
-                    0 -> StepTab(
-                        token = token,
-                        barStyle = barStyle,
-                        onNeedLogin = onNeedLogin,
-                        onSessionExpired = onSessionExpired,
-                        onError = onError,
-                        onSubPageChange = { subPageVisible = it },
-                        onOpenRecord = { recordInitialSource = "all"; recordOpen = true },
-                    )
+                    0 -> tabStates.SaveableStateProvider("tab-0") {
+                        StepTab(
+                            token = token,
+                            barStyle = barStyle,
+                            onNeedLogin = onNeedLogin,
+                            onSessionExpired = onSessionExpired,
+                            onError = onError,
+                            onSubPageChange = { subPageVisible = it },
+                            onOpenRecord = { recordInitialSource = "all"; recordOpen = true },
+                        )
+                    }
 
-                    1 -> AutomationTab(
-                        token = token,
-                        barStyle = barStyle,
-                        onNeedLogin = onNeedLogin,
-                        onSessionExpired = onSessionExpired,
-                        onError = onError,
-                        onSubPageChange = { subPageVisible = it },
-                    )
+                    1 -> tabStates.SaveableStateProvider("tab-1") {
+                        AutomationTab(
+                            token = token,
+                            barStyle = barStyle,
+                            onNeedLogin = onNeedLogin,
+                            onSessionExpired = onSessionExpired,
+                            onError = onError,
+                            onSubPageChange = { subPageVisible = it },
+                        )
+                    }
 
-                    else -> SettingsTab(
-                        token = token,
-                        onTokenUpdate = onTokenUpdate,
-                        themeMode = themeMode,
-                        onThemeModeChange = onThemeModeChange,
-                        barStyle = barStyle,
-                        onBarStyleChange = onBarStyleChange,
-                        onLoginRequested = onLoginRequested,
-                        onLogout = onLogout,
-                        onSessionExpired = onSessionExpired,
-                        onError = onError,
-                        onSubPageChange = { subPageVisible = it },
-                    )
+                    else -> tabStates.SaveableStateProvider("tab-2") {
+                        SettingsTab(
+                            token = token,
+                            onTokenUpdate = onTokenUpdate,
+                            themeMode = themeMode,
+                            onThemeModeChange = onThemeModeChange,
+                            barStyle = barStyle,
+                            onBarStyleChange = onBarStyleChange,
+                            onLoginRequested = onLoginRequested,
+                            onLogout = onLogout,
+                            onSessionExpired = onSessionExpired,
+                            onError = onError,
+                            onSubPageChange = { subPageVisible = it },
+                        )
+                    }
                 }
 
                 // 刷步记录二级页（首页卡片 / 自动化页「i」共用，整屏覆盖）
@@ -259,10 +263,8 @@ fun MainScreen(
                 }
             }
 
-            // 切页过渡遮罩（同色，连续背景里几乎不可见，但能挡住上一页残影）
-            if (transitionMask) {
-                Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface))
-            }
+            // 不再盖同色过渡遮罩：那块全屏纯色遮罩本身就是要闪的那一下。
+            // 残影改由「切页时胶囊保持不隐藏 + 内容层重新录制」处理。
 
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
             // 二级页打开时不显示（用户要求：二级页底部 Tab 取消）
