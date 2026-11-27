@@ -600,7 +600,7 @@ fun AutomationTab(
         // 恢复底部 Tab 栏与正常 insets——之前写在 if(editorOpen) 分支里，保存后该分支销毁、
         // onSubPageChange(false) 永不触发 → 页面卡在二级页态（无 Tab 栏、触摸被吞，「没办法动了」）
         // 二级页走独立窗口：主界面顶栏/底栏不再隐藏（隐藏即重排，就是退出二级页时闪一下的来源）
-        LaunchedEffect(editorOpen) { onSubPageChange(false) }
+        LaunchedEffect(editorOpen) { onSubPageChange(editorOpen) }
         // 系统返回：二级页优先返回上一级（编辑器 → 列表；执行记录 → 列表），不直接退出应用
         DemuBackHandler(enabled = editorOpen) { editorOpen = false }
         // 编辑器滚动状态：独立 remember（不能用 .also{} 塞 LaunchedEffect——每次重组重建收集器，

@@ -697,7 +697,7 @@ fun StepTab(
     val editing = editingPage
     // 二级页现在走独立窗口：主界面顶栏/底栏不再需要隐藏（隐藏即重排，就是「退出来闪一下」的来源）
     LaunchedEffect(editing != null) {
-        onSubPageChange(false)
+        onSubPageChange(editing != null)
     }
     // 系统返回：编辑账户页返回列表，不直接退出应用
     DemuBackHandler(enabled = editing != null) { editingPage = null }
