@@ -407,7 +407,7 @@ fun StepTab(
             return "今日第 ${used + 1} 次" + balanceSuffix
         }
         val dueText = when {
-            // 前 10 天：25 次额度是「已付 1 积分日费」换来的，不能叫免费
+            // 日费未满 10 积分：25 次额度是「已付 1 积分日费」换来的，不能叫免费
             u.withinFreeDays && u.dailyDue > 0 -> "本次扣 ${u.nextDue} 积分日费，含今日 ${u.freeRequests} 次额度"
             u.withinFreeDays && u.nextNo <= u.freeRequests -> "日费已扣过，今日 ${u.freeRequests} 次额度内不再扣"
             u.withinFreeDays -> if (u.nextDue <= 0) "本档费用已扣过，本次不扣积分" else "本次扣 ${u.nextDue} 积分"

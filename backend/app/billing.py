@@ -4,8 +4,9 @@
 规则（用户原话整理）：
 - 积分归属 Demu 账户总池；按 Zepp Life 账号独立计费
 - 绑定账号：一次性扣 5 积分（余额不足拒绝绑定）
-- 绑定后前 10 天：每天扣 1 积分 = 买当日 25 次请求额度（当日无请求不扣）
-- 第 11 天起：每日 25 次内免费（不写「永久」，文案写平台保留调整权）
+- 日费：每个账号前 10 个「付费刷步日」——每天首次成功刷步扣 1 积分（= 买当日 25 次请求额度）
+  累计扣满 10 积分（即 10 个付费刷步日）后免日费；没刷的日子不消耗，失败当日首次不扣
+- 满额后：每日 25 次内不收费（不写「永久」，文案写平台保留调整权）；超额档位费照旧
 - 任何时段超额阶梯（跨档才扣，不重复累积）：
     26~100 次   → 扣 2 积分
     101~200 次  → 扣 3 积分
@@ -35,8 +36,8 @@ from app.database import (
 # ---- 费率常量（可按运营调整） ----
 TRIAL_POINTS = 10      # 注册试用赠送：绑定 5 + 体验 5 天
 BIND_FEE = 5           # 绑定一个 Zepp Life 账号的费用
-DAILY_FEE = 1          # 前 10 天每日费用（买当日 25 次额度）
-FREE_DAYS = 10         # 绑定后前 N 天收日费
+DAILY_FEE = 1          # 日费：每个付费刷步日 1 积分（买当日 25 次额度）
+FREE_DAYS = 10         # 付费刷步日上限：累计扣满 N 积分（= N 个付费刷步日）后免日费
 FREE_REQUESTS = 25     # 每日免费请求次数
 TRIAL_REASON = "trial"
 BIND_REASON = "bind"
@@ -213,7 +214,7 @@ def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, 
     u = _usage(db, account_id, today)
 
     due = 0
-    # 日费：绑定后前 10 天，当日首个请求收 1 积分
+    # 日费：还没扣满 10 积分的账号，当日首个成功请求收 1 积分
     acct = db.get(ZeppAccount, account_id)
     if acct is not None:
         if (acct.paid_days or 0) < FREE_DAYS and not u.daily_charged:
@@ -303,7 +304,7 @@ def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None
     if new_idx > u.last_tier:
         u.last_tier = new_idx
     ref = f"账号 {account_id} 当日第 {u.count} 次请求"
-    # 日费：当日首次请求且绑定后前 10 天
+    # 日费：当日首次请求且累计还没扣满 10 积分
     if not u.daily_charged and due >= DAILY_FEE:
         u.daily_charged = True
         charge(db, user_id, DAILY_FEE, DAILY_REASON, ref)
