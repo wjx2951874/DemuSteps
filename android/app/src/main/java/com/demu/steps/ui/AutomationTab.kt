@@ -2,6 +2,7 @@ package com.demu.steps.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
@@ -87,6 +89,7 @@ import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
 import top.yukonga.miuix.kmp.basic.CheckboxColors
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
@@ -632,6 +635,7 @@ fun AutomationTab(
                                     imageVector = MiuixIcons.Ok,
                                     contentDescription = "保存",
                                     tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(26.dp),
                                 )
                             }
                         },
@@ -654,13 +658,20 @@ fun AutomationTab(
                     Spacer(Modifier.height(20.dp))
                     // 规则名：学小米自动化的「名称 + 条件 + 动作」结构，第一行先命名
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        TextField(
-                            value = ruleName,
-                            onValueChange = { ruleName = it.take(30) },
-                            label = "规则名（可选）",
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            // 标题挪到输入框上方，不再让 label 在框内缩成一行灰字
+                            Text(
+                                text = "规则名",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                            )
+                            TextField(
+                                value = ruleName,
+                                onValueChange = { ruleName = it.take(30) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(16.dp))
 
@@ -671,7 +682,8 @@ fun AutomationTab(
                             title = "启用规则",
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
+                    // 启用规则 → 触发条件收紧：GroupTitle 自带 16dp 上边距，这里只留 4dp
+                    Spacer(Modifier.height(4.dp))
 
                     // 触发条件：什么时候执行（学米家场景「条件」段）
                     // 7 选 1 改成一条下拉，和设置页外观选择同款，不再铺 7 行单选
@@ -711,13 +723,10 @@ fun AutomationTab(
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                 WEEKDAY_LABELS.split(",").forEachIndexed { index, label ->
-                                    CheckboxPreference(
-                                        title = label,
+                                    CheckRow(
+                                        label = label,
                                         checked = weekdayOn[index],
                                         onCheckedChange = { weekdayOn[index] = it },
-                                        // 关掉按压态：点一下圆圈会浮出一层阴影，用户明确不要。
-                                        // 灰底是未选中样式，保留。
-                                        holdDownState = false,
                                     )
                                 }
                             }
@@ -983,13 +992,12 @@ fun AutomationTab(
                                 )
                             } else {
                                 accounts.forEach { a ->
-                                    CheckboxPreference(
-                                        title = accountLabel(a),
+                                    CheckRow(
+                                        label = accountLabel(a),
                                         checked = a.id in targetIds,
                                         onCheckedChange = { on ->
                                             if (on) targetIds.add(a.id) else targetIds.remove(a.id)
                                         },
-                                        holdDownState = false,
                                     )
                                 }
                             }
@@ -1330,3 +1338,31 @@ private fun ItemDivider() {
 /** 账号展示名：有备注就「备注（脱敏账号）」，没备注只显示脱敏账号 */
 private fun accountLabel(a: AccountOut): String =
     if (a.note.isNullOrBlank()) a.account else "${a.note}（${a.account}）"
+
+/**
+ * 勾选行（自绘）：Miuix 的 Checkbox 一按就会浮出一层按压阴影，用户明确不要。
+ * 做法是让 Checkbox 只负责显示（onClick = null，不接收按压），
+ * 整行的点击交给 indication = null 的 clickable —— 点文字/空白都能勾，且没有任何按压反馈。
+ * 圈底颜色仍是 Miuix 默认（未选中灰底、选中蓝底白勾）。
+ */
+@Composable
+private fun CheckRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(state = ToggleableState(checked), onClick = null)
+        Spacer(Modifier.width(16.dp))
+        Text(text = label, fontSize = 16.sp)
+    }
+}
