@@ -667,3 +667,24 @@ commit `8e849f1`，已推送 main。
 3. `web/index.html` 的 `fmtTime()` 改为 `new Date(s)` 后按本地格式化，兼容旧裸串（解析失败回退截取）。
 
 效果：App 积分页/刷步记录（`take(16)` 与 `OffsetDateTime.parse` 两种处理都成立）、网页端均显示北京时间，无需重装 APK。
+
+### 调度器卡死 10 小时复盘与修复（2026-11-27）
+
+现象：11-27 02:53 的自动刷步没有执行；`_tick` 从 `02:53:25` 起一直未返回，此后每分钟都是 `skipped: maximum number of running instances reached`，累计 619 次；`data/demu.db-journal` 停在 02:53，说明有未提交的写事务一直挂着。
+
+定位（py-spy 抓栈）：
+
+```
+ThreadPoolExecutor → submit_steps(zepp_client.py:67)
+  → MiMotionRunner.login_and_post_step(vendor/mimotion/main.py:203)
+    → post_fake_brand_data(zepp_helper.py:297)
+      → requests.post(url, data=data, headers=head)   # 无 timeout
+        → SSLSocket.do_handshake                     # 卡在这里
+```
+
+根因：`vendor/mimotion` 里 7 处 `requests` 调用没有 `timeout`（`zepp_helper.py` 130/149/198/297、`push_util.py` 54/86/123）。02:53 与 Zepp 接口（`api-mifit-cn3.zepp.com` / 42.194.154.35）的 TLS 握手遇到瞬时网络抖动，因无超时永久阻塞；`_tick` 同时持有 DB 写事务，SQLite 单写导致后续任务全部拿不到锁。事后测 Zepp 接口正常（0.17s），确认为一次性抖动被无限放大。
+
+修复：
+1. 上述 7 处全部加 `timeout=15`。
+2. `scheduler.py` 增加 `_tick_guarded` 包装 + 看门狗线程：单次 tick 超过 15 分钟未结束即 `os._exit(1)`，由 Docker `restart: unless-stopped` 自动拉起自愈。
+3. 重启容器解卡，验证：`_tick_guarded` 恢复每分钟成功执行、无 skipped；黑洞地址请求按预期 15.0s 抛 `ConnectTimeout`；Zepp 正常请求 1.09s；`/api/health` 与首页均 200。
