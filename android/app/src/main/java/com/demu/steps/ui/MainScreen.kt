@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -73,11 +75,10 @@ fun MainScreen(
     // 从自动化页进入默认筛「自动化执行」，从首页进入默认「全部」
     var recordInitialSource by remember { mutableStateOf("all") }
     // 一级/二级页切换、切 Tab 后让玻璃 backdrop 重录一次。
-    // 原来这里是「盖同色遮罩 3 帧 + 推两次 tick」：遮罩本身就是切页时那一下闪，
-    // 两次 tick 等于整屏离屏重录两遍。现在改成等两帧（新布局落定）后只重录一次。
+    // 对照课程表发现：它是 onTabSelected 里同步 DemuScroll.tick++，没有任何等待帧。
+    // 原来这里盖遮罩 3 帧 + 推两次 tick；等帧期间胶囊还在采样旧 content，就会闪一帧旧画面。
+    // 现在照课程表：同步推一次 tick，立即按新内容重录。
     LaunchedEffect(subPageVisible, recordOpen, selected) {
-        withFrameNanos { }
-        withFrameNanos { }
         ScrollTick.value++
     }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
@@ -121,7 +122,11 @@ fun MainScreen(
         // 二级页打开时 content 不再叠状态栏 inset——否则二级页自己的 TopAppBar
         // （自带 statusBars padding）会双重叠加，顶栏被推下 100px+、上方留白（用户实测打回）。
         // 二级页从屏幕顶开始，由各 Tab 自己的 TopAppBar 吃状态栏 → 返回/对勾贴顶。
-        contentWindowInsets = if (subPageVisible || recordOpen) WindowInsets(0) else WindowInsets.statusBars,
+        // 课程表对照结论：它的 Outer Scaffold 内容 inset 从头到尾不变，
+        // 进/出二级页只换内容，不重排整个 Scaffold。
+        // 我们原来(二级页 ? 0 : statusBars) 每进出一次二级页，内容区高度就变一次、整页重排一次，
+        // 这就是「从二级页退回一级页」那一下闪/顿的来源。现在恒定，二级页自己在内部做负偏移抵消。
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             if (!subPageVisible && !recordOpen) {
                 TopAppBar(
@@ -174,10 +179,19 @@ fun MainScreen(
             }
         },
     ) { padding ->
+        // 二级页/记录页整天往屏幕顶推一个状态栏高度：外层 inset 已恒定保留状态栏，
+        // 二级页自己的 TopAppBar 又自带状态栏 padding，这里用位移抵消外层那一份，
+        // 免得进出二级页时整个 Scaffold 重新布局（那一下闪就是这么来的）。
+        val sbTopDp = with(LocalDensity.current) {
+            WindowInsets.statusBars.getTop(LocalDensity.current).toDp()
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .then(
+                    if (subPageVisible || recordOpen) Modifier.offset(y = -sbTopDp) else Modifier
+                ),
         ) {
             // 录制容器：液态玻璃开启时把页面内容录进 backdrop（胶囊在容器外，不递归）
             Box(
