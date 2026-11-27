@@ -693,15 +693,19 @@ fun StepTab(
         }
     }
 
-    // ============ 账户编辑页（点击卡片主体进入，Miuix 原生二级页） ============
+    // ============ 账户编辑页（点击卡片主体进入，独立窗口承载，主界面不重排） ============
     val editing = editingPage
-    // 二级页打开/关闭：通知 MainScreen 隐藏底部 Tab 与顶栏
+    // 二级页现在走独立窗口：主界面顶栏/底栏不再需要隐藏（隐藏即重排，就是「退出来闪一下」的来源）
     LaunchedEffect(editing != null) {
-        onSubPageChange(editing != null)
+        onSubPageChange(false)
     }
     // 系统返回：编辑账户页返回列表，不直接退出应用
     DemuBackHandler(enabled = editing != null) { editingPage = null }
     if (editing != null) {
+        SubPageWindow(
+            show = true,
+            onDismiss = { if (!editSaving) editingPage = null },
+        ) {
         Scaffold(
             containerColor = MiuixTheme.colorScheme.surface,
             modifier = Modifier.fillMaxSize().nestedScroll(editScroll.nestedScrollConnection),
@@ -714,11 +718,14 @@ fun StepTab(
                 )
             },
         ) { paddingValues ->
+        // 编辑页独立滚动状态：不能和主页共用 sScroll，否则编辑页滚动会把主页位置改掉，
+        // 关掉二级页那一下主页就跳一下。
+        val editPageScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding()
-                .verticalScroll(sScroll)
+                .verticalScroll(editPageScroll)
                 .padding(paddingValues)
                 .padding(16.dp),
         ) {
@@ -842,6 +849,7 @@ fun StepTab(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(48.dp))
+        }
         }
         }
         // 编辑页不渲染主列表与弹层

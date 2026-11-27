@@ -597,7 +597,8 @@ fun AutomationTab(
         // 二级页开关必须无条件监听：editorOpen true→false（保存/返回）时也要通知 MainScreen
         // 恢复底部 Tab 栏与正常 insets——之前写在 if(editorOpen) 分支里，保存后该分支销毁、
         // onSubPageChange(false) 永不触发 → 页面卡在二级页态（无 Tab 栏、触摸被吞，「没办法动了」）
-        LaunchedEffect(editorOpen) { onSubPageChange(editorOpen) }
+        // 二级页走独立窗口：主界面顶栏/底栏不再隐藏（隐藏即重排，就是退出二级页时闪一下的来源）
+        LaunchedEffect(editorOpen) { onSubPageChange(false) }
         // 系统返回：二级页优先返回上一级（编辑器 → 列表；执行记录 → 列表），不直接退出应用
         DemuBackHandler(enabled = editorOpen) { editorOpen = false }
         // 编辑器滚动状态：独立 remember（不能用 .also{} 塞 LaunchedEffect——每次重组重建收集器，
@@ -607,7 +608,8 @@ fun AutomationTab(
         // ---------- 刷步记录二级页（右上角「i」进入，全部来源的历史） ----------
 
         if (editorOpen) {
-            // 二级页打开：通知 MainScreen 隐藏底部 Tab 与顶栏（用户统一改造要求）
+            // 独立窗口承载二级页：主界面不用隐藏顶栏/底栏，退出时不会整页重排
+            SubPageWindow(show = true, onDismiss = { if (!saving) editorOpen = false }) {
             Scaffold(
                 containerColor = MiuixTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxSize().nestedScroll(editorScroll.nestedScrollConnection),
@@ -1082,6 +1084,7 @@ fun AutomationTab(
                     }
                     Spacer(Modifier.height(if (barStyle != 0) 96.dp else 0.dp))
                 }
+            }
             }
         } else {
             // 规则列表滚动状态：顶层 remember + LaunchedEffect（非二级页，backdrop 需要 tick 驱动重录）
