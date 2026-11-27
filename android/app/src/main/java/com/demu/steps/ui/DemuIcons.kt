@@ -15,32 +15,40 @@ import androidx.compose.ui.unit.dp
  */
 object DemuIcons {
 
-    /** 跑步小人（替代 Icons.Rounded.DirectionsRun） */
+    /** 跑步小人（Material Icons「directions_run」官方 24dp 轮廓，填充路径） */
     val Run: ImageVector by lazy {
         ImageVector.Builder("DemuRun", 24.dp, 24.dp, 24f, 24f).apply {
-            // 头
             path(fill = SolidColor(Color.Black)) {
-                moveTo(14.2f, 3f)
-                arcTo(2.1f, 2.1f, 0f, false, true, 10.0f, 3f)
-                arcTo(2.1f, 2.1f, 0f, false, true, 14.2f, 3f)
+                moveTo(13.49f, 5.48f)
+                curveTo(14.59f, 5.48f, 15.49f, 4.58f, 15.49f, 3.48f)
+                curveTo(15.49f, 2.38f, 14.59f, 1.48f, 13.49f, 1.48f)
+                curveTo(12.39f, 1.48f, 11.49f, 2.38f, 11.49f, 3.48f)
+                curveTo(11.49f, 4.58f, 12.39f, 5.48f, 13.49f, 5.48f)
                 close()
-            }
-            // 躯干 + 前腿（折线）
-            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round) {
-                moveTo(12.2f, 7.4f)
-                lineTo(10.4f, 12.6f)
-                lineTo(7.2f, 17.4f)
-            }
-            // 后腿
-            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round) {
-                moveTo(10.4f, 12.6f)
-                lineTo(14.6f, 17.6f)
-            }
-            // 手臂
-            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round) {
-                moveTo(8.0f, 9.4f)
-                lineTo(12.6f, 8.2f)
-                lineTo(15.6f, 10.4f)
+                moveTo(9.89f, 19.38f)
+                lineTo(10.89f, 14.98f)
+                lineTo(12.99f, 16.98f)
+                lineTo(12.99f, 22.98f)
+                lineTo(14.99f, 22.98f)
+                lineTo(14.99f, 15.48f)
+                lineTo(12.89f, 13.48f)
+                lineTo(13.49f, 10.48f)
+                curveTo(14.79f, 11.98f, 16.79f, 12.98f, 18.99f, 12.98f)
+                lineTo(18.99f, 10.98f)
+                curveTo(17.09f, 10.98f, 15.49f, 9.98f, 14.69f, 8.58f)
+                lineTo(13.69f, 6.98f)
+                curveTo(13.29f, 6.38f, 12.69f, 5.98f, 11.99f, 5.98f)
+                curveTo(11.69f, 5.98f, 11.49f, 6.08f, 11.19f, 6.08f)
+                lineTo(5.99f, 8.28f)
+                lineTo(5.99f, 12.98f)
+                lineTo(7.99f, 12.98f)
+                lineTo(7.99f, 9.58f)
+                lineTo(9.79f, 8.88f)
+                lineTo(8.19f, 16.98f)
+                lineTo(3.29f, 15.98f)
+                lineTo(2.89f, 17.98f)
+                lineTo(9.89f, 19.38f)
+                close()
             }
         }.build()
     }
