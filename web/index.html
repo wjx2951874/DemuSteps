@@ -108,6 +108,12 @@
   .points-card .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .points-card .stat3 .v { font-size: 14px; font-weight: 600; }
   .points-card .stat3 .k { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .points-card .acct-usage { margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(127,127,127,.28); }
+  .points-card .acct-row { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; padding:3px 0; }
+  .points-card .acct-nm { max-width: 62%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .points-card .acct-ct { color: var(--muted); }
+  .points-card .acct-ct b { font-weight:700; }
+  .points-card .acct-hint { font-size:11px; color: var(--muted); margin-top:4px; }
   .hr { height: 1px; background: var(--bg); margin: 16px 0; }
   html[data-theme="dark"] .hr { background: rgba(255,255,255,.1); }
 
@@ -1002,9 +1008,16 @@ const Points = {
         <div class="plabel">积分余额</div>
         <div class="num">{{ balance ? balance.points : '—' }}<span class="unit">积分</span></div>
         <div class="stat3">
-          <div><div class="v">{{ balance ? balance.used_today : '—' }} 次</div><div class="k">今日已用</div></div>
+          <div><div class="v">{{ balance ? balance.used_today : '—' }} 次</div><div class="k">今日合计</div></div>
           <div><div class="v">{{ balance ? balance.total_used : '—' }} 次</div><div class="k">累计已用</div></div>
           <div><div class="v">{{ balance ? (balance.total_recharged || 0) : '—' }} 积分</div><div class="k">累计充值</div></div>
+        </div>
+        <div class="acct-usage" v-if="balance && balance.account_usage && balance.account_usage.length">
+          <div class="acct-row" v-for="a in balance.account_usage" :key="a.id">
+            <span class="acct-nm">{{ a.label }}</span>
+            <span class="acct-ct"><b>{{ a.used }}</b> / {{ a.free_requests }} 次</span>
+          </div>
+          <div class="acct-hint">额度按每个 Zepp 号单独算，互不占用</div>
         </div>
         <div class="fee-tip"><span class="dot"></span><span>{{ balance && !balance.has_accounts ? '绑定账号后，每天首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分（含 25 次额度）'
           : (balance && balance.daily_fee_pending ? ('今日首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分，含当日 25 次额度，之后不再扣') : '今日日费已扣过，25 次内不再扣') }}</span></div>

@@ -164,6 +164,7 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
             daily_due = DAILY_FEE
         out.append({
             "id": acct.id,
+            "label": acct.note or f"账号 {acct.id}",
             "used": used,
             "next_no": next_no,
             "daily_due": daily_due,
