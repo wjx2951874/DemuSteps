@@ -23,5 +23,11 @@
             </intent-filter>
         </activity>
 
+        <meta-data
+            android:name="JPUSH_CHANNEL"
+            android:value="${JPUSH_CHANNEL}" />
+        <meta-data
+            android:name="JPUSH_APPKEY"
+            android:value="${JPUSH_APPKEY}" />
     </application>
 </manifest>

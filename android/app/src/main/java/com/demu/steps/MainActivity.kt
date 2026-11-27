@@ -114,6 +114,13 @@ class MainActivity : ComponentActivity() {
         // 上次崩溃过 → 冷启动即把栈复制到剪贴板并 Toast。
         // 这是不依赖任何二级页/弹窗的取栈路径（本项目「点二级页就崩」，进设置页取栈会死锁）
         CrashLog.consumeAndCopy(this)
+        // 极光推送初始化（仅配置了 AppKey 才启用）
+        if (BuildConfig.JPUSH_APPKEY.isNotBlank()) {
+            runCatching {
+                cn.jpush.android.api.JPushInterface.setDebugMode(false)
+                cn.jpush.android.api.JPushInterface.init(this)
+            }
+        }
         // 本地通知/前台服务已按用户要求整体移除：常驻通知栏太吵，且自动化是服务端定时执行，
         // 不需要客户端保活与提醒。也不再申请 POST_NOTIFICATIONS（启动不再弹权限框）。
         enableEdgeToEdge()
