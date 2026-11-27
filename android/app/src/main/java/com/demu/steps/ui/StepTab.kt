@@ -66,6 +66,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.extended.Hide
@@ -329,6 +330,7 @@ fun StepTab(
     var editPageNote by remember { mutableStateOf("") }
     var editPagePass by remember { mutableStateOf("") }
     var editPagePassVisible by remember { mutableStateOf(false) }
+    var editRandom by remember { mutableStateOf(true) }
     var editPageMin by remember { mutableFloatStateOf(12000f) }
     var editPageMax by remember { mutableFloatStateOf(20000f) }
     var editSaving by remember { mutableStateOf(false) }
@@ -541,6 +543,7 @@ fun StepTab(
         editPagePass = ""
         editPageMin = account.randomMin.toFloat()
         editPageMax = account.randomMax.toFloat()
+        editRandom = account.randomMin != account.randomMax
     }
 
     fun saveEditPage() {
@@ -736,12 +739,12 @@ fun StepTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center,
@@ -750,75 +753,93 @@ fun StepTab(
                             imageVector = MiuixIcons.Contacts,
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = editing.account, fontSize = 15.sp)
+                        Text(text = editing.account, fontSize = 16.sp)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Zepp Life 账号不可修改",
+                            text = "Zepp Life 账号，不可修改",
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
 
-            TextField(
-                value = editPageNote,
-                onValueChange = { editPageNote = it },
-                label = "账户名（备注，可不填）",
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            // 新密码：默认打码，右侧小眼睛可看明文；留空表示不改密码
-            TextField(
-                value = editPagePass,
-                onValueChange = { editPagePass = it },
-                label = "新密码（留空不改）",
-                singleLine = true,
-                visualTransformation = if (editPagePassVisible) VisualTransformation.None
-                else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
-                    IconButton(onClick = { editPagePassVisible = !editPagePassVisible }) {
-                        Icon(
-                            imageVector = if (editPagePassVisible) MiuixIcons.Hide else MiuixIcons.Show,
-                            contentDescription = if (editPagePassVisible) "隐藏密码" else "显示密码",
-                            tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // 账户信息：标题提到输入框上方，框里不再留一行灰 label
+            GroupTitle("账户信息")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Text(
+                        text = "账户名（备注）",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    )
+                    TextField(
+                        value = editPageNote,
+                        onValueChange = { editPageNote = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Text(
+                        text = "新密码",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    )
+                    TextField(
+                        value = editPagePass,
+                        onValueChange = { editPagePass = it },
+                        singleLine = true,
+                        visualTransformation = if (editPagePassVisible) VisualTransformation.None
+                        else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(onClick = { editPagePassVisible = !editPagePassVisible }) {
+                                Icon(
+                                    imageVector = if (editPagePassVisible) MiuixIcons.Hide else MiuixIcons.Show,
+                                    contentDescription = if (editPagePassVisible) "隐藏密码" else "显示密码",
+                                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             Text(
-                text = "留空表示保持原密码；填了新密码会先登录 Zepp Life 验证一次，验证不过不会保存。",
+                text = "留空保持原密码；填了会先登录 Zepp Life 验证，验证不过不保存。",
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
-            Spacer(Modifier.height(12.dp))
-            SliderPreference(
-                value = editPageMin,
-                onValueChange = { editPageMin = it },
-                title = "随机步数下限",
-                valueText = editPageMin.toInt().toString(),
-                valueRange = 1000f..98800f,
-                steps = 977,
-            )
-            SliderPreference(
-                value = editPageMax,
-                onValueChange = { editPageMax = it },
-                title = "随机步数上限",
-                valueText = editPageMax.toInt().toString(),
-                valueRange = 1000f..98800f,
-                steps = 977,
-            )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
+
+            // 步数：随机可整体关掉 → 关掉就是固定步数（下限=上限）
+            GroupTitle("步数")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                SwitchPreference(
+                    checked = editRandom,
+                    onCheckedChange = { editRandom = it },
+                    title = "随机步数",
+                    summary = if (editRandom) "每次在上下限之间随机" else "每次刷固定的步数",
+                )
+                if (editRandom) {
+                    StepNumberField("下限", editPageMin.toInt()) { editPageMin = it.toFloat() }
+                    StepNumberField("上限", editPageMax.toInt()) { editPageMax = it.toFloat() }
+                } else {
+                    StepNumberField("固定步数", editPageMin.toInt()) {
+                        editPageMin = it.toFloat()
+                        editPageMax = it.toFloat()
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
 
             Button(
                 onClick = { saveEditPage() },
@@ -831,24 +852,29 @@ fun StepTab(
                     Spacer(Modifier.width(8.dp))
                     Text("验证并保存…")
                 } else {
-                    Text("保存（新密码将先验证）")
+                    Text("保存")
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            TextButton(
-                text = "删除此账号",
-                onClick = {
-                    confirmTitle = "删除账号"
-                    confirmMessage = "确定删除 ${editing.note?.takeIf { it.isNotBlank() } ?: editing.account} 吗？关联的自动化规则也会移除引用。"
-                    confirmAction = { confirmDelete() }
-                    confirmVisible = true
-                },
-                colors = ButtonDefaults.textButtonColors(
-                    textColor = MiuixTheme.colorScheme.error,
-                ),
+            Spacer(Modifier.height(32.dp))
+            // 删除挪到页面最底下、缩成一行小字，不再做成和保存同级的整条按钮
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(48.dp))
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                TextButton(
+                    text = "删除账号",
+                    onClick = {
+                        confirmTitle = "删除账号"
+                        confirmMessage = "确定删除 ${editing.note?.takeIf { it.isNotBlank() } ?: editing.account} 吗？关联的自动化规则也会移除引用。"
+                        confirmAction = { confirmDelete() }
+                        confirmVisible = true
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        textColor = MiuixTheme.colorScheme.error.copy(alpha = 0.65f),
+                    ),
+                )
+            }
+            Spacer(Modifier.height(40.dp))
         }
         }
         }
@@ -1390,4 +1416,28 @@ fun StepTab(
         onDismiss = { confirmVisible = false },
         onConfirm = { confirmAction?.invoke() },
     )
+}
+
+/** 步数输入行：直接填数字（1000..98800 自动夹），替代拖不准的滑块 */
+@Composable
+private fun StepNumberField(title: String, value: Int, onChange: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = title, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        TextField(
+            value = text,
+            onValueChange = { s ->
+                val digits = s.filter { it.isDigit() }.take(6)
+                text = digits
+                digits.toIntOrNull()?.let { onChange(it.coerceIn(1000, 98800)) }
+            },
+            singleLine = true,
+            modifier = Modifier.width(120.dp),
+        )
+    }
 }
