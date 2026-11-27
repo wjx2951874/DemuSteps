@@ -665,43 +665,31 @@ fun AutomationTab(
                     Spacer(Modifier.height(16.dp))
 
                     // 触发条件：什么时候执行（学米家场景「条件」段）
+                    // 7 选 1 改成一条下拉，和设置页外观选择同款，不再铺 7 行单选
                     GroupTitle("触发条件")
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            RadioButtonPreference(
-                                title = "每天",
-                                selected = frequency == "daily",
-                                onClick = { frequency = "daily" },
+                            val freqOptions = listOf(
+                                "daily" to "每天",
+                                "weekday" to "工作日（周一至周五）",
+                                "weekend" to "周末（周六周日）",
+                                "custom_weekdays" to "自定义星期",
+                                "date_list" to "指定日期",
+                                "every_n_days" to "每 N 天",
+                                "monthly" to "每月指定几天",
                             )
-                            RadioButtonPreference(
-                                title = "工作日（周一至周五）",
-                                selected = frequency == "weekday",
-                                onClick = { frequency = "weekday" },
-                            )
-                            RadioButtonPreference(
-                                title = "周末（周六周日）",
-                                selected = frequency == "weekend",
-                                onClick = { frequency = "weekend" },
-                            )
-                            RadioButtonPreference(
-                                title = "自定义星期",
-                                selected = frequency == "custom_weekdays",
-                                onClick = { frequency = "custom_weekdays" },
-                            )
-                            RadioButtonPreference(
-                                title = "指定日期",
-                                selected = frequency == "date_list",
-                                onClick = { frequency = "date_list" },
-                            )
-                            RadioButtonPreference(
-                                title = "每 N 天（间隔执行）",
-                                selected = frequency == "every_n_days",
-                                onClick = { frequency = "every_n_days" },
-                            )
-                            RadioButtonPreference(
-                                title = "每月指定几天",
-                                selected = frequency == "monthly",
-                                onClick = { frequency = "monthly" },
+                            OverlaySpinnerPreference(
+                                title = "执行频率",
+                                summary = freqOptions.firstOrNull { it.first == frequency }?.second ?: "每天",
+                                items = freqOptions.map { (v, lb) ->
+                                    DropdownItem(
+                                        text = lb,
+                                        selected = v == frequency,
+                                        onClick = { frequency = v },
+                                    )
+                                },
+                                selectedIndex = freqOptions.indexOfFirst { it.first == frequency }.coerceAtLeast(0),
+                                onSelectedIndexChange = { i -> frequency = freqOptions[i].first },
                             )
                         }
                     }
@@ -836,7 +824,9 @@ fun AutomationTab(
                                                 slots[index] = sl.copy(t = "${pad2(nv)}:${pad2(sm)}")
                                             },
                                             range = 0..23,
-                                            label = { "时" },
+                                            label = { pad2(it) },
+                                            itemHeight = 34.dp,
+                                            textStyle = MiuixTheme.textStyles.body1,
                                             modifier = Modifier.weight(1f),
                                         )
                                         NumberPicker(
@@ -845,7 +835,9 @@ fun AutomationTab(
                                                 slots[index] = sl.copy(t = "${pad2(sh)}:${pad2(nv)}")
                                             },
                                             range = 0..59,
-                                            label = { "分" },
+                                            label = { pad2(it) },
+                                            itemHeight = 34.dp,
+                                            textStyle = MiuixTheme.textStyles.body1,
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
