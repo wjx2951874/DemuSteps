@@ -304,7 +304,7 @@ data class PointsOut(
     @SerialName("trial_granted") val trialGranted: Boolean = false,
     @SerialName("used_today") val usedToday: Int = 0,
     @SerialName("total_used") val totalUsed: Int = 0,
-    /** 今日首次刷步还要不要扣日费（每账号前 10 个付费刷步日，每天首刷 1 积分） */
+    /** 本次刷步的日费（当日首刷 1 积分；累计已付满 10 积分后免收） */
     @SerialName("daily_fee_pending") val dailyFeePending: Boolean = false,
     /** 仍欠日费的账号 id（日费分账户，提示要能点名） */
     @SerialName("daily_fee_pending_ids") val dailyFeePendingIds: List<Int> = emptyList(),
@@ -328,9 +328,9 @@ data class AccountUsageOut(
     @SerialName("tier_due") val tierDue: Int = 0,
     @SerialName("next_due") val nextDue: Int = 0,
     @SerialName("free_requests") val freeRequests: Int = 25,
-    /** 是否还没扣满 10 积分（日费未满额）：这段时间的 25 次是付了 1 积分日费换来的，不能叫免费 */
+    /** 是否还没扣满 10 积分（日费未满额）：这段时间 25 次额度是付过 1 积分日费换来的，不能叫免费 */
     @SerialName("within_free_days") val withinFreeDays: Boolean = false,
-    /** 已累计扣掉的日费积分（满 10 分后进入免费期） */
+    /** 已累计扣掉的日费积分（日费 + 超额阶梯合计，满 10 分后进入免费期） */
     @SerialName("daily_fee_paid") val dailyFeePaid: Int = 0,
 )
 

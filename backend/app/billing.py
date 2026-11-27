@@ -4,8 +4,9 @@
 规则（用户原话整理）：
 - 积分归属 Demu 账户总池；按 Zepp Life 账号独立计费
 - 绑定账号：一次性扣 5 积分（余额不足拒绝绑定）
-- 日费：每个账号前 10 个「付费刷步日」——每天首次成功刷步扣 1 积分（= 买当日 25 次请求额度）
-  累计扣满 10 积分（即 10 个付费刷步日）后免日费；没刷的日子不消耗，失败当日首次不扣
+- 日费：当日首次成功刷步扣 1 积分（买当日 25 次额度），当天不刷不扣
+- 免日费条件看「累计实际扣掉的积分」：日费 + 超额档位费合计累计满 10 积分即免
+  （不是按天数，也不是按次数 —— 阶梯费也算进去，所以一天刷很多次当天就可能扣满 10 分）
 - 满额后：每日 25 次内不收费（不写「永久」，文案写平台保留调整权）；超额档位费照旧
 - 任何时段超额阶梯（跨档才扣，不重复累积）：
     26~100 次   → 扣 2 积分
@@ -22,6 +23,7 @@ from datetime import date, datetime
 
 from app.tzutil import today_cst, today_cst_str, to_cst_date
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import (
@@ -36,8 +38,10 @@ from app.database import (
 # ---- 费率常量（可按运营调整） ----
 TRIAL_POINTS = 10      # 注册试用赠送：绑定 5 + 体验 5 天
 BIND_FEE = 5           # 绑定一个 Zepp Life 账号的费用
-DAILY_FEE = 1          # 日费：每个付费刷步日 1 积分（买当日 25 次额度）
-FREE_DAYS = 10         # 付费刷步日上限：累计扣满 N 积分（= N 个付费刷步日）后免日费
+DAILY_FEE = 1          # 日费：当日首次刷步 1 积分，买当日 25 次额度
+FREE_CREDIT = 10       # 累计实际扣满 N 积分（日费 + 超额档位合计）后免日费
+FREE_TIMES = FREE_CREDIT  # 兼容新名
+FREE_DAYS = FREE_CREDIT   # 兼容旧名
 FREE_REQUESTS = 25     # 每日免费请求次数
 TRIAL_REASON = "trial"
 BIND_REASON = "bind"
@@ -159,7 +163,8 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
         next_no = used + 1
         new_idx = tier_index(next_no)
         tier_due = tier_fee(new_idx) if new_idx > last_tier else 0
-        within_free_days = (acct.paid_days or 0) < FREE_DAYS
+        paid_total = paid_credit(db, acct.id)
+        within_free_days = paid_total < FREE_CREDIT
         daily_due = 0
         if within_free_days and not (u and u.daily_charged):
             daily_due = DAILY_FEE
@@ -173,7 +178,8 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
             "next_due": daily_due + tier_due,
             "free_requests": FREE_REQUESTS,
             "within_free_days": within_free_days,
-            "daily_fee_paid": (acct.paid_days or 0) * DAILY_FEE,
+            "daily_fee_paid": paid_total,
+            "free_credit": FREE_CREDIT,
         })
     return out
 
@@ -181,14 +187,14 @@ def account_usage(db: Session, user_id: int) -> list[dict]:
 def daily_fee_pending_ids(db: Session, user_id: int) -> list[int]:
     """今天仍要收「首次刷步 1 积分」的账号 id 列表（日费是分账户的，不能只给一个布尔）。
 
-    规则：每个账号累计 10 个「付费刷步日」（当天第一次请求收 1 积分，含当日 25 次额度）；
-    没刷的日子不消耗天数。已经刷过的账号当天不再收。
+    规则：当日首次刷步收 1 积分（含 25 次额度）；累计已付满 10 积分（日费+阶梯）后不再收。
+    所以只有「还没扣满 10 积分 + 今天还没扣过日费」的账号才会出现在列表里。
     """
     today = today_cst_str()
     out: list[int] = []
     accounts = db.query(ZeppAccount).filter(ZeppAccount.user_id == user_id).all()
     for acct in accounts:
-        if (acct.paid_days or 0) >= FREE_DAYS:
+        if paid_credit(db, acct.id) >= FREE_CREDIT:
             continue
         u = db.query(AccountDailyUsage).filter(
             AccountDailyUsage.account_id == acct.id,
@@ -203,40 +209,48 @@ def daily_fee_pending(db: Session, user_id: int) -> bool:
     return bool(daily_fee_pending_ids(db, user_id))
 
 
-def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, int]:
-    """刷步前预检：本次请求成功后需扣多少积分（日费 + 新档位费）。
+def paid_credit(db: Session, account_id: int) -> int:
+    """该账号「累计实际扣掉」的积分（日费 + 超额档位，扣除刷步失败退款）。
 
-    返回 (是否放行, 拒绝原因, 预计扣费)。余额不足直接拒绝本次刷步。
+    免日费的唯一判据：累计净扣满 FREE_CREDIT（10）分。
+    阶梯费也算在内 —— 一天刷很多次、档位费叠加到 10 分，当天就付满。
     """
+    total = db.query(func.coalesce(func.sum(PointLog.delta), 0)).filter(
+        PointLog.reason.in_([DAILY_REASON, OVERUSE_REASON, "refund"]),
+        PointLog.ref.like(f"账号 {account_id} %"),
+    ).scalar() or 0
+    return max(0, -int(total))
+
+
+def _daily_due(db: Session, account_id: int) -> int:
+    """当日首次刷步的日费：累计已付满 10 积分的账号免收。"""
+    return 0 if paid_credit(db, account_id) >= FREE_CREDIT else DAILY_FEE
+
+
+def _tier_due(u, next_count: int) -> int:
+    """每日 25 次免费额度 + 超额档位（跨档一次性收费，不重复累积）。"""
+    new_idx = tier_index(next_count)
+    return tier_fee(new_idx) if new_idx > u.last_tier else 0
+
+
+def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, int]:
+    """刷步前预检（不预扣）：本次成功后需扣多少积分。余额不足直接拒绝。"""
     grant_trial(db, user_id)
     pa = get_point_account(db, user_id)
     today = today_cst_str()
     u = _usage(db, account_id, today)
-
-    due = 0
-    # 日费：还没扣满 10 积分的账号，当日首个成功请求收 1 积分
     acct = db.get(ZeppAccount, account_id)
-    if acct is not None:
-        if (acct.paid_days or 0) < FREE_DAYS and not u.daily_charged:
-            due += DAILY_FEE
-    # 超额档位费：跨入新档收新档费用（不重复累积）
-    new_idx = tier_index(u.count + 1)
-    if new_idx > u.last_tier:
-        due += tier_fee(new_idx)
-
+    daily = _daily_due(db, account_id) if not u.daily_charged else 0
+    due = daily + _tier_due(u, u.count + 1)
     if due > 0 and pa.points < due:
         return False, f"本次需要 {due} 积分，当前余额 {pa.points} 积分，请先充值", due
     return True, "", due
 
 
 def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, str, int]:
-    """刷步前「占位 + 预扣」：并发安全的版本，替代 request_due/settle_request 的两段式。
+    """刷步前「占位 + 预扣」：count 先原子 +1 落盘，再按日费/阶梯算费并立即扣。
 
-    为什么改：原来的流程是「先预检、再刷步、成功后才结算」，两个并发请求会
-    读到同一个 count 和同一个 last_tier，于是 26~100 次那档的 2 积分只被扣一次，
-    剩下的全白刷 —— 积分机制能被并发打穿。这里改成：
-      count 先原子 +1 并立即 commit（其他请求马上能看见），再按新 count 算费并**预扣**，
-      余额不够就立刻回滚这次占位并拒绝。刷步失败再调 release_request 退钱退次。
+    刷步失败调 release_request 退分退次；成功则什么都不用做（已扣）。
     """
     grant_trial(db, user_id)
     today = today_cst_str()
@@ -245,15 +259,9 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
     db.commit()                      # 关键：立即落盘，并发请求才能看到新值
     db.refresh(u)
 
-    daily_due = 0
-    tier_due = 0
     acct = db.get(ZeppAccount, account_id)
-    if acct is not None and not u.daily_charged and (acct.paid_days or 0) < FREE_DAYS:
-        daily_due = DAILY_FEE
-    new_idx = tier_index(u.count)
-    if new_idx > u.last_tier:
-        tier_due = tier_fee(new_idx)
-
+    daily_due = 0 if u.daily_charged else _daily_due(db, account_id)
+    tier_due = _tier_due(u, u.count)
     due = daily_due + tier_due
     if due > 0:
         pa = get_point_account(db, user_id)
@@ -265,12 +273,9 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
         if daily_due:
             charge(db, user_id, daily_due, DAILY_REASON, ref)
             u.daily_charged = True
-            if acct is not None:
-                # 只有真扣了日费才记一个「已付费刷步日」，没刷的日子不消耗天数
-                acct.paid_days = (acct.paid_days or 0) + 1
         if tier_due:
             charge(db, user_id, tier_due, OVERUSE_REASON, ref)
-            u.last_tier = new_idx
+            u.last_tier = tier_index(u.count)
     db.commit()
     return True, "", due
 
@@ -286,35 +291,27 @@ def release_request(db: Session, user_id: int, account_id: int, due: int) -> Non
         pa.points += due
         db.add(PointLog(user_id=user_id, delta=due, reason="refund",
                         ref=f"账号 {account_id} 刷步失败退款"))
-    # 当日第一次请求就失败：这笔日费没换来服务，撤销这个「已付费刷步日」，别让用户白掉一天
-    if u.count == 0 and u.daily_charged:
-        u.daily_charged = False
-        acct = db.get(ZeppAccount, account_id)
-        if acct is not None and (acct.paid_days or 0) > 0:
-            acct.paid_days -= 1
+        # 退款流水计入累计净扣，累计满额判定会自动回退，无需额外处理
     db.commit()
 
 
 def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None:
-    """刷步成功后：计次 + 扣费（日费 + 新档位费，分开记流水）"""
+    """（预检路径 request_due 专用）成功后计次 + 扣费。
+
+    reserve_request 路径已经预扣，绝对不能再调这个，否则双扣。
+    """
     today = today_cst_str()
     u = _usage(db, account_id, today)
     u.count += 1
-    new_idx = tier_index(u.count)
-    if new_idx > u.last_tier:
-        u.last_tier = new_idx
     ref = f"账号 {account_id} 当日第 {u.count} 次请求"
-    # 日费：当日首次请求且累计还没扣满 10 积分
-    if not u.daily_charged and due >= DAILY_FEE:
-        u.daily_charged = True
+    daily_due = 0 if u.daily_charged else _daily_due(db, account_id)
+    if daily_due and due >= daily_due:
         charge(db, user_id, DAILY_FEE, DAILY_REASON, ref)
-        acct = db.get(ZeppAccount, account_id)
-        if acct is not None:
-            acct.paid_days = (acct.paid_days or 0) + 1
+        u.daily_charged = True
         due -= DAILY_FEE
-    # 超额档位费
     if due > 0:
         charge(db, user_id, due, OVERUSE_REASON, ref)
+        u.last_tier = tier_index(u.count)
     db.flush()
 
 

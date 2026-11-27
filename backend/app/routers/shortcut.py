@@ -32,7 +32,7 @@ from pydantic import BaseModel
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
-from app.billing import (FREE_DAYS, FREE_REQUESTS, balance, bind_check_and_charge,
+from app.billing import (FREE_CREDIT, FREE_DAYS, FREE_REQUESTS, balance, bind_check_and_charge, paid_credit,
                          release_request, reserve_request, request_due, settle_request)
 from app.config import BASE_DIR, MAX_STEPS, MIN_STEPS
 from app.database import (AccountDailyUsage, AppConfig, PointLog, ShortcutToken,
@@ -562,9 +562,8 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         u = next((x for x in usages if x.account_id == a.id), None)
         cnt = u.count if u else 0
         label = _safe_label(a)
-        days = (today_cst() - to_cst_date(a.created_at)).days
-        left_days = max(0, FREE_DAYS - days)
-        extra = f"，日费剩余 {left_days} 天" if left_days > 0 else "，已进入免日费期"
+        left_credit = max(0, FREE_CREDIT - paid_credit(db, a.id))
+        extra = f"，免日费还差 {left_credit} 积分" if left_credit > 0 else "，已免日费"
         lines.append(f"- {label}：今日 {cnt}/{FREE_REQUESTS} 次{extra}")
     tok = (
         db.query(ShortcutToken)

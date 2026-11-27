@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.billing import balance, request_due, settle_request
+from app.billing import balance, reserve_request, release_request
 from app.config import MAX_STEPS, MIN_STEPS
 from app.database import StepLog, ZeppAccount, utcnow
 from app.deps import CurrentUser, get_current_user, get_db
@@ -69,8 +69,8 @@ async def run_single(
             raise HTTPException(status_code=422, detail="固定步数模式下请提供步数")
         steps = data.steps
 
-    # 积分计费预检：本次刷步成功后需扣的积分（日费/超额档位费），余额不足直接拒绝
-    ok_bill, bill_msg, due = request_due(db, user.id, account.id)
+    # 积分计费：占位 + 预扣（当日首刷日费 + 超额阶梯），余额不足直接拒绝
+    ok_bill, bill_msg, due = reserve_request(db, user.id, account.id)
     if not ok_bill:
         raise HTTPException(status_code=402, detail=bill_msg)
     # 计费预检的写入立即落盘释放写锁：后面的 Zepp 网络请求最长几十秒，
@@ -86,9 +86,9 @@ async def run_single(
         except Exception as exc:
             msg, ok = f"刷步调用异常：{type(exc).__name__}", False
 
-    # 仅成功计次扣费（Zepp Life 拒绝/网络失败不扣，用户不背锅）
-    if ok:
-        settle_request(db, user.id, account.id, due)
+    # 失败退次退分（Zepp Life 拒绝/网络失败不扣，用户不背锅）；成功已在 reserve_request 扣过
+    if not ok:
+        release_request(db, user.id, account.id, due)
     db.add(StepLog(
         user_id=user.id,
         account_id=account.id,
@@ -120,8 +120,8 @@ async def run_batch(
         zepp_user = decrypt_zepp_secret(account.zepp_user)
         zepp_password = decrypt_zepp_secret(account.zepp_password)
         label = mask_account(zepp_user)
-        # 积分计费预检：余额不足该账号拒绝本次（不阻塞其它账号）
-        ok_bill, bill_msg, due = request_due(db, user.id, account.id)
+        # 积分计费：余额不足该账号拒绝本次（不阻塞其它账号）
+        ok_bill, bill_msg, due = reserve_request(db, user.id, account.id)
         if not ok_bill:
             db.add(StepLog(
                 user_id=user.id,
@@ -150,8 +150,9 @@ async def run_batch(
             except Exception as exc:
                 msg, ok = f"刷步调用异常：{type(exc).__name__}", False
         if ok:
-            settle_request(db, user.id, account.id, due)
             ok_count += 1
+        else:
+            release_request(db, user.id, account.id, due)   # 失败退次退分
         db.add(StepLog(
             user_id=user.id,
             account_id=account.id,

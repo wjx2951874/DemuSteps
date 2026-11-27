@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 import pytz
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from app.billing import balance, release_request, request_due, settle_request
+from app.billing import balance, release_request, reserve_request
 from app.database import AutomationRule, SessionLocal, StepLog, ZeppAccount, load_json
 from app.tzutil import day_start_utc
 from app.security import decrypt_zepp_secret
@@ -222,12 +222,10 @@ def _write_step_log(rule, account, steps: int, ok: bool, msg: str,
     """短事务写刷步日志（成功结算 / 失败退款），返回结算后余额。"""
     db = SessionLocal()
     try:
-        if due:
+        if due and not ok:
+            # 成功已在 reserve_request 预扣，这里只处理失败退次退分
             try:
-                if ok:
-                    settle_request(db, rule.user_id, account.id, due)
-                else:
-                    release_request(db, rule.user_id, account.id, due)
+                release_request(db, rule.user_id, account.id, due)
             except Exception as exc:
                 logger.warning("rule=%s account=%s 计费结算失败：%s",
                                getattr(rule, "id", "?"), getattr(account, "id", "?"), exc)
@@ -266,7 +264,7 @@ def _run_account(rule, account, entry: dict | None,
     # 1) 计费预检：写库后立刻 commit 释放锁
     db = SessionLocal()
     try:
-        ok_bill, bill_msg, due = request_due(db, rule.user_id, account.id)
+        ok_bill, bill_msg, due = reserve_request(db, rule.user_id, account.id)
         db.commit()
     except Exception as exc:
         db.rollback()
