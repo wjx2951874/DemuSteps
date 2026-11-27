@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -164,7 +165,8 @@ fun StepsRecordScreen(
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxSize(),
+        // 必须把 scroll behavior 接到 nestedScroll 上，大标题才会跟着内容上滑收起
+        modifier = Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 largeTitle = "刷步记录",
@@ -180,43 +182,44 @@ fun StepsRecordScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(padding),
         ) {
-            // ---------- 来源筛选 ----------
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RecordChip("全部", sourceFilter == "all") { sourceFilter = "all" }
-                RecordChip("App 刷步", sourceFilter == "app") { sourceFilter = "app" }
-                RecordChip("自动化任务", sourceFilter == "rule") { sourceFilter = "rule" }
-                RecordChip("网页刷步", sourceFilter == "web") { sourceFilter = "web" }
-                RecordChip("快捷指令", sourceFilter == "shortcut") { sourceFilter = "shortcut" }
-            }
-
-            // ---------- 时间 / 账户筛选 ----------
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RecordChip("全部时间", daysFilter == 0) { daysFilter = 0 }
-                RecordChip("今天", daysFilter == 1) { daysFilter = 1 }
-                RecordChip("近 7 天", daysFilter == 7) { daysFilter = 7 }
-                RecordChip("近 30 天", daysFilter == 30) { daysFilter = 30 }
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(26.dp)
-                        .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.12f)),
+            // ---------- 筛选：分段控件（来源 / 时间）+ 账户一行 ----------
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                SegmentedFilter(
+                    options = listOf(
+                        "全部" to "all",
+                        "App" to "app",
+                        "自动化" to "rule",
+                        "网页" to "web",
+                        "快捷" to "shortcut",
+                    ),
+                    selected = sourceFilter,
+                    onSelect = { sourceFilter = it },
                 )
-                RecordChip("全部账户", accountFilter == 0) { accountFilter = 0 }
-                accounts.forEach { acc ->
-                    val label = acc.note?.takeIf { it.isNotBlank() } ?: maskAccountText(acc.account)
-                    RecordChip(label, accountFilter == acc.id) { accountFilter = acc.id }
+                Spacer(Modifier.height(8.dp))
+                SegmentedFilter(
+                    options = listOf(
+                        "全部时间" to 0,
+                        "今天" to 1,
+                        "近 7 天" to 7,
+                        "近 30 天" to 30,
+                    ),
+                    selected = daysFilter,
+                    onSelect = { daysFilter = it },
+                )
+                if (accounts.size > 1) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AccountChip("全部账户", accountFilter == 0) { accountFilter = 0 }
+                        accounts.forEach { acc ->
+                            val label = acc.note?.takeIf { it.isNotBlank() } ?: maskAccountText(acc.account)
+                            AccountChip(label, accountFilter == acc.id) { accountFilter = acc.id }
+                        }
+                    }
                 }
             }
 
@@ -298,18 +301,18 @@ fun StepsRecordScreen(
     }
 }
 
-/** 记录页筛选胶囊 */
+/** 记录页账户筛选小胶囊（弱化样式：未选透明，选中淡底 + 主色文字） */
 @Composable
-private fun RecordChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val bg = if (selected) MiuixTheme.colorScheme.primary
-    else MiuixTheme.colorScheme.secondaryContainer
-    val fg = if (selected) Color.White else MiuixTheme.colorScheme.onSecondaryContainer
+private fun AccountChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val bg = if (selected) MiuixTheme.colorScheme.secondaryContainer else Color.Transparent
+    val fg = if (selected) MiuixTheme.colorScheme.primary
+    else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Text(
             text = text,
@@ -320,6 +323,48 @@ private fun RecordChip(text: String, selected: Boolean, onClick: () -> Unit) {
         )
     }
 }
+
+/** 分段筛选控件：整条灰底 + 选中块（HyperOS 分段控件形态，替代一排胶囊） */
+@Composable
+private fun <T> SegmentedFilter(
+    options: List<Pair<String, T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+            .padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEach { (label, value) ->
+            val isSelected = value == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isSelected) MiuixTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .clickable { onSelect(value) }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    color = if (isSelected) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** 成功状态色（绿）；失败用 colorScheme.error */
+private val SuccessGreen = Color(0xFF34C759)
 
 /** 账户名：优先记录里的快照，旧记录（没存账户名）回退到当前账户的备注名 */
 private fun nameOf(log: LogItem, accounts: List<AccountOut>): String? =
@@ -334,24 +379,14 @@ private fun RecordRow(log: LogItem, fallbackName: String?, onClick: () -> Unit) 
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 成功/失败不再用灰底对勾块（一片灰看不出状态），改成左侧细色条：成功绿、失败红
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (log.success) MiuixTheme.colorScheme.onBackground.copy(alpha = 0.06f)
-                        else MiuixTheme.colorScheme.error.copy(alpha = 0.10f),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (log.success) MiuixIcons.Ok else MiuixIcons.Close,
-                    contentDescription = null,
-                    tint = if (log.success) MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f)
-                    else MiuixTheme.colorScheme.error,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+                    .width(4.dp)
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (log.success) SuccessGreen else MiuixTheme.colorScheme.error),
+            )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
