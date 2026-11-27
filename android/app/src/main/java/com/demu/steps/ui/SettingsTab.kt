@@ -151,8 +151,9 @@ fun SettingsTab(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val crashScroll = MiuixScrollBehavior()
     val accountScroll = MiuixScrollBehavior()
-    // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
-    LaunchedEffect(sScroll) {
+    // 滚动 tick：只服务液态玻璃 backdrop 重录；非液态模式短路，避免每帧整屏重绘
+    LaunchedEffect(sScroll, barStyle) {
+        if (barStyle != 2) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { sScroll.value }.collect { ScrollTick.value++ }
     }
 
