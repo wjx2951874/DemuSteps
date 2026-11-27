@@ -696,9 +696,9 @@ fun StepTab(
                 val res = Api.runBatch(t, batchSteps.toInt())
                 val steps = batchSteps.toInt()
                 batchDoneText = if (res.failCount == 0) {
-                    "已为全部 ${res.okCount} 个账号各刷 $steps 步"
+                    "${res.okCount} 个账号 · 各 $steps 步"
                 } else {
-                    "成功 ${res.okCount} 个、失败 ${res.failCount} 个 · 已刷 $steps 步"
+                    "成功 ${res.okCount} · 失败 ${res.failCount} · 各 $steps 步"
                 }
             } catch (e: ApiException) {
                 if (e.unauthorized) {
@@ -1227,15 +1227,11 @@ fun StepTab(
                     icon = null,
                     // 完成态才画徽标：成功=细环对号，失败=细环叉号
                     status = if (runDoneText != null) (runOk ?: true) else null,
-                    // 完成后在标题下补一行「账户名 · 脱敏账号」
-                    subtitle = if (runDoneText != null) {
-                        val nm = runningAccount?.note?.takeIf { it.isNotBlank() }
-                        val masked = maskAccount(runningAccount?.account ?: "")
-                        if (nm != null) "$nm · $masked" else masked
-                    } else null,
+                    // 完成态不再在标题下重复账户信息：账户名/脱敏账号/步数统一在内容区做成结果块
+                    subtitle = null,
                     title = when {
                         runInSheet -> "正在为 $accountLabel 刷步"
-                        runDoneText != null -> "刷步完成"
+                        runDoneText != null -> if (runOk == false) "刷步失败" else "刷步完成"
                         else -> "为 $accountLabel 刷步"
                     },
                     titleSize = 23.sp,
@@ -1243,7 +1239,8 @@ fun StepTab(
                     // 执行中小字说明进度，完成后就是结果；未执行时是积分说明
                     tip = when {
                         runInSheet -> "正在同步步数，请稍候…"
-                        runDoneText != null -> runDoneText!!
+                        // 结果数字放到内容区，这里不再重复一句「已同步 X 步到 Zepp Life」
+                        runDoneText != null -> ""
                         else -> pointHintFor(runningAccount)
                     },
                     // 未执行时的积分说明用蓝色提示框（与其它确认页一致），执行中/完成仍用灰字
@@ -1273,7 +1270,16 @@ fun StepTab(
                         }
                     },
                 ) {
-                    if (!runInSheet && runDoneText == null) {
+                    if (runDoneText != null) {
+                        RunDoneBlock(
+                            name = runningAccount?.note?.takeIf { it.isNotBlank() } ?: "Zepp Life 账号",
+                            masked = maskAccount(runningAccount?.account ?: ""),
+                            steps = if (runMode == "fixed") runStepsText.toIntOrNull() else null,
+                            randomRange = runningAccount?.let { "${it.randomMin} ~ ${it.randomMax}" },
+                            ok = runOk ?: true,
+                            reason = if (runOk == false) runDoneText else null,
+                        )
+                    } else if (!runInSheet) {
                         Spacer(Modifier.height(18.dp))
                         // 两个胶囊切换，不再用两行单选圈——那样太像设置项，跟「点一下就刷」的语境不搭
                         Row(
@@ -1528,5 +1534,69 @@ private fun StepMenuRow(text: String, onClick: () -> Unit) {
             fontSize = 15.sp,
             color = MiuixTheme.colorScheme.onSurface,
         )
+    }
+}
+
+/**
+ * 刷步结果块：账户名 → 脱敏账号 → 大号步数（成功主色 / 失败红色）。
+ * 之前这些都塞在标题 + 副标题 + 提示三行里，同一句账号和步数被写了两遍。
+ */
+@Composable
+private fun RunDoneBlock(
+    name: String,
+    masked: String,
+    steps: Int?,
+    randomRange: String?,
+    ok: Boolean,
+    reason: String?,
+) {
+    val accent = if (ok) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = name,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = masked,
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = steps?.toString() ?: "随机",
+                fontSize = if (steps != null) 34.sp else 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                lineHeight = 38.sp,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = if (steps != null) "步" else (randomRange ?: ""),
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        if (!ok && !reason.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = reason,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MiuixTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            )
+        }
     }
 }
