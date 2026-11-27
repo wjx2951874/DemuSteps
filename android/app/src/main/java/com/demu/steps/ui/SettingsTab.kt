@@ -134,9 +134,9 @@ fun SettingsTab(
     var crashPage by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashText = PlatformHooks.readCrash() }
-    // 账户信息 / 平台管理 / 积分中心 / 崩溃日志等二级页打开时：通知 MainScreen 隐藏底部 Tab 与顶栏
+    // 二级页走独立窗口：主界面顶栏/底栏不再隐藏（隐藏即重排，退出时就是那一下闪）
     LaunchedEffect(accountPage, adminPage, pointsPage, crashPage) {
-        onSubPageChange(accountPage || adminPage || pointsPage || crashPage)
+        onSubPageChange(false)
     }
     // 系统返回：二级页返回列表，不直接退出应用
     DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
@@ -192,6 +192,8 @@ fun SettingsTab(
 
     // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
     if (crashPage) {
+        // 二级页统一走独立窗口：主界面不隐藏顶栏/底栏，退出时不整页重排
+        SubPageWindow(show = true, onDismiss = { crashPage = false }) {
         Scaffold(
             containerColor = MiuixTheme.colorScheme.surface,
             modifier = Modifier.fillMaxSize().nestedScroll(crashScroll.nestedScrollConnection),
@@ -242,13 +244,17 @@ fun SettingsTab(
                 }
             }
         }
+        }
     } else if (adminPage && token != null && me?.isAdmin == true) {
+        SubPageWindow(show = true, onDismiss = { adminPage = false }) {
         AdminPage(
             token = token,
             onBack = { adminPage = false },
             onError = { title, msg -> onError(title, msg) },
         )
+        }
     } else if (pointsPage && token != null) {
+        SubPageWindow(show = true, onDismiss = { pointsPage = false }) {
         PointsPage(
             token = token,
             onBack = {
@@ -265,10 +271,12 @@ fun SettingsTab(
             onSessionExpired = onSessionExpired,
             onError = onError,
         )
+        }
     } else if (accountPage && token != null && me != null) {
         // 共享 Demu 账户 UI（demu-account-ui）：头像 / 昵称 / 邮箱 / 密码 / 退出都在组件里，
         // Steps 只给回调，不再自己拼一套表单，免得各 App 界面越走越偏。
         val t = token!!
+        SubPageWindow(show = true, onDismiss = { accountPage = false }) {
         DemuAccountPage(
             profile = DemuProfile(
                 nickname = me?.nickname ?: "",
@@ -357,6 +365,7 @@ fun SettingsTab(
             },
             savingNickname = savingNickname,
         )
+        }
     } else {
     Column(
         modifier = Modifier
