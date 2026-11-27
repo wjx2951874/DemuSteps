@@ -85,8 +85,6 @@ def _validate(rule: RuleIn, db: Session, user_id: int) -> None:
         if not days:
             raise HTTPException(status_code=422, detail="请至少选择一个月内日期")
 
-    if len(rule.slots) > 6:
-        raise HTTPException(status_code=422, detail="最多支持 6 个时段")
     seen = set()
     for slot in rule.slots:
         if not TIME_RE.match(slot.t):

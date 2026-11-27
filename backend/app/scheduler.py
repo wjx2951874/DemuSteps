@@ -75,7 +75,7 @@ def _parse_slots(rule: AutomationRule) -> list[dict]:
             })
     if not out:
         out = [{"t": f"{rule.hour:02d}:{rule.minute:02d}", "window": 0, "stages": 1, "gap": 5}]
-    return out[:6]
+    return out
 
 
 def _frequency_match(rule: AutomationRule, now: datetime) -> bool:
