@@ -555,7 +555,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
     )
     lines = [
         f"成功｜余额 {bal} 积分 · {len(accts)} 个号",
-        f"今天已刷 {used} 次 · 免费额度 {FREE_REQUESTS} 次 · 消耗 {today_cost} 积分",
+        f"今天合计 {used} 次 · 消耗 {today_cost} 积分 · 额度按每个号各 {FREE_REQUESTS} 次算",
     ]
     for a in accts:
         u = next((x for x in usages if x.account_id == a.id), None)
@@ -564,7 +564,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         days = (today_cst() - to_cst_date(a.created_at)).days
         left_days = max(0, FREE_DAYS - days)
         extra = f" · 日费剩 {left_days} 天" if left_days > 0 else " · 已进入免日费期"
-        lines.append(f"· {label}：今天 {cnt} 次{extra.replace('｜', ' · ')}")
+        lines.append(f"· {label}：今天 {cnt}/{FREE_REQUESTS} 次{extra}")
     tok = (
         db.query(ShortcutToken)
         .filter(ShortcutToken.user_id == uid, ShortcutToken.revoked.is_(False))
