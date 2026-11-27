@@ -114,21 +114,11 @@ class MainActivity : ComponentActivity() {
         // 上次崩溃过 → 冷启动即把栈复制到剪贴板并 Toast。
         // 这是不依赖任何二级页/弹窗的取栈路径（本项目「点二级页就崩」，进设置页取栈会死锁）
         CrashLog.consumeAndCopy(this)
-        // 本地通知（零配置）：前台服务常驻 + 每 10 分钟轮询执行记录，发现新记录本地提醒。
-        // Android 13+ 首次启动弹系统通知授权框（一次性点允许即可，非 App 内配置）。
-        requestNotificationPermission()
-        StepMonitorService.start(this)
+        // 本地通知/前台服务已按用户要求整体移除：常驻通知栏太吵，且自动化是服务端定时执行，
+        // 不需要客户端保活与提醒。也不再申请 POST_NOTIFICATIONS（启动不再弹权限框）。
         enableEdgeToEdge()
         setContent {
             DemuApp()
-        }
-    }
-
-    private fun requestNotificationPermission() {
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            runCatching {
-                requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1001)
-            }
         }
     }
 }
