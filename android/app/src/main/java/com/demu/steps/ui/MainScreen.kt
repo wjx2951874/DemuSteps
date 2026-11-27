@@ -74,6 +74,9 @@ fun MainScreen(
     var recordOpen by remember { mutableStateOf(false) }
     // 从自动化页进入默认筛「自动化执行」，从首页进入默认「全部」
     var recordInitialSource by remember { mutableStateOf("all") }
+    // 任何二级页（含刷步记录）打开时，主页顶栏/底栏整体让位：记录页自己就是大标题页面，
+    // 不能再出现上面压着一个「刷步」小标题
+    val anySubPage = subPageVisible || recordOpen
     // 一级/二级页切换、切 Tab 后让玻璃 backdrop 重录一次。
     // 对照课程表发现：它是 onTabSelected 里同步 DemuScroll.tick++，没有任何等待帧。
     // 原来这里盖遮罩 3 帧 + 推两次 tick；等帧期间胶囊还在采样旧 content，就会闪一帧旧画面。
@@ -128,7 +131,7 @@ fun MainScreen(
         // 这就是「从二级页退回一级页」那一下闪/顿的来源。现在恒定，二级页自己在内部做负偏移抵消。
         contentWindowInsets = WindowInsets.statusBars,
         topBar = {
-            if (!subPageVisible) {
+            if (!anySubPage) {
                 TopAppBar(
                     title = title,
                     largeTitle = title,
@@ -165,7 +168,7 @@ fun MainScreen(
             // 普通模式：固定导航栏走槽（内容自动避让）；二级页打开时不显示
             // 切 Tab 的过渡帧里不再隐藏底栏：原来带 !transitionMask，等于每次切页底栏消失 3 帧再弹回来，
             // 视觉上就是「闪一下 + 顿一下」，跟内容区掉帧叠在一起就成了明显卡顿。
-            if (!subPageVisible && barStyle == 0 &&
+            if (!anySubPage && barStyle == 0 &&
                 OverlayLayer.active.intValue == 0
             ) {
                 LiquidNavBar(
@@ -193,7 +196,7 @@ fun MainScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .then(
-                    if (subPageVisible) Modifier.offset(y = -sbTopDp) else Modifier
+                    if (anySubPage) Modifier.offset(y = -sbTopDp) else Modifier
                 ),
         ) {            // 录制容器：液态玻璃开启时把页面内容录进 backdrop（胶囊在容器外，不递归）
             Box(
@@ -214,11 +217,11 @@ fun MainScreen(
                         // 只有液态玻璃模式才需要这层：它的唯一作用是「滚动即重绘 → backdrop 重录」。
                         // 固定/悬浮模式下挂它等于白建一个全屏独立层、每次 tick 整屏重绘，
                         // 而没有任何玻璃去采样它——纯掉帧开销，所以按底栏形态挂。
-                        if (barStyle == 2 && !subPageVisible) Modifier.graphicsLayer { ScrollTick.value } else Modifier,
+                        if (barStyle == 2 && !anySubPage) Modifier.graphicsLayer { ScrollTick.value } else Modifier,
                     )
                     .then(
                         // 二级页/记录页不录制 backdrop：胶囊此时不显示，留着旧纹理就是重影来源
-                        if (barStyle == 2 && !subPageVisible) Modifier.layerBackdrop(glassBackdrop) else Modifier,
+                        if (barStyle == 2 && !anySubPage) Modifier.layerBackdrop(glassBackdrop) else Modifier,
                     ),
             ) {
                 // 每个 Tab 用独立的 saveable 作用域：切走时保存滚动位置等可保存状态，
@@ -286,7 +289,7 @@ fun MainScreen(
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
             // 二级页打开时不显示（用户要求：二级页底部 Tab 取消）
             // 过渡帧里同样保持显示，避免胶囊每切一次页都消失-重录-复现（重录本身很贵）
-            if (!subPageVisible && barStyle != 0 &&
+            if (!anySubPage && barStyle != 0 &&
                 OverlayLayer.active.intValue == 0
             ) {
                 Box(
