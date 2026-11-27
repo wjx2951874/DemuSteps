@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +87,8 @@ import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.basic.CheckboxDefaults
+import top.yukonga.miuix.kmp.basic.CheckboxColors
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -712,6 +715,7 @@ fun AutomationTab(
                                         title = label,
                                         checked = weekdayOn[index],
                                         onCheckedChange = { weekdayOn[index] = it },
+                                        checkboxColors = noFillCheckboxColors(),
                                     )
                                 }
                             }
@@ -978,11 +982,12 @@ fun AutomationTab(
                             } else {
                                 accounts.forEach { a ->
                                     CheckboxPreference(
-                                        title = a.account,
+                                        title = accountLabel(a),
                                         checked = a.id in targetIds,
                                         onCheckedChange = { on ->
                                             if (on) targetIds.add(a.id) else targetIds.remove(a.id)
                                         },
+                                        checkboxColors = noFillCheckboxColors(),
                                     )
                                 }
                             }
@@ -991,23 +996,26 @@ fun AutomationTab(
                     Spacer(Modifier.height(16.dp))
 
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            RadioButtonPreference(
-                                title = "全局固定步数",
-                                selected = stepMode == "fixed",
-                                onClick = { stepMode = "fixed" },
-                            )
-                            RadioButtonPreference(
-                                title = "全局随机步数",
-                                selected = stepMode == "random_global",
-                                onClick = { stepMode = "random_global" },
-                            )
-                            RadioButtonPreference(
-                                title = "分账号策略",
-                                selected = stepMode == "per_account",
-                                onClick = { stepMode = "per_account" },
-                            )
-                        }
+                        // 三个对号单选改成一条下拉选择框，与其它选择项同一套观感
+                        val modeOptions = listOf(
+                            "fixed" to "全局固定步数",
+                            "random_global" to "全局随机步数",
+                            "per_account" to "分账号策略",
+                        )
+                        val modeIndex = modeOptions.indexOfFirst { it.first == stepMode }.coerceAtLeast(0)
+                        OverlaySpinnerPreference(
+                            title = "步数策略",
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            items = modeOptions.mapIndexed { i, o ->
+                                DropdownItem(
+                                    text = o.second,
+                                    selected = i == modeIndex,
+                                    onClick = { stepMode = o.first },
+                                )
+                            },
+                            selectedIndex = modeIndex,
+                            onSelectedIndexChange = { i -> stepMode = modeOptions[i].first },
+                        )
                     }
                     Spacer(Modifier.height(16.dp))
 
@@ -1045,21 +1053,32 @@ fun AutomationTab(
                         else -> targetAccounts().forEach { a ->
                             val edit = perEdits[a.id] ?: PerAccountEdit(min = a.randomMin, max = a.randomMax)
                             Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                Column {
                                     Text(
-                                        text = a.account,
+                                        text = accountLabel(a),
                                         fontSize = 13.sp,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     )
-                                    RadioButtonPreference(
-                                        title = "固定",
-                                        selected = edit.mode == "fixed",
-                                        onClick = { perEdits[a.id] = edit.copy(mode = "fixed") },
-                                    )
-                                    RadioButtonPreference(
-                                        title = "随机",
-                                        selected = edit.mode == "random",
-                                        onClick = { perEdits[a.id] = edit.copy(mode = "random") },
+                                    OverlaySpinnerPreference(
+                                        title = "步数模式",
+                                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                        items = listOf(
+                                            DropdownItem(
+                                                text = "固定",
+                                                selected = edit.mode == "fixed",
+                                                onClick = { perEdits[a.id] = edit.copy(mode = "fixed") },
+                                            ),
+                                            DropdownItem(
+                                                text = "随机",
+                                                selected = edit.mode == "random",
+                                                onClick = { perEdits[a.id] = edit.copy(mode = "random") },
+                                            ),
+                                        ),
+                                        selectedIndex = if (edit.mode == "fixed") 0 else 1,
+                                        onSelectedIndexChange = { i ->
+                                            perEdits[a.id] = edit.copy(mode = if (i == 0) "fixed" else "random")
+                                        },
                                     )
                                     if (edit.mode == "fixed") {
                                         SliderPreference(
@@ -1305,3 +1324,18 @@ private fun ItemDivider() {
         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f),
     )
 }
+
+/**
+ * 未选中复选框不要灰底：Miuix 默认给未选中项填一层 surfaceContainer，
+ * 一列勾选项排下来就是七个「灰疙瘩」，用户实测直呼「阴影难看」。
+ * 这里把未选中背景改成透明，只保留描边 —— 点整行照样能勾。
+ */
+@Composable
+private fun noFillCheckboxColors(): CheckboxColors =
+    CheckboxDefaults.checkboxColors(
+        uncheckedBackgroundColor = Color.Transparent,
+    )
+
+/** 账号展示名：有备注就「备注（脱敏账号）」，没备注只显示脱敏账号 */
+private fun accountLabel(a: AccountOut): String =
+    if (a.note.isNullOrBlank()) a.account else "${a.note}（${a.account}）"
