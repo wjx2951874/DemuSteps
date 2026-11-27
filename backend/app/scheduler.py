@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 """Demu 刷步 - 自动化调度器（APScheduler，规则驱动，多账号 + 分账号策略）"""
 import logging
+import os
 import random
+import threading
+import time
 from datetime import datetime
 
 import pytz
@@ -18,6 +21,11 @@ logger = logging.getLogger("demu.cron")
 BJ_TZ = pytz.timezone("Asia/Shanghai")
 
 _scheduler: BackgroundScheduler | None = None
+
+# 单次 _tick 的运行状态：用于卡死自愈（请求已全部带超时，这里是兜底）
+_tick_state = {"running": False, "started_at": 0.0}
+_TICK_TIMEOUT_SECONDS = 900  # 单次 tick 超过 15 分钟视为卡死
+
 
 
 def _parse_int_list(text: str) -> list[int]:
@@ -182,12 +190,40 @@ def _afdian_sync() -> None:
         db.close()
 
 
+def _tick_guarded() -> None:
+    """_tick 的带状态包装，供看门狗判断是否卡死。"""
+    _tick_state["running"] = True
+    _tick_state["started_at"] = time.time()
+    try:
+        _tick()
+    finally:
+        _tick_state["running"] = False
+        _tick_state["started_at"] = 0.0
+
+
+def _watchdog_loop() -> None:
+    """每 30 秒检查一次：_tick 卡死超过 15 分钟就退出进程，交给 Docker 重启自愈。"""
+    while True:
+        time.sleep(30)
+        if not _tick_state["running"]:
+            continue
+        stuck = time.time() - _tick_state["started_at"]
+        if stuck > _TICK_TIMEOUT_SECONDS:
+            logger.error("_tick 已卡住 %d 秒（无超时请求/锁等待），退出进程触发容器重启自愈", int(stuck))
+            try:
+                os._exit(1)
+            except Exception:
+                pass
+
+
 def start_scheduler() -> None:
     global _scheduler
     if _scheduler is not None:
         return
     _scheduler = BackgroundScheduler(timezone="Asia/Shanghai", daemon=True)
-    _scheduler.add_job(_tick, "interval", seconds=60, id="demu_cron_tick", max_instances=1, coalesce=True)
+    _scheduler.add_job(_tick_guarded, "interval", seconds=60, id="demu_cron_tick",
+                       max_instances=1, coalesce=True)
+    threading.Thread(target=_watchdog_loop, name="demu-tick-watchdog", daemon=True).start()
     _scheduler.add_job(_afdian_sync, "interval", minutes=3,
                        id="demu_afdian_sync", max_instances=1, coalesce=True)
     _scheduler.start()
