@@ -671,16 +671,12 @@ fun AutomationTab(
                     Spacer(Modifier.height(20.dp))
                     // 规则名：学小米自动化的「名称 + 条件 + 动作」结构，第一行先命名
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                            // 标题挪到输入框上方，不再让 label 在框内缩成一行灰字
-                            Text(
-                                text = "规则名",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                            )
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            // 与编辑账户页一致：label 初始在框内，聚焦/有内容时上浮
                             TextField(
                                 value = ruleName,
                                 onValueChange = { ruleName = it.take(30) },
+                                label = "规则名",
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
