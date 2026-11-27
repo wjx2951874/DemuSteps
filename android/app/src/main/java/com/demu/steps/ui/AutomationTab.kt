@@ -668,7 +668,7 @@ fun AutomationTab(
                     // 7 选 1 改成一条下拉，和设置页外观选择同款，不再铺 7 行单选
                     GroupTitle("触发条件")
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        Column {
                             val freqOptions = listOf(
                                 "daily" to "每天",
                                 "weekday" to "工作日（周一至周五）",
@@ -681,6 +681,9 @@ fun AutomationTab(
                             val freqIndex = freqOptions.indexOfFirst { it.first == frequency }.coerceAtLeast(0)
                             OverlaySpinnerPreference(
                                 title = "执行频率",
+                                // 单行选择卡压矮：默认 InsideMargin 上下各 12dp 把整行撑到 48dp，
+                                // 一屏里全是这种「胖条」，观感松散。收到 6dp → 行高约 40dp。
+                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                 items = freqOptions.mapIndexed { i, o ->
                                     DropdownItem(
                                         text = o.second,
@@ -1270,6 +1273,8 @@ private fun IntegerSpinner(
     val index = options.indexOf(selected).let { if (it < 0) 0 else it }
     OverlaySpinnerPreference(
         title = title,
+        // 与执行频率一致：压矮单行卡（默认上下 12dp → 48dp 高，太占屏）
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
         items = options.mapIndexed { i, v ->
             DropdownItem(
                 text = label(v),
