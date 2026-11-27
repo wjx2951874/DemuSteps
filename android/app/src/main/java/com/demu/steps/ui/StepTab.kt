@@ -44,11 +44,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
 import com.demu.steps.api.AccountUsageOut
@@ -66,6 +61,10 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -336,7 +335,6 @@ fun StepTab(
     var editPagePass by remember { mutableStateOf("") }
     var editPagePassVisible by remember { mutableStateOf(false) }
     var editRandom by remember { mutableStateOf(true) }
-    var editMenuVisible by remember { mutableStateOf(false) }
     var editPageMin by remember { mutableFloatStateOf(12000f) }
     var editPageMax by remember { mutableFloatStateOf(20000f) }
     var editSaving by remember { mutableStateOf(false) }
@@ -726,57 +724,38 @@ fun StepTab(
                     title = "编辑账户",
                     navigationIcon = { MiuixBackButton(onClick = { editingPage = null }) },
                     actions = {
-                        // 删除收进右上角三点：点开是贴着按钮下方落下的悬浮菜单（像系统更新右上角那种）
-                        Box {
-                            IconButton(onClick = { editMenuVisible = true }) {
-                                Icon(
-                                    imageVector = MiuixIcons.More,
-                                    contentDescription = "更多",
-                                    tint = MiuixTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                            if (editMenuVisible) {
-                                val target = editingPage
-                                val anchorOffset = with(LocalDensity.current) { IntOffset(0, 46.dp.roundToPx()) }
-                                Popup(
-                                    alignment = Alignment.TopEnd,
-                                    offset = anchorOffset,
-                                    onDismissRequest = { editMenuVisible = false },
-                                    properties = PopupProperties(focusable = true),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .width(148.dp)
-                                            .shadow(10.dp, RoundedCornerShape(16.dp), clip = false)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(MiuixTheme.colorScheme.secondaryContainer),
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(50.dp)
-                                                .clickable {
-                                                    editMenuVisible = false
-                                                    if (target != null) {
-                                                        confirmTitle = "删除账号"
-                                                        confirmMessage = "确定删除 ${target.note?.takeIf { it.isNotBlank() } ?: target.account} 吗？关联的自动化规则也会移除引用。"
-                                                        confirmAction = { confirmDelete() }
-                                                        confirmVisible = true
-                                                    }
-                                                },
-                                            contentAlignment = Alignment.CenterStart,
-                                        ) {
-                                            Text(
-                                                text = "删除账号",
-                                                color = MiuixTheme.colorScheme.error,
-                                                fontSize = 14.sp,
-                                                modifier = Modifier.padding(horizontal = 18.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        // 删除收进右上角三点：用 Miuix 原生 OverlayIconDropdownMenu（贴着按钮落下的系统下拉菜单）
+                        OverlayIconDropdownMenu(
+                            entry = DropdownEntry(
+                                items = listOf(
+                                    DropdownItem(
+                                        text = "删除账号",
+                                        onClick = {
+                                            val target = editingPage
+                                            if (target != null) {
+                                                confirmTitle = "删除账号"
+                                                confirmMessage = "确定删除 ${target.note?.takeIf { it.isNotBlank() } ?: target.account} 吗？关联的自动化规则也会移除引用。"
+                                                confirmAction = { confirmDelete() }
+                                                confirmVisible = true
+                                            }
+                                        },
+                                    ),
+                                ),
+                            ),
+                            dropdownColors = DropdownDefaults.dropdownColors(
+                                contentColor = MiuixTheme.colorScheme.error,
+                                summaryColor = MiuixTheme.colorScheme.error,
+                                selectedContentColor = MiuixTheme.colorScheme.error,
+                                selectedSummaryColor = MiuixTheme.colorScheme.error,
+                                selectedIndicatorColor = MiuixTheme.colorScheme.error,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.More,
+                                contentDescription = "更多",
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
                     },
                 )
