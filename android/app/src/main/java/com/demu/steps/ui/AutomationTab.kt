@@ -553,7 +553,7 @@ fun AutomationTab(
             scope.launch {
                 try {
                     Api.deleteRule(t, rule.id)
-                    showInfo("提示", "规则已删除")
+                    PlatformHooks.toast("规则已删除")
                     loadRules()
                 } catch (e: ApiException) {
                     if (e.unauthorized) onSessionExpired() else showInfo("删除失败", e.message ?: "删除失败，请稍后重试")
