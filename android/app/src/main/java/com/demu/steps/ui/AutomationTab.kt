@@ -715,7 +715,9 @@ fun AutomationTab(
                                         title = label,
                                         checked = weekdayOn[index],
                                         onCheckedChange = { weekdayOn[index] = it },
-                                        checkboxColors = noFillCheckboxColors(),
+                                        // 关掉按压态：点一下圆圈会浮出一层阴影，用户明确不要。
+                                        // 灰底是未选中样式，保留。
+                                        holdDownState = false,
                                     )
                                 }
                             }
@@ -987,7 +989,7 @@ fun AutomationTab(
                                         onCheckedChange = { on ->
                                             if (on) targetIds.add(a.id) else targetIds.remove(a.id)
                                         },
-                                        checkboxColors = noFillCheckboxColors(),
+                                        holdDownState = false,
                                     )
                                 }
                             }
@@ -1324,17 +1326,6 @@ private fun ItemDivider() {
         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f),
     )
 }
-
-/**
- * 未选中复选框不要灰底：Miuix 默认给未选中项填一层 surfaceContainer，
- * 一列勾选项排下来就是七个「灰疙瘩」，用户实测直呼「阴影难看」。
- * 这里把未选中背景改成透明，只保留描边 —— 点整行照样能勾。
- */
-@Composable
-private fun noFillCheckboxColors(): CheckboxColors =
-    CheckboxDefaults.checkboxColors(
-        uncheckedBackgroundColor = Color.Transparent,
-    )
 
 /** 账号展示名：有备注就「备注（脱敏账号）」，没备注只显示脱敏账号 */
 private fun accountLabel(a: AccountOut): String =
