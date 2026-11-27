@@ -99,6 +99,16 @@ def _text(msg: str) -> PlainTextResponse:
     return PlainTextResponse(msg, media_type="text/plain; charset=utf-8")
 
 
+def _safe_label(acc) -> str:
+    """安全取显示名：解密失败（换了 DEMU_ZEPP_ENC_KEY / 库里是旧密文）时不要炸成 500。"""
+    if acc.note:
+        return acc.note
+    try:
+        return mask_account(decrypt_zepp_secret(acc.zepp_user))
+    except Exception:
+        return f"账号 {acc.id}（凭据无法解密，请重新绑定）"
+
+
 RANDOM_DEFAULT = (18000, 25000)   # 与网页端 / APP 同一套默认随机区间
 
 
@@ -337,7 +347,7 @@ def accounts(request: Request, token: Optional[str] = Query(default=None), db: S
         return _text("失败｜还没有绑定 Zepp Life 账号，请先在 App 或网页端添加")
     lines = ["all|全部账号"]
     for r in rows:
-        label = r.note or mask_account(decrypt_zepp_secret(r.zepp_user))
+        label = _safe_label(r)
         lines.append(f"{r.id}|{label}")
     return _text("\n".join(lines))
 
@@ -361,7 +371,7 @@ def get_settings(
         return _text("失败｜没有匹配的账号，请先绑定 Zepp Life 账号")
     lines = []
     for r in rows:
-        label = r.note or mask_account(decrypt_zepp_secret(r.zepp_user))
+        label = _safe_label(r)
         lines.append(f"{r.id}|{label}|{r.random_min}|{r.random_max}")
     return _text("\n".join(lines))
 
@@ -400,7 +410,7 @@ async def set_settings(
         acc.note = note[:64]
     db.commit()
 
-    label = acc.note or mask_account(decrypt_zepp_secret(acc.zepp_user))
+    label = _safe_label(acc)
     return _text(
         f"成功｜{label} 已保存\n"
         f"随机 {acc.random_min}~{acc.random_max} 步｜网页和 APP 已同步"
@@ -441,8 +451,13 @@ def run(
 
     results, ok_count = [], 0
     for acc in rows:
-        label = acc.note or mask_account(decrypt_zepp_secret(acc.zepp_user))
-        plan = random.randint(acc.random_min, acc.random_max) if mode == "random" else steps
+        label = _safe_label(acc)
+        # 区间可能为 NULL（早期库/手工写入的行），先兜底再算，别让 randint 把整个请求打成 500
+        lo = acc.random_min or RANDOM_DEFAULT[0]
+        hi = acc.random_max or RANDOM_DEFAULT[1]
+        if lo > hi:
+            lo, hi = hi, lo
+        plan = random.randint(lo, hi) if mode == "random" else steps
 
         # 同账号冷却：30 秒内重复刷会被 Zepp 判异常，也能挡住并发轰炸
         left = _cooldown_left(acc.id)
@@ -522,7 +537,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
     for a in accts:
         u = next((x for x in usages if x.account_id == a.id), None)
         cnt = u.count if u else 0
-        label = a.note or mask_account(decrypt_zepp_secret(a.zepp_user))
+        label = _safe_label(a)
         days = (today_cst() - to_cst_date(a.created_at)).days
         left_days = max(0, FREE_DAYS - days)
         extra = f"｜日费剩 {left_days} 天" if left_days > 0 else "｜已进入免日费期"
