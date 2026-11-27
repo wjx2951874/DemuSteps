@@ -97,8 +97,8 @@ def _client_ip(request: Request) -> str:
 def _text(msg: str, status: int = 200) -> PlainTextResponse:
     """纯文本响应：快捷指令「显示结果」直接可读，不用解析 JSON。
 
-    status 默认 200。**写操作**（登录/注册/绑定）的失败要用 4xx：
-    iOS 快捷指令对非 2xx 会直接抛错停住，不会把「失败｜…」当成令牌存进文件。
+    这里故意全部返回 200（含失败）：iOS 快捷指令默认「不允许错误」，4xx 会弹英文系统错误、
+    看不到中文原因；所以失败也走 200 + 「失败｜…」文本，由快捷指令判断「包含 失败」后提示并停止。
     """
     return PlainTextResponse(msg, status_code=status, media_type="text/plain; charset=utf-8")
 
@@ -264,13 +264,13 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
     只有返回 `失败｜...`（令牌失效）时才需要重新登录。
     """
     if not _rate_ok("login:" + _client_ip(request), 8, 600):
-        return _text("失败｜尝试太频繁，请 10 分钟后再试", 429)
+        return _text("失败｜尝试太频繁，请 10 分钟后再试")
     p = await _params(request)
     identifier = (p.get("identifier") or p.get("email") or "").strip()
     password = p.get("password") or ""
     label = p.get("label") or "iOS 快捷指令"
     if not identifier or not password:
-        return _text("失败｜缺少 identifier 或 password", 400)
+        return _text("失败｜缺少 identifier 或 password")
     try:
         resp = requests.post(
             f"{ACCOUNT_BASE}/api/auth/login",
@@ -278,14 +278,14 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
             timeout=12,
         )
     except Exception as exc:
-        return _text(f"失败｜登录请求失败（{type(exc).__name__}）", 502)
+        return _text(f"失败｜登录请求失败（{type(exc).__name__}）")
     if resp.status_code != 200:
         detail = ""
         try:
             detail = (resp.json().get("detail") or resp.json().get("message") or "")
         except Exception:
             pass
-        return _text(f"失败｜{detail or '账号或密码不对（%d）' % resp.status_code}", 401)
+        return _text(f"失败｜{detail or '账号或密码不对（%d）' % resp.status_code}")
 
     try:
         jwt = (resp.json() or {}).get("token") or ""
@@ -297,7 +297,7 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
     except (TypeError, ValueError):
         uid = 0
     if uid <= 0:
-        return _text("失败｜登录成功但没有拿到账户信息，请稍后重试", 502)
+        return _text("失败｜登录成功但没有拿到账户信息，请稍后重试")
 
     return _text(_mint(db, uid, label[:40]))
 
@@ -631,21 +631,21 @@ class BindIn(BaseModel):
 async def shortcut_signup_send(request: Request):
     """注册第一步：向邮箱发 6 位验证码（转发账户服务）。"""
     if not _rate_ok("signup:" + _client_ip(request), 3, 600):
-        return _text("失败｜发验证码太频繁，请 10 分钟后再试", 429)
+        return _text("失败｜发验证码太频繁，请 10 分钟后再试")
     p = await _params(request)
     email = (p.get("email") or "").strip()
     if "@" not in email:
-        return _text("失败｜邮箱格式不正确", 400)
+        return _text("失败｜邮箱格式不正确")
     try:
         r = requests.post(f"{ACCOUNT_BASE}/api/auth/send-code", json={"email": email}, timeout=12)
     except Exception as exc:
-        return _text(f"失败｜发送失败（{type(exc).__name__}）", 502)
+        return _text(f"失败｜发送失败（{type(exc).__name__}）")
     if r.status_code != 200:
         try:
             detail = r.json().get("detail") or ""
         except Exception:
             detail = ""
-        return _text(f"失败｜{detail or '发送失败（%d）' % r.status_code}", 502)
+        return _text(f"失败｜{detail or '发送失败（%d）' % r.status_code}")
     return _text("成功｜验证码已发到邮箱，10 分钟内有效")
 
 
@@ -658,13 +658,13 @@ async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
     username = (p.get("username") or "").strip().lower()
     code = (p.get("code") or "").strip()
     if not email or "@" not in email:
-        return _text("失败｜邮箱格式不正确", 400)
+        return _text("失败｜邮箱格式不正确")
     if not password:
-        return _text("失败｜缺少 password", 400)
+        return _text("失败｜缺少 password")
     if not username:
-        return _text("失败｜缺少 username（4-16 位小写字母/数字/下划线）", 400)
+        return _text("失败｜缺少 username（4-16 位小写字母/数字/下划线）")
     if not code:
-        return _text("失败｜缺少 code（邮箱里的 6 位验证码）", 400)
+        return _text("失败｜缺少 code（邮箱里的 6 位验证码）")
     try:
         r = requests.post(
             f"{ACCOUNT_BASE}/api/auth/register",
@@ -673,13 +673,13 @@ async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
             timeout=15,
         )
     except Exception as exc:
-        return _text(f"失败｜注册请求失败（{type(exc).__name__}）", 502)
+        return _text(f"失败｜注册请求失败（{type(exc).__name__}）")
     if r.status_code not in (200, 201):
         try:
             detail = r.json().get("detail") or ""
         except Exception:
             detail = ""
-        return _text(f"失败｜{detail or '注册失败（%d）' % r.status_code}", 400)
+        return _text(f"失败｜{detail or '注册失败（%d）' % r.status_code}")
 
     # 注册成功 → 立刻登录换令牌
     try:
@@ -697,7 +697,7 @@ async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
     except (TypeError, ValueError):
         uid = 0
     if uid <= 0:
-        return _text("失败｜注册成功但自动登录失败，请用邮箱密码登录一次", 502)
+        return _text("失败｜注册成功但自动登录失败，请用邮箱密码登录一次")
     return _text(_mint(db, uid, "iOS 快捷指令（注册）"))
 
 
@@ -716,9 +716,9 @@ async def shortcut_bind(
     zepp_password = p.get("zepp_password") or ""
     note = (p.get("note") or "").strip()
     if len(zepp_user) < 3:
-        return _text("失败｜请填写 Zepp Life 账号（至少 3 位）", 400)
+        return _text("失败｜请填写 Zepp Life 账号（至少 3 位）")
     if not zepp_password:
-        return _text("失败｜请填写 Zepp Life 密码", 400)
+        return _text("失败｜请填写 Zepp Life 密码")
 
     # 绑号时可顺手把随机范围定好（不传就按网页端同一套默认值 18000~25000）
     lo, hi, range_err = _parse_range(p.get("random_min"), p.get("random_max"))
@@ -727,11 +727,11 @@ async def shortcut_bind(
 
     msg, ok = verify_zepp(zepp_user, zepp_password)
     if not ok:
-        return _text(f"失败｜Zepp Life 验证失败：{msg}", 400)
+        return _text(f"失败｜Zepp Life 验证失败：{msg}")
 
     ok_bind, bind_msg = bind_check_and_charge(db, uid)
     if not ok_bind:
-        return _text(f"失败｜{bind_msg}", 400)
+        return _text(f"失败｜{bind_msg}")
 
     acc = ZeppAccount(
         user_id=uid,
