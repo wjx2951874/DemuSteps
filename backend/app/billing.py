@@ -124,7 +124,7 @@ def bind_check_and_charge(db: Session, user_id: int) -> tuple[bool, str]:
     grant_trial(db, user_id)
     pa = get_point_account(db, user_id)
     if pa.points < BIND_FEE:
-        return False, f"绑号要 {BIND_FEE} 积分，现在只有 {pa.points} · 先充一点再绑"
+        return False, f"绑定账号需 {BIND_FEE} 积分，当前余额 {pa.points} 积分，请先充值"
     charge(db, user_id, BIND_FEE, BIND_REASON, "绑定 Zepp Life 账号")
     return True, ""
 
@@ -224,7 +224,7 @@ def request_due(db: Session, user_id: int, account_id: int) -> tuple[bool, str, 
         due += tier_fee(new_idx)
 
     if due > 0 and pa.points < due:
-        return False, f"这次要 {due} 积分，现在只剩 {pa.points} · 先充一点再来", due
+        return False, f"本次需要 {due} 积分，当前余额 {pa.points} 积分，请先充值", due
     return True, "", due
 
 
@@ -259,7 +259,7 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
         if pa.points < due:
             u.count -= 1
             db.commit()
-            return False, f"这次要 {due} 积分，现在只剩 {pa.points} · 先充一点再来", 0
+            return False, f"本次需要 {due} 积分，当前余额 {pa.points} 积分，请先充值", 0
         ref = f"账号 {account_id} 当日第 {u.count} 次请求"
         if daily_due:
             charge(db, user_id, daily_due, DAILY_REASON, ref)

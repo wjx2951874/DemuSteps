@@ -98,7 +98,8 @@ def _text(msg: str, status: int = 200) -> PlainTextResponse:
     """纯文本响应：快捷指令「显示结果」直接可读，不用解析 JSON。
 
     这里故意全部返回 200（含失败）：iOS 快捷指令默认「不允许错误」，4xx 会弹英文系统错误、
-    看不到中文原因；所以失败也走 200 + 「失败｜…」文本，由快捷指令判断「包含 失败」后提示并停止。
+    看不到中文原因；所以失败也走 200 + 「[失败]」开头的文本，由快捷指令判断「包含 失败」后提示并停止，
+展示前再把 [成功]/[失败] 这行识别语替换掉。
     """
     return PlainTextResponse(msg, status_code=status, media_type="text/plain; charset=utf-8")
 
@@ -122,11 +123,11 @@ def _parse_range(vmin, vmax) -> tuple[int, int, str]:
         lo = int(vmin) if vmin not in (None, "", 0) else RANDOM_DEFAULT[0]
         hi = int(vmax) if vmax not in (None, "", 0) else RANDOM_DEFAULT[1]
     except (TypeError, ValueError):
-        return 0, 0, "失败｜随机范围得填数字"
+        return 0, 0, "[失败]\n随机范围必须为数字"
     if not (MIN_STEPS <= lo <= MAX_STEPS) or not (MIN_STEPS <= hi <= MAX_STEPS):
-        return 0, 0, f"失败｜随机范围要落在 {MIN_STEPS:,} ~ {MAX_STEPS:,}"
+        return 0, 0, f"[失败]\n随机范围必须在 {MIN_STEPS:,} ~ {MAX_STEPS:,} 步之间"
     if lo > hi:
-        return 0, 0, "失败｜下限别比上限大"
+        return 0, 0, "[失败]\n随机范围下限不能大于上限"
     return lo, hi, ""
 
 
@@ -149,7 +150,7 @@ def _hash(raw: str) -> str:
 def _looks_like_token(raw: str) -> bool:
     """粗筛令牌格式：真令牌是 token_urlsafe(24) 或 JWT，全为 ASCII 可见字符。
 
-    「失败｜账号或密码错误」这类被快捷指令误存进 DemuToken.txt 的报错文本，
+    「[失败] 账号或密码错误」这类被快捷指令误存进 DemuToken.txt 的报错文本，
     含全角竖线/中文，必然不通过 —— 提前拦住，避免后续每个接口都回一句看不懂的「令牌无效」。
     """
     if not (16 <= len(raw) <= 4096):
@@ -168,11 +169,11 @@ def _resolve_user(request: Request, token: Optional[str], db: Session):
         if auth.startswith("Bearer "):
             raw = auth.removeprefix("Bearer ").strip()
     if not raw:
-        return None, "失败｜这次没带令牌 · 先在快捷指令里登录一下"
+        return None, "[失败]\n请求未携带令牌，请先在快捷指令中登录"
 
     if not _looks_like_token(raw):
         return None, (
-            "失败｜本机存的不是令牌，是句报错 · 删掉 Shortcuts/DemuToken.txt 再跑一次"
+            "[失败]\n本地保存的内容不是令牌，请删除 Shortcuts/DemuToken.txt 后重新运行"
         )
 
     row = (
@@ -185,20 +186,20 @@ def _resolve_user(request: Request, token: Optional[str], db: Session):
         if created is not None:
             age_days = (utcnow() - created.replace(tzinfo=created.tzinfo or utcnow().tzinfo)).days
             if age_days > TOKEN_DAYS:
-                return None, f"失败｜令牌到期了（{TOKEN_DAYS} 天）· 去 step.handemu.com/shortcut/ 换一个新的"
+                return None, f"[失败]\n令牌已过期（有效期 {TOKEN_DAYS} 天），请访问 step.handemu.com/shortcut/ 获取新令牌"
         row.last_used_at = utcnow()
         db.commit()
         return row.user_id, None
 
     payload = decode_token(raw)  # 兼容直接用 7 天 JWT 调（网页自测用）
     if not payload:
-        return None, "失败｜这个令牌不认了 · 去 step.handemu.com/shortcut/ 重新拿一个"
+        return None, "[失败]\n令牌无效，请访问 step.handemu.com/shortcut/ 重新获取"
     try:
         uid = int(payload.get("sub", 0))
     except (TypeError, ValueError):
-        return None, "失败｜令牌对不上 · 重新登录一次就行"
+        return None, "[失败]\n令牌校验失败，请重新登录"
     if uid <= 0:
-        return None, "失败｜令牌对不上 · 重新登录一次就行"
+        return None, "[失败]\n令牌校验失败，请重新登录"
     return uid, None
 
 
@@ -260,16 +261,16 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
 
     存在的意义：用户不必再去网页登录、复制、粘贴令牌。
     快捷指令把登录结果（这串 ds_ 开头的令牌）存到自己的文件里，下次直接复用；
-    只有返回 `失败｜...`（令牌失效）时才需要重新登录。
+    只有返回 `[失败]`（令牌失效）时才需要重新登录。
     """
     if not _rate_ok("login:" + _client_ip(request), 8, 600):
-        return _text("失败｜试得太勤了 · 10 分钟后再来")
+        return _text("[失败]\n操作过于频繁，请 10 分钟后重试")
     p = await _params(request)
     identifier = (p.get("identifier") or p.get("email") or "").strip()
     password = p.get("password") or ""
     label = p.get("label") or "iOS 快捷指令"
     if not identifier or not password:
-        return _text("失败｜账号和密码都要填 · 少一个都进不去")
+        return _text("[失败]\n账号和密码均为必填项")
     try:
         resp = requests.post(
             f"{ACCOUNT_BASE}/api/auth/login",
@@ -277,14 +278,14 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
             timeout=12,
         )
     except Exception as exc:
-        return _text(f"失败｜连不上账号服务（{type(exc).__name__}）· 稍后再试")
+        return _text(f"[失败]\n无法连接账号服务（{type(exc).__name__}），请稍后重试")
     if resp.status_code != 200:
         detail = ""
         try:
             detail = (resp.json().get("detail") or resp.json().get("message") or "")
         except Exception:
             pass
-        return _text(f"失败｜{detail or '账号或密码不对'} · 再核对一下，这次没耗额度")
+        return _text(f"[失败]\n{detail or '账号或密码错误'}，本次未消耗额度")
 
     try:
         jwt = (resp.json() or {}).get("token") or ""
@@ -296,7 +297,7 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
     except (TypeError, ValueError):
         uid = 0
     if uid <= 0:
-        return _text("失败｜登录通了，但没拿到账户 · 再试一次")
+        return _text("[失败]\n认证通过但未返回账户信息，请重试")
 
     return _text(_mint(db, uid, label[:40]))
 
@@ -364,7 +365,7 @@ def accounts(request: Request, token: Optional[str] = Query(default=None), db: S
         return _text(err)
     rows = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).order_by(ZeppAccount.id).all()
     if not rows:
-        return _text("失败｜还没有 Zepp Life 号 · 先在 App 或网页里加一个")
+        return _text("[失败]\n尚未绑定 Zepp Life 账号，请先在 App 或网页中添加")
     lines = ["all|全部账号"]
     for r in rows:
         label = _safe_label(r)
@@ -388,7 +389,7 @@ def get_settings(
         ids = {int(x) for x in account.replace("，", ",").split(",") if x.strip().isdigit()}
         rows = [r for r in rows if r.id in ids]
     if not rows:
-        return _text("失败｜没找到这个账号 · 先看下 id，或直接用「全部账号」")
+        return _text("[失败]\n未找到指定账号，请核对账号 ID 或使用「全部账号」")
     lines = []
     for r in rows:
         label = _safe_label(r)
@@ -410,14 +411,14 @@ async def set_settings(
 
     account_id = p.get("account_id") or p.get("account") or ""
     if str(account_id).strip() in ("", "all"):
-        return _text("失败｜要告诉我刷哪个号 · 先用 /accounts 取清单")
+        return _text("[失败]\n缺少 account 参数，请先调用 /accounts 获取账号列表")
     try:
         aid = int(str(account_id).strip())
     except ValueError:
-        return _text("失败｜账号 id 得是数字")
+        return _text("[失败]\n账号 ID 必须为数字")
     acc = db.query(ZeppAccount).filter(ZeppAccount.id == aid, ZeppAccount.user_id == uid).first()
     if acc is None:
-        return _text("失败｜这个账号不存在，或者不在你名下")
+        return _text("[失败]\n账号不存在，或不属于当前账户")
 
     has_range = p.get("random_min") not in (None, "") or p.get("random_max") not in (None, "")
     if has_range:
@@ -432,7 +433,7 @@ async def set_settings(
 
     label = _safe_label(acc)
     return _text(
-        f"成功｜{label} 已保存\n"
+        f"[成功]\n账号 {label} 设置已保存\n"
         f"随机 {acc.random_min}~{acc.random_max} 步｜网页和 APP 已同步"
     )
 
@@ -453,21 +454,21 @@ def run(
 
     st = _load_status()
     if st.get("service") == "down":
-        return _text(f"失败｜服务在维护 · {st.get('notice') or '稍等一下'}")
+        return _text(f"[失败]\n服务维护中：{st.get('notice') or '请稍后重试'}")
 
     if mode not in ("fixed", "random"):
-        return _text("失败｜模式只有 fixed（固定）和 random（随机）两种")
+        return _text("[失败]\nmode 仅支持 fixed（固定）与 random（随机）")
     if mode == "fixed" and steps is None:
-        return _text("失败｜固定步数还差一个 steps")
+        return _text("[失败]\n固定模式缺少 steps 参数")
     if steps is not None and not (MIN_STEPS <= steps <= MAX_STEPS):
-        return _text(f"失败｜步数要落在 {MIN_STEPS:,} ~ {MAX_STEPS:,}")
+        return _text(f"[失败]\n步数必须在 {MIN_STEPS:,} ~ {MAX_STEPS:,} 之间")
 
     rows = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid).order_by(ZeppAccount.id).all()
     if account.strip() != "all":
         ids = {int(x) for x in account.replace("，", ",").split(",") if x.strip().isdigit()}
         rows = [r for r in rows if r.id in ids]
     if not rows:
-        return _text("失败｜没匹配到账号 · 先在 App 或网页里绑一个 Zepp Life 号")
+        return _text("[失败]\n未匹配到账号，请先在 App 或网页绑定 Zepp Life 账号")
 
     results, ok_count = [], 0
     for acc in rows:
@@ -501,10 +502,10 @@ def run(
 
         if ok:
             ok_count += 1
-            results.append(f"· {label} {plan:,} 步")
+            results.append(f"- {label} {plan:,} 步")
         else:
             release_request(db, uid, acc.id, due)   # 失败退次退分
-            results.append(f"{label}：{msg[:120]}（这次没扣分）")
+            results.append(f"- {label}：{msg[:120]}（本次未扣费）")
 
         db.add(StepLog(
             user_id=uid,
@@ -521,13 +522,13 @@ def run(
     total = len(rows)
     bal = balance(db, uid)
     if ok_count == total:
-        head = (f"成功｜刷好了 · 余额 {bal}" if total == 1
-                else f"成功｜{total} 个号都刷好了 · 余额 {bal}")
+        head = (f"[成功]\n刷步完成，余额 {bal} 积分" if total == 1
+                else f"[成功]\n{total} 个账号刷步完成，余额 {bal} 积分")
     elif ok_count == 0:
-        head = f"失败｜这次一个都没刷上 · 余额 {bal} · 没扣分，可以直接再点一次"
+        head = f"[失败]\n全部账号刷步失败，余额 {bal} 积分，本次未扣费"
     else:
-        head = f"成功｜{ok_count}/{total} 刷好了 · 余额 {bal} · 没刷上的没扣分"
-    tail = f"\n提示：{st['notice']}" if st.get("service") == "degraded" and st.get("notice") else ""
+        head = f"[成功]\n{ok_count}/{total} 个账号刷步完成，余额 {bal} 积分，失败部分未扣费"
+    tail = f"\n服务提示：{st['notice']}" if st.get("service") == "degraded" and st.get("notice") else ""
     return _text("\n".join([head, *results]) + tail)
 
 
@@ -554,8 +555,8 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         if p.delta < 0 and p.created_at is not None and to_cst_date(p.created_at) == today_cst()
     )
     lines = [
-        f"成功｜余额 {bal} 积分 · {len(accts)} 个号",
-        f"今天合计 {used} 次 · 消耗 {today_cost} 积分 · 额度按每个号各 {FREE_REQUESTS} 次算",
+        f"[成功]\n余额：{bal} 积分，账号数：{len(accts)}",
+        f"今日合计：{used} 次，消耗：{today_cost} 积分，额度按每个账号各 {FREE_REQUESTS} 次计算",
     ]
     for a in accts:
         u = next((x for x in usages if x.account_id == a.id), None)
@@ -563,8 +564,8 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         label = _safe_label(a)
         days = (today_cst() - to_cst_date(a.created_at)).days
         left_days = max(0, FREE_DAYS - days)
-        extra = f" · 日费剩 {left_days} 天" if left_days > 0 else " · 已进入免日费期"
-        lines.append(f"· {label}：今天 {cnt}/{FREE_REQUESTS} 次{extra}")
+        extra = f"，日费剩余 {left_days} 天" if left_days > 0 else "，已进入免日费期"
+        lines.append(f"- {label}：今日 {cnt}/{FREE_REQUESTS} 次{extra}")
     tok = (
         db.query(ShortcutToken)
         .filter(ShortcutToken.user_id == uid, ShortcutToken.revoked.is_(False))
@@ -573,7 +574,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
     )
     if tok and tok.created_at is not None:
         expire = tok.created_at.replace(tzinfo=None) + timedelta(days=TOKEN_DAYS)
-        lines.append(f"· 令牌：{tok.label or '未命名'} · 有效期至 {expire.strftime('%Y-%m-%d')}")
+        lines.append(f"- 令牌：{tok.label or '未命名'}，有效期至 {expire.strftime('%Y-%m-%d')}")
     return _text("\n".join(lines))
 
 
@@ -597,16 +598,16 @@ def logs(
         .all()
     )
     if not rows:
-        return _text("成功｜还没刷过 · 点一下主屏图标就能刷")
-    lines = [f"成功｜最近 {len(rows)} 条"]
+        return _text("[成功]\n暂无刷步记录，运行快捷指令即可开始")
+    lines = [f"[成功]\n最近 {len(rows)} 条记录"]
     for r in rows:
         ts = (r.created_at.strftime("%m-%d %H:%M") if r.created_at else "?")
         if r.success:
-            lines.append(f"· {ts} {r.account_label or '账号'} {r.steps:,} 步")
+            lines.append(f"- {ts} {r.account_label or '账号'} {r.steps:,} 步")
         else:
-            lines.append(f"· {ts} {r.account_label or '账号'}：{(r.message or '没刷上')[:40]}")
+            lines.append(f"- {ts} {r.account_label or '账号'}：{(r.message or '失败原因未记录')[:40]}")
     bal = balance(db, uid)
-    lines.append(f"余额 {bal} 积分")
+    lines.append(f"余额：{bal} 积分")
     return _text("\n".join(lines))
 
 
@@ -633,22 +634,22 @@ class BindIn(BaseModel):
 async def shortcut_signup_send(request: Request):
     """注册第一步：向邮箱发 6 位验证码（转发账户服务）。"""
     if not _rate_ok("signup:" + _client_ip(request), 3, 600):
-        return _text("失败｜验证码发得太勤 · 10 分钟后再要")
+        return _text("[失败]\n验证码发送过于频繁，请 10 分钟后重试")
     p = await _params(request)
     email = (p.get("email") or "").strip()
     if "@" not in email:
-        return _text("失败｜这个邮箱格式不太对")
+        return _text("[失败]\n邮箱格式不正确")
     try:
         r = requests.post(f"{ACCOUNT_BASE}/api/auth/send-code", json={"email": email}, timeout=12)
     except Exception as exc:
-        return _text(f"失败｜验证码没发出去（{type(exc).__name__}）· 稍后再试")
+        return _text(f"[失败]\n验证码发送失败（{type(exc).__name__}），请稍后重试")
     if r.status_code != 200:
         try:
             detail = r.json().get("detail") or ""
         except Exception:
             detail = ""
-        return _text(f"失败｜{detail or '验证码没发出去'} · 稍后再试")
-    return _text("成功｜验证码已发到邮箱，10 分钟内有效")
+        return _text(f"[失败]\n{detail or '验证码发送失败'}，请稍后重试")
+    return _text("[成功]\n验证码已发送至邮箱，10 分钟内有效")
 
 
 @router.post("/signup")
@@ -660,13 +661,13 @@ async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
     username = (p.get("username") or "").strip().lower()
     code = (p.get("code") or "").strip()
     if not email or "@" not in email:
-        return _text("失败｜这个邮箱格式不太对")
+        return _text("[失败]\n邮箱格式不正确")
     if not password:
-        return _text("失败｜还没设密码")
+        return _text("[失败]\n密码不能为空")
     if not username:
-        return _text("失败｜还没填用户名（4-16 位小写字母/数字/下划线）")
+        return _text("[失败]\n用户名不能为空（4-16 位小写字母、数字或下划线）")
     if not code:
-        return _text("失败｜还没填验证码（邮箱里那 6 位）")
+        return _text("[失败]\n验证码不能为空（邮箱中的 6 位数字）")
     try:
         r = requests.post(
             f"{ACCOUNT_BASE}/api/auth/register",
@@ -675,13 +676,13 @@ async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
             timeout=15,
         )
     except Exception as exc:
-        return _text(f"失败｜连不上注册服务（{type(exc).__name__}）· 稍后再试")
+        return _text(f"[失败]\n无法连接注册服务（{type(exc).__name__}），请稍后重试")
     if r.status_code not in (200, 201):
         try:
             detail = r.json().get("detail") or ""
         except Exception:
             detail = ""
-        return _text(f"失败｜{detail or '注册没成功'}")
+        return _text(f"[失败]\n{detail or '注册失败'}")
 
     # 注册成功 → 立刻登录换令牌
     try:
@@ -699,7 +700,7 @@ async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
     except (TypeError, ValueError):
         uid = 0
     if uid <= 0:
-        return _text("失败｜号注册好了，但没自动登上 · 用邮箱密码登一次就行")
+        return _text("[失败]\n账号已注册，但自动登录失败，请使用邮箱和密码登录")
     return _text(_mint(db, uid, "iOS 快捷指令（注册）"))
 
 
@@ -718,9 +719,9 @@ async def shortcut_bind(
     zepp_password = p.get("zepp_password") or ""
     note = (p.get("note") or "").strip()
     if len(zepp_user) < 3:
-        return _text("失败｜Zepp Life 账号至少 3 位")
+        return _text("[失败]\nZepp Life 账号长度至少 3 位")
     if not zepp_password:
-        return _text("失败｜Zepp Life 密码没填")
+        return _text("[失败]\nZepp Life 密码不能为空")
 
     # 绑号时可顺手把随机范围定好（不传就按网页端同一套默认值 18000~25000）
     lo, hi, range_err = _parse_range(p.get("random_min"), p.get("random_max"))
@@ -729,11 +730,11 @@ async def shortcut_bind(
 
     msg, ok = verify_zepp(zepp_user, zepp_password)
     if not ok:
-        return _text(f"失败｜Zepp Life 没验过：{msg} · 这次不扣分")
+        return _text(f"[失败]\nZepp Life 验证失败：{msg}，本次未扣费")
 
     ok_bind, bind_msg = bind_check_and_charge(db, uid)
     if not ok_bind:
-        return _text(f"失败｜{bind_msg} · 这次不扣分")
+        return _text(f"[失败]\n{bind_msg}，本次未扣费")
 
     acc = ZeppAccount(
         user_id=uid,
@@ -748,7 +749,7 @@ async def shortcut_bind(
     db.refresh(acc)
     label = acc.note or mask_account(zepp_user)
     return _text(
-        f"成功｜已绑定 {label}\n"
+        f"[成功]\n已绑定账号 {label}\n"
         f"账号ID={acc.id}｜随机 {lo}~{hi} 步｜余额 {balance(db, uid)}")
 
 
@@ -762,17 +763,17 @@ async def shortcut_redeem(request: Request, db: Session = Depends(get_db)):
     if err:
         return _text(err)
     if not _rate_ok(f"redeem:{uid}", 8, 600):
-        return _text("失败｜试得有点勤 · 歇 10 分钟再来一次")
+        return _text("[失败]\n操作过于频繁，请 10 分钟后重试")
     code = (p.get("code") or "").strip()
     if not code:
-        return _text("失败｜没看到兑换码 · 把码粘进输入框再来一遍")
+        return _text("[失败]\n缺少兑换码，请输入后再试")
     from app.billing import redeem_code
     ok, msg = redeem_code(db, uid, code)
     if not ok:
         db.rollback()
-        return _text(f"失败｜{msg} · 码别带空格，也别重复用")
+        return _text(f"[失败]\n{msg}，请勿包含空格，且不可重复使用")
     db.commit()
-    return _text(f"成功｜{msg} · 现在 {balance(db, uid)} 积分 · 可以继续刷了")
+    return _text(f"[成功]\n{msg}，当前余额 {balance(db, uid)} 积分")
 
 
 @router.get("/recharge")
@@ -789,11 +790,11 @@ def shortcut_recharge(request: Request, token: Optional[str] = Query(default=Non
     code = afdian.recharge_code(uid)
     email = afdian._mask_email(afdian.account_email(uid, db) or "")
     lines = [
-        "成功｜充值两步就走完",
-        f"· 赞助：{url}",
-        f"· 留言写「{code}」或者你的注册邮箱 {email or '（未填）'}，系统自动认你的号",
-        "· 付完回来点「已付·登记订单号」，把 33 位订单号贴进来就自动到账",
-        f"· 现在余额 {balance(db, uid)} 积分",
+        "[成功]\n充值方式如下",
+        f"充值地址：{url}",
+        f"留言中填写绑定码 {code} 或注册邮箱 {email or '（未设置）'}，系统将自动匹配账户",
+        "支付完成后登记订单号（33 位）即可自动到账",
+        f"当前余额：{balance(db, uid)} 积分",
     ]
     return _text("\n".join(lines))
 
@@ -806,15 +807,15 @@ async def shortcut_order(request: Request, db: Session = Depends(get_db)):
     if err:
         return _text(err)
     if not _rate_ok(f"order:{uid}", 6, 600):
-        return _text("失败｜登记得太勤 · 等 10 分钟再试")
+        return _text("[失败]\n提交过于频繁，请 10 分钟后重试")
     order_no = (p.get("order_no") or p.get("order") or "").strip()
     if len(order_no) < 10:
-        return _text("失败｜订单号看着不全 · 爱发电订单页上那一长串，复制全再发")
+        return _text("[失败]\n订单号格式不正确，请完整复制爱发电订单页中的订单号")
     from app.billing import create_order
     ok, msg, order = create_order(db, uid, order_no, "afdian")
     if not ok:
         db.rollback()
-        return _text(f"失败｜{msg} · 换个订单号，或者去网页「我的订单」看记录")
+        return _text(f"[失败]\n{msg}，请更换订单号或前往网页「我的订单」查看")
     db.commit()
     auto = ""
     try:
@@ -827,8 +828,8 @@ async def shortcut_order(request: Request, db: Session = Depends(get_db)):
     except Exception:
         db.rollback()
     if auto:
-        return _text(f"成功｜{auto} · 现在 {balance(db, uid)} 积分")
-    return _text(f"成功｜订单号收下了 · 核对到账会记进积分流水，现在余额 {balance(db, uid)} 积分")
+        return _text(f"[成功]\n{auto}，当前余额 {balance(db, uid)} 积分")
+    return _text(f"[成功]\n订单号已提交，核对后将记入积分流水，当前余额 {balance(db, uid)} 积分")
 
 
 @router.get("/digest")
@@ -859,16 +860,16 @@ def shortcut_digest(request: Request, token: Optional[str] = Query(default=None)
     )
     used = sum(u.count for u in usages)
     if not rows:
-        head = "成功｜昨天一个号都没刷 · 今天点一下就能补回来"
+        head = "[成功]\n昨日无刷步记录，今日运行快捷指令即可开始"
     elif total <= 0:
-        head = f"成功｜昨天刷了 {len(good)} 个号，但没记到步数"
+        head = f"[成功]\n昨日 {len(good)} 个账号已刷步，但未记录步数"
     else:
-        head = f"成功｜昨天 {len(labels)} 个号刷好了 · 一共 {total:,} 步"
+        head = f"[成功]\n昨日 {len(labels)} 个账号刷步完成，共 {total:,} 步"
     lines = [head]
     if bad:
         first = (bad[0].message or "原因没记下来")[:24]
-        lines.append(f"· 另有 {len(bad)} 次没刷上（{first}）")
-    lines.append(f"今天已用 {used} 次 · 每个号各 {FREE_REQUESTS} 次额度 · 余额 {balance(db, uid)} 积分")
+        lines.append(f"另有 {len(bad)} 次失败（{first}）")
+    lines.append(f"今日已用 {used} 次，每个账号各 {FREE_REQUESTS} 次额度，余额 {balance(db, uid)} 积分")
     if accts:
-        lines.append("· " + "、".join(_safe_label(a) for a in accts[:4]))
+        lines.append("账号：" + "、".join(_safe_label(a) for a in accts[:4]))
     return _text("\n".join(lines))

@@ -204,10 +204,10 @@ async def _unhandled_error_handler(request: Request, exc: Exception):
     """兜底：未捕获异常不要甩给客户端一句英文 Internal Server Error。
 
     快捷指令是纯文本客户端，500 的纯文本 body 会被原样弹成「Internal Server Error」——
-    用户根本不知道哪里坏了。这里统一转成「失败｜…」，并把异常类型写进日志便于定位。
+    用户根本不知道哪里坏了。这里统一转成「[失败] …」，并把异常类型写进日志便于定位。
     """
     logging.getLogger("demu").exception("未捕获异常 %s %s", request.method, request.url.path)
-    msg = f"失败｜服务内部异常（{type(exc).__name__}），已记录日志，请稍后再试"
+    msg = f"[失败]\n服务内部异常（{type(exc).__name__}），已记录日志，请稍后重试"
     if request.url.path.startswith("/api/shortcut"):
-        return PlainTextResponse(msg, status_code=500, media_type="text/plain; charset=utf-8")
+        return PlainTextResponse(msg, status_code=200, media_type="text/plain; charset=utf-8")
     return JSONResponse(status_code=500, content={"detail": msg})
