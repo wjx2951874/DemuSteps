@@ -66,7 +66,9 @@ import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Switch
@@ -771,12 +773,12 @@ fun AutomationTab(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(text = "每几天执行一次", fontSize = 14.sp)
                                 Spacer(Modifier.height(8.dp))
-                                NumberPicker(
-                                    value = everyN,
-                                    onValueChange = { everyN = it },
-                                    range = 1..30,
+                                IntegerSpinner(
+                                    title = "执行间隔",
+                                    selected = everyN,
+                                    options = (1..30).toList(),
                                     label = { "每 $it 天" },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    onSelect = { everyN = it },
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 TextField(
@@ -817,27 +819,45 @@ fun AutomationTab(
                             )
                             Spacer(Modifier.height(10.dp))
                             slots.forEachIndexed { index, sl ->
-                                Row(
+                                // 时间用滚轮：时 / 分两列（选择类一律下拉，只有时间是滚轮）
+                                val seg = sl.t.trim().split(":")
+                                val sh = seg.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 0
+                                val sm = seg.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                                Column(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    TextField(
-                                        value = sl.t,
-                                        onValueChange = { v ->
-                                            val cleaned = v.filter { it.isDigit() || it == ':' }.take(5)
-                                            slots[index] = sl.copy(t = cleaned)
-                                        },
-                                        label = "HH:MM",
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    val slotTimeRe = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center,
+                                    ) {
+                                        NumberPicker(
+                                            value = sh,
+                                            onValueChange = { nv ->
+                                                slots[index] = sl.copy(t = "${pad2(nv)}:${pad2(sm)}")
+                                            },
+                                            range = 0..23,
+                                            label = { "时" },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        NumberPicker(
+                                            value = sm,
+                                            onValueChange = { nv ->
+                                                slots[index] = sl.copy(t = "${pad2(sh)}:${pad2(nv)}")
+                                            },
+                                            range = 0..59,
+                                            label = { "分" },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
                                     if (slots.size > 1) {
-                                        IconButton(onClick = { slots.removeAt(index) }) {
-                                            Icon(imageVector = MiuixIcons.Close, contentDescription = "移除时段")
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Center,
+                                        ) {
+                                            IconButton(onClick = { slots.removeAt(index) }) {
+                                                Icon(imageVector = MiuixIcons.Close, contentDescription = "移除时段")
+                                            }
                                         }
-                                    } else if (!slotTimeRe.matches(sl.t.trim())) {
-                                        Text(text = "格式不对", fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -871,39 +891,28 @@ fun AutomationTab(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(text = "执行细节", fontSize = 14.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "随机延迟：不按整点触发，在时段后 0~N 分钟内随机挑一分钟",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                            )
-                            NumberPicker(
-                                value = slotWindow,
-                                onValueChange = { slotWindow = it },
-                                range = 0..120,
+                            Spacer(Modifier.height(4.dp))
+                            IntegerSpinner(
+                                title = "随机延迟",
+                                selected = slotWindow,
+                                options = listOf(0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120),
                                 label = { if (it == 0) "不延迟" else "±$it 分钟" },
-                                modifier = Modifier.fillMaxWidth(),
+                                onSelect = { slotWindow = it },
                             )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "分段提交：一个时段内分几次逐步接近目标步数（更自然）",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                            )
-                            NumberPicker(
-                                value = slotStages,
-                                onValueChange = { slotStages = it },
-                                range = 1..3,
+                            IntegerSpinner(
+                                title = "分段提交",
+                                selected = slotStages,
+                                options = listOf(1, 2, 3),
                                 label = { if (it == 1) "一次提交" else "分 $it 次" },
-                                modifier = Modifier.fillMaxWidth(),
+                                onSelect = { slotStages = it },
                             )
                             if (slotStages > 1) {
-                                NumberPicker(
-                                    value = slotGap,
-                                    onValueChange = { slotGap = it },
-                                    range = 1..10,
-                                    label = { "间隔 $it 分钟" },
-                                    modifier = Modifier.fillMaxWidth(),
+                                IntegerSpinner(
+                                    title = "分段间隔",
+                                    selected = slotGap,
+                                    options = (1..10).toList(),
+                                    label = { "$it 分钟" },
+                                    onSelect = { slotGap = it },
                                 )
                             }
                         }
@@ -918,32 +927,30 @@ fun AutomationTab(
                                 onCheckedChange = { skipDone = it },
                                 title = "当天已刷过则跳过",
                             )
-                            Spacer(Modifier.height(8.dp))
-                            Text(text = "失败重试", fontSize = 13.sp)
-                            NumberPicker(
-                                value = retryCount,
-                                onValueChange = { retryCount = it },
-                                range = 0..3,
+                            Spacer(Modifier.height(4.dp))
+                            IntegerSpinner(
+                                title = "失败重试",
+                                selected = retryCount,
+                                options = listOf(0, 1, 2, 3),
                                 label = { if (it == 0) "不重试" else "重试 $it 次" },
-                                modifier = Modifier.fillMaxWidth(),
+                                onSelect = { retryCount = it },
                             )
                             if (retryCount > 0) {
-                                NumberPicker(
-                                    value = retryGap,
-                                    onValueChange = { retryGap = it },
-                                    range = 5..60,
-                                    label = { "间隔 $it 分钟" },
-                                    modifier = Modifier.fillMaxWidth(),
+                                IntegerSpinner(
+                                    title = "重试间隔",
+                                    selected = retryGap,
+                                    options = listOf(5, 10, 15, 20, 30, 45, 60),
+                                    label = { "$it 分钟" },
+                                    onSelect = { retryGap = it },
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
-                            Text(text = "多账号错峰", fontSize = 13.sp)
-                            NumberPicker(
-                                value = stagger,
-                                onValueChange = { stagger = it },
-                                range = 0..60,
+                            IntegerSpinner(
+                                title = "多账号错峰",
+                                selected = stagger,
+                                options = listOf(0, 5, 10, 15, 20, 30, 45, 60),
                                 label = { if (it == 0) "同时执行" else "每个账号间隔 ${it}s" },
-                                modifier = Modifier.fillMaxWidth(),
+                                onSelect = { stagger = it },
                             )
                         }
                     }
@@ -1256,5 +1263,26 @@ fun AutomationTab(
 /** 两位补零（替代 String.format，APK 与网页共用） */
 private fun pad2(v: Int): String = if (v < 10) "0$v" else "$v"
 
-
-
+/**
+ * 整数下拉选择（照搬设置页「界面外观」那套 OverlaySpinnerPreference：点开一列勾选项，选完即收）。
+ * 替代原来占半屏的大号 NumberPicker 滚轮。
+ */
+@Composable
+private fun IntegerSpinner(
+    title: String,
+    selected: Int,
+    options: List<Int>,
+    label: (Int) -> String,
+    onSelect: (Int) -> Unit,
+) {
+    val index = options.indexOf(selected).let { if (it < 0) 0 else it }
+    OverlaySpinnerPreference(
+        title = title,
+        summary = label(selected),
+        items = options.map { v ->
+            DropdownItem(text = label(v), selected = v == selected, onClick = { onSelect(v) })
+        },
+        selectedIndex = index,
+        onSelectedIndexChange = { i -> onSelect(options[i]) },
+    )
+}
