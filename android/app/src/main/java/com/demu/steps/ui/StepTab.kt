@@ -44,6 +44,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
 import com.demu.steps.api.AccountOut
 import com.demu.steps.api.AccountUsageOut
@@ -526,7 +531,7 @@ fun StepTab(
                 Api.createAccount(t, addUser.trim(), addPass, note = addNote, randomMin = addMin.toInt(), randomMax = addMax.toInt())
                 adding = false
                 showAdd = false
-                showInfo("账号已添加", if (addNote.isBlank()) "Zepp Life 账号已添加并验证通过" else "「${addNote.trim()}」已添加并验证通过")
+                PlatformHooks.toast(if (addNote.isBlank()) "账号已添加并验证通过" else "「${addNote.trim()}」已添加并验证通过")
                 loadAccounts()
             } catch (e: ApiException) {
                 adding = false
@@ -600,7 +605,7 @@ fun StepTab(
             try {
                 Api.deleteAccount(t, account.id)
                 editingPage = null
-                showInfo("账号已删除", if (account.note.isNullOrBlank()) account.account else account.note!!)
+                PlatformHooks.toast("账号已删除")
                 loadAccounts()
             } catch (e: ApiException) {
                 if (e.unauthorized) onSessionExpired() else showInfo("删除失败", e.message ?: "删除失败，请稍后重试")
@@ -721,14 +726,57 @@ fun StepTab(
                     title = "编辑账户",
                     navigationIcon = { MiuixBackButton(onClick = { editingPage = null }) },
                     actions = {
-                        // 删除收进右上角三点：点开是 Miuix 悬浮小面板，不再在页底摆一条大红按钮
-                        IconButton(onClick = { editMenuVisible = true }) {
-                            Icon(
-                                imageVector = MiuixIcons.More,
-                                contentDescription = "更多",
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp),
-                            )
+                        // 删除收进右上角三点：点开是贴着按钮下方落下的悬浮菜单（像系统更新右上角那种）
+                        Box {
+                            IconButton(onClick = { editMenuVisible = true }) {
+                                Icon(
+                                    imageVector = MiuixIcons.More,
+                                    contentDescription = "更多",
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            if (editMenuVisible) {
+                                val target = editingPage
+                                val anchorOffset = with(LocalDensity.current) { IntOffset(0, 46.dp.roundToPx()) }
+                                Popup(
+                                    alignment = Alignment.TopEnd,
+                                    offset = anchorOffset,
+                                    onDismissRequest = { editMenuVisible = false },
+                                    properties = PopupProperties(focusable = true),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .width(148.dp)
+                                            .shadow(10.dp, RoundedCornerShape(16.dp), clip = false)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(MiuixTheme.colorScheme.secondaryContainer),
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(50.dp)
+                                                .clickable {
+                                                    editMenuVisible = false
+                                                    if (target != null) {
+                                                        confirmTitle = "删除账号"
+                                                        confirmMessage = "确定删除 ${target.note?.takeIf { it.isNotBlank() } ?: target.account} 吗？关联的自动化规则也会移除引用。"
+                                                        confirmAction = { confirmDelete() }
+                                                        confirmVisible = true
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.CenterStart,
+                                        ) {
+                                            Text(
+                                                text = "删除账号",
+                                                color = MiuixTheme.colorScheme.error,
+                                                fontSize = 14.sp,
+                                                modifier = Modifier.padding(horizontal = 18.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     },
                 )
@@ -1384,35 +1432,6 @@ fun StepTab(
                 }
             }
                     }
-        }
-    }
-
-    if (editMenuVisible) {
-        val target = editingPage
-        HyperDialog(
-            show = true,
-            onDismiss = { editMenuVisible = false },
-            centered = true,
-        ) {
-            TextButton(
-                text = "删除账号",
-                onClick = {
-                    editMenuVisible = false
-                    if (target != null) {
-                        confirmTitle = "删除账号"
-                        confirmMessage = "确定删除 ${target.note?.takeIf { it.isNotBlank() } ?: target.account} 吗？关联的自动化规则也会移除引用。"
-                        confirmAction = { confirmDelete() }
-                        confirmVisible = true
-                    }
-                },
-                colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextButton(
-                text = "取消",
-                onClick = { editMenuVisible = false },
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 
