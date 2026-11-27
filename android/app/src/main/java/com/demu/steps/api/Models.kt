@@ -229,6 +229,8 @@ data class RuleSlot(
     val window: Int = 0,
     val stages: Int = 1,
     val gap: Int = 5,
+    /** 该时段的目标步数；0 = 跟随规则全局策略（实现按时间递进：8点 1000 步、9点 2000 步…） */
+    val steps: Int = 0,
 )
 
 @Serializable
