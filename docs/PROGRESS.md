@@ -701,3 +701,12 @@ ThreadPoolExecutor → submit_steps(zepp_client.py:67)
 6. **超时真正生效**（`zepp_client.py`）：`submit_steps` 的 `timeout` 参数此前是摆设，现在用 `socket.setdefaulttimeout` 兜底并在结束后还原。
 
 验证：`journal_mode=wal / busy_timeout=30000 / synchronous=1`；`_tick` 每分钟 `executed successfully`，无 skipped；`BACKUP_OK` 正常，并发跑第二个备份会等锁而不是叠加；`/api/health` 与首页 200。
+
+## 第二批加固（API 写锁 / 备份兜底 / 日志治理）
+
+审计发现并修复：
+
+1. **用户刷步接口也把写事务夹在网络里**：`routers/steps.py` 的 `request_due()`（计费预检会写库并 flush）之后紧接着 `submit_steps()` 网络请求，直到最后才 `commit` —— 与调度器同一类问题，只是发生在用户请求路径上。修复：计费写入后立即 `db.commit()` 释放写锁；批量接口改为每个账号一轮提交；失败日志也即时落盘。
+2. **`verify_zepp()` 的 `timeout` 参数同样是摆设**：补 `socket.setdefaulttimeout()` 兜底，finally 还原。
+3. **备份兜底路径在 WAL 下不安全**：`scripts/backup.sh` 在线导出失败时的 `cp demu.db` 会漏掉 `-wal` 里未 checkpoint 的数据。改为连 `demu.db-wal` 一起拷，再用 sqlite3 做 `wal_checkpoint(TRUNCATE)`。
+4. **容器日志无上限**：`/etc/docker/daemon.json` 不存在，json-file 日志会无限增长。在两个服务上加了 `max-size: 50m / max-file: 3`（服务器实际 compose 与仓库模板均已更新）。
