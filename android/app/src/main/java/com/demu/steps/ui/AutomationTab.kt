@@ -45,6 +45,7 @@ import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.LogItem
 import com.demu.steps.api.RuleOut
+import com.demu.steps.api.RuleSlot
 import com.demu.steps.api.unauthorized
 import com.demu.steps.data.Store
 import kotlinx.coroutines.launch
@@ -162,6 +163,18 @@ fun AutomationTab(
     var dateInput by remember { mutableStateOf("") }
     var hour by remember { mutableIntStateOf(22) }
     var minute by remember { mutableIntStateOf(0) }
+    // 多时段 / 随机窗口 / 分段 / 重试 / 错峰 / 跳过已刷 / 每 N 天 / 每月
+    val slots = remember { mutableStateListOf<RuleSlot>() }
+    var slotWindow by remember { mutableIntStateOf(0) }
+    var slotStages by remember { mutableIntStateOf(1) }
+    var slotGap by remember { mutableIntStateOf(5) }
+    var retryCount by remember { mutableIntStateOf(0) }
+    var retryGap by remember { mutableIntStateOf(10) }
+    var stagger by remember { mutableIntStateOf(0) }
+    var skipDone by remember { mutableStateOf(false) }
+    var everyN by remember { mutableIntStateOf(2) }
+    var anchorDate by remember { mutableStateOf("") }
+    var monthlyText by remember { mutableStateOf("") }
     val targetIds = remember { mutableStateListOf<Int>() }
     var stepMode by remember { mutableStateOf("fixed") }
     var fixedSteps by remember { mutableFloatStateOf(15000f) }
@@ -231,6 +244,18 @@ fun AutomationTab(
         dateInput = ""
         hour = 22
         minute = 0
+        slots.clear()
+        slots.add(RuleSlot(t = "22:00"))
+        slotWindow = 0
+        slotStages = 1
+        slotGap = 5
+        retryCount = 0
+        retryGap = 10
+        stagger = 0
+        skipDone = false
+        everyN = 2
+        anchorDate = java.time.LocalDate.now().toString()
+        monthlyText = ""
         targetIds.clear()
         stepMode = "fixed"
         fixedSteps = 15000f
@@ -256,6 +281,19 @@ fun AutomationTab(
         dateInput = ""
         hour = rule.hour
         minute = rule.minute
+        slots.clear()
+        val loadedSlots = rule.slots.ifEmpty { listOf(RuleSlot(t = "%02d:%02d".format(rule.hour, rule.minute))) }
+        slots.addAll(loadedSlots)
+        slotWindow = loadedSlots.first().window
+        slotStages = loadedSlots.first().stages
+        slotGap = loadedSlots.first().gap
+        retryCount = rule.retryCount
+        retryGap = rule.retryGap
+        stagger = rule.staggerSeconds
+        skipDone = rule.skipDone
+        everyN = rule.everyNDays
+        anchorDate = rule.anchorDate ?: java.time.LocalDate.now().toString()
+        monthlyText = rule.monthlyDays.joinToString(",")
         targetIds.clear()
         targetIds.addAll(rule.accountIds)
         stepMode = rule.stepMode
@@ -282,6 +320,13 @@ fun AutomationTab(
     fun validateEditor(): String? {
         if (frequency == "custom_weekdays" && weekdayOn.none { it }) return "请至少选择一个星期"
         if (frequency == "date_list" && dates.isEmpty()) return "请至少添加一个指定日期"
+        if (frequency == "every_n_days" && !DATE_RE.matches(anchorDate.trim())) return "每 N 天的起始日期格式应为 YYYY-MM-DD"
+        if (frequency == "monthly" && monthlyText.split(",").mapNotNull { it.trim().toIntOrNull() }.none { it in 1..31 }) return "请填写每月执行的日期（1~31）"
+        if (slots.isEmpty()) return "请至少添加一个执行时段"
+        if (slots.size > 6) return "最多 6 个时段"
+        val slotTimeRe = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+        if (slots.any { !slotTimeRe.matches(it.t.trim()) }) return "时段格式应为 HH:MM"
+        if (slots.map { it.t.trim() }.toSet().size != slots.size) return "时段不能重复"
         if (randomMin > randomMax) return "随机步数下限不能大于上限"
         if (stepMode == "per_account") {
             targetAccounts().forEach { a ->
@@ -299,13 +344,34 @@ fun AutomationTab(
         put("frequency", frequency)
         putJsonArray("weekdays") { weekdayOn.forEachIndexed { i, on -> if (on) add(i) } }
         putJsonArray("dates") { dates.forEach { add(it) } }
-        put("hour", hour)
-        put("minute", minute)
+        val firstT = slots.firstOrNull()?.t?.trim() ?: "22:00"
+        val firstParts = firstT.split(":")
+        put("hour", firstParts.getOrNull(0)?.toIntOrNull() ?: 22)
+        put("minute", firstParts.getOrNull(1)?.toIntOrNull() ?: 0)
         putJsonArray("account_ids") { targetIds.forEach { add(it) } }
         put("step_mode", stepMode)
         put("fixed_steps", fixedSteps.toInt())
         put("random_min", randomMin.toInt())
         put("random_max", randomMax.toInt())
+        putJsonArray("slots") {
+            slots.forEach { sl ->
+                add(buildJsonObject {
+                    put("t", sl.t.trim())
+                    put("window", slotWindow)
+                    put("stages", slotStages)
+                    put("gap", slotGap)
+                })
+            }
+        }
+        put("retry_count", retryCount)
+        put("retry_gap", retryGap)
+        put("stagger_seconds", stagger)
+        put("skip_done", skipDone)
+        put("every_n_days", everyN)
+        if (anchorDate.isNotBlank()) put("anchor_date", anchorDate.trim())
+        putJsonArray("monthly_days") {
+            monthlyText.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..31 }.distinct().sorted().forEach { add(it) }
+        }
         putJsonObject("per_account") {
             if (stepMode == "per_account") {
                 targetAccounts().forEach { a ->
@@ -336,11 +402,14 @@ fun AutomationTab(
             }
 
             "date_list" -> "指定日期（${dates.size} 天）"
+            "every_n_days" -> "每 $everyN 天"
+            "monthly" -> "每月 ${monthlyText.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..31 }.joinToString("、")} 号"
             else -> frequency
         }
         append(freq)
         append(" ")
-        append(pad2(hour) + ":" + pad2(minute))
+        append(slots.joinToString(" / ") { it.t.trim() })
+        if (slotWindow > 0) append("（±$slotWindow 分）")
         append(" · ")
         append(if (targetIds.isEmpty()) "全部账号" else "${targetIds.size} 个账号")
         append(" · ")
@@ -400,6 +469,25 @@ fun AutomationTab(
         put("fixed_steps", rule.fixedSteps)
         put("random_min", rule.randomMin)
         put("random_max", rule.randomMax)
+        putJsonArray("slots") {
+            slots.forEach { sl ->
+                add(buildJsonObject {
+                    put("t", sl.t.trim())
+                    put("window", slotWindow)
+                    put("stages", slotStages)
+                    put("gap", slotGap)
+                })
+            }
+        }
+        put("retry_count", retryCount)
+        put("retry_gap", retryGap)
+        put("stagger_seconds", stagger)
+        put("skip_done", skipDone)
+        put("every_n_days", everyN)
+        if (anchorDate.isNotBlank()) put("anchor_date", anchorDate.trim())
+        putJsonArray("monthly_days") {
+            monthlyText.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..31 }.distinct().sorted().forEach { add(it) }
+        }
         putJsonObject("per_account") {
             rule.perAccount.forEach { (key, entry) ->
                 putJsonObject(key) {
@@ -466,8 +554,25 @@ fun AutomationTab(
         }
 
         "date_list" -> "指定日期（${rule.dates.size} 天）"
+        "every_n_days" -> "每 ${rule.everyNDays} 天"
+        "monthly" -> "每月 ${rule.monthlyDays.joinToString("、")} 号"
         else -> rule.frequency
     }
+
+    fun slotSummary(rule: RuleOut): String {
+        val list = rule.slots.ifEmpty { listOf(RuleSlot(t = pad2(rule.hour) + ":" + pad2(rule.minute))) }
+        val base = list.joinToString(" / ") { it.t }
+        val win = list.firstOrNull()?.window ?: 0
+        return if (win > 0) "$base（±$win 分）" else base
+    }
+
+    fun extraSummary(rule: RuleOut): String = buildString {
+        if (rule.retryCount > 0) append("失败重试 ${rule.retryCount} 次 · ")
+        if (rule.staggerSeconds > 0) append("错峰 ${rule.staggerSeconds}s · ")
+        if (rule.skipDone) append("已刷跳过 · ")
+        val st = rule.slots.firstOrNull()?.stages ?: 1
+        if (st > 1) append("每时段分 $st 次 · ")
+    }.trimEnd(' ', '·')
 
     fun stepSummary(rule: RuleOut): String = when (rule.stepMode) {
         "fixed" -> "固定 ${rule.fixedSteps} 步"
@@ -571,6 +676,16 @@ fun AutomationTab(
                                 selected = frequency == "date_list",
                                 onClick = { frequency = "date_list" },
                             )
+                            RadioButtonPreference(
+                                title = "每 N 天（间隔执行）",
+                                selected = frequency == "every_n_days",
+                                onClick = { frequency = "every_n_days" },
+                            )
+                            RadioButtonPreference(
+                                title = "每月指定几天",
+                                selected = frequency == "monthly",
+                                onClick = { frequency = "monthly" },
+                            )
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -636,32 +751,189 @@ fun AutomationTab(
                         Spacer(Modifier.height(16.dp))
                     }
 
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = "执行时间", fontSize = 14.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                    if (frequency == "every_n_days") {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(text = "每几天执行一次", fontSize = 14.sp)
+                                Spacer(Modifier.height(8.dp))
                                 NumberPicker(
-                                    value = hour,
-                                    onValueChange = { hour = it },
-                                    range = 0..23,
-                                    label = { it.toString().padStart(2, '0') },
-                                    wrapAround = true,
-                                    modifier = Modifier.weight(1f),
+                                    value = everyN,
+                                    onValueChange = { everyN = it },
+                                    range = 1..30,
+                                    label = { "每 $it 天" },
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                                Text(text = ":", fontSize = 20.sp, modifier = Modifier.padding(horizontal = 4.dp))
-                                NumberPicker(
-                                    value = minute,
-                                    onValueChange = { minute = it },
-                                    range = 0..59,
-                                    label = { it.toString().padStart(2, '0') },
-                                    wrapAround = true,
-                                    modifier = Modifier.weight(1f),
+                                Spacer(Modifier.height(12.dp))
+                                TextField(
+                                    value = anchorDate,
+                                    onValueChange = { anchorDate = it.take(10) },
+                                    label = "起始日期（YYYY-MM-DD，从这天起算）",
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+
+                    if (frequency == "monthly") {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                TextField(
+                                    value = monthlyText,
+                                    onValueChange = { monthlyText = it.take(40) },
+                                    label = "每月几号（逗号分隔，如 1,15,28）",
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(text = "执行时段", fontSize = 14.sp)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "一天可设多个时段，同一时段当天只执行一次",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            slots.forEachIndexed { index, sl ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    TextField(
+                                        value = sl.t,
+                                        onValueChange = { v ->
+                                            val cleaned = v.filter { it.isDigit() || it == ':' }.take(5)
+                                            slots[index] = sl.copy(t = cleaned)
+                                        },
+                                        label = "HH:MM",
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    val slotTimeRe = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+                                    if (slots.size > 1) {
+                                        IconButton(onClick = { slots.removeAt(index) }) {
+                                            Icon(imageVector = MiuixIcons.Close, contentDescription = "移除时段")
+                                        }
+                                    } else if (!slotTimeRe.matches(sl.t.trim())) {
+                                        Text(text = "格式不对", fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Button(
+                                    onClick = {
+                                        if (slots.size >= 6) {
+                                            showInfo("提示", "最多 6 个时段")
+                                            return@Button
+                                        }
+                                        val lastParts = slots.lastOrNull()?.t?.split(":")
+                                        val lastH = lastParts?.getOrNull(0)?.toIntOrNull() ?: 21
+                                        val lastM = lastParts?.getOrNull(1)?.toIntOrNull() ?: 0
+                                        val nextH = (lastH + 1) % 24
+                                        if (slots.any { it.t.trim() == "${pad2(nextH)}:${pad2(lastM)}" }) {
+                                            showInfo("提示", "该时段已存在，请直接改时间")
+                                            return@Button
+                                        }
+                                        slots.add(RuleSlot(t = "${pad2(nextH)}:${pad2(lastM)}"))
+                                    },
+                                    colors = ButtonDefaults.buttonColors(),
+                                ) { Text(text = "添加时段", fontSize = 13.sp) }
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = "共 ${slots.size} 个时段",
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(text = "执行细节", fontSize = 14.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "随机延迟：不按整点触发，在时段后 0~N 分钟内随机挑一分钟",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                            NumberPicker(
+                                value = slotWindow,
+                                onValueChange = { slotWindow = it },
+                                range = 0..120,
+                                label = { if (it == 0) "不延迟" else "±$it 分钟" },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "分段提交：一个时段内分几次逐步接近目标步数（更自然）",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            )
+                            NumberPicker(
+                                value = slotStages,
+                                onValueChange = { slotStages = it },
+                                range = 1..3,
+                                label = { if (it == 1) "一次提交" else "分 $it 次" },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (slotStages > 1) {
+                                NumberPicker(
+                                    value = slotGap,
+                                    onValueChange = { slotGap = it },
+                                    range = 1..10,
+                                    label = { "间隔 $it 分钟" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    GroupTitle("执行选项")
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            SwitchPreference(
+                                checked = skipDone,
+                                onCheckedChange = { skipDone = it },
+                                title = "当天已刷过则跳过",
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = "失败重试", fontSize = 13.sp)
+                            NumberPicker(
+                                value = retryCount,
+                                onValueChange = { retryCount = it },
+                                range = 0..3,
+                                label = { if (it == 0) "不重试" else "重试 $it 次" },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (retryCount > 0) {
+                                NumberPicker(
+                                    value = retryGap,
+                                    onValueChange = { retryGap = it },
+                                    range = 5..60,
+                                    label = { "间隔 $it 分钟" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = "多账号错峰", fontSize = 13.sp)
+                            NumberPicker(
+                                value = stagger,
+                                onValueChange = { stagger = it },
+                                range = 0..60,
+                                label = { if (it == 0) "同时执行" else "每个账号间隔 ${it}s" },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -848,7 +1120,29 @@ fun AutomationTab(
                         }
                     }
                 } else {
-                    rules.forEach { rule ->
+                    // 概览条：让页面先给结论（几条在跑、支持哪些能力）
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "运行中 ${rules.count { it.enabled }} 条 · 共 ${rules.size} 条",
+                                    fontSize = 15.sp,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "支持多时段、随机延迟、分段提交、失败重试、账号错峰",
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+
+                    rules.sortedByDescending { it.enabled }.forEach { rule ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -857,37 +1151,42 @@ fun AutomationTab(
                                     onLongClick = { requestDelete(rule) },
                                 ),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(imageVector = MiuixIcons.Timer, contentDescription = null)
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = rule.name.ifBlank { "${freqSummary(rule)}  ${pad2(rule.hour) + ":" + pad2(rule.minute)}" },
-                                        fontSize = 15.sp,
-                                        maxLines = 1,
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Timer,
+                                        contentDescription = null,
                                     )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = buildString {
-                                            if (rule.name.isNotBlank()) {
-                                                append("${freqSummary(rule)}  ${pad2(rule.hour) + ":" + pad2(rule.minute)} · ")
-                                            }
-                                            append(if (rule.accountIds.isEmpty()) "全部账号" else "${rule.accountIds.size} 个账号")
-                                            append(" · ${stepSummary(rule)}")
-                                        },
-                                        fontSize = 12.sp,
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = rule.name.ifBlank { freqSummary(rule) },
+                                            fontSize = 16.sp,
+                                            maxLines = 1,
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = "${freqSummary(rule)} · ${slotSummary(rule)}",
+                                            fontSize = 12.sp,
+                                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.65f),
+                                        )
+                                    }
+                                    Switch(
+                                        checked = rule.enabled,
+                                        onCheckedChange = { toggleRule(rule, it) },
+                                        enabled = rule.id !in switchingIds,
                                     )
                                 }
-                                Switch(
-                                    checked = rule.enabled,
-                                    onCheckedChange = { toggleRule(rule, it) },
-                                    // 请求进行中禁用该行，防止重复点击来回跳
-                                    enabled = rule.id !in switchingIds,
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = buildString {
+                                        append(if (rule.accountIds.isEmpty()) "全部账号" else "${rule.accountIds.size} 个账号")
+                                        append(" · ${stepSummary(rule)}")
+                                        val extra = extraSummary(rule)
+                                        if (extra.isNotBlank()) append(" · $extra")
+                                    },
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                 )
                             }
                         }
