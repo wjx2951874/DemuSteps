@@ -314,6 +314,19 @@ fun MainScreen(
     }
     }
 
+    // 二级页覆盖层：盖在 Scaffold 之上（含顶栏/状态栏/底栏），真·全屏。
+    // 与主界面同一个窗口 → 二级页里触发的 Miuix 弹层（下拉、确认框、提示框）
+    // 会画在同一个 MiuixPopupHost 里，正常显示在最上层；独立 Dialog 窗口做不到这一点。
+    SubPageHost.content?.let { sub ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(surface),
+        ) {
+            sub()
+        }
+    }
+
     // 登录/注册全屏覆盖层：盖在 Scaffold 之上（含顶栏/底栏），真·全屏
     if (authVisible) {
         Box(

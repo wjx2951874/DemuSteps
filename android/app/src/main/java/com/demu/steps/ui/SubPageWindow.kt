@@ -1,36 +1,60 @@
 package com.demu.steps.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 全屏二级页宿主（独立窗口）。
+ * 二级页宿主（主窗口内绘制，不是独立窗口）。
  *
- * 为什么不用「隐藏 MainScreen 顶栏/底栏 + 在原地换内容」那套：
- * 那样每进出一次二级页，Scaffold 的 topBar 就被移除/重建一次，
- * 内容区高度、大标题层、底栏都跟着重排一遍 —— 用户看到的「闪一下」就是它。
- * 二级页放进独立 Dialog 窗口后，主界面从头到尾一帧都不变，二级页只是盖在上面。
+ * 为什么不能再用独立 Dialog 窗口：
+ *   Miuix 的弹层（OverlayDialog / OverlaySpinnerPreference 展开的下拉 / ConfirmDialog）
+ *   不创建任何窗口——反编译 MiuixPopupUtils 里没有一处 androidx.compose.ui.window.Popup，
+ *   它们全部画在【根 Scaffold 的 MiuixPopupHost】里，全局只有这一个宿主。
+ *   二级页一旦放进独立 Dialog 窗口，弹层仍旧被送去主窗口的宿主，
+ *   于是被二级页盖住 —— 表现就是「点下拉/点退出，什么都不弹」。
+ *   这是「独立窗口」和「二级页里用 Miuix 原生弹层」两个需求的硬冲突，只能二选一。
  *
- * ⚠️ 但窗口本身还有第二处闪：系统给 Dialog 默认叠一层 dim（背后变暗），
- * 开关窗口时明暗突变一次，观感同样是一下闪。所以这里强制：
- *   - dimAmount = 0（二级页自己是全屏不透明底，不需要背景变暗）
- *   - windowAnimations = 0（关掉系统窗口淡入淡出，避免和内容首帧打架）
+ * 现在选的是：二级页回到主窗口，做成盖在 Scaffold 之上的一层。
+ *   - 同一个窗口 → Miuix 弹层照常显示，样式就是设置页那套
+ *   - 主界面不改 inset、不重建（Tab 内容始终在组合中），退出时不会整页重排
+ *   - 覆盖层满屏不透明、含状态栏区域，底下偶尔的重排用户看不见
  *
- * ⚠️ 第三个坑：弹窗宿主。Miuix 的 OverlayDialog 要找一个 Scaffold 作为宿主，
- * 不包 Scaffold 的话，二级页里触发的确认框/提示框会被解析到【主窗口】的宿主上，
- * 于是被二级页窗口整个盖住 —— 表现就是「在账户页点退出，什么都不弹，退回设置页才看到」。
- * 所以这里自己包一层 Scaffold 提供宿主，调用方把要在这个窗口里弹的对话框放进 overlay。
+ * 用法保持不变：`SubPageWindow(show, onDismiss) { 内容 }`，
+ * 内容通过 [SubPageHost] 注册到 MainScreen 顶层渲染。
+ */
+object SubPageHost {
+    /** 当前二级页内容；null 表示没有二级页。读取它会建立快照依赖，宿主据此重组。 */
+    var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+        private set
+    var onDismiss by mutableStateOf<(() -> Unit)?>(null)
+        private set
+
+    val visible: Boolean
+        get() = content != null
+
+    fun show(content: @Composable () -> Unit, dismiss: () -> Unit) {
+        this.content = content
+        this.onDismiss = dismiss
+    }
+
+    fun clear() {
+        content = null
+        onDismiss = null
+    }
+}
+
+/**
+ * 注册一个二级页。本身不绘制任何东西，绘制在 MainScreen 顶层。
+ *
+ * 内容用 rememberUpdatedState 包一层：内容 lambda 随调用方状态更新，
+ * 注册只在进出时做一次（DisposableEffect），避免每帧写入状态造成重组死循环。
  */
 @Composable
 fun SubPageWindow(
@@ -39,35 +63,23 @@ fun SubPageWindow(
     overlay: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    if (!show) return
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        val view = LocalView.current
-        DisposableEffect(Unit) {
-            (view.parent as? DialogWindowProvider)?.window?.let { w ->
-                w.setDimAmount(0f)
-                w.setWindowAnimations(0)
-            }
-            onDispose { }
+    val latestContent = rememberUpdatedState(content)
+    val latestOverlay = rememberUpdatedState(overlay)
+    val latestDismiss = rememberUpdatedState(onDismiss)
+    DisposableEffect(show) {
+        if (show) {
+            SubPageHost.show(
+                content = {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        latestContent.value()
+                        latestOverlay.value()
+                    }
+                },
+                dismiss = { latestDismiss.value() },
+            )
         }
-        // 只提供弹窗宿主，不占任何 inset/边距（二级页自己有自己的顶栏）
-        Scaffold(
-            containerColor = MiuixTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets(0),
-        ) { _ ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MiuixTheme.colorScheme.surface),
-            ) {
-                content()
-                overlay()
-            }
+        onDispose {
+            if (show) SubPageHost.clear()
         }
     }
 }
