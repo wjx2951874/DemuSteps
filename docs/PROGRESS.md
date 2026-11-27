@@ -710,3 +710,9 @@ ThreadPoolExecutor → submit_steps(zepp_client.py:67)
 2. **`verify_zepp()` 的 `timeout` 参数同样是摆设**：补 `socket.setdefaulttimeout()` 兜底，finally 还原。
 3. **备份兜底路径在 WAL 下不安全**：`scripts/backup.sh` 在线导出失败时的 `cp demu.db` 会漏掉 `-wal` 里未 checkpoint 的数据。改为连 `demu.db-wal` 一起拷，再用 sqlite3 做 `wal_checkpoint(TRUNCATE)`。
 4. **容器日志无上限**：`/etc/docker/daemon.json` 不存在，json-file 日志会无限增长。在两个服务上加了 `max-size: 50m / max-file: 3`（服务器实际 compose 与仓库模板均已更新）。
+
+## 可观测性与外部守护
+
+- `/api/health` 现在除了返回 `status`，还带 `jobs`（tick/afdian 的运行中状态、卡住秒数、上次成功距今秒数、最近错误）。tick 超过 5 分钟没成功即返回 **503**（进程刚启动 2 分钟内给宽限，避免误报）。
+- 新增 `/root/demusteps/scripts/health_guard.sh` + cron `*/5`：连续 2 次非 200 且距上次重启超 30 分钟，就 `docker restart demu-steps`，日志写 `/var/log/demusteps_health.log`。这样即使调度线程自己死了（看门狗也跟着没了），也能被外部拉回来。
+- `/etc/logrotate.d/demusteps`：备份日志与健康日志周轮转、保留 8 份、压缩。

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Demu 刷步 - FastAPI 应用入口"""
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -48,9 +49,29 @@ app.include_router(points.router)
 app.include_router(admin.router)
 
 
+_BOOT_TS = time.time()  # 进程启动时刻，用于健康检查的启动宽限期
+
+
 @app.get("/api/health", tags=["system"])
 def health():
-    return {"status": "ok", "service": "demu-steps"}
+    """健康检查：除了进程活着，还要确认调度线程最近 5 分钟跑成功过。
+
+    tick 每 60 秒一轮，一旦调度线程死掉/卡住，这里会转成 503，方便外部监控发现。
+    """
+    from fastapi.responses import JSONResponse
+
+    from app.scheduler import job_health
+
+    jobs = job_health()
+    tick = jobs.get("tick", {})
+    ago = tick.get("last_ok_ago")
+    # 刚启动的头 2 分钟还没跑过一轮 tick，属正常，给宽限期避免误报
+    booting = ago is None and (time.time() - _BOOT_TS) < 120
+    if (ago is None and not booting) or (ago is not None and ago > 300):
+        return JSONResponse(status_code=503, content={
+            "status": "degraded", "service": "demu-steps", "jobs": jobs,
+        })
+    return {"status": "ok", "service": "demu-steps", "jobs": jobs}
 
 
 @app.middleware("http")
