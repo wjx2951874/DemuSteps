@@ -24,8 +24,8 @@ _scheduler: BackgroundScheduler | None = None
 
 # 后台任务运行状态：用于卡死自愈（网络请求已全部带超时，这里是最后兜底）
 _JOB_STATE = {
-    "tick": {"running": False, "started_at": 0.0},
-    "afdian": {"running": False, "started_at": 0.0},
+    "tick": {"running": False, "started_at": 0.0, "last_ok_at": 0.0, "last_error": ""},
+    "afdian": {"running": False, "started_at": 0.0, "last_ok_at": 0.0, "last_error": ""},
 }
 _JOB_TIMEOUT_SECONDS = 900  # 单个任务超过 15 分钟未结束视为卡死
 
@@ -251,11 +251,30 @@ def _guarded(name: str, fn):
         st["started_at"] = time.time()
         try:
             fn()
+            st["last_ok_at"] = time.time()
+            st["last_error"] = ""
+        except Exception as exc:  # noqa: BLE001
+            st["last_error"] = f"{type(exc).__name__}: {exc}"[:200]
+            raise
         finally:
             st["running"] = False
             st["started_at"] = 0.0
     wrapper.__name__ = f"{fn.__name__}_guarded"
     return wrapper
+
+
+def job_health() -> dict:
+    """后台任务健康快照，供 /api/health 暴露（外部可据此判断调度是否还在跑）。"""
+    now = time.time()
+    out = {}
+    for name, st in _JOB_STATE.items():
+        out[name] = {
+            "running": st["running"],
+            "stuck_seconds": int(now - st["started_at"]) if st["running"] else 0,
+            "last_ok_ago": int(now - st["last_ok_at"]) if st["last_ok_at"] else None,
+            "last_error": st.get("last_error") or "",
+        }
+    return out
 
 
 def _watchdog_loop() -> None:
