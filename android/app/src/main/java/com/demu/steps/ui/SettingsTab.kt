@@ -282,7 +282,9 @@ fun SettingsTab(
             show = true,
             onDismiss = { accountPage = false },
             overlay = {
-                ConfirmDialog(
+                // 用独立窗口的确认框：OverlayDialog 的宿主在二级页窗口里拿不到，
+                // 会退回到主窗口的宿主上、被本窗口盖住（点退出什么都不弹）。
+                WindowConfirmDialog(
                     title = "退出登录",
                     message = "确定退出当前账户吗？",
                     confirmText = "退出",

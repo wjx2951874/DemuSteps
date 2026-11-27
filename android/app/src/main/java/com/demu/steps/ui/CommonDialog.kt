@@ -255,6 +255,93 @@ fun ConfirmDialog(
 }
 
 /**
+ * 独立窗口确认框：不依赖 Scaffold 的 overlay 宿主，自己开一个系统窗口，
+ * 因此能盖在任何二级页（本身也是 Dialog 窗口）之上。
+ * 用于「二级页里点退出，确认框必须当场弹出来」这种场景。
+ */
+@Composable
+fun WindowConfirmDialog(
+    title: String,
+    message: String,
+    confirmText: String = "确定",
+    cancelText: String? = null,
+    confirmDanger: Boolean = false,
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit = onDismiss,
+) {
+    if (!show) return
+    val confirmColors = if (confirmDanger) {
+        ButtonDefaults.textButtonColors(
+            color = MiuixTheme.colorScheme.errorContainer,
+            textColor = MiuixTheme.colorScheme.error,
+        )
+    } else {
+        ButtonDefaults.textButtonColorsPrimary()
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(),
+    ) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        DisposableEffect(Unit) {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0.3f)
+            onDispose { }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(MiuixTheme.colorScheme.surface),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                if (message.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = message,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (cancelText != null) {
+                        TextButton(
+                            text = cancelText,
+                            onClick = onCancel,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    TextButton(
+                        text = confirmText,
+                        onClick = {
+                            onConfirm()
+                            onDismiss()
+                        },
+                        colors = confirmColors,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * 全屏加载遮罩（MIUI/InstallerX 加载对话框观感：遮罩 + 居中圆角卡片 + 原生转圈 + 「加载中」文字）。
  *
  * - 半透明遮罩盖满整页（下层可见但不可点）；
