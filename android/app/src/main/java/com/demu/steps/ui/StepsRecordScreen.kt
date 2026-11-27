@@ -44,6 +44,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -73,6 +74,8 @@ fun StepsRecordScreen(
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
     initialSource: String = "all",
+    /** 进入时按该账户预筛选（账户卡片长按「刷步记录」） */
+    initialAccountId: Int? = null,
 ) {
     val scope = rememberCoroutineScope()
     val scroll = MiuixScrollBehavior()
@@ -83,10 +86,11 @@ fun StepsRecordScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
     var detail by remember { mutableStateOf<LogItem?>(null) }
+    var showHelp by remember { mutableStateOf(false) }
 
     var sourceFilter by remember { mutableStateOf(initialSource) }
     var daysFilter by remember { mutableIntStateOf(0) }
-    var accountFilter by remember { mutableIntStateOf(0) }
+    var accountFilter by remember { mutableIntStateOf(initialAccountId ?: 0) }
 
     LaunchedEffect(token) {
         val t = token ?: return@LaunchedEffect
@@ -173,6 +177,15 @@ fun StepsRecordScreen(
                 scrollBehavior = scroll,
                 title = "刷步记录",
                 navigationIcon = { MiuixBackButton(onClick = onBack) },
+                actions = {
+                    IconButton(onClick = { showHelp = true }) {
+                        Icon(
+                            imageVector = MiuixIcons.Info,
+                            contentDescription = "记录说明",
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
@@ -268,6 +281,15 @@ fun StepsRecordScreen(
             }
         }
     }
+
+    InfoDialog(
+        title = "刷步记录说明",
+        message = "每张卡片左侧色条：绿色为成功、红色为失败；点击卡片查看明细。\n\n" +
+            "首屏只取最近 200 条做本地筛选，切来源/时间/账户立即生效、不再请求接口；" +
+            "要更早的记录点页面底部「加载更早的记录」。",
+        show = showHelp,
+        onDismiss = { showHelp = false },
+    )
 
     detail?.let { lg ->
         OverlayBottomSheet(show = true, onDismissRequest = { detail = null }) {
