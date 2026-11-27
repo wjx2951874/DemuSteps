@@ -139,14 +139,15 @@
       <p><b>这一步要放在「从菜单中选取」外面</b>——两个分支走完都会执行到它，共用一处：</p>
       <p>把 <code>令牌</code> 存到 <code>Shortcuts/DemuToken.txt</code>，打开「<b>覆盖</b>」。</p>
       <div class="bad">存之前必须过一道闸：这套接口成功、失败都回 HTTP 200，账号密码输错时返回的是
-        <code>失败｜账号或密码错误</code>。少了判断，这句话会被<b>原样存成「令牌」</b>，之后每次运行都报令牌无效。</div>
+        <code>[失败] 账号或密码错误</code>。少了判断，这句话会被<b>原样存成「令牌」</b>，之后每次运行都报令牌无效。</div>
       <p>在「存储文件」<b>前面</b>加 3 个动作（登录、注册两条分支共用这一处）：</p>
       <ol>
         <li>「如果」：输入＝变量 <code>令牌</code>，条件「包含」，文本填 <code>失败</code>；</li>
         <li>里面放「显示提醒」，消息＝变量 <code>令牌</code>，再放「停止此快捷指令」；</li>
         <li>「结束如果」。</li>
       </ol>
-      <div class="tip">加了之后输错会直接弹「失败｜账号或密码错误」并停下，文件不会被写坏。</div>
+      <div class="tip">加了之后输错会直接弹「[失败] 账号或密码错误」并停下，文件不会被写坏。</div>
+      <div class="tip">显示规范：这一套接口第一行固定是识别行 <code>[成功]</code> 或 <code>[失败]</code>，只给快捷指令判断用。所有「显示提醒 / 显示结果 / 显示通知」之前加一个「替换文本」动作——打开「正则表达式」，查找 <code>^\[(成功|失败)\]\n</code>，替换留空，用户看到的就只有正文。</div>
       <div class="tip">位置不对就长按这个动作，从注册分支里拖到菜单下方、与菜单平级。</div>
     </div></div>
 
@@ -159,8 +160,8 @@
       <span class="act">设定变量</span>
       <p>在「否则」里：名称 <code>令牌</code>，输入＝<b>第 2 步「获取文件」的结果</b>。</p>
       <p class="goal">含义：本地已有令牌 → 直接复用，什么都不问。</p>
-      <div class="bad">文件也可能早就被写坏（里面存成 <code>失败｜账号或密码错误</code>）：直接复用会一路报令牌无效。
-      可以在这条「否则」最前面加「如果 令牌 <b>包含</b> <code>失败</code> → 删除 <code>Shortcuts/DemuToken.txt</code> →
+      <div class="bad">文件也可能早就被写坏（里面存成 <code>[失败] 账号或密码错误</code>）：直接复用会一路报令牌无效。
+      可以在这条「否则」最前面加「如果 令牌 <b>包含</b> <code>[失败]</code> → 删除 <code>Shortcuts/DemuToken.txt</code> →
       显示提醒「令牌文件坏了，请重新登录」→ 停止此快捷指令」，或者手动删文件重跑。</div>
     </div></div>
 
@@ -185,13 +186,13 @@
       <span class="act">获取 URL 的内容 → 设定变量</span>
       <p>方法 <b>GET</b>，结果存成变量 <code>账号清单</code>：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/accounts?token=〔插入变量 令牌〕</div>
-      <div class="note">有号时第一行是 <code>all|全部账号</code>；一个号都没有才会出现「失败｜还没有绑定 Zepp Life 账号…」。下面就用这个「失败」判断。</div>
+      <div class="note">有号时第一行是 <code>all|全部账号</code>；一个号都没有才会出现「[失败] 尚未绑定 Zepp Life 账号…」。下面就用这个「[失败]」判断。</div>
     </div></div>
 
     <div class="step"><div class="n">24</div><div class="c">
       <span class="branch">闸门</span>
       <span class="act">如果 → 否则 → 结束如果</span>
-      <p>条件：<code>账号清单</code> <b>包含</b>「<b>失败</b>」。</p>
+      <p>条件：<code>账号清单</code> <b>包含</b>「<b>[失败]</b>」。</p>
       <p>包含 → 往下走绑号（下面两步）；<b>否则</b> → 什么都不做，直接落到「结束如果」后面的刷步。</p>
       <div class="bad">要用「包含」，别用「等于」：清单里有账号行，等于永远比不出来。</div>
     </div></div>
@@ -213,12 +214,13 @@
       </table>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/bind?token=〔插入变量 令牌〕</div>
       <p>返回：</p>
-      <div class="box" data-copy>成功｜已绑定 主号
-账号ID=1｜随机 18000~25000 步｜余额 5</div>
+      <div class="box" data-copy>[成功]
+已绑定账号 主号
+账号ID=1，随机范围 18000~25000 步，余额 5 积分</div>
       <div class="note">先验证再扣费：密码不对<b>不扣</b>；通过后一次性扣 <b>5 积分</b>。新注册送 10 积分，够绑一个号 + 5 天日费。</div>
       <div class="tip">绑完<b>不用停</b>：它下面就是刷步，第一次运行＝「绑号 + 刷一次」一条线走完。</div>
-      <div class="bad">密码输错时返回 <code>失败｜Zepp Life 验证失败：…</code>，HTTP 依然是 200。
-      在绑定请求后面加「如果 上一步 <b>包含</b> <code>失败</code> → 显示提醒（上一步）→ 停止此快捷指令」，
+      <div class="bad">密码输错时返回 <code>[失败] Zepp Life 验证失败：…</code>，HTTP 依然是 200。
+      在绑定请求后面加「如果 上一步 <b>包含</b> <code>[失败]</code> → 显示提醒（上一步）→ 停止此快捷指令」，
       否则它会拿旧令牌继续刷步，让你误以为已经绑上了新号。</div>
     </div></div>
   </section>
@@ -235,10 +237,11 @@
     <div class="step"><div class="n">28</div><div class="c">
       <span class="act">显示结果</span>
       <p>输入＝上一步。成功时长这样（之后加了「提示方式」那阶段，就改用「显示通知」，这步可删）：</p>
-      <div class="box" data-copy>成功｜2/2 已刷｜余额 27
-主号 23,690 步
-小号 18,200 步</div>
-      <p class="goal">若返回 <code>失败｜还没有绑定 Zepp Life 账号，请先在 App 或网页端添加</code> → 令牌没问题，只是没绑号，做阶段 3。</p>
+      <div class="box" data-copy>[成功]
+2 个账号刷步完成，余额 27 积分
+- 主号 23,690 步
+- 小号 18,200 步</div>
+      <p class="goal">若返回 <code>[失败] 未匹配到账号，请先在 App 或网页绑定 Zepp Life 账号</code> → 令牌没问题，只是没绑号，做阶段 3。</p>
     </div></div>
   </section>
   <section>
@@ -424,8 +427,9 @@ Shortcuts/DemuNotice.txt</div>
       </table>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/settings?token=〔插入变量 令牌〕</div>
       <p>返回：</p>
-      <div class="box" data-copy>成功｜主号 已保存
-随机 18000~25000 步｜网页和 APP 已同步</div>
+      <div class="box" data-copy>[成功]
+账号 主号 设置已保存
+随机范围 18000~25000 步，网页与 APP 已同步</div>
       <div class="tip">这一份设置和网页端账号卡片、APP 刷步页<b>读的是同一张表</b>：从哪边改，另一边登录后看到的都是最新那组。</div>
     </div></div>
 
@@ -450,11 +454,12 @@ Shortcuts/DemuNotice.txt</div>
       <span class="branch">设置 · 查积分</span>
       <span class="act">显示提醒</span>
       <p>输入＝上一步。返回长这样：</p>
-      <div class="box" data-copy>成功｜余额 25 积分 · 2 个号
-今天合计 11 次 · 消耗 0 积分 · 额度按每个号各 25 次算
-· 小太阳：今天 8/25 次 · 已进入免日费期
-· 心有暖阳：今天 3/25 次 · 已进入免日费期
-· 令牌：我的手机 · 有效期至 2027-05-12</div>
+      <div class="box" data-copy>[成功]
+余额：25 积分，账号数：2
+今日合计：11 次，消耗：0 积分，额度按每个账号各 25 次计算
+- 小太阳：今日 8/25 次，已进入免日费期
+- 心有暖阳：今日 3/25 次，已进入免日费期
+- 令牌：我的手机，有效期至 2027-05-12</div>
       <div class="tip">看余额够不够下次刷、看日费还剩几天、看令牌什么时候到期——一个动作全解决。</div>
     </div></div>
 
@@ -469,11 +474,12 @@ Shortcuts/DemuNotice.txt</div>
       <span class="branch">设置 · 查记录</span>
       <span class="act">显示提醒</span>
       <p>输入＝上一步。返回长这样（失败的那条会带原因）：</p>
-      <div class="box" data-copy>成功｜最近 3 条记录
-11-14 02:41 主号 23,690 步
-11-13 22:10 小号 18,200 步
-11-13 21:02 主号 × Zepp Life 验证失败：密码不对
-余额 12 积分</div>
+      <div class="box" data-copy>[成功]
+最近 3 条记录
+- 11-14 02:41 主号 23,690 步
+- 11-13 22:10 小号 18,200 步
+- 11-13 21:02 主号：Zepp Life 验证失败（密码错误）
+余额：12 积分</div>
       <div class="bad">这两个分支查到结果就结束，记得同阶段 8 一样在分支末尾加「<b>停止此快捷指令</b>」，否则会掉进下面的刷步。</div>
     </div></div>
   </section>
@@ -509,7 +515,7 @@ Shortcuts/DemuNotice.txt</div>
       <span class="branch">设置 · 已付登记</span>
       <span class="act">显示提醒 + 停止此快捷指令</span>
       <p>输入＝上一步。能对上付款会直接告诉你到账多少、现在多少积分；对不上就只收下订单号等人工核对。</p>
-      <div class="note">返回里带 <code>失败｜</code> 说明订单号不对或已登记过，去网页「我的订单」能看到全部记录。</div>
+      <div class="note">返回里带 <code>[失败]</code> 说明订单号不对或已登记过，去网页「我的订单」能看到全部记录。</div>
     </div></div>
 
     <div class="step"><div class="n">60</div><div class="c">
@@ -518,8 +524,9 @@ Shortcuts/DemuNotice.txt</div>
       <p>提示「兑换码」→ 变量 <code>兑换码</code>，再 <b>POST</b>：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/redeem?token=〔插入变量 令牌〕&amp;code=〔插入变量 兑换码〕</div>
       <p>下一步「显示提醒」直接展示结果。成功长这样：</p>
-      <div class="box" data-copy>成功｜兑换成功，到账 30 积分 · 现在 55 积分 · 可以继续刷了</div>
-      <div class="bad">失败多半是码输错或已经用过：<code>失败｜兑换码无效 · 码别带空格，也别重复用</code>。连着试错会被限速，歇几分钟再来。</div>
+      <div class="box" data-copy>[成功]
+兑换成功，到账 30 积分，当前余额 55 积分</div>
+      <div class="bad">失败多为码输错或已使用：<code>[失败] 兑换码无效，请勿包含空格，且不可重复使用</code>。连续试错会触发限速，请稍后重试。</div>
     </div></div>
 
     <div class="step"><div class="n">61</div><div class="c">
@@ -528,16 +535,17 @@ Shortcuts/DemuNotice.txt</div>
       <p>方法 <b>GET</b>，然后在「自动化」里设成每天早上跑一次、通知结果：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/digest?token=〔插入变量 令牌〕</div>
       <p>返回长这样：</p>
-      <div class="box" data-copy>成功｜昨天 2 个号刷好了 · 一共 33,208 步
-今天已用 11 次 · 每个号各 25 次额度 · 余额 25 积分
-· 小太阳、心有暖阳</div>
+      <div class="box" data-copy>[成功]
+昨日 2 个账号刷步完成，共 33,208 步
+今日已用 11 次，每个账号各 25 次额度，余额 25 积分
+账号：小太阳、心有暖阳</div>
       <div class="tip">比每天手动点一下更省事：早上手机自己推一句昨晚战绩，顺手就知道要不要补刷。</div>
     </div></div>
   </section>
   <section>
     <h2>做完检查这几条</h2>
     <div class="tip">旧版那 30 多条文案我原样提取出来了，包括「好久不见！」「‼️设置账户数据」「随机数不同」这些，要去抄直接看 <a href="/shortcut/copy/" style="color:#9ecbff">旧版文案库</a>。</div>
-    <div class="tip">令牌失效会报 <code>失败｜令牌无效或已吊销，请在 step.handemu.com/shortcut/ 重新获取</code> → 删掉 <code>Shortcuts/DemuToken.txt</code> 再运行，会自动回到菜单重新登录/注册。</div>
+    <div class="tip">令牌失效会报 <code>[失败] 令牌无效，请访问 step.handemu.com/shortcut/ 重新获取</code> → 删掉 <code>Shortcuts/DemuToken.txt</code> 再运行，会自动回到菜单重新登录/注册。</div>
     <div class="tip">别先放主屏再跑第一次：第一次会弹菜单和输入框，先在 App 里跑通。</div>
     <div class="bad">键名写错会返回 422 或「缺少字段」（比如 <code>zepp_password</code> 少个 p）。按表核对。</div>
     <div class="bad">URL 里 <code>&amp;</code> 前后别加空格、别换行，否则参数被吃掉。</div>
