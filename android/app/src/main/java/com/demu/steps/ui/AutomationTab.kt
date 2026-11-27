@@ -67,6 +67,14 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.Icon
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.IntOffset
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -545,9 +553,14 @@ fun AutomationTab(
         }
     }
 
+    // 规则卡长按菜单（Miuix OverlayListPopup，锚在长按位置）
+    var delMenuRule by remember { mutableStateOf<RuleOut?>(null) }
+    var delMenuOpen by remember { mutableStateOf(false) }
+    var delMenuPos by remember { mutableStateOf(Offset.Zero) }
+
     fun requestDelete(rule: RuleOut) {
         confirmTitle = "删除规则"
-        confirmMessage = "确定删除这条自动化规则吗？"
+        confirmMessage = "「${rule.name.ifBlank { "未命名规则" }}」删除后将不再执行，且无法恢复。"
         confirmAction = action@{
             val t = currentToken ?: return@action
             scope.launch {
@@ -831,49 +844,27 @@ fun AutomationTab(
                             )
                             Spacer(Modifier.height(10.dp))
                             slots.forEachIndexed { index, sl ->
-                                // 时间用滚轮：时 / 分两列（选择类一律下拉，只有时间是滚轮）
-                                val seg = sl.t.trim().split(":")
-                                val sh = seg.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 0
-                                val sm = seg.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                // 时段不再用滚轮：滚轮和页面滚动抢手势，滑动列表时特别容易误改。
+                                // 改成可直接输入的「时:分」框，不打字就不会动。
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                    ) {
-                                        NumberPicker(
-                                            value = sh,
-                                            onValueChange = { nv ->
-                                                slots[index] = sl.copy(t = "${pad2(nv)}:${pad2(sm)}")
-                                            },
-                                            range = 0..23,
-                                            label = { pad2(it) },
-                                            itemHeight = 34.dp,
-                                            textStyle = MiuixTheme.textStyles.body1,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        NumberPicker(
-                                            value = sm,
-                                            onValueChange = { nv ->
-                                                slots[index] = sl.copy(t = "${pad2(sh)}:${pad2(nv)}")
-                                            },
-                                            range = 0..59,
-                                            label = { pad2(it) },
-                                            itemHeight = 34.dp,
-                                            textStyle = MiuixTheme.textStyles.body1,
-                                            modifier = Modifier.weight(1f),
-                                        )
+                                    Text(
+                                        text = "时段 ${index + 1}",
+                                        fontSize = 13.sp,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    SlotTimeField(value = sl.t) { newT ->
+                                        slots[index] = sl.copy(t = newT)
                                     }
                                     if (slots.size > 1) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.Center,
-                                        ) {
-                                            IconButton(onClick = { slots.removeAt(index) }) {
-                                                Icon(imageVector = MiuixIcons.Close, contentDescription = "移除时段")
-                                            }
+                                        IconButton(onClick = { slots.removeAt(index) }) {
+                                            Icon(imageVector = MiuixIcons.Close, contentDescription = "移除时段")
                                         }
+                                    } else {
+                                        Spacer(Modifier.width(48.dp))
                                     }
                                 }
                             }
@@ -1166,12 +1157,26 @@ fun AutomationTab(
                     Spacer(Modifier.height(12.dp))
 
                     rules.sortedByDescending { it.enabled }.forEach { rule ->
+                        Box {
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .pointerInput(rule.id) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val ev = awaitPointerEvent()
+                                            if (ev.type == PointerEventType.Press) {
+                                                delMenuPos = ev.changes.first().position
+                                            }
+                                        }
+                                    }
+                                }
                                 .combinedClickable(
                                     onClick = { openEdit(rule) },
-                                    onLongClick = { requestDelete(rule) },
+                                    onLongClick = {
+                                        delMenuRule = rule
+                                        delMenuOpen = true
+                                    },
                                 ),
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -1217,6 +1222,39 @@ fun AutomationTab(
                                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                 )
                             }
+                        }
+                        if (delMenuRule?.id == rule.id) {
+                            Box(
+                                modifier = Modifier
+                                    .offset { IntOffset(delMenuPos.x.toInt(), delMenuPos.y.toInt()) }
+                                    .size(1.dp),
+                            ) {
+                                OverlayListPopup(
+                                    show = delMenuOpen,
+                                    alignment = PopupPositionProvider.Align.BottomStart,
+                                    minWidth = 152.dp,
+                                    onDismissRequest = { delMenuOpen = false },
+                                ) {
+                                    ListPopupColumn {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    delMenuOpen = false
+                                                    requestDelete(rule)
+                                                }
+                                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                                        ) {
+                                            Text(
+                                                text = "删除规则",
+                                                fontSize = 15.sp,
+                                                color = MiuixTheme.colorScheme.error,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         }
                         Spacer(Modifier.height(10.dp))
                     }
@@ -1343,7 +1381,7 @@ private fun StepNumberField(title: String, value: Int, onChange: (Int) -> Unit) 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = title, fontSize = 16.sp, modifier = Modifier.weight(1f))
@@ -1355,7 +1393,33 @@ private fun StepNumberField(title: String, value: Int, onChange: (Int) -> Unit) 
                 digits.toIntOrNull()?.let { onChange(it.coerceIn(1000, 98800)) }
             },
             singleLine = true,
-            modifier = Modifier.width(120.dp),
+            // 用户反馈输入框偏大：120→92dp、字号 body2、内边距减半
+            textStyle = MiuixTheme.textStyles.body2,
+            modifier = Modifier.width(92.dp),
         )
     }
+}
+
+/** 时段输入：只收数字与冒号，凑满 HH:MM 且合法才写回（避免边打字边跳值） */
+@Composable
+private fun SlotTimeField(value: String, onChange: (String) -> Unit) {
+    var text by remember(value) { mutableStateOf(value) }
+    TextField(
+        value = text,
+        onValueChange = { v ->
+            val filtered = v.filter { it.isDigit() || it == ':' }.take(5)
+            text = filtered
+            val parts = filtered.split(":")
+            if (parts.size == 2 && parts[0].length == 2 && parts[1].length == 2) {
+                val h = parts[0].toIntOrNull()
+                val m = parts[1].toIntOrNull()
+                if (h != null && m != null && h in 0..23 && m in 0..59) {
+                    onChange("${pad2(h)}:${pad2(m)}")
+                }
+            }
+        },
+        singleLine = true,
+        textStyle = MiuixTheme.textStyles.body1,
+        modifier = Modifier.width(100.dp),
+    )
 }

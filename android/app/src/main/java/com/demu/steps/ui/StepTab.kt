@@ -1506,7 +1506,8 @@ private fun StepNumberField(title: String, value: Int, onChange: (Int) -> Unit) 
                 digits.toIntOrNull()?.let { onChange(it.coerceIn(1000, 98800)) }
             },
             singleLine = true,
-            modifier = Modifier.width(120.dp),
+            textStyle = MiuixTheme.textStyles.body2,
+            modifier = Modifier.width(92.dp),
         )
     }
 }
