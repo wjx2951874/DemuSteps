@@ -648,7 +648,7 @@ fun AutomationTab(
                         TextField(
                             value = ruleName,
                             onValueChange = { ruleName = it.take(30) },
-                            label = "规则名（可选，如：睡前刷步）",
+                            label = "规则名（可选）",
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
