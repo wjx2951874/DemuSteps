@@ -67,6 +67,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -643,6 +644,11 @@ fun AutomationTab(
                         .padding(paddingValues)
                         .padding(horizontal = 16.dp),
                 ) {
+                    // 大标题与第一张卡之间留白。
+                    // 原因：Miuix 的 largeTitle 顶栏把自己的高度算进 Scaffold 的 padding，但
+                    // 那份 padding 只到标题文字底边，标题下面几乎不留空 —— 内容会紧贴大标题。
+                    // 这里显式补 20dp，是一级页那种「大标题 → 分组卡」的观感距离。
+                    Spacer(Modifier.height(20.dp))
                     // 规则名：学小米自动化的「名称 + 条件 + 动作」结构，第一行先命名
                     Card(modifier = Modifier.fillMaxWidth()) {
                         TextField(
@@ -883,10 +889,10 @@ fun AutomationTab(
                     }
                     Spacer(Modifier.height(16.dp))
 
+                    // 执行细节：与「触发条件 / 执行选项」同级的分组，不再塞成卡内一行标题
+                    GroupTitle("执行细节")
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = "执行细节", fontSize = 14.sp)
-                            Spacer(Modifier.height(4.dp))
+                        Column {
                             IntegerSpinner(
                                 title = "随机延迟",
                                 selected = slotWindow,
@@ -894,6 +900,7 @@ fun AutomationTab(
                                 label = { if (it == 0) "不延迟" else "±$it 分钟" },
                                 onSelect = { slotWindow = it },
                             )
+                            ItemDivider()
                             IntegerSpinner(
                                 title = "分段提交",
                                 selected = slotStages,
@@ -902,6 +909,7 @@ fun AutomationTab(
                                 onSelect = { slotStages = it },
                             )
                             if (slotStages > 1) {
+                                ItemDivider()
                                 IntegerSpinner(
                                     title = "分段间隔",
                                     selected = slotGap,
@@ -916,13 +924,13 @@ fun AutomationTab(
 
                     GroupTitle("执行选项")
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column {
                             SwitchPreference(
                                 checked = skipDone,
                                 onCheckedChange = { skipDone = it },
                                 title = "当天已刷过则跳过",
                             )
-                            Spacer(Modifier.height(4.dp))
+                            ItemDivider()
                             IntegerSpinner(
                                 title = "失败重试",
                                 selected = retryCount,
@@ -931,6 +939,7 @@ fun AutomationTab(
                                 onSelect = { retryCount = it },
                             )
                             if (retryCount > 0) {
+                                ItemDivider()
                                 IntegerSpinner(
                                     title = "重试间隔",
                                     selected = retryGap,
@@ -939,7 +948,7 @@ fun AutomationTab(
                                     onSelect = { retryGap = it },
                                 )
                             }
-                            Spacer(Modifier.height(8.dp))
+                            ItemDivider()
                             IntegerSpinner(
                                 title = "多账号错峰",
                                 selected = stagger,
@@ -1284,5 +1293,15 @@ private fun IntegerSpinner(
         },
         selectedIndex = index,
         onSelectedIndexChange = { i -> onSelect(options[i]) },
+    )
+}
+
+/** 分组卡内的行间分割线：起点缩进 16dp 与标题文字对齐，颜色用 Miuix 的淡分隔色 */
+@Composable
+private fun ItemDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 16.dp),
+        thickness = 0.5.dp,
+        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f),
     )
 }
