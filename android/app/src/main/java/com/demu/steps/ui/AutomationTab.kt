@@ -3,6 +3,7 @@ package com.demu.steps.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1115,24 +1116,27 @@ fun AutomationTab(
                         }
                     }
                 } else {
-                    // 概览条：让页面先给结论（几条在跑、支持哪些能力）
+                    // 概览条：一行给结论（在跑几条 / 共几条）
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "运行中 ${rules.count { it.enabled }} 条 · 共 ${rules.size} 条",
-                                    fontSize = 15.sp,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "支持多时段、随机延迟、分段提交、失败重试、账号错峰",
-                                    fontSize = 12.sp,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                )
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (rules.any { it.enabled }) MiuixTheme.colorScheme.primary
+                                        else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.25f)
+                                    ),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "运行中 ${rules.count { it.enabled }} 条 · 共 ${rules.size} 条",
+                                fontSize = 15.sp,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -1148,11 +1152,16 @@ fun AutomationTab(
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = MiuixIcons.Timer,
-                                        contentDescription = null,
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (rule.enabled) MiuixTheme.colorScheme.primary
+                                                else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.25f)
+                                            ),
                                     )
-                                    Spacer(Modifier.width(12.dp))
+                                    Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = rule.name.ifBlank { freqSummary(rule) },
