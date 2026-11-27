@@ -128,8 +128,21 @@ fun AutomationTab(
 
     onRecordOpenChange: (Boolean) -> Unit = {},
 ) {
-    var rules by remember { mutableStateOf<List<RuleOut>>(emptyList()) }
-    var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
+    // 直接从本地缓存起渲染：切 Tab 重建时不会先空一帧再填（省掉一次可见的「闪空」）
+    var rules by remember {
+        mutableStateOf(
+            Store.rulesCache?.let { c ->
+                runCatching { cacheJson.decodeFromString(ListSerializer(RuleOut.serializer()), c) }.getOrNull()
+            } ?: emptyList()
+        )
+    }
+    var accounts by remember {
+        mutableStateOf(
+            Store.accountsCache?.let { c ->
+                runCatching { cacheJson.decodeFromString(ListSerializer(AccountOut.serializer()), c) }.getOrNull()
+            } ?: emptyList()
+        )
+    }
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val currentToken by rememberUpdatedState(token)
@@ -1072,8 +1085,10 @@ fun AutomationTab(
             }
         } else {
             // 规则列表滚动状态：顶层 remember + LaunchedEffect（非二级页，backdrop 需要 tick 驱动重录）
+            // 仅液态模式才收集滚动：固定/悬浮模式无 backdrop，无条件重录只会白掉帧
             val listScroll = rememberScrollState()
-            LaunchedEffect(listScroll) {
+            LaunchedEffect(listScroll, barStyle) {
+                if (barStyle != 2) return@LaunchedEffect
                 androidx.compose.runtime.snapshotFlow { listScroll.value }.collect { ScrollTick.value++ }
             }
             Column(

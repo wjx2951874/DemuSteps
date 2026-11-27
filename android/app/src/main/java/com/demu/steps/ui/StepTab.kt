@@ -286,7 +286,14 @@ fun StepTab(
     /** 打开「刷步记录」二级页（与自动化页右上角 i 同一个页面） */
     onOpenRecord: () -> Unit = {},
 ) {
-    var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
+    // 直接从本地缓存起渲染：切 Tab 重建时不会先空一帧再填（省掉一次可见的「闪空」）
+    var accounts by remember {
+        mutableStateOf(
+            Store.accountsCache?.let { c ->
+                runCatching { cacheJson.decodeFromString(ListSerializer(AccountOut.serializer()), c) }.getOrNull()
+            } ?: emptyList()
+        )
+    }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     // 刷步进行中的进度框（用户要求：带进度条的持续框，不盖全屏）
@@ -430,9 +437,12 @@ fun StepTab(
     }
     var batchSteps by remember { mutableFloatStateOf(15000f) }
 
-    // 滚动 tick：驱动液态玻璃 backdrop 重录（滚动不黑块）
+    // 滚动 tick：只服务液态玻璃 backdrop 重录。
+    // 非液态模式（固定/悬浮）不需要重录，原来无条件收集滚动、每帧把整屏内容层重绘一次，
+    // 是切换/滑动掉帧的一大来源——这里按底栏形态短路。
     val sScroll = rememberScrollState()
-    LaunchedEffect(sScroll) {
+    LaunchedEffect(sScroll, barStyle) {
+        if (barStyle != 2) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { sScroll.value }.collect { ScrollTick.value++ }
     }
 

@@ -75,15 +75,14 @@ fun MainScreen(
     // 否则切换瞬间会先合成上一页的旧帧，出现「重影闪一下」（用户实测）。
     var transitionMask by remember { mutableStateOf(false) }
     LaunchedEffect(subPageVisible, recordOpen, selected) {
-        ScrollTick.value++
         // 页面交换的那一帧先盖上同色遮罩，等新版布局落定再撤掉：
         // 旧页面（含它的大标题层）不会与新页面叠成「整页重影」。
         transitionMask = true
         withFrameNanos { }
         withFrameNanos { }
         transitionMask = false
-        // 遮罩撤掉后再推一次 tick：胶囊按新布局重录玻璃 backdrop，避免继续吃上一页的旧帧
-        withFrameNanos { }
+        // 只推一次 tick：原先这里推了两次，等于整屏玻璃 backdrop 录两遍，
+        // 低端机上光这一步就是几十毫秒的掉帧——切换卡顿的主要来源。
         ScrollTick.value++
     }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
@@ -164,7 +163,9 @@ fun MainScreen(
         },
         bottomBar = {
             // 普通模式：固定导航栏走槽（内容自动避让）；二级页打开时不显示
-            if (!subPageVisible && !recordOpen && barStyle == 0 && !transitionMask &&
+            // 切 Tab 的过渡帧里不再隐藏底栏：原来带 !transitionMask，等于每次切页底栏消失 3 帧再弹回来，
+            // 视觉上就是「闪一下 + 顿一下」，跟内容区掉帧叠在一起就成了明显卡顿。
+            if (!subPageVisible && !recordOpen && barStyle == 0 &&
                 OverlayLayer.active.intValue == 0
             ) {
                 LiquidNavBar(
@@ -199,7 +200,10 @@ fun MainScreen(
                     //    RenderNode 会拿旧尺寸的纹理先合成一帧 —— 这就是「整页重影」。
                     //    二级页/记录页不需要这个层（胶囊此时不显示），直接不带。
                     .then(
-                        if (!subPageVisible && !recordOpen) Modifier.graphicsLayer { ScrollTick.value } else Modifier,
+                        // 只有液态玻璃模式才需要这层：它的唯一作用是「滚动即重绘 → backdrop 重录」。
+                        // 固定/悬浮模式下挂它等于白建一个全屏独立层、每次 tick 整屏重绘，
+                        // 而没有任何玻璃去采样它——纯掉帧开销，所以按底栏形态挂。
+                        if (barStyle == 2 && !subPageVisible && !recordOpen) Modifier.graphicsLayer { ScrollTick.value } else Modifier,
                     )
                     .then(
                         // 二级页/记录页不录制 backdrop：胶囊此时不显示，留着旧纹理就是重影来源
@@ -262,7 +266,8 @@ fun MainScreen(
 
             // 悬浮胶囊 overlay：录制容器之外（不污染录制层）、内容 Box 之内（采样坐标同根可换算）
             // 二级页打开时不显示（用户要求：二级页底部 Tab 取消）
-            if (!subPageVisible && !recordOpen && barStyle != 0 && !transitionMask &&
+            // 过渡帧里同样保持显示，避免胶囊每切一次页都消失-重录-复现（重录本身很贵）
+            if (!subPageVisible && !recordOpen && barStyle != 0 &&
                 OverlayLayer.active.intValue == 0
             ) {
                 Box(
