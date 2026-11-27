@@ -15,6 +15,7 @@ import pytz
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.billing import balance, release_request, reserve_request
+from app.config import MAX_STEPS
 from app.database import AutomationRule, SessionLocal, StepLog, ZeppAccount, load_json
 from app.tzutil import day_start_utc
 from app.security import decrypt_zepp_secret
@@ -75,6 +76,8 @@ def _parse_slots(rule: AutomationRule) -> list[dict]:
                 "window": max(0, min(180, int(item.get("window") or 0))),
                 "stages": max(1, min(3, int(item.get("stages") or 1))),
                 "gap": max(1, min(10, int(item.get("gap") or 5))),
+                # 该时段独立目标步数（0 = 跟随规则全局策略），用于按时间递进刷步
+                "steps": max(0, min(MAX_STEPS, int(item.get("steps") or 0))),
             })
     if not out:
         out = [{"t": f"{rule.hour:02d}:{rule.minute:02d}", "window": 0, "stages": 1, "gap": 5}]
@@ -253,9 +256,12 @@ def _write_step_log(rule, account, steps: int, ok: bool, msg: str,
 
 
 def _run_account(rule, account, entry: dict | None,
-                 stages: int = 1, gap_min: int = 5) -> bool:
-    """单账号一轮：计费预检（短事务）→ 网络刷步（不持锁）→ 结算写日志（短事务）。"""
-    steps = _resolve_steps(rule, account, entry)
+                 stages: int = 1, gap_min: int = 5, slot_steps: int = 0) -> bool:
+    """单账号一轮：计费预检（短事务）→ 网络刷步（不持锁）→ 结算写日志（短事务）。
+
+    slot_steps > 0 时用该时段自己的目标步数（覆盖规则全局策略），实现按时间递进。
+    """
+    steps = slot_steps if slot_steps > 0 else _resolve_steps(rule, account, entry)
     zepp_user = decrypt_zepp_secret(account.zepp_user)
     zepp_pwd = decrypt_zepp_secret(account.zepp_password)
     label = mask_account(zepp_user)
@@ -353,7 +359,8 @@ def _run_rule_slot(rule_id: int, slot_index: int) -> None:
             steps = _resolve_steps(rule, account, entry)
             ok = _run_account(rule, account, entry,
                               stages=int(slot.get("stages") or 1),
-                              gap_min=int(slot.get("gap") or 5))
+                              gap_min=int(slot.get("gap") or 5),
+                              slot_steps=int(slot.get("steps") or 0))
             if not ok and int(rule.retry_count or 0) > 0:
                 _enqueue_retry(rule.id, rule.user_id, account.id, steps,
                                int(rule.retry_count) - 1, int(rule.retry_gap or 10))

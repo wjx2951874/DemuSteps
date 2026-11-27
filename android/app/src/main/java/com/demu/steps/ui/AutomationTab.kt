@@ -201,6 +201,10 @@ fun AutomationTab(
     var slotGap by remember { mutableIntStateOf(5) }
     var retryCount by remember { mutableIntStateOf(0) }
     var retryGap by remember { mutableIntStateOf(10) }
+    // 时段编辑弹窗：列表里只显示文本，点开弹窗才编辑，彻底避免滑动时误触输入框
+    var editSlotIndex by remember { mutableIntStateOf(-1) }
+    var editSlotTime by remember { mutableStateOf("") }
+    var editSlotSteps by remember { mutableStateOf("") }
     var stagger by remember { mutableIntStateOf(0) }
     var skipDone by remember { mutableStateOf(false) }
     var everyN by remember { mutableIntStateOf(2) }
@@ -390,6 +394,8 @@ fun AutomationTab(
                     put("window", slotWindow)
                     put("stages", slotStages)
                     put("gap", slotGap)
+                    // 每时段可单独定目标步数（0 = 跟随规则全局策略），实现「8点1000步、9点2000步」这种递进
+                    put("steps", sl.steps)
                 })
             }
         }
@@ -468,10 +474,10 @@ fun AutomationTab(
                 loadRules()
             } catch (e: ApiException) {
                 saving = false
-                if (e.unauthorized) onSessionExpired() else showInfo("保存失败", e.message ?: "保存失败，请稍后重试")
+                if (e.unauthorized) onSessionExpired() else PlatformHooks.toast("保存失败：${(e.message ?: "请稍后重试").take(24)}")
             } catch (e: Exception) {
                 saving = false
-                showInfo("网络错误", "网络异常，请检查网络")
+                PlatformHooks.toast("保存失败：网络异常")
             }
         }
     }
@@ -506,6 +512,8 @@ fun AutomationTab(
                     put("window", slotWindow)
                     put("stages", slotStages)
                     put("gap", slotGap)
+                    // 每时段可单独定目标步数（0 = 跟随规则全局策略），实现「8点1000步、9点2000步」这种递进
+                    put("steps", sl.steps)
                 })
             }
         }
@@ -648,7 +656,7 @@ fun AutomationTab(
                                     imageVector = MiuixIcons.Ok,
                                     contentDescription = "保存",
                                     tint = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.size(26.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             }
                         },
@@ -669,27 +677,26 @@ fun AutomationTab(
                     // 那份 padding 只到标题文字底边，标题下面几乎不留空 —— 内容会紧贴大标题。
                     // 这里显式补 20dp，是一级页那种「大标题 → 分组卡」的观感距离。
                     Spacer(Modifier.height(20.dp))
-                    // 规则名：学小米自动化的「名称 + 条件 + 动作」结构，第一行先命名
+                    // 名称与开关同一张卡：小米自动化就是「名称」行 + 「启用」行的紧凑结构
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                            // 与编辑账户页一致：label 初始在框内，聚焦/有内容时上浮
-                            TextField(
-                                value = ruleName,
-                                onValueChange = { ruleName = it.take(30) },
-                                label = "规则名",
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                        Column {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                                // label 初始在框内，聚焦/有内容时上浮
+                                TextField(
+                                    value = ruleName,
+                                    onValueChange = { ruleName = it.take(30) },
+                                    label = "规则名",
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            ItemDivider()
+                            SwitchPreference(
+                                checked = enabled,
+                                onCheckedChange = { enabled = it },
+                                title = "启用规则",
                             )
                         }
-                    }
-                    Spacer(Modifier.height(16.dp))
-
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        SwitchPreference(
-                            checked = enabled,
-                            onCheckedChange = { enabled = it },
-                            title = "启用规则",
-                        )
                     }
                     // 启用规则 → 触发条件收紧：GroupTitle 自带 16dp 上边距，这里只留 4dp
                     Spacer(Modifier.height(4.dp))
@@ -842,8 +849,17 @@ fun AutomationTab(
                             slots.forEachIndexed { index, sl ->
                                 // 时段不再用滚轮：滚轮和页面滚动抢手势，滑动列表时特别容易误改。
                                 // 改成可直接输入的「时:分」框，不打字就不会动。
+                                // 列表里不放输入框：滑动列表时手指压在输入框上极易误触发键盘/改值。
+                                // 这里只显示文本，点一下开弹窗编辑（时间 + 该时段目标步数）。
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            editSlotIndex = index
+                                            editSlotTime = sl.t
+                                            editSlotSteps = if (sl.steps > 0) sl.steps.toString() else ""
+                                        }
+                                        .padding(vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
@@ -852,9 +868,13 @@ fun AutomationTab(
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                     )
                                     Spacer(Modifier.weight(1f))
-                                    SlotTimeField(value = sl.t) { newT ->
-                                        slots[index] = sl.copy(t = newT)
-                                    }
+                                    Text(text = sl.t, fontSize = 15.sp)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = if (sl.steps > 0) "${sl.steps} 步" else "跟随规则",
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                    )
                                     if (slots.size > 1) {
                                         IconButton(onClick = { slots.removeAt(index) }) {
                                             Icon(imageVector = MiuixIcons.Close, contentDescription = "移除时段")
@@ -1273,8 +1293,67 @@ fun AutomationTab(
         // （原 OverlayBottomSheet 确认弹窗已按用户要求移除：直接保存，Toast 提示「自动化已保存」）
     }
 
-    // 保存中全屏加载（居中 64dp 大转圈，用户要求覆盖全屏）
-    FullScreenLoading(show = saving)
+    // 时段编辑弹窗（居中小窗，含时间与目标步数；确定时校验）
+    if (editSlotIndex in slots.indices) {
+        HyperDialog(
+            show = true,
+            title = "时段 ${editSlotIndex + 1}",
+            onDismiss = { editSlotIndex = -1 },
+            centered = true,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                TextField(
+                    value = editSlotTime,
+                    onValueChange = { v ->
+                        editSlotTime = v.filter { it.isDigit() || it == ':' }.take(5)
+                    },
+                    label = "时间（HH:MM）",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                TextField(
+                    value = editSlotSteps,
+                    onValueChange = { v ->
+                        editSlotSteps = v.filter { it.isDigit() }.take(6)
+                    },
+                    label = "目标步数（留空 = 跟随规则）",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        text = "取消",
+                        onClick = { editSlotIndex = -1 },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = "确定",
+                        onClick = {
+                            val t = editSlotTime.trim()
+                            if (!Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(t)) {
+                                PlatformHooks.toast("时间格式应为 HH:MM")
+                                return@TextButton
+                            }
+                            if (slots.withIndex().any { it.index != editSlotIndex && it.value.t == t }) {
+                                PlatformHooks.toast("该时段已存在")
+                                return@TextButton
+                            }
+                            val st = editSlotSteps.toIntOrNull() ?: 0
+                            slots[editSlotIndex] = slots[editSlotIndex].copy(
+                                t = t,
+                                steps = if (st <= 0) 0 else st.coerceIn(1000, 98800),
+                            )
+                            editSlotIndex = -1
+                        },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
 
     InfoDialog(
         title = infoTitle,
@@ -1396,26 +1475,3 @@ private fun StepNumberField(title: String, value: Int, onChange: (Int) -> Unit) 
     }
 }
 
-/** 时段输入：只收数字与冒号，凑满 HH:MM 且合法才写回（避免边打字边跳值） */
-@Composable
-private fun SlotTimeField(value: String, onChange: (String) -> Unit) {
-    var text by remember(value) { mutableStateOf(value) }
-    TextField(
-        value = text,
-        onValueChange = { v ->
-            val filtered = v.filter { it.isDigit() || it == ':' }.take(5)
-            text = filtered
-            val parts = filtered.split(":")
-            if (parts.size == 2 && parts[0].length == 2 && parts[1].length == 2) {
-                val h = parts[0].toIntOrNull()
-                val m = parts[1].toIntOrNull()
-                if (h != null && m != null && h in 0..23 && m in 0..59) {
-                    onChange("${pad2(h)}:${pad2(m)}")
-                }
-            }
-        },
-        singleLine = true,
-        textStyle = MiuixTheme.textStyles.body1,
-        modifier = Modifier.width(100.dp),
-    )
-}
