@@ -185,6 +185,9 @@ fun MainScreen(
         val sbTopDp = with(LocalDensity.current) {
             WindowInsets.statusBars.getTop(LocalDensity.current).toDp()
         }
+        // 外层整屏 Box（不吃 Scaffold 的 padding）：二级页就画在这一层，
+        // 与主页面同根 → Miuix 弹层（下拉 / 确认框）的锚点、dim 遮罩全部走同一套坐标系。
+        Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -192,8 +195,7 @@ fun MainScreen(
                 .then(
                     if (subPageVisible) Modifier.offset(y = -sbTopDp) else Modifier
                 ),
-        ) {
-            // 录制容器：液态玻璃开启时把页面内容录进 backdrop（胶囊在容器外，不递归）
+        ) {            // 录制容器：液态玻璃开启时把页面内容录进 backdrop（胶囊在容器外，不递归）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -311,20 +313,18 @@ fun MainScreen(
                 onDismiss = onErrorDismiss,
             )
         }
-    }
-    }
 
-    // 二级页覆盖层：盖在 Scaffold 之上（含顶栏/状态栏/底栏），真·全屏。
-    // 与主界面同一个窗口 → 二级页里触发的 Miuix 弹层（下拉、确认框、提示框）
-    // 会画在同一个 MiuixPopupHost 里，正常显示在最上层；独立 Dialog 窗口做不到这一点。
-    SubPageHost.content?.let { sub ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(surface),
-        ) {
-            sub()
+        // 二级页覆盖层：整屏（含顶栏/状态栏），与主页面同根。
+        // 承在 Scaffold content 里而不是外面，Miuix 弹层的锚点/遮罩坐标系才对得上。
+        SubPageHost.content?.let { sub ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(surface),
+            ) { sub() }
         }
+        }
+    }
     }
 
     // 登录/注册全屏覆盖层：盖在 Scaffold 之上（含顶栏/底栏），真·全屏
