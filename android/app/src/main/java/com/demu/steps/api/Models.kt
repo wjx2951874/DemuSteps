@@ -320,6 +320,8 @@ data class PointsOut(
 @Serializable
 data class AccountUsageOut(
     val id: Int = 0,
+    /** 账号备注名（未设则「账号 N」） */
+    val label: String = "",
     val used: Int = 0,
     @SerialName("next_no") val nextNo: Int = 1,
     @SerialName("daily_due") val dailyDue: Int = 0,

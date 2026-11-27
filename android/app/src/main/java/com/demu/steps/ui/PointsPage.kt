@@ -208,9 +208,41 @@ fun PointsPage(
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth()) {
-                        StatCol("今日已用", points?.let { "${it.usedToday} 次" } ?: "—", textColor, Modifier.weight(1f))
+                        StatCol("今日合计", points?.let { "${it.usedToday} 次" } ?: "—", textColor, Modifier.weight(1f))
                         StatCol("累计已用", points?.let { "${it.totalUsed} 次" } ?: "—", textColor, Modifier.weight(1f))
                         StatCol("累计充值", points?.let { "${it.totalRecharged} 积分" } ?: "—", textColor, Modifier.weight(1f))
+                    }
+                    val usageList = points?.accountUsage.orEmpty()
+                    if (usageList.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Box(
+                            Modifier.fillMaxWidth().height(1.dp)
+                                .background(textColor.copy(alpha = 0.10f))
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        usageList.forEach { a ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    a.label.ifBlank { "账号 ${a.id}" },
+                                    fontSize = 12.5.sp,
+                                    color = textColor.copy(alpha = 0.85f),
+                                )
+                                Text(
+                                    "${a.used} / ${a.freeRequests} 次",
+                                    fontSize = 12.5.sp,
+                                    color = textColor.copy(alpha = 0.55f),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "额度按每个 Zepp 号单独算，互不占用",
+                            fontSize = 11.sp,
+                            color = textColor.copy(alpha = 0.5f),
+                        )
                     }
                 }
             }
