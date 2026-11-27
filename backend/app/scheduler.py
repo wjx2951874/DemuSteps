@@ -9,7 +9,7 @@ import os
 import random
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytz
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -33,6 +33,9 @@ _JOB_STATE = {
     "afdian": {"running": False, "started_at": 0.0, "last_ok_at": 0.0, "last_error": ""},
 }
 _JOB_TIMEOUT_SECONDS = 900  # 单个任务超过 15 分钟未结束视为卡死
+
+# 时段补跑窗：到点后 N 分钟内仍可补执行一次（防 tick 抖动 / 容器重启导致当天漏刷）
+CATCHUP_MINUTES = 15
 
 
 def _parse_int_list(text: str) -> list[int]:
@@ -141,21 +144,53 @@ def _today_key(now: datetime) -> str:
     return now.strftime("%Y-%m-%d")
 
 
+def _run_keys(rule: AutomationRule) -> set[str]:
+    """已执行时段键（逗号分隔存在 last_run_key，SQLite 不截断长度）。"""
+    raw = (rule.last_run_key or "").strip()
+    return {k.strip() for k in raw.split(",") if k.strip()}
+
+
+def _prune_run_keys(keys: set[str], today: str) -> set[str]:
+    """只保留今天和昨天的键，避免长期膨胀。"""
+    yesterday = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    return {k for k in keys if k[:10] in (today, yesterday)}
+
+
 def _due_slots(rule: AutomationRule, now: datetime, today: str) -> list[tuple[int, str, dict]]:
-    """当前分钟命中的时段；窗口内偏移按 规则+日期+序号 固定，重启后不漂移。"""
+    """当前分钟命中的时段。
+
+    - 随机窗口偏移按 规则+日期+时段 固定，重启后不漂移；
+    - 命中后允许 CATCHUP_MINUTES 的补跑窗：tick 抖动 / 容器重启错过那一分钟时，
+      仍能在窗口内补执行一次，而不是当天作废；
+    - 时段键用「目标日期#HH:MM」，改时段列表不会因序号错位重复执行；
+    - 23:5x 的时段跨零点时，用昨天的目标日期继续匹配补跑窗。
+    """
     minute_now = now.hour * 60 + now.minute
+    done = _run_keys(rule)
     out: list[tuple[int, str, dict]] = []
     for i, slot in enumerate(_parse_slots(rule)):
-        h, m = (int(x) for x in slot["t"].split(":"))
+        slot_t = slot["t"]
+        h, m = (int(x) for x in slot_t.split(":"))
         base = h * 60 + m
         window = int(slot.get("window") or 0)
         offset = random.Random(f"{rule.id}:{today}:{i}").randint(0, window) if window > 0 else 0
-        if minute_now != base + offset:
-            continue
-        key = f"{today}#{i}"
-        if rule.last_run_key == key:
-            continue
-        out.append((i, key, slot))
+        target = base + offset
+
+        # 目标可能在今天，也可能是昨天（仅跨零点场景）
+        for day_shift in (0, -1440):
+            start = target + day_shift
+            if not (start <= minute_now <= start + CATCHUP_MINUTES):
+                continue
+            if day_shift:
+                base_date = datetime.strptime(today, "%Y-%m-%d") - timedelta(days=1)
+                key_date = base_date.strftime("%Y-%m-%d")
+            else:
+                key_date = today
+            key = f"{key_date}#{slot_t}"
+            if key in done:
+                break
+            out.append((i, key, slot))
+            break
     return out
 
 
@@ -383,8 +418,12 @@ def _tick() -> None:
         for rule in rules:
             if not _frequency_match(rule, now):
                 continue
+            keys = _prune_run_keys(_run_keys(rule), today)
             for slot_index, key, _slot in _due_slots(rule, now, today):
-                rule.last_run_key = key
+                if key in keys:
+                    continue
+                keys.add(key)
+                rule.last_run_key = ",".join(sorted(keys))
                 rule.last_run_date = today
                 db.commit()
                 threading.Thread(
