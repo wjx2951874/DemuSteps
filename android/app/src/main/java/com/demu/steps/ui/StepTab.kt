@@ -1409,13 +1409,14 @@ fun StepTab(
             onDismissRequest = { resultState = null },
         ) {
             MiuixResultContent(
-                icon = if (st.items.any { !it.ok }) MiuixIcons.Close else MiuixIcons.Ok,
+                // 顶部 76dp 蓝底大对勾太抢眼（用户多次打回）：去掉图标，
+                // 成败由标题 + 每个账号卡片自己的配色/图标表达
+                icon = null,
                 title = st.title,
                 subtitle = st.subtitle,
                 confirmText = "完成",
                 onConfirm = { resultState = null },
             ) {
-            
             st.items.forEach { item ->
                 // 成功卡：primaryContainer 底 + 对勾；失败卡：errorContainer 底 + 错误图标（InstallerX 同款分色）
                 Card(
