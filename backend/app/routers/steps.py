@@ -210,7 +210,7 @@ def history(
     total = q.count()
     rows = q.order_by(StepLog.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
     # 老记录可能没存规则名（或规则后来改过名）：按 rule_id 回查当前规则名兜底
-    missing = {r.rule_id for r in rows if r.rule_id and not r.rule_name}
+    missing = {r.rule_id for r in rows if r.rule_id}
     live_names = {}
     if missing:
         live_names = {
@@ -233,7 +233,7 @@ def history(
                 "source": r.source,
                 "message": r.message,
                 "rule_id": r.rule_id,
-                "rule_name": r.rule_name or (live_names.get(r.rule_id) if r.rule_id else None),
+                "rule_name": (live_names.get(r.rule_id) if r.rule_id else None) or r.rule_name,
                 "created_at": (bj_iso(r.created_at)),
             }
             for r in rows
