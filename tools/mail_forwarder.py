@@ -19,6 +19,7 @@ import email
 import imaplib
 import json
 import os
+import re
 import smtplib
 import ssl
 import sys
@@ -126,10 +127,8 @@ def poll_once(state: dict) -> dict:
             if not isinstance(item, tuple) or len(item) < 2:
                 continue
             meta, raw = item[0], item[1]
-            uid = 0
-            for token in meta.decode("utf-8", "ignore").split():
-                if token.startswith("UID"):
-                    uid = int(token.split(":")[-1])
+            match = re.search(rb"UID\s+(\d+)", meta)
+            uid = int(match.group(1)) if match else 0
             if uid <= last_uid:
                 continue
             fwd = build_forward(raw)
