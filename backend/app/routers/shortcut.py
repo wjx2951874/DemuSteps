@@ -518,6 +518,9 @@ def run(
             source="shortcut",
             message=msg[:500],
         ))
+        if ok:
+            from app.trial_guard import settle_deferred
+            settle_deferred(db, uid)
     db.commit()
 
     total = len(rows)

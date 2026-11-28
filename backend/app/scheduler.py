@@ -244,6 +244,10 @@ def _write_step_log(rule, account, steps: int, ok: bool, msg: str,
             rule_id=rule.id,
             rule_name=rule.name or None,
         ))
+        if ok:
+            # 首次刷步成功 → 补发中风险账户的试用尾款
+            from app.trial_guard import settle_deferred
+            settle_deferred(db, rule.user_id)
         db.commit()
         return balance(db, rule.user_id)
     except Exception as exc:

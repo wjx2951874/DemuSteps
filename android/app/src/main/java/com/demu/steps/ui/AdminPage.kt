@@ -38,6 +38,11 @@ import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.unauthorized
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -84,6 +89,9 @@ fun AdminPage(
     var rulesDraft by remember { mutableStateOf("") }
     var rulesSaving by remember { mutableStateOf(false) }
     var afdianDraft by remember { mutableStateOf("") }
+    // 试用风控观察（新用户政策）：分层统计 + 最近判定记录
+    var trialOpen by remember { mutableStateOf(false) }
+    var trialText by remember { mutableStateOf("") }
 
     // 「用户管理」拆成独立二级页：搜索 + 逐个用户操作，不再和积分、执行记录挤在一页
     if (usersPage) {
@@ -206,6 +214,28 @@ fun AdminPage(
                 }
                 Spacer(Modifier.height(14.dp))
             }
+
+            // ---------- 新用户风控：试用发放观察 ----------
+            SectionTitle("新用户风控")
+            AdminEntryCard(
+                title = "试用发放观察",
+                subtitle = "近 30 天：正常 / 延迟补发 / 拒绝 的分布，以及最近判定记录",
+                onClick = {
+                    scope.launch {
+                        try {
+                            val obj = Api.adminTrialStats(token)
+                            trialText = buildTrialReport(obj)
+                            trialOpen = true
+                        } catch (e: ApiException) {
+                            if (e.unauthorized) onError("登录已过期", "请重新登录")
+                            else onError("加载失败", e.message ?: "请稍后重试")
+                        } catch (e: Exception) {
+                            onError("网络错误", e.message ?: "无法连接服务器，请检查网络后重试")
+                        }
+                    }
+                },
+            )
+            Spacer(Modifier.height(14.dp))
 
             // ---------- 用户管理（入口，进二级页） ----------
             SectionTitle("用户管理")
@@ -587,6 +617,17 @@ fun AdminPage(
             }
         }
     }
+        HyperDialog(
+        show = trialOpen,
+        title = "试用风控观察",
+        summary = trialText,
+        onDismiss = { trialOpen = false },
+    ) {
+        DialogActionRow(
+            primaryText = "关闭",
+            onPrimary = { trialOpen = false },
+        )
+    }
 }
 
 @Composable
@@ -611,6 +652,42 @@ private fun StatBox(label: String, value: String, modifier: Modifier = Modifier)
             )
         }
     }
+}
+
+
+/** 把 /api/admin/trial/stats 的 JSON 拼成一段可读报告 */
+private fun buildTrialReport(obj: JsonObject): String {
+    val counts = obj["counts"]?.jsonObject
+    fun n(k: String): String = counts?.get(k)?.jsonPrimitive?.contentOrNull ?: "0"
+    val ratio = obj["blocked_ratio"]?.jsonPrimitive?.contentOrNull ?: "0"
+    val sb = StringBuilder()
+    sb.append("正常发放：").append(n("full")).append(" 人\n")
+    sb.append("延迟补发（先 6 后 4）：").append(n("defer")).append(" 人\n")
+    sb.append("拒绝发放：").append(n("denied")).append(" 人\n")
+    sb.append("触发风控比例：").append(ratio)
+    val items = obj["items"] as? JsonArray
+    if (items != null && items.isNotEmpty()) {
+        sb.append("\n\n最近判定：")
+        items.take(15).forEach { el ->
+            val o = el as? JsonObject ?: return@forEach
+            val email = o["email"]?.jsonPrimitive?.contentOrNull ?: "-"
+            val score = o["score"]?.jsonPrimitive?.contentOrNull ?: "0"
+            val tier = o["tier"]?.jsonPrimitive?.contentOrNull ?: "-"
+            val reasons = o["reasons"]?.jsonPrimitive?.contentOrNull ?: ""
+            val time = o["created_at"]?.jsonPrimitive?.contentOrNull ?: ""
+            val label = when (tier) {
+                "full" -> "放行"
+                "defer" -> "延迟"
+                else -> "拒绝"
+            }
+            sb.append("\n· ").append(time.take(16)).append("  ")
+            sb.append(email).append("  ").append(label).append("(").append(score).append("分)")
+            if (reasons.isNotBlank()) sb.append("\n  ").append(reasons)
+        }
+    } else {
+        sb.append("\n\n暂无判定记录")
+    }
+    return sb.toString()
 }
 
 @Composable
