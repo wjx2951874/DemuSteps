@@ -63,6 +63,15 @@ class MainActivity : ComponentActivity() {
 
     /** 把系统级能力注入共享 UI（Toast / 外链 / 返回键 / 崩溃日志 / 剪贴板） */
     private fun installPlatformHooks() {
+        // 设备标识：ANDROID_ID 哈希（重装不变、恢复出厂才变），只用于试用金防刷
+        PlatformHooks.deviceId = runCatching {
+            val raw = android.provider.Settings.Secure.getString(
+                contentResolver, android.provider.Settings.Secure.ANDROID_ID
+            ) ?: ""
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            md.digest("$raw|demu".toByteArray()).take(16)
+                .joinToString("") { String.format("%02x", it.toInt() and 0xFF) }
+        }.getOrDefault("")
         PlatformHooks.nowMillis = { System.currentTimeMillis() }
         PlatformHooks.backHandler = { enabled, onBack ->
             BackHandler(enabled = enabled) { onBack() }

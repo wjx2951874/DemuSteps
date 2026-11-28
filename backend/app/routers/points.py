@@ -144,13 +144,24 @@ def _mask_email(email: str) -> str:
 
 @router.get("/api/points/balance")
 def get_balance(
+    request: Request,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     from app.billing import DAILY_FEE, account_usage, daily_fee_pending, daily_fee_pending_ids, get_point_account, grant_trial
     from app.database import StepLog
     from sqlalchemy import func as sa_func
-    grant_trial(db, user.id)
+    # 试用金在首次打开积分中心时发放：同样要带设备/邮箱/IP 三个锚点，否则
+    # 「先看一眼余额」就能把试用领到，后面的绑定校验形同虚设
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    ip = fwd or (request.client.host if request.client else "")
+    device_id = (request.headers.get("x-device-id") or "").strip()
+    from app.afdian import account_email
+    try:
+        mail = account_email(user.id, db)
+    except Exception:
+        mail = ""
+    grant_trial(db, user.id, ip=ip, device_id=device_id, email=mail)
     db.commit()
     pa = get_point_account(db, user.id)
     today_start = day_start_utc()

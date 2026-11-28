@@ -89,14 +89,26 @@ def get_point_account(db: Session, user_id: int) -> PointAccount:
     return pa
 
 
-def grant_trial(db: Session, user_id: int) -> None:
-    """首次进入计费体系自动发放试用积分（注册即送，仅一次）"""
+def grant_trial(db: Session, user_id: int, ip: str = "", device_id: str = "",
+                email: str = "") -> tuple[bool, str]:
+    """首次进入计费体系自动发放试用积分（仅一次）。
+
+    防刷：试用锚定「邮箱别名键 + 设备 + IP」三个维度（见 app.trial_guard）。
+    拒绝发放时不影响正常充值使用，只是没有这 10 分白送。
+    返回 (本次是否真的发了, 拒绝原因)。
+    """
+    from app.trial_guard import claim_trial
+
     pa = get_point_account(db, user_id)
-    if not pa.trial_granted:
+    if pa.trial_granted:
+        return False, ""
+    ok, reason = claim_trial(db, user_id, email=email, ip=ip, device_id=device_id)
+    pa.trial_granted = True
+    if ok:
         pa.points += TRIAL_POINTS
-        pa.trial_granted = True
         db.add(PointLog(user_id=user_id, delta=TRIAL_POINTS, reason=TRIAL_REASON, ref="注册试用赠送"))
-        db.flush()
+    db.flush()
+    return ok, reason
 
 
 def balance(db: Session, user_id: int) -> int:
@@ -126,19 +138,23 @@ def charge(db: Session, user_id: int, points: int, reason: str, ref: str = "") -
 
 # ---- 绑定校验 ----
 
-def bind_check_and_charge(db: Session, user_id: int) -> tuple[bool, str]:
+def bind_check_and_charge(db: Session, user_id: int, ip: str = "", device_id: str = "",
+                          email: str = "") -> tuple[bool, str]:
     """绑定账号前：发放试用 + 校验余额 ≥ 5 并扣费。返回 (ok, 提示)"""
-    grant_trial(db, user_id)
+    granted, trial_reason = grant_trial(db, user_id, ip=ip, device_id=device_id, email=email)
     pa = get_point_account(db, user_id)
     if pa.points < BIND_FEE:
-        return False, f"绑定账号需 {BIND_FEE} 积分，当前余额 {pa.points} 积分，请先充值"
+        prefix = f"{trial_reason}。" if trial_reason else ""
+        return False, (f"{prefix}绑定账号需 {BIND_FEE} 积分，当前余额 {pa.points} 积分，"
+                       "充值后即可绑定（试用不发放不影响正常使用）")
     charge(db, user_id, BIND_FEE, BIND_REASON, "绑定 Zepp Life 账号")
     return True, ""
 
 
-def force_rebind_check_and_charge(db: Session, user_id: int) -> tuple[bool, str]:
+def force_rebind_check_and_charge(db: Session, user_id: int, ip: str = "", device_id: str = "",
+                                  email: str = "") -> tuple[bool, str]:
     """强制换绑：校验余额 ≥ 10 并扣费（这 10 积分已含绑定费，不再另扣 5）。"""
-    grant_trial(db, user_id)
+    grant_trial(db, user_id, ip=ip, device_id=device_id, email=email)
     pa = get_point_account(db, user_id)
     if pa.points < FORCE_REBIND_FEE:
         return False, (f"强制换绑需 {FORCE_REBIND_FEE} 积分，当前余额 {pa.points} 积分，"

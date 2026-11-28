@@ -9,7 +9,7 @@
 import asyncio
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -60,6 +60,15 @@ def _to_out(account: ZeppAccount) -> dict:
         "created_at": bj_iso(account.created_at),
         "updated_at": bj_iso(account.updated_at),
     }
+
+
+def _client_ip(request: Request) -> str:
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    return fwd or (request.client.host if request.client else "")
+
+
+def _device_id(request: Request) -> str:
+    return (request.headers.get("x-device-id") or "").strip()
 
 
 def _mask_email(mail: str) -> str:
@@ -113,6 +122,7 @@ def list_accounts(user: CurrentUser = Depends(get_current_user), db: Session = D
 @router.post("")
 async def create_account(
     data: AccountIn,
+    request: Request,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -163,9 +173,17 @@ async def create_account(
         raise HTTPException(status_code=422, detail=f"Zepp Life 验证失败：{msg}")
 
     # 二、扣费：正常绑定 5 积分；强制换绑 10 积分（已含绑定费）
+    from app.afdian import account_email
+
+    try:
+        mail = account_email(user.id, db)
+    except Exception:
+        mail = ""
+    ctx = dict(ip=_client_ip(request), device_id=_device_id(request), email=mail)
+
     rebind_note = ""
     if other is not None:
-        ok_bind, bind_msg = force_rebind_check_and_charge(db, user.id)
+        ok_bind, bind_msg = force_rebind_check_and_charge(db, user.id, **ctx)
         if not ok_bind:
             raise HTTPException(status_code=403, detail=bind_msg)
         # 原持有者：删绑定 + 摘掉他规则里对这个号的引用
@@ -174,7 +192,7 @@ async def create_account(
         db.flush()
         rebind_note = f"，已强制换绑（扣 {FORCE_REBIND_FEE} 积分）"
     else:
-        ok_bind, bind_msg = bind_check_and_charge(db, user.id)
+        ok_bind, bind_msg = bind_check_and_charge(db, user.id, **ctx)
         if not ok_bind:
             raise HTTPException(status_code=403, detail=bind_msg)
 

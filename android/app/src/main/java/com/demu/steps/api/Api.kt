@@ -99,6 +99,7 @@ object Api {
         val payload = body?.let { json.encodeToString(JsonObject.serializer(), it) }
         val headers = buildMap {
             put("X-Client", com.demu.steps.ui.PlatformHooks.clientTag)
+            com.demu.steps.ui.PlatformHooks.deviceId.takeIf { it.isNotBlank() }?.let { put("X-Device-Id", it) }
             if (token != null) put("Authorization", "Bearer $token")
             if (payload != null) put("Content-Type", "application/json; charset=utf-8")
         }
