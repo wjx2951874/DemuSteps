@@ -77,6 +77,7 @@ fun AdminPage(
     var genResult by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
     var usersPage by remember { mutableStateOf(false) }
+    var remotePage by remember { mutableStateOf(false) }
     // 老用户补发名单（全量单号需邮箱验证码）
     var legacyPreview by remember { mutableStateOf<LegacyPreviewOut?>(null) }
     var legacyCode by remember { mutableStateOf("") }
@@ -98,6 +99,16 @@ fun AdminPage(
         AdminUsersScreen(
             token = token,
             onBack = { usersPage = false },
+            onError = onError,
+        )
+        return
+    }
+
+    // 「远程规则」二级页：不发版改规则数值与开关
+    if (remotePage) {
+        AdminRemoteRulesScreen(
+            token = token,
+            onBack = { remotePage = false },
             onError = onError,
         )
         return
@@ -243,6 +254,15 @@ fun AdminPage(
                 title = "全部用户",
                 subtitle = "共 ${users.size} 个账户 · 搜索 · 改邮箱 / 重置密码 / 积分与兑换记录",
                 onClick = { usersPage = true },
+            )
+            Spacer(Modifier.height(14.dp))
+
+            // ---------- 远程规则：不发版改计费/充值数值与开关 ----------
+            SectionTitle("远程规则")
+            AdminEntryCard(
+                title = "规则与开关",
+                subtitle = "试用积分 / 绑定费 / 日费 / 免费次数 / 充值价目 / 功能灰度，改完服务端立即生效",
+                onClick = { remotePage = true },
             )
             Spacer(Modifier.height(14.dp))
 

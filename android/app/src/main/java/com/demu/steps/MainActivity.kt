@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -22,6 +24,7 @@ import com.demu.steps.api.OkHttpEngine
 import com.demu.steps.data.CrashLog
 import com.demu.steps.data.PrefsKv
 import com.demu.steps.ui.PlatformHooks
+import com.demu.steps.data.RemoteConfig
 import com.demu.steps.data.Store
 import com.demu.steps.ui.MainScreen
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -126,6 +129,8 @@ class MainActivity : ComponentActivity() {
         // 本地通知/前台服务已按用户要求整体移除：常驻通知栏太吵，且自动化是服务端定时执行，
         // 不需要客户端保活与提醒。也不再申请 POST_NOTIFICATIONS（启动不再弹权限框）。
         enableEdgeToEdge()
+        // 远程配置：冷启动 TTL 到期才拉（6 小时一次），失败静默用缓存，不阻塞 UI
+        lifecycleScope.launch { RemoteConfig.refresh(Store.token) }
         setContent {
             DemuApp()
         }
