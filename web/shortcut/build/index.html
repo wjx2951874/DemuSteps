@@ -501,13 +501,13 @@ Shortcuts/DemuNotice.txt</div>
       <p>先「显示结果」（输入＝上一步），让地址和绑定码露出来；再「打开 URL」：</p>
       <div class="box" data-copy>https://afdian.com/a/demu</div>
       <p>赞助时把留言写上绑定码或注册邮箱，付完一般几十秒自动到账。</p>
-      <div class="note">已经付过但没到账：回到菜单选「已付·登记订单号」，把爱发电那串 27 位订单号贴进来，服务端当场去对账。</div>
+      <div class="note">已经付过但没到账：回到菜单选「已付·登记订单号」，把爱发电那串 订单号贴进来，服务端当场去对账。</div>
     </div></div>
 
     <div class="step"><div class="n">58</div><div class="c">
       <span class="branch">设置 · 已付登记</span>
       <span class="act">要求输入 + 获取 URL 的内容</span>
-      <p>提示「爱发电订单号（27 位）」，类型「文本」→ 变量 <code>订单号</code>。再用 <b>POST</b> 请求（参数拼在 URL 上，请求体留空）：</p>
+      <p>提示「爱发电订单号（订单号）」，类型「文本」→ 变量 <code>订单号</code>。再用 <b>POST</b> 请求（参数拼在 URL 上，请求体留空）：</p>
       <div class="box" data-copy>https://step.handemu.com/api/shortcut/order?token=〔插入变量 令牌〕&amp;order_no=〔插入变量 订单号〕</div>
     </div></div>
 
