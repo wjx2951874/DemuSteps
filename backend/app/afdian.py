@@ -270,7 +270,7 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
         logger.warning("爱发电查询失败 %s: %s", order_no, exc)
         return False, "查询爱发电失败", 0
     if item is None:
-        return False, "还没查到该订单，请确认订单号是否完整（33 位数字），付款成功后一般 1~2 分钟可查到", 0
+        return False, "还没查到该订单，请确认订单号是否完整（27 位数字），付款成功后一般 1~2 分钟可查到", 0
     if not _order_paid(item):
         return False, "该订单还没付款成功，请完成付款后再试", 0
 
@@ -299,7 +299,7 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
                        "系统不会把积分记给那个账户。如果这确实是你付的款、只是联系方式填错了，"
                        "请联系管理员核对（不涉及账号绑定，只核这一笔单）"), 0
 
-    # 没有身份凭证也放行：订单号本身就是凭据（33 位、不可猜），一笔订单只能被登记/核销一次，
+    # 没有身份凭证也放行：订单号本身就是凭据（27 位、不可猜），一笔订单只能被登记/核销一次，
     # 谁先提交就归谁。留言里写邮箱/账号/绑定码只是「更快对上」的加分项，没写或写错都不再拦。
     if not strong:
         logger.info("订单 %s 无凭证匹配，按订单号放行（first-come）；remark=%r email=%s uid=%s",

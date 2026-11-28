@@ -424,7 +424,7 @@ object Api {
         }, token = token))
 
     // ---------- 积分（用户侧，2026-11-01 billing 体系） ----------
-    /** 统一领取：33 位数字=爱发电订单号，其它=微信/支付宝赞赏单号 */
+    /** 统一领取：27 位数字=爱发电订单号，其它=微信/支付宝赞赏单号 */
     suspend fun claimPoints(token: String, orderNo: String): ClaimOut =
         decode(request("POST", "/api/points/claim", buildJsonObject {
             put("order_no", orderNo.trim())

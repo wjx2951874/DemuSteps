@@ -841,7 +841,7 @@ def shortcut_recharge(request: Request, token: Optional[str] = Query(default=Non
         "[成功]\n充值方式如下",
         f"充值地址：{url}",
         f"留言中填写绑定码 {code} 或注册邮箱 {email or '（未设置）'}，系统将自动匹配账户",
-        "支付完成后登记订单号（33 位）即可自动到账",
+        "支付完成后登记订单号（27 位）即可自动到账",
         f"当前余额：{balance(db, uid)} 积分",
     ]
     return _text("\n".join(lines))

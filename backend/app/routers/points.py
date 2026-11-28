@@ -91,7 +91,7 @@ class RedeemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
-    order_no: str = Field(min_length=33, max_length=33)  # 爱发电订单号固定 33 位纯数字
+    order_no: str = Field(min_length=27, max_length=27, pattern=r"^\d{27}$")  # 爱发电订单号固定 27 位纯数字
     platform: str = Field(default="afdian", max_length=16)
     amount_cny: float = Field(default=0, ge=0)
     points: int = Field(default=0, ge=0)
@@ -283,7 +283,7 @@ def claim_order(
 ):
     """统一领取入口：一个输入框同时收「爱发电订单号」和「微信/支付宝赞赏单号」。
 
-    - 33 位纯数字 → 走爱发电：登记 + 立即对账核销
+    - 27 位纯数字 → 走爱发电：登记 + 立即对账核销
     - 其它 → 走老订单补发（微信交易单号 / 支付宝订单号）
 
     爱发电订单如果留言里写的是「另一个真实存在的 Demu 账户」，auto_verify 会拒绝入账，
@@ -291,7 +291,7 @@ def claim_order(
     """
     import re
     no = (data.order_no or "").strip().replace(" ", "")
-    if re.fullmatch(r"\d{33}", no):
+    if re.fullmatch(r"\d{27}", no):
         ok, msg, order = create_order(db, user.id, no, "afdian", 0, 0)
         if not ok:
             raise HTTPException(status_code=400, detail=msg)
