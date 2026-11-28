@@ -85,6 +85,58 @@ export async function verifyCode(env, email, code, purpose = "register") {
   return { ok: true, message: null };
 }
 
+
+// ---------- IP 维度滚动限流（D1 共享，防「换邮箱批量注册」） ----------
+// 说明：邮箱维度只能拦住「同一个邮箱反复发码」，拦不住「换邮箱批量注册」；
+// 注册入口需要按来源 IP 计数。IP 只以「加盐 SHA-256 前 16 字节」入库，不存明文。
+
+export function clientIp(request) {
+  const h = request.headers;
+  const raw = (h.get("CF-Connecting-IP") || h.get("X-Forwarded-For") || "") || "";
+  const first = raw.split(",")[0].trim();
+  return first || "0.0.0.0";
+}
+
+async function ipHash(env, ip) {
+  const salt = String(env.DEMU_JWT_SECRET || "demu-rate");
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}|${ip}`));
+  return Array.from(new Uint8Array(buf)).slice(0, 16)
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function human(windowSeconds) {
+  return windowSeconds >= 86400
+    ? `${Math.round(windowSeconds / 86400)} 天`
+    : windowSeconds >= 3600
+      ? `${Math.round(windowSeconds / 3600)} 小时`
+      : `${windowSeconds} 秒`;
+}
+
+// 固定窗口计数。返回 { ok, reason }；超限时给出等待时间。
+export async function checkRate(env, bucket, ip, limit, windowSeconds, label) {
+  const now = Math.floor(Date.now() / 1000);
+  const key = `${bucket}:${await ipHash(env, ip)}`;
+  const row = await env.DB.prepare("SELECT window_start, count FROM rate_limits WHERE key = ?")
+    .bind(key).first();
+  let start = row ? row.window_start : now;
+  let count = row ? row.count : 0;
+  if (!row || now - start >= windowSeconds) {
+    start = now;
+    count = 0;
+  }
+  if (count >= limit) {
+    const wait = Math.max(1, start + windowSeconds - now);
+    const text = wait >= 3600 ? `${Math.ceil(wait / 3600)} 小时` : wait >= 60 ? `${Math.ceil(wait / 60)} 分钟` : `${wait} 秒`;
+    return { ok: false, reason: `${label}过于频繁（上限 ${limit} 次/${human(windowSeconds)}），请 ${text}后再试` };
+  }
+  await env.DB.prepare(
+    `INSERT INTO rate_limits (key, window_start, count, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET window_start = excluded.window_start,
+       count = excluded.count, updated_at = excluded.updated_at`
+  ).bind(key, start, count + 1, now).run();
+  return { ok: true, reason: null };
+}
+
 // 发信失败时作废已生成的验证码
 export async function invalidate(env, email) {
   await env.DB.prepare("DELETE FROM verify_codes WHERE email = ?").bind(email).run();

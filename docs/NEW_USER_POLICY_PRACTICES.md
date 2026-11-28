@@ -70,8 +70,16 @@
 - ✅ 风险评分三档（`app/trial_guard.py`）：<40 发满 10 分；40~79 先发 6 分、首次刷步成功补 4 分；≥80 拒绝
 - ✅ 试用与激活绑定：补发挂到 `run_single` / `run_batch` / 快捷指令 / 定时任务的成功分支
 - ✅ 观察台：`GET /api/admin/trial/stats` + App 管理页「新用户风控 → 试用发放观察」
-- ⬜ 注册入口滚动限流：账户服务（demu-auth / account.handemu.com）是独立部署，需要在它的 `send-code` / `register` 上加 IP+设备窗口限速
-- ⬜ 域名 MX 校验：需要 dnspython，当前离线构建环境加依赖有风险，暂用黑名单替代
+- ✅ 注册入口滚动限流（2026-11-28）：账户服务是 Cloudflare Worker（`demu-auth`），已在 `/api/auth/send-code`、`/register`、`/forgot-code`、`/change-email/send-code` 上加来源 IP 固定窗口计数（D1 表 `rate_limits`，IP 只存加盐哈希，D1 异常 fail-open）
+- ✅ 域名 MX/A 校验（2026-11-28）：`dnspython` 已进镜像，`domain_receivable()` 判「域名是否能收信」，无记录 +25 分（6 小时缓存、2 秒超时、`DEMU_MX_CHECK=0` 可关）
+- ✅ 无设备标识路径降级：网页 / 快捷指令拿不到设备号，一律至少 `defer`（先 6 分、首次刷步补 4 分），不再一次性领满
+- ✅ Zepp 指纹二次校验：绑定成功后回写 `trial_grants.zepp_fp`，同一个 Zepp 号出现在多个试用账户时不再补发第二笔
+
+### 关于设备标识的边界（为什么没用 IMEI）
+
+- IMEI / IMSI 在 Android 10+ 对普通 App 直接禁用（需要系统级 `READ_PRIVILEGED_PHONE_STATE`），Google Play 政策也禁止把不可重置的硬件标识用于广告/追踪类识别。硬拿会在上架与合规上踩雷。
+- 现有可用替代：Android 的 `ANDROID_ID`（已用）、设备完整性校验（Play Integrity，成本高）、Web 端浏览器指纹 / TLS 指纹（重且误伤）。
+- iOS 快捷指令没有任何可读的设备标识，所以这条路径只能靠「邮箱 + IP + 绑定后的 Zepp 指纹」三锚点 + 分两次发放来控。
 
 ## 五、落地顺序建议
 

@@ -789,6 +789,12 @@ async def shortcut_bind(
         db.rollback()
         return _text("[失败]\n该 Zepp Life 账号刚被另一个账户抢先绑定，请重试")
     db.refresh(acc)
+    try:
+        from app.trial_guard import attach_zepp
+        attach_zepp(db, uid, fp)
+        db.commit()
+    except Exception:
+        db.rollback()
     label = acc.note or mask_account(zepp_user)
     return _text(
         f"[成功]\n已绑定账号 {label}\n"

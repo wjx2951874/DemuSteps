@@ -285,6 +285,8 @@ class TrialGrant(Base):
     reasons: Mapped[str] = mapped_column(Text, default="")
     deferred_points: Mapped[int] = mapped_column(Integer, default=0)
     deferred_granted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 绑定成功后回写的 Zepp 账号指纹：同一 Zepp 号出现在多个试用账户里 = 换壳重领
+    zepp_fp: Mapped[str] = mapped_column(String(64), default="", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

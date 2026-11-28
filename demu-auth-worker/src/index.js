@@ -10,7 +10,7 @@
 // 错误统一 {"detail": "..."}；CORS 全开。
 
 import { hashPassword, verifyPassword, createToken, decodeToken, JWT_EXPIRE_MINUTES } from "./security.js";
-import { canSend, issue, verifyCode, invalidate } from "./verify.js";
+import { canSend, issue, verifyCode, invalidate, checkRate, clientIp } from "./verify.js";
 import { sendVerifyCode, MailError } from "./mailer.js";
 import {
   getUserByEmail,
@@ -117,6 +117,12 @@ async function sendCode(request, env) {
   const existing = await getUserByEmail(env, email);
   if (existing) return json(409, { detail: "该邮箱已注册，请直接登录" });
 
+  const ip = clientIp(request);
+  const ipHour = await checkRate(env, "send_code_ip_h", ip, 10, 3600, "该网络发送验证码");
+  if (!ipHour.ok) return json(429, { detail: ipHour.reason });
+  const ipDay = await checkRate(env, "send_code_ip_d", ip, 25, 86400, "该网络今日发送验证码");
+  if (!ipDay.ok) return json(429, { detail: ipDay.reason });
+
   const { ok, reason } = await canSend(env, email);
   if (!ok) return json(429, { detail: reason });
 
@@ -171,6 +177,10 @@ async function register(request, env) {
     nickname = trimmed;
   }
 
+  const ip = clientIp(request);
+  const ipDay = await checkRate(env, "register_ip_d", ip, 8, 86400, "该网络今日注册");
+  if (!ipDay.ok) return json(429, { detail: ipDay.reason });
+
   const existingEmail = await getUserByEmail(env, email);
   if (existingEmail) return json(409, { detail: "该邮箱已注册，请直接登录" });
 
@@ -221,6 +231,9 @@ async function forgotCode(request, env) {
   if (!user) {
     return json(200, { ok: true, message: "若该账号已注册，重置验证码已发送到绑定邮箱" });
   }
+
+  const ipHour = await checkRate(env, "forgot_ip_h", clientIp(request), 5, 3600, "该网络找回密码");
+  if (!ipHour.ok) return json(429, { detail: ipHour.reason });
 
   const { ok, reason } = await canSend(env, user.email);
   if (!ok) return json(429, { detail: reason });
