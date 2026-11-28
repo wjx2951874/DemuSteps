@@ -76,11 +76,10 @@ object OverlayLayer {
 }
 
 /**
- * 弹窗按钮条：HyperOS 系统弹窗的胶囊按钮。
- * - 高度 40dp，圆角 20dp（全胶囊）
- * - 取消：secondaryVariant 灰底 + onSurfaceSecondary 文字
- * - 确定：primary 主色底 + onPrimary 文字；危险操作改灰底 + error 文字
- * - 两个按钮各占一半，中间 20dp
+ * 弹窗按钮条（对照系统「删除 1 项内容？」弹窗）：
+ * - 两个浅灰胶囊按钮并排，各占一半，中间 10dp
+ * - 高度 44dp、全圆角胶囊、底色 secondaryVariant（半透明浅灰）
+ * - 文字 16sp Medium：取消用 onSurface，确认用主色，危险操作用 error
  */
 @Composable
 fun DialogActionRow(
@@ -91,38 +90,33 @@ fun DialogActionRow(
     onSecondary: () -> Unit = {},
     danger: Boolean = false,
 ) {
-    val primaryColors = if (danger) {
-        ButtonDefaults.textButtonColors(
-            color = MiuixTheme.colorScheme.secondaryVariant,
-            textColor = MiuixTheme.colorScheme.error,
-        )
-    } else {
-        ButtonDefaults.textButtonColorsPrimary()
-    }
+    val pill = ButtonDefaults.textButtonColors(
+        color = MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.8f),
+        textColor = if (danger) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+    )
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (secondaryText != null) {
             TextButton(
                 text = secondaryText,
                 onClick = onSecondary,
-                cornerRadius = 20.dp,
-                minHeight = 40.dp,
+                cornerRadius = 22.dp,
+                minHeight = 44.dp,
                 colors = ButtonDefaults.textButtonColors(
-                    color = MiuixTheme.colorScheme.secondaryVariant,
-                    textColor = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    color = MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.8f),
+                    textColor = MiuixTheme.colorScheme.onSurface,
                 ),
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(20.dp))
         }
         TextButton(
             text = primaryText,
             onClick = onPrimary,
-            cornerRadius = 20.dp,
-            minHeight = 40.dp,
-            colors = primaryColors,
+            cornerRadius = 22.dp,
+            minHeight = 44.dp,
+            colors = pill,
             modifier = Modifier.weight(1f),
         )
     }
@@ -168,11 +162,12 @@ fun HyperDialog(
         summary = null,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(
-            DialogDefaults.outsideMargin.width,
+            if (centered) DialogDefaults.outsideMargin.width else 16.dp,
             if (centered) DialogDefaults.outsideMargin.height else bottomInset,
         ),
-        insideMargin = DialogDefaults.insideMargin,
-        maxWidth = DialogDefaults.MaxWidth,
+        insideMargin = DpSize(16.dp, 18.dp),
+        maxWidth = if (centered) DialogDefaults.MaxWidth else 380.dp,
+        backgroundColor = MiuixTheme.colorScheme.surface,
         largeScreen = centered,
         // 居中用官方默认圆角；底部贴边让官方按屏幕圆角推导（32..48dp）
         cornerRadius = if (centered) DialogDefaults.CornerRadius else 24.dp,
@@ -189,25 +184,29 @@ fun HyperDialog(
             if (title != null) {
                 Text(
                     text = title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = DialogDefaults.titleColor(),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 11.dp),
                 )
             }
             if (summary != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = summary.toUserMessage(),
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 11.dp),
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             content()
         }
     }
