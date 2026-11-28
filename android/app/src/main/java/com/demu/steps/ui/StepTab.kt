@@ -132,38 +132,7 @@ private fun StepsBadge(value: String, caption: String = "步") {
 }
 
 /** 概览卡单元格：大号数值 + 小字说明（三列等分，中间竖线分隔） */
-@Composable
-private fun OverviewCell(value: String, caption: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = caption,
-            fontSize = 12.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-        )
-    }
-}
-
 /** 概览卡内竖分隔线 */
-@Composable
-private fun OverviewDivider() {
-    Box(
-        modifier = Modifier
-            .width(1.dp)
-            .height(30.dp)
-            .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
-    )
-}
-
 /** 账号脱敏：13468328658 → 134****8658（进度框文案用，不暴露完整手机号） */
 private fun maskAccount(raw: String): String {
     if (raw.length < 7) return raw
@@ -915,41 +884,6 @@ fun StepTab(
                 // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle）——
                 // Miuix 的大标题是 TopAppBar 的一部分，会随内容滚动折叠，不能手搓 Text 放滚动区里。
 
-
-                // 今日概览：已刷账号 / 今日请求 / 积分余额，一眼看清今天状态
-                if (accounts.isNotEmpty()) {
-                    val todayDone = pointsUsage.count { it.used > 0 }
-                    val todayUsedCount = pointsUsage.sumOf { it.used }
-                    val freeLimit = pointsUsage.firstOrNull()?.freeRequests ?: 25
-                    GroupTitle("今日")
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            OverviewCell(
-                                value = "$todayDone/${accounts.size}",
-                                caption = "已刷账号",
-                                modifier = Modifier.weight(1f),
-                            )
-                            OverviewDivider()
-                            OverviewCell(
-                                value = "${pointsUsedToday ?: todayUsedCount}/$freeLimit",
-                                caption = "今日请求",
-                                modifier = Modifier.weight(1f),
-                            )
-                            OverviewDivider()
-                            OverviewCell(
-                                value = pointsBalanceNow?.toString() ?: "—",
-                                caption = "积分余额",
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                }
 
                 // 账户分组标题 + 右侧一个紧凑「全部刷步」胶囊（替代原来独占一整块的大卡）
                 Row(

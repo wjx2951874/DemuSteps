@@ -1293,21 +1293,24 @@ fun AutomationTab(
         // （原 OverlayBottomSheet 确认弹窗已按用户要求移除：直接保存，Toast 提示「自动化已保存」）
     }
 
-    // 时段编辑弹窗（居中小窗，含时间与目标步数；确定时校验）
+    // 时段编辑弹窗：默认贴底弹出（HyperOS 原生那种从下面滑上来），
+    // 键盘弹出时靠 imePadding 顶上去，正好落在键盘上边；不再默认居中浮动。
     if (editSlotIndex in slots.indices) {
         HyperDialog(
             show = true,
             title = "时段 ${editSlotIndex + 1}",
             onDismiss = { editSlotIndex = -1 },
-            centered = true,
+            bottomInset = 14.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding()) {
+                // 时间只收数字：输入 "0853" 自动显示成 08:53，避免用户打冒号打错
+                val digits = editSlotTime.filter { it.isDigit() }.take(4)
                 TextField(
-                    value = editSlotTime,
+                    value = if (digits.length > 2) digits.take(2) + ":" + digits.drop(2) else digits,
                     onValueChange = { v ->
-                        editSlotTime = v.filter { it.isDigit() || it == ':' }.take(5)
+                        editSlotTime = v.filter { it.isDigit() }.take(4)
                     },
-                    label = "时间（HH:MM）",
+                    label = "时间（输入 4 位数字，如 0853）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1317,25 +1320,34 @@ fun AutomationTab(
                     onValueChange = { v ->
                         editSlotSteps = v.filter { it.isDigit() }.take(6)
                     },
-                    label = "目标步数（留空 = 跟随规则）",
+                    label = "步数（留空 = 用规则里的步数策略）",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     TextButton(
                         text = "取消",
                         onClick = { editSlotIndex = -1 },
                         modifier = Modifier.weight(1f),
                     )
+                    // 两个按钮之间留出间隔（之前 weight 平分贴在一起了）
+                    Spacer(Modifier.width(16.dp))
                     TextButton(
                         text = "确定",
                         onClick = {
-                            val t = editSlotTime.trim()
-                            if (!Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(t)) {
-                                PlatformHooks.toast("时间格式应为 HH:MM")
+                            val d = editSlotTime.filter { it.isDigit() }
+                            if (d.length != 4) {
+                                PlatformHooks.toast("请输入 4 位时间，如 0853")
                                 return@TextButton
                             }
+                            val h = d.take(2).toIntOrNull() ?: -1
+                            val mi = d.drop(2).toIntOrNull() ?: -1
+                            if (h !in 0..23 || mi !in 0..59) {
+                                PlatformHooks.toast("时间不合法，小时 00-23、分钟 00-59")
+                                return@TextButton
+                            }
+                            val t = "%02d:%02d".format(h, mi)
                             if (slots.withIndex().any { it.index != editSlotIndex && it.value.t == t }) {
                                 PlatformHooks.toast("该时段已存在")
                                 return@TextButton
