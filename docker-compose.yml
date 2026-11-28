@@ -24,6 +24,27 @@ services:
         max-size: "50m"
         max-file: "3"
 
+  # 免费版阿里邮箱没有自动转发：用 IMAP 轮询 support 收件箱，把新邮件转给管理员 QQ
+  mail-forwarder:
+    image: python:3.12-alpine
+    container_name: demu-mail-forwarder
+    env_file: .env
+    environment:
+      SUPPORT_IMAP_USER: support@handemu.com
+      SUPPORT_SMTP_USER: support@handemu.com
+      FORWARD_TO: 2864945262@qq.com
+      TZ: Asia/Shanghai
+    volumes:
+      - ./tools/mail_forwarder.py:/app/mail_forwarder.py:ro
+      - ./data/mail-forwarder:/data
+    command: ["python", "-u", "/app/mail_forwarder.py"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   caddy:
     image: caddy:2-alpine
     container_name: demu-steps-caddy
