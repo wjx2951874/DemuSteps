@@ -24,7 +24,18 @@ import hashlib
 import secrets
 
 from app import admin_auth, d1
-from app.database import PointAccount, PointLog, RechargeOrder, RedeemCode, StepLog
+from app.database import (
+    AccountDailyUsage,
+    AutomationRule,
+    PointAccount,
+    PointLog,
+    RechargeOrder,
+    RedeemCode,
+    ShortcutToken,
+    StepLog,
+    TrialGrant,
+    ZeppAccount,
+)
 from app.deps import CurrentUser, get_current_user, get_db
 from demu_auth.models import User
 from app.timeutil import bj_iso
@@ -72,8 +83,18 @@ def _require_admin(request, db: Session) -> CurrentUser:
     return user
 
 
+def _require_super(request, db: Session) -> CurrentUser:
+    """只有超级管理员能任免管理员（普通管理员之间不能互相提权）"""
+    user = get_current_user(request)
+    if not admin_auth.is_super(_token_of(request), user.id, db):
+        raise HTTPException(status_code=403, detail="只有超级管理员可以设置管理员")
+    return user
+
+
 class RoleIn(BaseModel):
-    is_admin: bool
+    # 兼容老客户端只传 is_admin；新客户端传 role（user / admin / super）
+    is_admin: bool | None = None
+    role: str | None = None
 
 
 class StatusIn(BaseModel):
@@ -87,6 +108,7 @@ def _dict_from_row(row: dict, points: int = 0, exec_count: int = 0) -> dict:
         "nickname": row.get("nickname"),
         "username": row.get("username"),
         "is_admin": bool(row.get("is_admin")),
+        "role": row.get("role") or ("admin" if row.get("is_admin") else "user"),
         "status": row.get("status") or "active",
         "email_verified": bool(row.get("email_verified")),
         "created_at": row.get("created_at"),
@@ -102,6 +124,7 @@ def _dict_from_user(u: User, points: int | None = None, exec_count: int = 0) -> 
         "nickname": u.nickname,
         "username": None,
         "is_admin": bool(u.is_admin),
+        "role": "admin" if u.is_admin else "user",
         "status": u.status,
         "email_verified": bool(u.email_verified),
         "created_at": bj_iso(u.created_at),
@@ -214,11 +237,24 @@ def _d1_update_user(user_id: int, field: str, value) -> dict | None:
 
 @router.post("/api/admin/users/{user_id}/role")
 def admin_user_role(user_id: int, body: RoleIn, request: Request, db: Session = Depends(get_db)):
-    admin = _require_admin(request, db)
+    admin = _require_super(request, db)
     if user_id == admin.id:
-        raise HTTPException(status_code=400, detail="不能修改自己的管理员身份")
+        raise HTTPException(status_code=400, detail="不能修改自己的超级管理员身份")
+    role = (body.role or "").strip().lower()
+    if not role:
+        if body.is_admin is None:
+            raise HTTPException(status_code=400, detail="请指定 role（user / admin / super）")
+        role = "admin" if body.is_admin else "user"
+    if role not in ("user", "admin", "super"):
+        raise HTTPException(status_code=400, detail="角色仅支持 user / admin / super")
     try:
-        row = _d1_update_user(user_id, "is_admin", 1 if body.is_admin else 0)
+        rows = d1.query(
+            "UPDATE users SET role = ?, is_admin = ? WHERE id = ? "
+            "RETURNING id, email, username, nickname, is_admin, role, status, email_verified, created_at",
+            [role, 1 if role in ("admin", "super") else 0, user_id],
+        )
+        admin_auth.forget(user_id)
+        row = rows[0] if rows else None
     except HTTPException:
         raise
     except Exception as e:
@@ -244,6 +280,194 @@ def admin_user_status(user_id: int, body: StatusIn, request: Request, db: Sessio
     if not row:
         raise HTTPException(status_code=404, detail="用户不存在")
     return _dict_from_row(row)
+
+
+# ---------- 管理员身份 / 用户档案 ----------
+
+@router.get("/api/admin/whoami")
+def admin_whoami(request: Request, db: Session = Depends(get_db)):
+    """当前调用者是谁、什么角色（客户端据此决定是否显示「设置管理员」）"""
+    user = _require_admin(request, db)
+    return {"id": user.id, "role": admin_auth.role_of(_token_of(request), user.id, db)}
+
+
+def _mask_email_key(key: str) -> str:
+    """试用台账里的邮箱键 → 脱敏展示：ab***@qq.com"""
+    k = (key or "").strip()
+    if "@" not in k:
+        return _mask(k, 2, 2)
+    local, domain = k.split("@", 1)
+    if len(local) <= 2:
+        masked = local[:1] + "***"
+    else:
+        masked = local[:2] + "***"
+    return f"{masked}@{domain}"
+
+
+def _mask(text: str, head: int = 2, tail: int = 2) -> str:
+    s = str(text or "")
+    if len(s) <= head + tail:
+        return s[:1] + "***" if s else ""
+    return f"{s[:head]}***{s[-tail:]}"
+
+
+def _bj(dt) -> str:
+    return bj_iso(dt) if dt else ""
+
+
+@router.get("/api/admin/users/{user_id}/overview")
+def admin_user_overview(user_id: int, request: Request, db: Session = Depends(get_db)):
+    """一个用户的全部档案：身份、积分、绑定账号、当日用量、自动化、执行记录、
+    积分流水、充值订单、风控试用记录、快捷指令令牌。"""
+    _require_admin(request, db)
+
+    # 1) 身份：优先 D1
+    user_row: dict | None = None
+    d1_note = ""
+    if d1.enabled():
+        try:
+            rows = d1.query(
+                "SELECT id, email, username, nickname, is_admin, role, status, "
+                "email_verified, created_at, (avatar IS NOT NULL AND avatar != '') AS has_avatar "
+                "FROM users WHERE id = ?", [user_id])
+            user_row = rows[0] if rows else None
+        except Exception as exc:
+            d1_note = f"D1 读取失败：{exc}"
+    if user_row is None:
+        u = db.query(User).filter(User.id == user_id).first()
+        if u is None:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        user_row = {
+            "id": u.id, "email": u.email, "username": None, "nickname": u.nickname,
+            "is_admin": bool(u.is_admin), "role": "admin" if u.is_admin else "user",
+            "status": u.status, "email_verified": bool(u.email_verified),
+            "created_at": bj_iso(u.created_at), "has_avatar": False,
+        }
+
+    # 2) 积分
+    pa = db.query(PointAccount).filter(PointAccount.user_id == user_id).first()
+    points = {
+        "balance": pa.points if pa else 0,
+        "total_recharged": pa.total_recharged if pa else 0,
+        "trial_granted": bool(pa.trial_granted) if pa else False,
+        "updated_at": _bj(pa.created_at) if pa else "",
+    }
+
+    # 3) 风控 / 试用台账
+    tg = db.query(TrialGrant).filter(TrialGrant.user_id == user_id).first()
+    trial = None
+    if tg:
+        trial = {
+            "score": tg.score, "tier": tg.tier, "reasons": tg.reasons or "",
+            "email": _mask_email_key(tg.email_key),
+            "device": (tg.device_id or "")[:8],
+            "ip": tg.ip_share or "",
+            "zepp_fp": (tg.zepp_fp or "")[:8],
+            "deferred_points": tg.deferred_points,
+            "deferred_granted": bool(tg.deferred_granted),
+            "created_at": _bj(tg.created_at),
+        }
+
+    # 4) 绑定的 Zepp 账号 + 当日用量 + 累计
+    today = datetime.now().astimezone().strftime("%Y-%m-%d")  # 容器 TZ=Asia/Shanghai
+    accounts = []
+    for a in (db.query(ZeppAccount).filter(ZeppAccount.user_id == user_id)
+              .order_by(ZeppAccount.id.asc()).all()):
+        try:
+            from app.security import decrypt_zepp_secret
+            plain = decrypt_zepp_secret(a.zepp_user)
+        except Exception:
+            plain = "?"
+        use = (db.query(AccountDailyUsage)
+               .filter(AccountDailyUsage.account_id == a.id,
+                       AccountDailyUsage.date == today).first())
+        total = (db.query(func.count(StepLog.id))
+                 .filter(StepLog.account_id == a.id, StepLog.success.is_(True)).scalar() or 0)
+        accounts.append({
+            "id": a.id, "note": a.note or "", "zepp": _mask(plain, 2, 2),
+            "fp": (a.zepp_fp or "")[:8],
+            "rand": f"{a.random_min}~{a.random_max}尺",
+            "paid_days": a.paid_days,
+            "created_at": _bj(a.created_at),
+            "today_count": use.count if use else 0,
+            "today_charged": bool(use.daily_charged) if use else False,
+            "total_success": int(total),
+        })
+
+    # 5) 自动化规则
+    rules = []
+    for r in (db.query(AutomationRule).filter(AutomationRule.user_id == user_id)
+              .order_by(AutomationRule.id.desc()).all()):
+        rules.append({
+            "id": r.id, "name": r.name or f"规则{r.id}", "enabled": bool(r.enabled),
+            "at": f"{r.hour:02d}:{r.minute:02d}", "frequency": r.frequency,
+            "accounts": r.account_ids or "全部",
+            "steps": r.step_mode, "last_run": r.last_run_key or "",
+        })
+
+    # 6) 执行记录
+    logs = []
+    for l in (db.query(StepLog).filter(StepLog.user_id == user_id)
+              .order_by(StepLog.id.desc()).limit(15).all()):
+        logs.append({
+            "id": l.id, "at": _bj(l.created_at),
+            "account": l.account_name or l.account_label or "-",
+            "steps": l.steps, "ok": bool(l.success), "source": l.source,
+            "msg": (l.message or "")[:60],
+        })
+
+    # 7) 积分流水 / 充值订单
+    plogs = [{
+        "delta": p.delta, "reason": p.reason, "ref": (p.ref or "")[:40],
+        "at": _bj(p.created_at),
+    } for p in (db.query(PointLog).filter(PointLog.user_id == user_id)
+                .order_by(PointLog.id.desc()).limit(20).all())]
+    orders = [{
+        "order_no": o.order_no, "amount": o.amount_cny, "points": o.points,
+        "status": o.status, "platform": o.platform, "at": _bj(o.created_at),
+    } for o in (db.query(RechargeOrder).filter(RechargeOrder.user_id == user_id)
+                .order_by(RechargeOrder.id.desc()).limit(10).all())]
+
+    # 8) 快捷指令令牌
+    tokens = [{
+        "label": t.label or "(未命名)", "revoked": bool(t.revoked),
+        "created": _bj(t.created_at), "last_used": _bj(t.last_used_at),
+    } for t in (db.query(ShortcutToken).filter(ShortcutToken.user_id == user_id)
+                .order_by(ShortcutToken.id.desc()).limit(10).all())]
+
+    return {
+        "user": {
+            "id": user_row.get("id"), "email": user_row.get("email"),
+            "username": user_row.get("username"), "nickname": user_row.get("nickname"),
+            "role": user_row.get("role") or ("admin" if user_row.get("is_admin") else "user"),
+            "is_admin": bool(user_row.get("is_admin")),
+            "status": user_row.get("status") or "active",
+            "email_verified": bool(user_row.get("email_verified")),
+            "created_at": user_row.get("created_at"),
+        },
+        "points": points,
+        "trial": trial,
+        "accounts": accounts,
+        "rules": rules,
+        "steps": logs,
+        "point_logs": plogs,
+        "orders": orders,
+        "tokens": tokens,
+        "d1_note": d1_note,
+    }
+
+
+@router.post("/api/admin/users/{user_id}/reset-trial")
+def admin_reset_trial(user_id: int, request: Request, db: Session = Depends(get_db)):
+    """重置某账户的试用标记（客服处理误判用）：清 trial_granted 与试用台账"""
+    admin = _require_admin(request, db)
+    pa = db.query(PointAccount).filter(PointAccount.user_id == user_id).first()
+    if pa:
+        pa.trial_granted = False
+    db.query(TrialGrant).filter(TrialGrant.user_id == user_id).delete()
+    db.commit()
+    admin_auth.forget(user_id)
+    return {"ok": True, "message": "已重置试用标记，下次进入积分中心会重新判定"}
 
 
 @router.get("/api/admin/records")

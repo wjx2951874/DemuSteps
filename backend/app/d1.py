@@ -76,7 +76,7 @@ def users_page(q: str = "", status: str = "", page: int = 1, page_size: int = 20
     total = scalar(f"SELECT COUNT(*) FROM users{where_sql}", params, 0)
     offset = max(0, (page - 1) * page_size)
     rows = query(
-        "SELECT id, email, username, nickname, is_admin, status, email_verified, created_at, "
+        "SELECT id, email, username, nickname, is_admin, role, status, email_verified, created_at, "
         "(avatar IS NOT NULL AND avatar != '') AS has_avatar "
         f"FROM users{where_sql} ORDER BY id DESC LIMIT ? OFFSET ?",
         params + [page_size, offset],
