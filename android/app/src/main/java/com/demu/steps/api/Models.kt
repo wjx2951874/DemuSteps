@@ -113,6 +113,7 @@ data class AdminStats(
 data class AdminUser(
     val id: Int,
     val email: String,
+    val username: String? = null,
     val nickname: String? = null,
     @SerialName("is_admin") val isAdmin: Boolean = false,
     val role: String = "user",

@@ -137,6 +137,8 @@ fun AdminRemoteRulesScreen(
 
     LaunchedEffect(Unit) { load() }
 
+    DemuBackHandler(enabled = true) { onBack() }
+
     fun save() {
         if (saving) return
         val bad = (BILLING_FIELDS + RECHARGE_FIELDS).firstOrNull { f ->
