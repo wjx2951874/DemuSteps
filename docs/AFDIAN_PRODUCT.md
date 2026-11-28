@@ -112,5 +112,7 @@ Demu Steps 积分方案（Step Service）
   - 买家留言标题 `Demu账号绑定码`，提示 `填邮箱或DMU绑定码，选填`，`remark_required=0`，下单页实测 textarea 非必填。
 - 下单弹窗实测：默认选中 6 元档，按钮显示 `Sponsor ¥6.00`，4 个档位依次展开。
 - 商品列表页因平台取最低档价格，封面处显示 `¥2.50`；进入商品后主价与默认档均为 `¥6.00`。这是平台展示规则，不影响 6 元档第一位与结算金额。
-- 原 `1` 元占位商品 `plan_id=e6ef5522df7f11f1acfb52540025c377` 已改为 `status=3`（下架/不公开），历史 2 笔订单保留；公开主页现在只展示 Demu Steps 商品。
+- 原 `1` 元占位商品 `plan_id=e6ef5522df7f11f1acfb52540025c377` 无法彻底删除：`delete-plan` 返回「该计划已经有人赞助且有用未过期，不能删除」。该商品已设为 `status=3`（下架/不公开），后台归入 Unpublished，公开主页不再展示；其直链 `https://afdian.com/item/e6ef5522df7f11f1acfb52540025c377` 仍存在，因会员方案不支持库存/停售开关，只能等最后一笔赞助到期后再删除或联系爱发电客服处理。历史 2 笔订单保留。
+- 旧「赞助」会员方案 `plan_id=758a6e80507a11ef8cba52540025c377` 已通过 `delete-plan` 彻底删除，公开主页的 `Buy me a coffee` 区块随之消失。
+- 清理后公开主页只剩 `Demu Steps 积分方案（Step Service）` 一个商品；后台商品列表仍能看到已下架的 `1`，属于平台“未发布”归档，不影响顾客。
 - 默认地址 `https://afdian.com/a/handemu` 已生效，线上 `AppConfig.afdian_url` 与代码默认常量一致。
