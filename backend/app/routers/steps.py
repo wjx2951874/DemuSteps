@@ -191,6 +191,7 @@ def history(
     # 刷步记录筛选：来源（manual,batch,shortcut,cron，逗号分隔）、账号、最近 N 天
     source: Optional[str] = Query(default=None),
     account_id: Optional[int] = Query(default=None),
+    rule_id: Optional[int] = Query(default=None),
     days: Optional[int] = Query(default=None, ge=1, le=365),
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -202,6 +203,8 @@ def history(
             q = q.filter(StepLog.source.in_(wanted))
     if account_id:
         q = q.filter(StepLog.account_id == account_id)
+    if rule_id:
+        q = q.filter(StepLog.rule_id == rule_id)
     if days:
         q = q.filter(StepLog.created_at >= utcnow() - timedelta(days=days))
     total = q.count()

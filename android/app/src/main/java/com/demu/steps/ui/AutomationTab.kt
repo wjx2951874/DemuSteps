@@ -143,7 +143,8 @@ fun AutomationTab(
     onError: (String, String) -> Unit,
     onSubPageChange: (Boolean) -> Unit,
     // 刷步记录二级页：MainScreen 右上角「i」圆圈进入（含手动/统一/快捷指令/定时全部来源）
-
+    // 规则长按「执行记录」：带上规则 id + 名称，进入的记录页只显示这条规则的历史
+    onOpenRecordForRule: (Int, String) -> Unit = { _, _ -> },
     onRecordOpenChange: (Boolean) -> Unit = {},
 ) {
     // 直接从本地缓存起渲染：切 Tab 重建时不会先空一帧再填（省掉一次可见的「闪空」）
@@ -1209,6 +1210,22 @@ fun AutomationTab(
                                     onDismissRequest = { delMenuOpen = false },
                                 ) {
                                     ListPopupColumn {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    delMenuOpen = false
+                                                    delMenuRule = null
+                                                    onOpenRecordForRule(rule.id, rule.name.ifBlank { "未命名规则" })
+                                                }
+                                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                                        ) {
+                                            Text(
+                                                text = "执行记录",
+                                                fontSize = 15.sp,
+                                                color = MiuixTheme.colorScheme.primary,
+                                            )
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()

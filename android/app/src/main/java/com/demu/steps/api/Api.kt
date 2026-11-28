@@ -550,12 +550,14 @@ object Api {
         source: String? = null,
         accountId: Int? = null,
         days: Int? = null,
+        ruleId: Int? = null,
     ): HistoryOut {
         val qs = buildString {
             append("page=$page&page_size=$pageSize")
             if (!source.isNullOrBlank()) append("&source=$source")
             if (accountId != null) append("&account_id=$accountId")
             if (days != null) append("&days=$days")
+            if (ruleId != null) append("&rule_id=$ruleId")
         }
         return decode(request("GET", "/api/steps/history?$qs", token = token))
     }

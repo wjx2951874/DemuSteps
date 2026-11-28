@@ -75,6 +75,9 @@ fun StepsRecordScreen(
     initialSource: String = "all",
     /** 进入时按该账户预筛选（账户卡片长按「刷步记录」） */
     initialAccountId: Int? = null,
+    /** 从某条自动化规则长按「执行记录」进入时，只按该规则过滤（服务端 rule_id 查询） */
+    initialRuleId: Int? = null,
+    initialRuleName: String = "",
 ) {
     val scope = rememberCoroutineScope()
     val scroll = MiuixScrollBehavior()
@@ -91,6 +94,8 @@ fun StepsRecordScreen(
     var sourceFilter by remember { mutableStateOf(initialSource) }
     var daysFilter by remember { mutableIntStateOf(0) }
     var accountFilter by remember { mutableIntStateOf(initialAccountId ?: 0) }
+    var ruleFilter by remember { mutableIntStateOf(initialRuleId ?: 0) }
+    var ruleFilterName by remember { mutableStateOf(initialRuleName) }
 
     LaunchedEffect(token) {
         val t = token ?: return@LaunchedEffect
@@ -101,19 +106,20 @@ fun StepsRecordScreen(
         }
     }
 
-    LaunchedEffect(token) {
+    LaunchedEffect(token, ruleFilter) {
         val t = token ?: return@LaunchedEffect
         loading = true
+        raw = emptyList()
         try {
             // 后端 /api/steps/history 的 page_size 上限是 100（超过直接 422「数值超出允许范围」），
             // 首屏要 200 条做本地筛选，就连续拉两页合并，而不是一次要 200。
-            val first = Api.history(t, page = 1, pageSize = 100)
+            val first = Api.history(t, page = 1, pageSize = 100, ruleId = ruleFilter.takeIf { it > 0 })
             total = first.total
             var items = first.items
             var nextPage = 1
             if (items.isNotEmpty()) {
                 runCatching {
-                    val second = Api.history(t, page = 2, pageSize = 100)
+                    val second = Api.history(t, page = 2, pageSize = 100, ruleId = ruleFilter.takeIf { it > 0 })
                     items = items + second.items
                     nextPage = 2
                 }
@@ -166,7 +172,7 @@ fun StepsRecordScreen(
         scope.launch {
             try {
                 val next = page + 1
-                val h = Api.history(t, page = next, pageSize = 100)
+                val h = Api.history(t, page = next, pageSize = 100, ruleId = ruleFilter.takeIf { it > 0 })
                 total = maxOf(total, h.total)
                 raw = raw + h.items
                 page = next
@@ -238,6 +244,36 @@ fun StepsRecordScreen(
                     selected = daysFilter,
                     onSelect = { daysFilter = it },
                 )
+                if (ruleFilter > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                .padding(start = 12.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "只看规则「${ruleFilterName.ifBlank { "#$ruleFilter" }}」",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "×",
+                                fontSize = 14.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.clickable {
+                                    ruleFilter = 0
+                                    ruleFilterName = ""
+                                },
+                            )
+                        }
+                    }
+                }
                 if (accounts.size > 1) {
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -469,6 +505,8 @@ private fun RecordRow(log: LogItem, fallbackName: String?, onClick: () -> Unit) 
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = buildString {
+                        val rn = log.ruleName?.takeIf { it.isNotBlank() }
+                        if (log.source == "cron" && rn != null) append("「$rn」 · ")
                         append(sourceLabel(log.source))
                         append(" · ${log.steps} 步")
                         if (!log.success && log.message.isNotBlank()) append(" · 失败")

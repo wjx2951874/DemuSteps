@@ -207,6 +207,10 @@
   .rec-dot.fail { background: var(--err); }
   .src-chip { display: inline-block; font-size: 10.5px; font-weight: 500; color: var(--muted);
     background: rgba(127,127,127,.12); border-radius: 7px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+  .rule-filter-bar { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0;
+    padding: 8px 12px; border-radius: 12px; background: rgba(27,126,247,.1); font-size: 12.5px; color: var(--brand); }
+  .rule-filter-bar .rf-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rule-filter-bar .rf-x { padding: 0 4px; cursor: pointer; }
   .list-foot { display: flex; align-items: center; justify-content: center;
     padding: 12px 0 22px; min-height: 24px; }
   .more-chip { font-size: 12px; color: var(--brand); background: rgba(27,126,247,.08);
@@ -811,6 +815,10 @@ const Home = {
       }
       loadAll().catch(() => {});
     }
+    function openRuleRecords(r) {
+      try { sessionStorage.setItem("demu_rule_filter", JSON.stringify({ id: r.id, name: r.name || "未命名规则" })); } catch (e) {}
+      go("#/records");
+    }
     async function deleteRule(r) {
       try { await confirmDlg("删除规则", "确定删除「" + (r.name || "未命名规则") + "」吗？"); }
       catch (e) { return; }
@@ -963,7 +971,7 @@ const Home = {
       ruleDlg, ruleEditingId, ruleName, ruleEnabled, ruleHour, ruleMinute, ruleMode, ruleSteps, ruleLo, ruleHi, ruleFreq, ruleWeekdays, ruleDates,
       ruleAccountIds, rulePer, ruleSlots, ruleRetry, ruleRetryGap, ruleStagger, ruleSkipDone, ruleEveryN, ruleAnchor, ruleMonthlyDays,
       newAcctDlg, acctForm,
-      loadAll, runSingle, doSingle, openBatch, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, ruleSummary, nextRun,
+      loadAll, runSingle, doSingle, openBatch, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, ruleSummary, nextRun, openRuleRecords,
       addAccount, logout, isAdmin, maskAccount,
       profileDlg, themeDlg, pwdDlg, emailDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail };
@@ -1035,6 +1043,7 @@ const Home = {
             <div class="rule-sum">{{ ruleSummary(r) }}</div>
             <div class="rule-foot">
               <span class="rule-next">下次 <b>{{ nextRun(r) }}</b></span>
+              <span class="rule-link" @click="openRuleRecords(r)">记录</span>
               <span class="rule-link" @click="openEdit(r)">编辑</span>
               <span class="rule-link danger" @click="deleteRule(r)">删除</span>
             </div>
@@ -1338,10 +1347,14 @@ const Records = {
     const total = ref(0);
     const SOURCE = { cron: "定时", batch: "批量", manual: "手动", web: "网页", shortcut: "快捷指令" };
     const sourceLabel = (s) => SOURCE[s] || "手动";
+    let savedRule = null;
+    try { savedRule = JSON.parse(sessionStorage.getItem("demu_rule_filter") || "null"); sessionStorage.removeItem("demu_rule_filter"); } catch (e) { savedRule = null; }
+    const ruleFilter = ref(savedRule || null);
     async function load(p, append) {
       loading.value = true;
       try {
-        const d = await bizReq("get", "/api/steps/history?page=" + p + "&page_size=30");
+        const rid = ruleFilter.value ? "&rule_id=" + ruleFilter.value.id : "";
+        const d = await bizReq("get", "/api/steps/history?page=" + p + "&page_size=30" + rid);
         const items = d.items || [];
         logs.value = append && p > 1 ? logs.value.concat(items) : items;
         total.value = d.total || 0; page.value = p;
@@ -1362,6 +1375,7 @@ const Records = {
       autoTries++;
       load(page.value + 1, true);
     });
+    function clearRuleFilter() { ruleFilter.value = null; autoTries = 0; load(1); window.scrollTo({ top: 0 }); }
     onMounted(() => { load(1); window.addEventListener("scroll", onScroll, { passive: true }); });
     onBeforeUnmount(() => window.removeEventListener("scroll", onScroll));
     function onDetailShow(v) { if (!v) detail.value = null; }
@@ -1384,7 +1398,7 @@ const Records = {
       });
       return out;
     });
-    return { logs, loading, detail, page, total, groups, nearBottom, load, fmtTime, maskAccount, onDetailShow, sourceLabel };
+    return { logs, loading, detail, page, total, groups, nearBottom, load, fmtTime, maskAccount, onDetailShow, sourceLabel, ruleFilter, clearRuleFilter };
   },
   template: `
     <div class="page">
@@ -1392,6 +1406,10 @@ const Records = {
       <div v-if="loading && !logs.length" class="loading-box">正在加载记录…</div>
       <div v-else-if="!logs.length" class="empty"><span class="ico">📄</span><div class="t">暂无执行记录</div><div>刷步成功后这里会留下每一次的结果</div></div>
       <template v-else>
+        <div v-if="ruleFilter" class="rule-filter-bar">
+          <span class="rf-t">只看规则「{{ ruleFilter.name }}」</span>
+          <span class="rf-x" @click="clearRuleFilter">×</span>
+        </div>
         <div class="rec-groups">
           <template v-for="gr in groups" :key="gr.key">
             <div class="day-title">{{ gr.day }}<span>{{ gr.items.length }} 次</span></div>
@@ -1402,7 +1420,9 @@ const Records = {
                   {{ g.account_label || '账号' }}
                   <span class="src-chip">{{ sourceLabel(g.source) }}</span>
                 </div>
-                <div class="s">{{ g.success ? ('已同步 ' + g.steps + ' 步') : ('失败' + (g.message ? ' · ' + (g.message.length > 22 ? g.message.slice(0, 22) + '…' : g.message) : '')) }}</div>
+                <div class="s">
+                  <span v-if="g.source === 'cron' && g.rule_name">「{{ g.rule_name }}」 · </span>{{ g.success ? ('已同步 ' + g.steps + ' 步') : ('失败' + (g.message ? ' · ' + (g.message.length > 22 ? g.message.slice(0, 22) + '…' : g.message) : '')) }}
+                </div>
               </div>
               <div class="rec-time">{{ fmtTime(g.created_at).slice(11, 16) }}</div>
             </div>
