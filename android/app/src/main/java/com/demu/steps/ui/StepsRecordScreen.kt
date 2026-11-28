@@ -315,7 +315,11 @@ fun StepsRecordScreen(
 
                 else -> {
                     filtered.forEach { log ->
-                        RecordRow(log, nameOf(log, accounts)) { detail = log }
+                        RecordRow(
+                            log = log,
+                            fallbackName = nameOf(log, accounts),
+                            ruleFallback = ruleFilterName.takeIf { ruleFilter > 0 && it.isNotBlank() },
+                        ) { detail = log }
                         Spacer(Modifier.height(8.dp))
                     }
                     Spacer(Modifier.height(6.dp))
@@ -477,7 +481,12 @@ private fun nameOf(log: LogItem, accounts: List<AccountOut>): String? =
 
 /** 单条记录卡片 */
 @Composable
-private fun RecordRow(log: LogItem, fallbackName: String?, onClick: () -> Unit) {
+private fun RecordRow(
+    log: LogItem,
+    fallbackName: String?,
+    ruleFallback: String? = null,
+    onClick: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -505,7 +514,7 @@ private fun RecordRow(log: LogItem, fallbackName: String?, onClick: () -> Unit) 
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = buildString {
-                        val rn = log.ruleName?.takeIf { it.isNotBlank() }
+                        val rn = log.ruleName?.takeIf { it.isNotBlank() } ?: ruleFallback
                         if (log.source == "cron" && rn != null) append("「$rn」 · ")
                         append(sourceLabel(log.source))
                         append(" · ${log.steps} 步")
