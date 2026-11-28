@@ -76,10 +76,9 @@ object OverlayLayer {
 }
 
 /**
- * MIUI X 原生弹窗按钮条：
- * - 按钮区上方一条 0.5dp 分割线，两个按钮之间一条竖向分割线（不再用实心蓝色胶囊）
- * - 按钮为纯文字，确定=主色、危险操作=error 色、取消=正文灰
- * - 行高 50dp，文字 16sp Medium
+ * 弹窗按钮条 —— 完全照搬 miuix 官方示例的写法：
+ * `Row + 两个 TextButton（weight 1f）+ 中间 20dp`，
+ * 确认用 `textButtonColorsPrimary()`，危险操作 errorContainer 底 + error 文字。
  */
 @Composable
 fun DialogActionRow(
@@ -90,55 +89,31 @@ fun DialogActionRow(
     onSecondary: () -> Unit = {},
     danger: Boolean = false,
 ) {
-    val dividerColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    Column(modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(dividerColor)
+    val primaryColors = if (danger) {
+        ButtonDefaults.textButtonColors(
+            color = MiuixTheme.colorScheme.errorContainer,
+            textColor = MiuixTheme.colorScheme.error,
         )
-        Row(modifier = Modifier.fillMaxWidth().height(50.dp)) {
-            if (secondaryText != null) {
-                DialogTextAction(
-                    text = secondaryText,
-                    onClick = onSecondary,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    Modifier
-                        .width(0.5.dp)
-                        .fillMaxHeight()
-                        .background(dividerColor)
-                )
-            }
-            DialogTextAction(
-                text = primaryText,
-                onClick = onPrimary,
-                color = if (danger) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+    } else {
+        ButtonDefaults.textButtonColorsPrimary()
+    }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (secondaryText != null) {
+            TextButton(
+                text = secondaryText,
+                onClick = onSecondary,
                 modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(20.dp))
         }
-    }
-}
-
-@Composable
-private fun DialogTextAction(
-    text: String,
-    onClick: () -> Unit,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            color = color,
+        TextButton(
+            text = primaryText,
+            onClick = onPrimary,
+            colors = primaryColors,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -180,6 +155,7 @@ fun HyperDialog(
     OverlayDialog(
         show = show,
         title = title,
+        summary = summary?.toUserMessage(),
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(
             DialogDefaults.outsideMargin.width,
@@ -199,17 +175,6 @@ fun HyperDialog(
                 Box(Modifier.fillMaxWidth()) {
                     Box(Modifier.align(Alignment.CenterEnd)) { it() }
                 }
-            }
-            if (summary != null) {
-                Text(
-                    text = summary.toUserMessage(),
-                    style = MiuixTheme.textStyles.body1,
-                    color = DialogDefaults.summaryColor(),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // 提示文字到按钮之间收一口：12dp 看着像断了一截
-                Spacer(Modifier.height(6.dp))
             }
             content()
         }
@@ -256,11 +221,9 @@ fun PrivacyDialog(
             color = DialogDefaults.summaryColor(),
             modifier = Modifier.padding(bottom = 16.dp),
         )
-        TextButton(
-            text = "知道了",
-            onClick = onDismiss,
-            colors = ButtonDefaults.textButtonColorsPrimary(),
-            modifier = Modifier.fillMaxWidth(),
+        DialogActionRow(
+            primaryText = "知道了",
+            onPrimary = onDismiss,
         )
     }
 }
@@ -333,7 +296,7 @@ fun WindowConfirmDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(26.dp))
                 .background(MiuixTheme.colorScheme.surface),
         ) {
             Column(
@@ -342,8 +305,9 @@ fun WindowConfirmDialog(
             ) {
                 Text(
                     text = title,
-                    fontSize = 20.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
                 if (message.isNotBlank()) {
