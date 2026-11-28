@@ -46,6 +46,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.unauthorized
@@ -69,8 +70,8 @@ fun AdminUserAccountsScreen(
 ) {
     val scope = rememberCoroutineScope()
     val scroll = MiuixScrollBehavior()
-    var accounts by remember { mutableStateOf<JsonArray?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    var accounts by remember { mutableStateOf(AdminCache.accountsByUser[userId]) }
+    var loading by remember { mutableStateOf(AdminCache.accountsByUser[userId] == null) }
     var showAdd by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
@@ -88,7 +89,9 @@ fun AdminUserAccountsScreen(
         scope.launch {
             try {
                 val ov = Api.adminUserOverview(token, userId)
-                accounts = (ov["accounts"] as? JsonArray) ?: JsonArray(emptyList())
+                val arr = (ov["accounts"] as? JsonArray) ?: JsonArray(emptyList())
+                accounts = arr
+                AdminCache.accountsByUser[userId] = arr
             } catch (e: ApiException) {
                 if (e.unauthorized) onError("登录已过期", "请重新登录")
                 else onError("加载失败", e.message ?: "请稍后重试")
@@ -342,9 +345,9 @@ fun AdminUserRulesScreen(
 ) {
     val scope = rememberCoroutineScope()
     val scroll = MiuixScrollBehavior()
-    var rules by remember { mutableStateOf<JsonArray?>(null) }
+    var rules by remember { mutableStateOf(AdminCache.rulesByUser[userId]) }
     var accounts by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(AdminCache.rulesByUser[userId] == null) }
     var busy by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
 
@@ -358,7 +361,9 @@ fun AdminUserRulesScreen(
     fun reload() {
         scope.launch {
             try {
-                rules = Api.adminUserRules(token, userId)
+                val rs = Api.adminUserRules(token, userId)
+                rules = rs
+                AdminCache.rulesByUser[userId] = rs
                 val ov = Api.adminUserOverview(token, userId)
                 accounts = ((ov["accounts"] as? JsonArray) ?: JsonArray(emptyList())).mapNotNull { e ->
                     val a = e as? JsonObject ?: return@mapNotNull null

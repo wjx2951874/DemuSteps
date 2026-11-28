@@ -4,6 +4,7 @@ import com.demu.steps.api.AdminOrder
 import com.demu.steps.api.AdminRecord
 import com.demu.steps.api.AdminStats
 import com.demu.steps.api.AdminUser
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -24,6 +25,10 @@ object AdminCache {
 
     /** 用户档案聚合结果（按 user_id） */
     val overviews: MutableMap<Int, JsonObject> = mutableMapOf()
+
+    /** 代管页：某用户名下的 Zepp 账号 / 规则列表（进入二级页先渲染上次结果） */
+    val accountsByUser: MutableMap<Int, JsonArray> = mutableMapOf()
+    val rulesByUser: MutableMap<Int, JsonArray> = mutableMapOf()
 
     /** 远程规则完整文档（后台编辑页用） */
     var rulesDoc: JsonObject? = null
