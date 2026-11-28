@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,6 +82,16 @@ fun AdminUsersScreen(
     var sheetUser by remember { mutableStateOf<AdminUser?>(null) }
     var overviewUser by remember { mutableStateOf<AdminUser?>(null) }
     var myRole by remember { mutableStateOf("admin") }
+    var manageUser by remember { mutableStateOf<AdminUser?>(null) }
+    var manageMode by remember { mutableStateOf("accounts") }
+    var showCreate by remember { mutableStateOf(false) }
+    var createEmail by remember { mutableStateOf("") }
+    var createName by remember { mutableStateOf("") }
+    var createPass by remember { mutableStateOf("") }
+    var createNick by remember { mutableStateOf("") }
+    var createErr by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var pageHint by remember { mutableStateOf<String?>(null) }
 
     fun reload(q: String = query) {
         scope.launch {
@@ -111,8 +122,27 @@ fun AdminUsersScreen(
     DemuBackHandler(enabled = true) {
         when {
             sheetUser != null -> sheetUser = null
-            overviewUser == null -> onBack()
+            manageUser != null || overviewUser != null -> { manageUser = null; overviewUser = null }
+            showCreate -> showCreate = false
+            else -> onBack()
         }
+    }
+
+    // 代管 Zepp 账号 / 自动化规则：也是二级页，超管专用
+    manageUser?.let { u ->
+        val label = u.nickname?.takeIf { it.isNotBlank() } ?: u.username ?: u.email
+        if (manageMode == "rules") {
+            AdminUserRulesScreen(
+                token = token, userId = u.id, title = label,
+                onBack = { manageUser = null }, onError = onError,
+            )
+        } else {
+            AdminUserAccountsScreen(
+                token = token, userId = u.id, title = label,
+                onBack = { manageUser = null }, onError = onError,
+            )
+        }
+        return
     }
 
     // 用户档案改成二级页（结构化卡片），不再塞进弹窗里的一坨文本
@@ -148,6 +178,45 @@ fun AdminUsersScreen(
                 .padding(paddingValues)
                 .padding(16.dp),
         ) {
+            // 超级管理员：直接代建 Demu 账户（用户不用自己注册）
+            if (myRole == "super") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            createErr = null
+                            showCreate = true
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("代建 Demu 账户", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "直接建号并设初始密码，用户拿到密码就能登录",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            )
+                        }
+                        Text("新建", fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
+                    }
+                }
+            }
+            pageHint?.let { t ->
+                Text(
+                    text = t,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                )
+            }
             TextField(
                 value = query,
                 onValueChange = {
@@ -258,9 +327,104 @@ fun AdminUsersScreen(
                     sheetUser = null
                     overviewUser = target
                 },
+                onOpenAccounts = {
+                    val target = sheetUser
+                    sheetUser = null
+                    manageUser = target
+                    manageMode = "accounts"
+                },
+                onOpenRules = {
+                    val target = sheetUser
+                    sheetUser = null
+                    manageUser = target
+                    manageMode = "rules"
+                },
                 onClose = { sheetUser = null },
             )
         }
+    }
+
+    HyperDialog(
+        show = showCreate,
+        title = "代建 Demu 账户",
+        summary = "新账户是普通用户，可用邮箱+密码直接登录。建好后可在用户面板里代绑 Zepp、代配规则。",
+        onDismiss = { showCreate = false },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            TextField(
+                value = createEmail,
+                onValueChange = { createEmail = it; createErr = null },
+                label = "邮箱",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = createName,
+                onValueChange = { createName = it; createErr = null },
+                label = "用户名（登录标识）",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = createPass,
+                onValueChange = { createPass = it; createErr = null },
+                label = "初始密码（至少 6 位）",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = createNick,
+                onValueChange = { createNick = it },
+                label = "昵称（可选）",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            createErr?.let {
+                Text(
+                    text = it,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+        DialogActionRow(
+            primaryText = if (creating) "创建中…" else "创建",
+            onPrimary = {
+                if (creating) return@DialogActionRow
+                val email = createEmail.trim()
+                val uname = createName.trim()
+                when {
+                    email.isEmpty() || !email.contains("@") -> { createErr = "请填写正确的邮箱"; return@DialogActionRow }
+                    uname.length < 3 -> { createErr = "用户名至少 3 位"; return@DialogActionRow }
+                    createPass.length < 6 -> { createErr = "密码至少 6 位"; return@DialogActionRow }
+                }
+                creating = true
+                createErr = null
+                scope.launch {
+                    try {
+                        Api.adminCreateUser(token, email, uname, createPass, createNick.trim())
+                        showCreate = false
+                        pageHint = "已创建 @$uname，把密码发给对方即可登录"
+                        createEmail = ""; createName = ""; createPass = ""; createNick = ""
+                        reload("")
+                    } catch (e: ApiException) {
+                        createErr = e.message ?: "创建失败"
+                    } catch (e: Exception) {
+                        createErr = "网络异常，请稍后重试"
+                    }
+                    creating = false
+                }
+            },
+            secondaryText = "取消",
+            onSecondary = { showCreate = false },
+        )
     }
 }
 
@@ -280,6 +444,8 @@ private fun UserActionSheet(
     onChanged: () -> Unit,
     onError: (String, String) -> Unit,
     onOpenOverview: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenRules: () -> Unit,
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -289,7 +455,11 @@ private fun UserActionSheet(
     var adjustNote by remember(user.id) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<AdminUserPoints?>(null) }
-    var hint by remember { mutableStateOf<String?>(null) }
+    // 提示按区归位：角色改动提示贴在角色卡下、登录操作提示贴在密码行下、积分提示贴在调整行下，
+    // 不再统一堆在页面中段（用户反馈：红字夹在「工具」和「登录账号」之间很突兀）
+    val hints = remember { mutableStateMapOf<String, String>() }
+    fun say(zone: String, msg: String) { hints[zone] = msg }
+    fun clear(zone: String) { hints.remove(zone) }
     var currentRole by remember(user.id) { mutableStateOf(user.role) }
     var confirmDemote by remember { mutableStateOf<String?>(null) }
 
@@ -297,17 +467,17 @@ private fun UserActionSheet(
         runCatching { detail = Api.adminUserPoints(token, user.id) }
     }
 
-    fun run(action: suspend () -> Unit) {
+    fun run(zone: String, action: suspend () -> Unit) {
         scope.launch {
             busy = true
-            hint = null
+            clear(zone)
             try {
                 action()
             } catch (e: ApiException) {
                 if (e.unauthorized) onError("登录已过期", "请重新登录")
-                else hint = e.message ?: "操作失败"
+                else say(zone, e.message ?: "操作失败")
             } catch (e: Exception) {
-                hint = "网络异常，请稍后重试"
+                say(zone, "网络异常，请稍后重试")
             }
             busy = false
         }
@@ -315,11 +485,11 @@ private fun UserActionSheet(
 
     fun applyRole(newRole: String) {
         currentRole = newRole
-        hint = "角色已改为 " + when (newRole) {
+        say("role", "角色已改为 " + when (newRole) {
             "super" -> "超级管理员"
             "admin" -> "管理员"
             else -> "普通用户"
-        }
+        })
         onChanged()
     }
 
@@ -328,7 +498,7 @@ private fun UserActionSheet(
         if (busy) return
         scope.launch {
             busy = true
-            hint = null
+            clear("role")
             try {
                 val updated = Api.adminSetUserRole(token, user.id, role, force)
                 applyRole(updated.role)
@@ -338,10 +508,10 @@ private fun UserActionSheet(
                 } else if (e.unauthorized) {
                     onError("登录已过期", "请重新登录")
                 } else {
-                    hint = e.message ?: "操作失败"
+                    say("role", e.message ?: "操作失败")
                 }
             } catch (e: Exception) {
-                hint = "网络异常，请稍后重试"
+                say("role", "网络异常，请稍后重试")
             }
             busy = false
         }
@@ -424,15 +594,15 @@ private fun UserActionSheet(
                 )
                 RowDivider()
                 ActionRow(
-                    title = "取消管理身份",
-                    summary = "恢复为普通用户，失去后台入口",
+                    title = "普通用户",
+                    summary = "保留账号与积分，只是没有后台入口",
                     checked = currentRole == "user",
-                    danger = true,
                     enabled = myRole == "super" && !busy && currentRole != "user" && user.id != 0,
                     onClick = { changeRole("user") },
                 )
             }
         }
+        ZoneHint(hints["role"])
         Spacer(Modifier.height(14.dp))
 
         // ---------- 工具 ----------
@@ -454,94 +624,101 @@ private fun UserActionSheet(
                     enabled = !busy,
                     onClick = {
                         if (busy) return@ActionRow
-                        run {
+                        run("tool") {
                             Api.adminResetTrial(token, user.id)
-                            hint = "已重置试用标记"
+                            say("tool", "已重置试用标记")
                             onChanged()
                         }
                     },
                 )
+                if (myRole == "super") {
+                    RowDivider()
+                    ActionRow(
+                        title = "代管 Zepp 账号",
+                        summary = "帮这个用户加号 / 删号，不计积分、不做试用风控",
+                        enabled = !busy,
+                        onClick = onOpenAccounts,
+                    )
+                    RowDivider()
+                    ActionRow(
+                        title = "代管自动化规则",
+                        summary = "新建 / 启停 / 删除这个用户的定时刷步规则",
+                        enabled = !busy,
+                        onClick = onOpenRules,
+                    )
+                }
             }
         }
-
-        hint?.let {
-            Text(
-                text = it,
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-            )
-        }
+        ZoneHint(hints["tool"])
 
         // ---------- 登录账号 ----------
         Spacer(Modifier.height(14.dp))
         AdminGroupTitle("登录账号")
-        TextField(
-            value = email,
-            onValueChange = { email = it },
-            label = "邮箱",
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
+        // 输入框与动作同一行：字段占满剩余宽度，按钮做行尾文字按钮，纵向高度砍掉一半
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextField(
+                value = email,
+                onValueChange = { email = it },
+                label = "邮箱",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(6.dp))
             TextButton(
-                text = "换绑邮箱",
+                text = "换绑",
                 onClick = {
                     if (busy) return@TextButton
                     val target = email.trim()
-                    if (target.isEmpty()) {
-                        hint = "请填写新邮箱"
+                    if (target.isEmpty() || !target.contains("@")) {
+                        say("login", "请填写正确的邮箱")
                         return@TextButton
                     }
-                    run {
+                    run("login") {
                         Api.adminUserEmail(token, user.id, target)
-                        hint = "邮箱已换绑"
+                        say("login", "邮箱已换绑为 $target")
                         onChanged()
                     }
                 },
                 enabled = !busy && email.trim() != user.email,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
-                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
             )
         }
-        TextField(
-            value = password,
-            onValueChange = { password = it },
-            label = "新密码（至少 6 位）",
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextField(
+                value = password,
+                onValueChange = { password = it },
+                label = "新密码（至少 6 位）",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(6.dp))
             TextButton(
-                text = "重置密码",
+                text = "重置",
                 onClick = {
                     if (busy) return@TextButton
                     if (password.length < 6) {
-                        hint = "新密码至少 6 位"
+                        say("login", "新密码至少 6 位")
                         return@TextButton
                     }
-                    run {
+                    run("login") {
                         Api.adminUserPassword(token, user.id, password)
                         password = ""
-                        hint = "密码已重置，可直接用新密码登录"
+                        say("login", "密码已重置，可直接用新密码登录")
                     }
                 },
                 enabled = !busy && password.isNotBlank(),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
-                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
             )
         }
+        ZoneHint(hints["login"])
 
         // ---------- 积分 ----------
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -561,49 +738,48 @@ private fun UserActionSheet(
             )
         }
         Spacer(Modifier.height(8.dp))
-        TextField(
-            value = adjust,
-            onValueChange = { adjust = it },
-            label = "正数入账，负数扣减",
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        TextField(
-            value = adjustNote,
-            onValueChange = { adjustNote = it },
-            label = "备注（可选，记进流水）",
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextField(
+                value = adjust,
+                onValueChange = { adjust = it },
+                label = "增减（负数扣）",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(0.8f),
+            )
+            Spacer(Modifier.width(6.dp))
+            TextField(
+                value = adjustNote,
+                onValueChange = { adjustNote = it },
+                label = "备注",
+                singleLine = true,
+                modifier = Modifier.weight(1.2f),
+            )
+            Spacer(Modifier.width(6.dp))
             TextButton(
-                text = "调整积分",
+                text = "调整",
                 onClick = {
                     if (busy) return@TextButton
                     val delta = adjust.trim().toIntOrNull()
                     if (delta == null || delta == 0) {
-                        hint = "请填写不等于 0 的积分数量"
+                        say("point", "请填写不等于 0 的积分数量")
                         return@TextButton
                     }
-                    run {
+                    run("point") {
                         val left = Api.adminAdjustPoints(token, user.id, delta, adjustNote.trim())
                         adjust = ""
                         adjustNote = ""
                         detail = Api.adminUserPoints(token, user.id)
-                        hint = "已调整，余额 $left"
+                        say("point", "已调整，当前余额 $left")
                         onChanged()
                     }
                 },
                 enabled = !busy && adjust.isNotBlank(),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
-                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
             )
         }
+        ZoneHint(hints["point"])
 
         // ---------- 兑换码 / 充值订单 / 流水 ----------
         val d = detail
@@ -662,6 +838,20 @@ private fun UserActionSheet(
             danger = true,
         )
     }
+}
+
+/** 区级提示：成功的用中性灰、失败的用红色，并且贴在对应操作块下面 */
+@Composable
+private fun ZoneHint(text: String?) {
+    if (text.isNullOrBlank()) return
+    val ok = text.contains("已") || text.contains("成功")
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        color = if (ok) MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+        else MiuixTheme.colorScheme.error,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+    )
 }
 
 /** MIUI 设置项式操作行：左标题+说明，右侧状态（当前）/ 无 */
