@@ -272,41 +272,30 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     remark = order_remark(item)
     n_remark = _norm(remark)
     email = account_email(order.user_id, db)
-    from app.database import AfdianBinding
-
-    afdian_uid = str(item.get("user_private_id") or "").strip()
-    binding = None
-    if afdian_uid:
-        binding = db.query(AfdianBinding).filter(
-            AfdianBinding.afdian_uid == afdian_uid
-        ).first()
-    if binding is not None and binding.user_id != order.user_id:
-        return False, "该爱发电账号已绑定其他 Demu 账户，不能记到这里", 0
+    # 不做任何「爱发电账号 ↔ Demu 账户」的永久绑定：一笔订单只在本次核销时判定归属，
+    # 判完即结束，下一笔单重新按留言/邮箱/订单号判，互不影响。
+    uid_log = str(item.get("user_private_id") or "").strip()[:12]
 
     contacts = buyer_contacts(item)
     ok_platform = bool(email) and _norm(email) in _norm(contacts)
     ok_email = bool(email) and _norm(email) in n_remark
     ok_code = _norm(proof_code) in n_remark
     strong = ok_platform or ok_email or ok_code
-    known = binding is not None and binding.user_id == order.user_id
 
     # 抢单保护：留言里写的是「另一个真实存在」的 Demu 邮箱时，绝不把积分记给那个账户，
-    # 也不直接记给提交者（可能是买家自己填错了）。
-    # 例外：提交者本来就绑定了同一个爱发电买家账号 → 就是同一个人付的款，只是邮箱写错，放行。
+    # 也不直接记给提交者（可能是买家自己填错了）。这同样只看这一笔单，不留任何绑定。
     foreign = foreign_account_in_remark(remark, order.user_id)
     if foreign:
-        same_payer = binding is not None and binding.user_id == order.user_id
-        if not same_payer:
-            logger.info("订单 %s 留言指向另一个账户（%s），暂缓自动核销", order_no, _mask_email(foreign))
-            return False, (f"留言里写的是另一个 Demu 账户（{_mask_email(foreign)}），"
-                           "系统不会把积分记给那个账户。如果这确实是你付的款、只是联系方 式填错了，"
-                           "用下单时的爱发电账号再提交一次即可自动到账，也可以联系管理员核对"), 0
+        logger.info("订单 %s 留言指向另一个账户（%s），暂缓自动核销", order_no, _mask_email(foreign))
+        return False, (f"留言里写的是另一个 Demu 账户（{_mask_email(foreign)}），"
+                       "系统不会把积分记给那个账户。如果这确实是你付的款、只是联系方式填错了，"
+                       "请联系管理员核对（不涉及账号绑定，只核这一笔单）"), 0
 
     # 没有身份凭证也放行：订单号本身就是凭据（33 位、不可猜），一笔订单只能被登记/核销一次，
     # 谁先提交就归谁。留言里写邮箱/账号/绑定码只是「更快对上」的加分项，没写或写错都不再拦。
-    if not (strong or known):
+    if not strong:
         logger.info("订单 %s 无凭证匹配，按订单号放行（first-come）；remark=%r email=%s uid=%s",
-                    order_no, remark[:60], email, afdian_uid[:12])
+                    order_no, remark[:60], email, uid_log)
 
     amount = _order_amount(item)
     pts = points_for_order(db, order.user_id, amount)
@@ -320,17 +309,10 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     order.verified_at = datetime.utcnow()
     order.verified_by = 0  # 0 = 系统自动
     order.remark = f"爱发电自动核销，金额 {amount} 元"
-    if afdian_uid and binding is None:
-        try:
-            db.add(AfdianBinding(user_id=order.user_id, afdian_uid=afdian_uid))
-            db.flush()
-            logger.info("绑定爱发电账号 %s -> 用户 %s", afdian_uid[:12], order.user_id)
-        except Exception:
-            db.rollback()
     db.flush()
     logger.info("爱发电自动核销 %s：%.2f 元 -> %d 积分（升级补差规则已计算）",
                 order_no, amount, pts)
-    label = "已核销" if strong or known else "已按订单号核销"
+    label = "已核销" if strong else "已按订单号核销"
     return True, f"{label}，到账 {pts} 积分", pts
 
 
@@ -364,7 +346,7 @@ def sync_new_orders(db: Session) -> int:
     from datetime import datetime
 
     from app.billing import ORDER_REASON, credit
-    from app.database import AfdianBinding, RechargeOrder
+    from app.database import RechargeOrder
 
     if not enabled():
         return 0
@@ -401,16 +383,6 @@ def sync_new_orders(db: Session) -> int:
         pts = points_for_amount(amount)
         if pts <= 0:
             continue
-        afdian_uid = str(item.get("user_private_id") or "").strip()
-        bind = None
-        if afdian_uid:
-            bind = db.query(AfdianBinding).filter(
-                AfdianBinding.afdian_uid == afdian_uid
-            ).first()
-            if bind is not None and bind.user_id != buyer_id:
-                logger.warning("订单 %s 的爱发电账号已绑给其他账户，跳过", no)
-                continue
-
         order = RechargeOrder(
             order_no=no,
             user_id=buyer_id,
@@ -424,8 +396,6 @@ def sync_new_orders(db: Session) -> int:
         )
         db.add(order)
         credit(db, buyer_id, pts, ORDER_REASON, f"爱发电订单 {no} 自动到账")
-        if afdian_uid and bind is None:
-            db.add(AfdianBinding(user_id=buyer_id, afdian_uid=afdian_uid))
         created += 1
         db.commit()  # 每单立即落盘：下面的网络查询不再被本事务的写锁挡住
         logger.info("主动入账订单 %s -> 用户 %s，%d 积分", no, buyer_id, pts)
