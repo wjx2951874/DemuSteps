@@ -325,7 +325,7 @@ fun DemuAccountScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = when (mode) {
-                        DemuAuthMode.Login -> "登录后设备与配置归入 Demu 账户"
+                        DemuAuthMode.Login -> "步数、自动化规则与设备配置随账户同步"
                         DemuAuthMode.Register -> "使用邮箱注册，验证码 10 分钟内有效"
                         DemuAuthMode.Reset -> "输入绑定邮箱或用户名获取验证码，重置后自动登录"
                     },
@@ -680,34 +680,14 @@ private fun AgreementRow(
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-    val shape = RoundedCornerShape(4.5.dp)
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(32.dp)
-                .clickable { onCheckedChange(!checked) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .size(17.dp)
-                    .background(if (checked) primary else Color.Transparent, shape)
-                    .border(1.dp, if (checked) primary else muted.copy(alpha = 0.4f), shape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (checked) {
-                    Icon(
-                        imageVector = MiuixIcons.Ok,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            }
-        }
+        Checkbox(
+            state = ToggleableState(checked),
+            onClick = { onCheckedChange(!checked) },
+        )
         Text(
             text = buildAnnotatedString {
                 append("我已阅读并同意")
@@ -735,8 +715,8 @@ private fun AgreementRow(
                     ),
                 ) { append("《隐私政策》") }
             },
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
             color = muted,
             modifier = Modifier.weight(1f),
         )
