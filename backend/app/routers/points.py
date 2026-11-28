@@ -42,7 +42,7 @@ from app.timeutil import bj_iso
 router = APIRouter(tags=["points"])
 
 # 默认规则文案：管理后台没改过时用它兜底；改过就以库里存的为准
-DEFAULT_AFDIAN_URL = "https://afdian.com/a/demu"
+DEFAULT_AFDIAN_URL = "https://afdian.com/a/handemu"
 
 DEFAULT_POINT_RULES = """\
 · 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
