@@ -270,7 +270,7 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
         logger.warning("爱发电查询失败 %s: %s", order_no, exc)
         return False, "查询爱发电失败", 0
     if item is None:
-        return False, "还没查到该订单，请确认订单号是否完整（27 位数字），付款成功后一般 1~2 分钟可查到", 0
+        return False, "还没查到该订单，请确认订单号是否完整，付款成功后一般 1~2 分钟可查到", 0
     if not _order_paid(item):
         return False, "该订单还没付款成功，请完成付款后再试", 0
 
