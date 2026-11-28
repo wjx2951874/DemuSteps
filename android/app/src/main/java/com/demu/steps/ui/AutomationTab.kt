@@ -40,6 +40,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
@@ -1147,31 +1148,6 @@ fun AutomationTab(
                         }
                     }
                 } else {
-                    // 概览条：一行给结论（在跑几条 / 共几条）
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (rules.any { it.enabled }) MiuixTheme.colorScheme.primary
-                                        else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.25f)
-                                    ),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "运行中 ${rules.count { it.enabled }} 条 · 共 ${rules.size} 条",
-                                fontSize = 15.sp,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-
                     rules.sortedByDescending { it.enabled }.forEach { rule ->
                         Box {
                         Card(
@@ -1195,29 +1171,21 @@ fun AutomationTab(
                                     },
                                 ),
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (rule.enabled) MiuixTheme.colorScheme.primary
-                                                else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.25f)
-                                            ),
-                                    )
-                                    Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = rule.name.ifBlank { freqSummary(rule) },
-                                            fontSize = 16.sp,
+                                            text = rule.name.ifBlank { "未命名规则" },
+                                            fontSize = 19.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                         )
-                                        Spacer(Modifier.height(3.dp))
+                                        Spacer(Modifier.height(4.dp))
                                         Text(
-                                            text = "${freqSummary(rule)} · ${slotSummary(rule)}",
-                                            fontSize = 12.sp,
-                                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.65f),
+                                            text = if (rule.enabled) "已启用" else "未启用",
+                                            fontSize = 13.sp,
+                                            color = if (rule.enabled) MiuixTheme.colorScheme.primary
+                                            else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                                         )
                                     }
                                     Switch(
@@ -1226,17 +1194,6 @@ fun AutomationTab(
                                         enabled = rule.id !in switchingIds,
                                     )
                                 }
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = buildString {
-                                        append(if (rule.accountIds.isEmpty()) "全部账号" else "${rule.accountIds.size} 个账号")
-                                        append(" · ${stepSummary(rule)}")
-                                        val extra = extraSummary(rule)
-                                        if (extra.isNotBlank()) append(" · $extra")
-                                    },
-                                    fontSize = 12.sp,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                )
                             }
                         }
                         if (delMenuRule?.id == rule.id) {
