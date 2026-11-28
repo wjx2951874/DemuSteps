@@ -1325,44 +1325,35 @@ fun AutomationTab(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(18.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    TextButton(
-                        text = "取消",
-                        onClick = { editSlotIndex = -1 },
-                        modifier = Modifier.weight(1f),
-                    )
-                    // 两个按钮之间留出间隔（之前 weight 平分贴在一起了）
-                    Spacer(Modifier.width(16.dp))
-                    TextButton(
-                        text = "确定",
-                        onClick = {
-                            val d = editSlotTime.filter { it.isDigit() }
-                            if (d.length != 4) {
-                                PlatformHooks.toast("请输入 4 位时间，如 0853")
-                                return@TextButton
-                            }
-                            val h = d.take(2).toIntOrNull() ?: -1
-                            val mi = d.drop(2).toIntOrNull() ?: -1
-                            if (h !in 0..23 || mi !in 0..59) {
-                                PlatformHooks.toast("时间不合法，小时 00-23、分钟 00-59")
-                                return@TextButton
-                            }
-                            val t = "%02d:%02d".format(h, mi)
-                            if (slots.withIndex().any { it.index != editSlotIndex && it.value.t == t }) {
-                                PlatformHooks.toast("该时段已存在")
-                                return@TextButton
-                            }
-                            val st = editSlotSteps.toIntOrNull() ?: 0
-                            slots[editSlotIndex] = slots[editSlotIndex].copy(
-                                t = t,
-                                steps = if (st <= 0) 0 else st.coerceIn(1000, 98800),
-                            )
-                            editSlotIndex = -1
-                        },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                DialogActionRow(
+                    primaryText = "确定",
+                    secondaryText = "取消",
+                    onSecondary = { editSlotIndex = -1 },
+                    onPrimary = onPrimary@{
+                        val d = editSlotTime.filter { it.isDigit() }
+                        if (d.length != 4) {
+                            PlatformHooks.toast("请输入 4 位时间，如 0853")
+                            return@onPrimary
+                        }
+                        val h = d.take(2).toIntOrNull() ?: -1
+                        val mi = d.drop(2).toIntOrNull() ?: -1
+                        if (h !in 0..23 || mi !in 0..59) {
+                            PlatformHooks.toast("时间不合法，小时 00-23、分钟 00-59")
+                            return@onPrimary
+                        }
+                        val t = "%02d:%02d".format(h, mi)
+                        if (slots.withIndex().any { it.index != editSlotIndex && it.value.t == t }) {
+                            PlatformHooks.toast("该时段已存在")
+                            return@onPrimary
+                        }
+                        val st = editSlotSteps.toIntOrNull() ?: 0
+                        slots[editSlotIndex] = slots[editSlotIndex].copy(
+                            t = t,
+                            steps = if (st <= 0) 0 else st.coerceIn(1000, 98800),
+                        )
+                        editSlotIndex = -1
+                    },
+                )
             }
         }
     }
