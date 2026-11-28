@@ -195,6 +195,117 @@
     .van-tabbar, .van-tabbar--fixed { max-width: 720px !important; left: 50% !important; right: auto !important;
       transform: translateX(-50%) !important; border-radius: 14px 14px 0 0; }
   }
+
+  /* ===== 用户侧视觉 v3 ===== */
+  .top-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 4px; }
+  .top-title { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  .top-acts { display: flex; gap: 8px; }
+  .top-add, .ghost-btn { width: 36px; height: 36px; border: none; border-radius: 50%;
+    background: rgba(27,126,247,.12); color: var(--brand); display: inline-flex;
+    align-items: center; justify-content: center; font-size: 18px; cursor: pointer; transition: transform .15s; }
+  .top-add:active, .ghost-btn:active, .run-pill:active { transform: scale(.92); }
+  html[data-theme="dark"] .top-add, html[data-theme="dark"] .ghost-btn { background: rgba(77,149,255,.18); }
+
+  .hero { position: relative; overflow: hidden; margin: 8px 16px 0; padding: 18px 20px;
+    border-radius: 22px; color: #fff; background: linear-gradient(135deg,#1b7ef7 0%,#4f9bff 55%,#74b3ff 100%);
+    box-shadow: 0 12px 26px rgba(27,126,247,.26); }
+  .hero::after { content: ""; position: absolute; right: -46px; top: -70px; width: 170px; height: 170px;
+    border-radius: 50%; background: rgba(255,255,255,.16); }
+  .hero::before { content: ""; position: absolute; right: 24px; bottom: -54px; width: 96px; height: 96px;
+    border-radius: 50%; background: rgba(255,255,255,.10); }
+  .hero-label { font-size: 12px; opacity: .85; letter-spacing: .04em; }
+  .hero-num { font-size: 40px; font-weight: 800; line-height: 1.08; margin: 6px 0 12px; position: relative; z-index: 1; }
+  .hero-num span { font-size: 13px; font-weight: 500; opacity: .85; margin-left: 8px; }
+  .hero-stats { display: flex; gap: 22px; font-size: 12px; opacity: .94; }
+  .hero-stats b { font-size: 15px; font-weight: 700; margin-right: 3px; }
+
+  .badge { display: inline-block; font-size: 11px; font-weight: 500; color: var(--muted);
+    background: rgba(127,127,127,.12); border-radius: 8px; padding: 1px 7px; margin-left: 6px;
+    vertical-align: middle; }
+  .acct-card { position: relative; transition: transform .16s ease, box-shadow .16s ease; cursor: pointer; }
+  .acct-card:active { transform: scale(.985); box-shadow: 0 1px 6px rgba(23,43,90,.08); }
+  .acct-info .range { margin-top: 4px; color: var(--brand); opacity: .8; }
+  .run-pill { flex-shrink: 0; border: none; background: rgba(27,126,247,.12); color: var(--brand);
+    font-size: 13px; font-weight: 700; padding: 9px 15px; border-radius: 13px; cursor: pointer; transition: transform .15s; }
+  html[data-theme="dark"] .run-pill { background: rgba(77,149,255,.2); color: #9dc4ff; }
+  .batch-wrap { margin: 20px 16px 26px; }
+
+  .rule-list { padding-bottom: 10px; }
+  .rule-card { margin: 0 16px 10px; padding: 14px 16px 12px; border-radius: 18px; background: var(--card);
+    box-shadow: 0 2px 12px rgba(23,43,90,.06); transition: opacity .2s; }
+  .rule-card.off { opacity: .6; }
+  .rule-head { display: flex; align-items: center; gap: 8px; }
+  .rule-dot { width: 8px; height: 8px; border-radius: 50%; background: #c8ccd4; flex-shrink: 0; }
+  .rule-dot.on { background: #16c46b; box-shadow: 0 0 0 3px rgba(22,196,107,.15); }
+  .rule-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .rule-sum { font-size: 12.5px; color: var(--muted); margin: 7px 0 10px; line-height: 1.5; }
+  .rule-foot { display: flex; align-items: center; gap: 14px; font-size: 12.5px; }
+  .rule-next { flex: 1; color: var(--muted); }
+  .rule-next b { color: var(--text); font-weight: 600; }
+  .rule-link { color: var(--brand); cursor: pointer; padding: 2px 0; }
+  .rule-link.danger { color: var(--err); }
+
+  .menu-card { margin: 0 16px 10px; background: var(--card); border-radius: 18px; overflow: hidden;
+    box-shadow: 0 2px 12px rgba(23,43,90,.06); }
+  .menu-row { display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer;
+    transition: background .15s; }
+  .menu-row:active { background: rgba(127,127,127,.08); }
+  .menu-ico { font-size: 19px; color: var(--brand); width: 20px; text-align: center; flex-shrink: 0; }
+  .menu-main { flex: 1; min-width: 0; }
+  .menu-t { font-size: 15px; font-weight: 500; }
+  .menu-s { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .menu-val { font-size: 14px; color: var(--muted); }
+  .menu-arrow { color: #c3c8d2; font-size: 14px; }
+
+  .form-sec { margin: 0 16px 4px; border-radius: 16px; overflow: hidden; background: rgba(127,127,127,.06); }
+  .form-sec .van-cell { background: transparent; }
+  .form-sec-title { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 16px 22px 7px; }
+  .form-sec-title span { font-weight: 400; opacity: .8; margin-left: 6px; }
+  html[data-theme="dark"] .form-sec { background: rgba(255,255,255,.05); }
+  .native-sel { width: 100%; border: none; background: transparent; font-size: 14px;
+    color: var(--text); outline: none; -webkit-appearance: none; }
+  .hint-row { padding: 10px 16px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .wd-row { display: flex; gap: 7px; }
+  .wd-chip { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 13px; background: rgba(127,127,127,.12); color: var(--muted); cursor: pointer; }
+  .wd-chip.on { background: var(--brand); color: #fff; font-weight: 600; }
+  .time-row { display: flex; align-items: center; gap: 6px; }
+  .time-colon { font-size: 16px; color: var(--muted); }
+  .time-input { width: 54px; border: none; border-radius: 9px; padding: 7px 8px; text-align: center;
+    font-size: 15px; font-weight: 700; background: var(--card); color: var(--text); outline: none;
+    font-variant-numeric: tabular-nums; }
+  .acct-chk { padding: 9px 0; }
+  .per-row { display: flex; gap: 8px; align-items: center; padding: 10px 16px 0; }
+  .per-input { width: 92px; border: none; border-radius: 9px; padding: 7px 9px; font-size: 13px;
+    background: var(--card); color: var(--text); outline: none; }
+  .per-input.sm { width: 62px; }
+  .slot-head { display: flex; gap: 6px; padding: 12px 16px 0; font-size: 11px; color: var(--muted); }
+  .slot-head span { width: 58px; text-align: center; }
+  .slot-head span:first-child { width: 66px; }
+  .slot-head span:last-child { width: 24px; }
+  .slot-row { display: flex; gap: 6px; align-items: center; padding: 10px 16px 0; }
+  .slot-input { width: 58px; border: none; border-radius: 9px; padding: 7px 8px; font-size: 13px;
+    background: var(--card); color: var(--text); outline: none; text-align: center; }
+  .slot-input.t { width: 66px; }
+  .slot-del { color: var(--err); font-size: 16px; padding: 4px; }
+  .add-line { display: flex; align-items: center; justify-content: center; gap: 4px;
+    margin: 10px 16px 14px; padding: 9px 0; border-radius: 12px; color: var(--brand);
+    background: rgba(27,126,247,.1); font-size: 13px; cursor: pointer; }
+  .pick-row { padding: 13px 6px; font-size: 15px; border-bottom: 1px solid rgba(127,127,127,.14); cursor: pointer; }
+  .pick-row:last-child { border-bottom: none; }
+  .pick-row.on { color: var(--brand); font-weight: 600; }
+  .sheet-desc { font-size: 12px; color: var(--muted); padding: 2px 16px 8px; }
+  /* 遮罩：轻玻璃感，避免整页压黑 */
+  .van-overlay { background: rgba(12,18,28,.28) !important; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+  html[data-theme="dark"] .van-overlay { background: rgba(0,0,0,.52) !important; }
+  .van-popup--bottom { border-radius: 22px 22px 0 0 !important; }
+  .van-action-sheet__gap { height: 6px; }
+  .rule-body { max-height: calc(92vh - 150px); overflow-y: auto; padding-bottom: 10px; }
+  .sheet-sticky { position: sticky; top: 0; z-index: 2; background: var(--card); border-radius: 20px 20px 0 0; }
+  .sheet-foot { padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); background: var(--card);
+    box-shadow: 0 -8px 18px rgba(0,0,0,.05); }
+
   .stat-row { display: flex; gap: 12px; }
   .stat-box { flex: 1; background: var(--card); border-radius: 14px; padding: 12px; text-align: center;
     box-shadow: 0 2px 8px rgba(23,43,90,.04); }
@@ -443,7 +554,7 @@ const Home = {
     let _meRaw = null;
     try { _meRaw = JSON.parse(localStorage.getItem("demu_me") || "null"); } catch (e) { localStorage.removeItem("demu_me"); }
     const me = ref(_meRaw);
-    const points = ref(null);
+    const points = ref(HomeCache.points || null);
     const active = ref(0);
     const loading = ref(false);
     const announcement = ref("");
@@ -459,6 +570,9 @@ const Home = {
     const acctEditDlg = ref(false);
     const acctEditId = ref(null);
     const eNote = ref(""); const eLo = ref(""); const eHi = ref(""); const ePass = ref("");
+    // 账号菜单
+    const acctMenu = ref(false);
+    const acctMenuTarget = ref(null);
     // 规则
     const ruleDlg = ref(false);
     const ruleEditingId = ref(null);
@@ -473,6 +587,14 @@ const Home = {
     const ruleEveryN = ref(1); const ruleAnchor = ref(""); const ruleMonthlyDays = ref("");
     const newAcctDlg = ref(false);
     const acctForm = reactive({ note: "", zepp_user: "", zepp_password: "", random_min: "", random_max: "" });
+
+    const todayCount = computed(() => (points.value && points.value.used_today) || 0);
+    const todayPoints = computed(() => (points.value && points.value.today_points) || 0);
+    function usageOf(id) {
+      const list = (points.value && points.value.account_usage) || [];
+      const hit = list.find((x) => x.id === id);
+      return hit ? hit.used : 0;
+    }
 
     async function loadAll() {
       loading.value = true;
@@ -501,7 +623,7 @@ const Home = {
       }
     });
 
-    function runSingle(acct) { stepTarget.value = acct; stepInput.value = String(acct.random_min || 18000); runMode.value = "fixed"; stepsDlg.value = true; }
+    function runSingle(acct) { stepTarget.value = acct; stepInput.value = String(Math.round((acct.random_min + acct.random_max) / 2) || 15000); runMode.value = "fixed"; stepsDlg.value = true; }
     async function doSingle() {
       const body = { mode: runMode.value };
       if (runMode.value === "fixed") {
@@ -528,7 +650,17 @@ const Home = {
       } catch (e) { toast(e.message); } finally { ld.close(); }
     }
 
-    /* ---------- 账号编辑 ---------- */
+    /* ---------- 账号菜单 / 编辑 ---------- */
+    function openAcctMenu(a) { acctMenuTarget.value = a; acctMenu.value = true; }
+    const acctMenuActions = computed(() => {
+      const a = acctMenuTarget.value;
+      const label = a ? (a.note || maskAccount(a.account || "")) : "";
+      return [
+        { name: "刷步", subname: label, callback: () => { acctMenu.value = false; setTimeout(() => runSingle(a), 180); } },
+        { name: "编辑账号", callback: () => { acctMenu.value = false; setTimeout(() => openAcctEdit(a), 180); } },
+        { name: "解绑账号", color: "#ee0a24", callback: () => { acctMenu.value = false; setTimeout(() => deleteAccount(a), 260); } },
+      ];
+    });
     function openAcctEdit(a) {
       acctEditId.value = a.id;
       eNote.value = a.note || ""; eLo.value = String(a.random_min || 18000); eHi.value = String(a.random_max || 25000); ePass.value = "";
@@ -648,15 +780,44 @@ const Home = {
       catch (e) { toast(e.message); }
     }
     function ruleSummary(r) {
-      const f = { weekday: "工作日", weekend: "周末", custom_weekdays: "自定义星期", date_list: "指定日期", every_n_days: "每N天", monthly: "每月" }[r.frequency] || "每天";
+      const f = { weekday: "工作日", weekend: "周末", custom_weekdays: "自定义星期", date_list: "指定日期", every_n_days: "每 N 天", monthly: "每月" }[r.frequency] || "每天";
       const at = String(r.hour).padStart(2, "0") + ":" + String(r.minute).padStart(2, "0");
       let s = f + " " + at;
-      if (r.slots && r.slots.length) s += " + " + r.slots.length + " 个时段";
+      if (r.slots && r.slots.length) s += " · 加 " + r.slots.length + " 个时段";
       if (r.step_mode === "fixed") s += " · 固定 " + r.fixed_steps + " 步";
       else if (r.step_mode === "random_global") s += " · 随机 " + r.random_min + "~" + r.random_max;
       else s += " · 分账号步数";
       if (r.account_ids && r.account_ids.length) s += " · " + r.account_ids.length + " 个账号";
+      else s += " · 全部账号";
       return s;
+    }
+    const WEEK = "一二三四五六日";
+    function two(n) { return String(n).padStart(2, "0"); }
+    function fmt(d) { return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); }
+    function nextRun(r) {
+      if (!r.enabled) return "已暂停";
+      const now = new Date();
+      const base = new Date(now); base.setHours(0, 0, 0, 0);
+      for (let i = 0; i < 400; i++) {
+        const d = new Date(base); d.setDate(base.getDate() + i);
+        const t = new Date(d); t.setHours(Number(r.hour), Number(r.minute), 0, 0);
+        if (t <= now) continue;
+        const wd = (d.getDay() + 6) % 7;
+        if (r.frequency === "weekday" && wd > 4) continue;
+        if (r.frequency === "weekend" && wd < 5) continue;
+        if (r.frequency === "custom_weekdays" && !(r.weekdays || []).map(Number).includes(wd)) continue;
+        if (r.frequency === "date_list" && !(r.dates || []).includes(fmt(d))) continue;
+        if (r.frequency === "monthly" && !(r.monthly_days || []).map(Number).includes(d.getDate())) continue;
+        if (r.frequency === "every_n_days") {
+          const n = Number(r.every_n_days) || 1;
+          const a = r.anchor_date ? new Date(r.anchor_date + "T00:00:00") : base;
+          const diff = Math.round((d - a) / 86400000);
+          if (diff < 0 || diff % n !== 0) continue;
+        }
+        const day = i === 0 ? "今天" : i === 1 ? "明天" : (i < 7 ? "周" + WEEK[wd] : fmt(d).slice(5));
+        return day + " " + two(r.hour) + ":" + two(r.minute);
+      }
+      return "—";
     }
 
     async function addAccount() {
@@ -675,7 +836,7 @@ const Home = {
       } catch (e) { toast(e.message); } finally { ld.close(); }
     }
     async function deleteAccount(acct) {
-      try { await confirmDlg("解绑账号", "确定解绑「" + (acct.note || maskAccount(acct.zepp_user)) + "」吗？"); }
+      try { await confirmDlg("解绑账号", "确定解绑「" + (acct.note || maskAccount(acct.account || "")) + "」吗？"); }
       catch (e) { return; }
       try { await bizReq("delete", "/api/accounts/" + acct.id); toast("已解绑"); loadAll(); }
       catch (e) { toast(e.message); }
@@ -757,71 +918,94 @@ const Home = {
     }
     watch(profileDlg, (v) => { if (v) nickInput.value = (me.value && me.value.nickname) || ""; });
     const isAdmin = computed(() => !!(me.value && me.value.is_admin));
-    return { accounts, rules, me, points, active, loading, loaded, announcement,
+    return { accounts, rules, me, points, active, loading, loaded, announcement, todayCount, todayPoints, usageOf,
       stepsDlg, stepTarget, stepInput, runMode, batchDlg, batchSteps,
+      acctMenu, acctMenuTarget, acctMenuActions, openAcctMenu, deleteAccount,
       acctEditDlg, acctEditId, eNote, eLo, eHi, ePass, openAcctEdit, saveAcct,
       ruleDlg, ruleEditingId, ruleName, ruleEnabled, ruleHour, ruleMinute, ruleMode, ruleSteps, ruleLo, ruleHi, ruleFreq, ruleWeekdays, ruleDates,
       ruleAccountIds, rulePer, ruleSlots, ruleRetry, ruleRetryGap, ruleStagger, ruleSkipDone, ruleEveryN, ruleAnchor, ruleMonthlyDays,
       newAcctDlg, acctForm,
-      loadAll, runSingle, doSingle, openBatch, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, ruleSummary,
-      addAccount, deleteAccount, logout, isAdmin, maskAccount,
+      loadAll, runSingle, doSingle, openBatch, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, ruleSummary, nextRun,
+      addAccount, logout, isAdmin, maskAccount,
       profileDlg, themeDlg, pwdDlg, emailDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail };
   },
   template: `
     <div class="page">
       <div v-show="active === 0">
-        <van-nav-bar title="Demu 刷步" class="nav-bar">
-          <template #right>
-            <van-button size="small" type="primary" plain round icon="plus" @click="newAcctDlg = true">添加账号</van-button>
-          </template>
-        </van-nav-bar>
+        <div class="top-bar">
+          <div class="top-title">刷步</div>
+          <button class="top-add" @click="newAcctDlg = true"><van-icon name="plus" /></button>
+        </div>
+
+        <div class="hero">
+          <div class="hero-label">剩余积分</div>
+          <div class="hero-num">{{ points ? points.points : '—' }}<span>分</span></div>
+          <div class="hero-stats">
+            <div><b>{{ accounts.length }}</b> 个账号</div>
+            <div><b>{{ todayCount }}</b> 次今日</div>
+            <div><b>{{ todayPoints }}</b> 分消耗</div>
+          </div>
+        </div>
+
         <div v-if="announcement" class="notice-bar"><van-icon name="volume-o" />{{ announcement }}</div>
-        <div v-if="!loaded" class="acct-card skeleton" v-for="n in 3" :key="'sk'+n">
-          <div class="acct-avatar sk"></div>
-          <div class="acct-info"><div class="sk-line w60"></div><div class="sk-line w40"></div></div>
-        </div>
-        <div v-else-if="!accounts.length" class="empty"><span class="ico">⌚</span><div class="t">还没有绑定 Zepp Life 账号</div><div>点右上角「添加账号」绑定后即可刷步</div></div>
-        <div class="acct-card" v-for="a in accounts" :key="a.id">
-          <div class="acct-avatar">{{ (a.note || maskAccount(a.zepp_user) || 'Z')[0].toUpperCase() }}</div>
-          <div class="acct-info">
-            <div class="name">{{ a.note || 'Zepp Life 账号' }}</div>
-            <div class="sub">{{ maskAccount(a.zepp_user) }}</div>
-            <div class="sub">随机 {{ a.random_min }} ~ {{ a.random_max }} 步</div>
+
+        <div class="section-title">我的账号</div>
+        <template v-if="!loaded">
+          <div class="acct-card skeleton" v-for="n in 2" :key="'sk'+n">
+            <div class="acct-avatar sk"></div>
+            <div class="acct-info"><div class="sk-line w60"></div><div class="sk-line w40"></div></div>
           </div>
-          <div class="acct-actions">
-            <van-button size="small" type="primary" plain @click="runSingle(a)">刷步</van-button>
-            <van-icon name="edit" color="#8a8f99" style="margin:0 8px" @click="openAcctEdit(a)" />
-            <van-button size="small" plain icon="delete-o" @click="deleteAccount(a)" />
+        </template>
+        <template v-else-if="!accounts.length">
+          <div class="empty"><span class="ico">⌚</span><div class="t">还没有绑定 Zepp Life 账号</div><div>点右上角 + 绑定后就能刷步</div></div>
+        </template>
+        <template v-else>
+          <div class="acct-card" v-for="a in accounts" :key="a.id" @click="openAcctMenu(a)">
+            <div class="acct-avatar">{{ (a.note || a.account || 'Z')[0].toUpperCase() }}</div>
+            <div class="acct-info">
+              <div class="name">{{ a.note || 'Zepp Life 账号' }}<span class="badge">今日 {{ usageOf(a.id) }} 次</span></div>
+              <div class="sub">{{ a.account }}</div>
+              <div class="sub range">随机 {{ a.random_min }} – {{ a.random_max }} 步</div>
+            </div>
+            <button class="run-pill" @click.stop="runSingle(a)">刷步</button>
           </div>
-        </div>
-        <div style="margin:22px 16px 30px">
-          <van-button block type="primary" round icon="send" @click="openBatch">全部刷步</van-button>
+        </template>
+
+        <div class="batch-wrap" v-if="accounts.length">
+          <van-button block round type="primary" icon="send" @click="openBatch">全部账号各刷一次</van-button>
         </div>
       </div>
 
       <div v-show="active === 1">
-        <van-nav-bar title="自动化规则" class="nav-bar">
-          <template #right>
-            <van-icon name="records" color="#1b7ef7" style="margin-right:18px;font-size:20px" @click="go('#/records')" />
-            <van-button size="small" type="primary" plain round icon="plus" @click="openCreate">新建规则</van-button>
-          </template>
-        </van-nav-bar>
+        <div class="top-bar">
+          <div class="top-title">自动化</div>
+          <div class="top-acts">
+            <button class="ghost-btn" @click="go('#/records')"><van-icon name="records" /></button>
+            <button class="ghost-btn" @click="openCreate"><van-icon name="plus" /></button>
+          </div>
+        </div>
         <div v-if="!loaded" class="loading-box">正在加载规则…</div>
-        <div v-else-if="!rules.length" class="empty"><span class="ico">⏱</span><div class="t">还没有自动化规则</div><div>点右上角「新建规则」，到点自动刷步</div></div>
-        <van-cell-group inset v-else>
-          <van-cell v-for="r in rules" :key="r.id" :title="r.name || '未命名规则'" center :label="ruleSummary(r)">
-            <template #right-icon>
-              <van-switch :model-value="r.enabled" size="20px" @click.stop="toggleRule(r)" style="margin-right:10px" />
-              <van-icon name="edit" color="#8a8f99" @click.stop="openEdit(r)" style="margin-right:14px" />
-              <van-icon name="delete-o" color="#ee0a24" @click.stop="deleteRule(r)" />
-            </template>
-          </van-cell>
-        </van-cell-group>
+        <div v-else-if="!rules.length" class="empty"><span class="ico">⏱</span><div class="t">还没有自动化规则</div><div>点右上角 + 新建，到点自动刷步</div></div>
+        <div v-else class="rule-list">
+          <div class="rule-card" v-for="r in rules" :key="r.id" :class="{ off: !r.enabled }">
+            <div class="rule-head">
+              <span class="rule-dot" :class="{ on: r.enabled }"></span>
+              <div class="rule-name">{{ r.name || '未命名规则' }}</div>
+              <van-switch :model-value="r.enabled" size="20px" @click.stop="toggleRule(r)" />
+            </div>
+            <div class="rule-sum">{{ ruleSummary(r) }}</div>
+            <div class="rule-foot">
+              <span class="rule-next">下次 <b>{{ nextRun(r) }}</b></span>
+              <span class="rule-link" @click="openEdit(r)">编辑</span>
+              <span class="rule-link danger" @click="deleteRule(r)">删除</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div v-show="active === 2">
-        <van-nav-bar title="设置" class="nav-bar" />
+        <div class="top-bar"><div class="top-title">设置</div></div>
         <template v-if="me">
           <div class="profile-card">
             <img v-if="me.avatar" class="acct-avatar big" :src="me.avatar" alt="" />
@@ -834,23 +1018,41 @@ const Home = {
           </div>
         </template>
         <div class="empty" v-else style="padding:28px 0">未登录，<a href="#/login" style="color:var(--brand)">去登录</a></div>
-        <van-cell-group inset style="margin-top:14px">
-          <van-cell v-if="me" title="积分余额" :label="'今日已用 ' + (points ? points.used_today : 0) + ' 次'" is-link @click="go('#/points')" :value="points ? points.points : '—'" />
-          <van-cell v-if="me" title="执行记录" is-link @click="go('#/records')" />
-          <van-cell v-if="me && isAdmin" title="管理后台" is-link @click="go('#/admin')" />
-        </van-cell-group>
-        <van-cell-group inset style="margin-top:14px">
-          <van-cell title="编辑资料" is-link @click="profileDlg = true" />
-          <van-cell title="外观" is-link @click="themeDlg = true" :value="themeLabel" />
-          <van-cell title="修改密码" is-link @click="pwdDlg = true" />
-          <van-cell title="换绑邮箱" is-link @click="emailDlg = true" />
-        </van-cell-group>
-        <van-cell-group inset style="margin-top:14px">
-          <van-cell title="退出登录" is-link @click="logout" />
-        </van-cell-group>
+
+        <div class="section-title">账户</div>
+        <div class="menu-card">
+          <div class="menu-row" v-if="me" @click="go('#/points')">
+            <van-icon name="gold-coin-o" class="menu-ico" />
+            <div class="menu-main"><div class="menu-t">积分余额</div><div class="menu-s">今日已用 {{ points ? points.used_today : 0 }} 次</div></div>
+            <div class="menu-val">{{ points ? points.points : '—' }}</div>
+            <van-icon name="arrow" class="menu-arrow" />
+          </div>
+          <div class="menu-row" v-if="me" @click="go('#/records')">
+            <van-icon name="records" class="menu-ico" />
+            <div class="menu-main"><div class="menu-t">执行记录</div></div>
+            <van-icon name="arrow" class="menu-arrow" />
+          </div>
+          <div class="menu-row" v-if="me && isAdmin" @click="go('#/admin')">
+            <van-icon name="manager-o" class="menu-ico" />
+            <div class="menu-main"><div class="menu-t">管理后台</div></div>
+            <van-icon name="arrow" class="menu-arrow" />
+          </div>
+        </div>
+
+        <div class="section-title">个人</div>
+        <div class="menu-card">
+          <div class="menu-row" @click="profileDlg = true"><van-icon name="user-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">编辑资料</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="themeDlg = true"><van-icon name="eye-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">外观</div></div><div class="menu-val">{{ themeLabel }}</div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="pwdDlg = true"><van-icon name="lock" class="menu-ico" /><div class="menu-main"><div class="menu-t">修改密码</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="emailDlg = true"><van-icon name="envelop-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">换绑邮箱</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+        </div>
+
+        <div class="menu-card" style="margin-top:14px">
+          <div class="menu-row" @click="logout"><van-icon name="exchange" class="menu-ico" /><div class="menu-main"><div class="menu-t">退出登录</div></div></div>
+        </div>
         <div class="about-line">Demu 刷步 · 网页版</div>
 
-        <van-popup v-model:show="profileDlg" round position="center" style="width:88%;border-radius:16px">
+        <van-popup v-model:show="profileDlg" round position="center" style="width:88%;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">编辑资料</span><van-icon name="cross" class="dlg-close" @click="profileDlg = false" /></div>
           <div class="dlg-body">
             <div style="display:flex;align-items:center;gap:12px;margin:6px 0 16px">
@@ -862,36 +1064,40 @@ const Home = {
                 <div style="font-size:12px;color:var(--muted);margin-top:6px">支持 JPG/PNG，会自动压缩到 256px</div>
               </div>
             </div>
-            <van-field v-model="nickInput" label="昵称" placeholder="输入昵称" maxlength="20" />
+            <div class="form-sec"><van-field v-model="nickInput" label="昵称" placeholder="输入昵称" maxlength="20" /></div>
           </div>
           <div class="dlg-foot"><van-button type="primary" block round :loading="saving" @click="saveProfile">保存</van-button></div>
         </van-popup>
 
         <van-popup v-model:show="themeDlg" round position="bottom">
           <div class="dlg-head"><span class="dlg-title">外观</span><van-icon name="cross" class="dlg-close" @click="themeDlg = false" /></div>
-          <van-cell-group style="margin:8px 0 12px">
-            <van-cell title="跟随系统" is-link @click="setTheme('auto')" :value="theme === 'auto' ? '已选中' : ''" />
-            <van-cell title="浅色" is-link @click="setTheme('light')" :value="theme === 'light' ? '已选中' : ''" />
-            <van-cell title="深色" is-link @click="setTheme('dark')" :value="theme === 'dark' ? '已选中' : ''" />
-          </van-cell-group>
+          <div class="dlg-body">
+            <div class="pick-row" :class="{ on: theme === 'auto' }" @click="setTheme('auto')">跟随系统</div>
+            <div class="pick-row" :class="{ on: theme === 'light' }" @click="setTheme('light')">浅色</div>
+            <div class="pick-row" :class="{ on: theme === 'dark' }" @click="setTheme('dark')">深色</div>
+          </div>
         </van-popup>
 
-        <van-popup v-model:show="pwdDlg" round position="center" style="width:88%;border-radius:16px">
+        <van-popup v-model:show="pwdDlg" round position="center" style="width:88%;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">修改密码</span><van-icon name="cross" class="dlg-close" @click="pwdDlg = false" /></div>
           <div class="dlg-body">
-            <van-field v-model="oldPwd" type="password" label="原密码" placeholder="当前密码" />
-            <van-field v-model="newPwd" type="password" label="新密码" placeholder="至少 6 位" />
+            <div class="form-sec">
+              <van-field v-model="oldPwd" type="password" label="原密码" placeholder="当前密码" />
+              <van-field v-model="newPwd" type="password" label="新密码" placeholder="至少 6 位" />
+            </div>
           </div>
           <div class="dlg-foot"><van-button type="primary" block round :loading="saving" @click="changePwd">保存</van-button></div>
         </van-popup>
 
-        <van-popup v-model:show="emailDlg" round position="center" style="width:88%;border-radius:16px">
+        <van-popup v-model:show="emailDlg" round position="center" style="width:88%;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">换绑邮箱</span><van-icon name="cross" class="dlg-close" @click="emailDlg = false" /></div>
           <div class="dlg-body">
             <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">需要旧邮箱和新邮箱各收一次验证码，一个月只能改一次。</div>
-            <div class="code-row"><van-field v-model="oldCode" label="旧邮箱验证码" placeholder="6 位数字" /><button class="send-code-btn" :disabled="cd1 > 0" @click="sendEmailCode('old')">{{ cd1 > 0 ? cd1 + 's' : '发送' }}</button></div>
-            <van-field v-model="newEmail" label="新邮箱" placeholder="new@example.com" />
-            <div class="code-row"><van-field v-model="newCode" label="新邮箱验证码" placeholder="6 位数字" /><button class="send-code-btn" :disabled="cd2 > 0" @click="sendEmailCode('new')">{{ cd2 > 0 ? cd2 + 's' : '发送' }}</button></div>
+            <div class="form-sec">
+              <div class="code-row"><van-field v-model="oldCode" label="旧邮箱验证码" placeholder="6 位数字" /><button class="send-code-btn" :disabled="cd1 > 0" @click="sendEmailCode('old')">{{ cd1 > 0 ? cd1 + 's' : '发送' }}</button></div>
+              <van-field v-model="newEmail" label="新邮箱" placeholder="new@example.com" />
+              <div class="code-row"><van-field v-model="newCode" label="新邮箱验证码" placeholder="6 位数字" /><button class="send-code-btn" :disabled="cd2 > 0" @click="sendEmailCode('new')">{{ cd2 > 0 ? cd2 + 's' : '发送' }}</button></div>
+            </div>
           </div>
           <div class="dlg-foot"><van-button type="primary" block round :loading="saving" @click="changeEmail">确认换绑</van-button></div>
         </van-popup>
@@ -908,145 +1114,181 @@ const Home = {
         <van-tabbar-item icon="setting-o">设置</van-tabbar-item>
       </van-tabbar>
 
-      <van-popup v-model:show="stepsDlg" round position="center" style="width:88%;border-radius:16px">
+      <van-action-sheet v-model:show="acctMenu" :actions="acctMenuActions" cancel-text="取消" />
+
+      <van-popup v-model:show="stepsDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">同步步数</span><van-icon name="cross" class="dlg-close" @click="stepsDlg = false" /></div>
         <div class="dlg-body">
           <div class="mode-row">
             <span :class="['mode-chip', runMode === 'fixed' ? 'on' : '']" @click="runMode = 'fixed'">固定步数</span>
             <span :class="['mode-chip', runMode === 'random' ? 'on' : '']" @click="runMode = 'random'">随机步数</span>
           </div>
-          <van-field v-if="runMode === 'fixed'" v-model="stepInput" type="number" label="步数" placeholder="1000 ~ 98800" />
-          <div v-else style="padding:10px 16px;font-size:13px;color:var(--muted)">
-            将在该账号设定的 {{ stepTarget ? stepTarget.random_min + ' ~ ' + stepTarget.random_max : '' }} 步之间随机
+          <div class="form-sec">
+            <van-field v-if="runMode === 'fixed'" v-model="stepInput" type="number" label="步数" placeholder="1000 ~ 98800" />
+            <div v-else class="hint-row">将在该账号设定的 {{ stepTarget ? stepTarget.random_min + ' ~ ' + stepTarget.random_max : '' }} 步之间随机</div>
           </div>
         </div>
         <div class="dlg-foot"><van-button type="primary" block round @click="doSingle">开始同步</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="batchDlg" round position="center" style="width:88%;border-radius:16px">
-        <div class="dlg-head"><span class="dlg-title">全部刷步</span><van-icon name="cross" class="dlg-close" @click="batchDlg = false" /></div>
+      <van-popup v-model:show="batchDlg" round position="bottom">
+        <div class="dlg-head"><span class="dlg-title">全部账号刷步</span><van-icon name="cross" class="dlg-close" @click="batchDlg = false" /></div>
         <div class="dlg-body">
-          <van-field v-model="batchSteps" type="number" label="步数" placeholder="1000 ~ 98800" />
-          <div style="padding:6px 16px 0;font-size:12px;color:var(--muted)">所有账号统一用这个步数，各自计次、各自扣费</div>
+          <div class="form-sec"><van-field v-model="batchSteps" type="number" label="步数" placeholder="1000 ~ 98800" /></div>
+          <div class="hint-row">所有账号统一用这个步数，各自计次、各自扣费</div>
         </div>
         <div class="dlg-foot"><van-button type="primary" block round @click="runBatch">开始同步</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="newAcctDlg" round position="center" style="width:88%;border-radius:16px">
+      <van-popup v-model:show="newAcctDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">绑定 Zepp Life 账号</span><van-icon name="cross" class="dlg-close" @click="newAcctDlg = false" /></div>
         <div class="dlg-body">
-          <van-field v-model="acctForm.note" label="备注" placeholder="选填，如「我的手环」" />
-          <van-field v-model="acctForm.zepp_user" label="账号" placeholder="Zepp Life 账号" />
-          <van-field v-model="acctForm.zepp_password" label="密码" type="password" placeholder="Zepp Life 密码" />
-          <van-field v-model="acctForm.random_min" label="随机下限" type="number" placeholder="默认 18000" />
-          <van-field v-model="acctForm.random_max" label="随机上限" type="number" placeholder="默认 25000" />
+          <div class="form-sec">
+            <van-field v-model="acctForm.note" label="备注" placeholder="选填，如「我的手环」" />
+            <van-field v-model="acctForm.zepp_user" label="账号" placeholder="Zepp Life 账号" />
+            <van-field v-model="acctForm.zepp_password" label="密码" type="password" placeholder="Zepp Life 密码" />
+            <van-field v-model="acctForm.random_min" label="随机下限" type="number" placeholder="默认 18000" />
+            <van-field v-model="acctForm.random_max" label="随机上限" type="number" placeholder="默认 25000" />
+          </div>
         </div>
         <div class="dlg-foot"><van-button type="primary" block round @click="addAccount">验证并绑定</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="acctEditDlg" round position="center" style="width:88%;border-radius:16px">
+      <van-popup v-model:show="acctEditDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">编辑账号</span><van-icon name="cross" class="dlg-close" @click="acctEditDlg = false" /></div>
         <div class="dlg-body">
-          <van-field v-model="eNote" label="备注" placeholder="如「我的手环」" maxlength="16" />
-          <van-field v-model="eLo" label="随机下限" type="number" />
-          <van-field v-model="eHi" label="随机上限" type="number" />
-          <van-field v-model="ePass" label="新密码" type="password" placeholder="留空不改；改了会真实验证" />
-          <div style="padding:8px 16px 0;font-size:12px;color:var(--muted)">Zepp Life 账号本体不可改（涉及积分归属）</div>
+          <div class="form-sec">
+            <van-field v-model="eNote" label="备注" placeholder="如「我的手环」" maxlength="16" />
+            <van-field v-model="eLo" label="随机下限" type="number" />
+            <van-field v-model="eHi" label="随机上限" type="number" />
+            <van-field v-model="ePass" label="新密码" type="password" placeholder="留空不改；改了会真实验证" />
+          </div>
+          <div class="hint-row">Zepp Life 账号本体不可改（涉及积分归属）</div>
         </div>
         <div class="dlg-foot"><van-button type="primary" block round @click="saveAcct">保存</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="ruleDlg" round position="bottom" style="height:90%;overflow-y:auto">
-        <div class="dlg-head"><span class="dlg-title">{{ ruleEditingId != null ? '编辑规则' : '新建规则' }}</span><van-icon name="cross" class="dlg-close" @click="ruleDlg = false" /></div>
-        <div class="dlg-body">
-          <van-field v-model="ruleName" label="规则名" placeholder="选填" />
-          <van-cell title="启用" center><template #right-icon><van-switch v-model="ruleEnabled" size="20px" /></template></van-cell>
-          <van-field v-model="ruleFreq" label="频率">
-            <template #input>
-              <select v-model="ruleFreq" style="width:100%;border:none;background:transparent;font-size:14px;outline:none">
-                <option value="daily">每天</option>
-                <option value="weekday">工作日（周一~周五）</option>
-                <option value="weekend">周末</option>
-                <option value="custom_weekdays">自定义星期</option>
-                <option value="date_list">指定日期</option>
-                <option value="every_n_days">每隔 N 天</option>
-                <option value="monthly">每月指定日期</option>
-              </select>
-            </template>
-          </van-field>
-          <div v-if="ruleFreq === 'custom_weekdays'" style="padding:8px 16px">
-            <van-checkbox-group v-model="ruleWeekdays" direction="horizontal">
-              <van-checkbox name="0">一</van-checkbox><van-checkbox name="1">二</van-checkbox>
-              <van-checkbox name="2">三</van-checkbox><van-checkbox name="3">四</van-checkbox>
-              <van-checkbox name="4">五</van-checkbox><van-checkbox name="5">六</van-checkbox>
-              <van-checkbox name="6">日</van-checkbox>
-            </van-checkbox-group>
+      <van-popup v-model:show="ruleDlg" round position="bottom" style="height:92%">
+        <div class="sheet-sticky">
+          <div class="dlg-head"><span class="dlg-title">{{ ruleEditingId != null ? '编辑规则' : '新建规则' }}</span><van-icon name="cross" class="dlg-close" @click="ruleDlg = false" /></div>
+        </div>
+        <div class="dlg-body rule-body">
+          <div class="form-sec">
+            <van-cell title="启用" center><template #right-icon><van-switch v-model="ruleEnabled" size="20px" /></template></van-cell>
+            <van-field v-model="ruleName" label="名称" placeholder="选填，如「每天一万步」" />
           </div>
-          <van-field v-model="ruleDates" label="日期" placeholder="2026-11-05,2026-11-06" v-if="ruleFreq === 'date_list'" />
-          <van-field v-if="ruleFreq === 'every_n_days'" v-model="ruleEveryN" type="number" label="每隔 N 天" placeholder="1~30" />
-          <van-field v-if="ruleFreq === 'every_n_days'" v-model="ruleAnchor" label="起算日期" placeholder="2026-11-01" />
-          <van-field v-if="ruleFreq === 'monthly'" v-model="ruleMonthlyDays" label="每月几号" placeholder="1,15,28" />
-          <van-field v-model="ruleHour" label="小时" type="number" placeholder="22" />
-          <van-field v-model="ruleMinute" label="分钟" type="number" placeholder="0" />
 
-          <div class="sub-title">执行账号（不勾=全部）</div>
-          <van-checkbox-group v-model="ruleAccountIds" direction="horizontal" class="chk-wrap">
-            <van-checkbox v-for="a in accounts" :key="'ac'+a.id" :name="a.id" shape="square">{{ a.note || maskAccount(a.zepp_user) }}</van-checkbox>
-          </van-checkbox-group>
+          <div class="form-sec-title">执行时间</div>
+          <div class="form-sec">
+            <van-field v-model="ruleFreq" label="频率">
+              <template #input>
+                <select v-model="ruleFreq" class="native-sel">
+                  <option value="daily">每天</option>
+                  <option value="weekday">工作日（周一~周五）</option>
+                  <option value="weekend">周末</option>
+                  <option value="custom_weekdays">自定义星期</option>
+                  <option value="date_list">指定日期</option>
+                  <option value="every_n_days">每隔 N 天</option>
+                  <option value="monthly">每月指定日期</option>
+                </select>
+              </template>
+            </van-field>
+            <van-field v-if="ruleFreq === 'custom_weekdays'" label="星期">
+              <template #input>
+                <div class="wd-row">
+                  <span v-for="(w, i) in ['一','二','三','四','五','六','日']" :key="i"
+                    :class="['wd-chip', ruleWeekdays.includes(String(i)) ? 'on' : '']"
+                    @click="ruleWeekdays.includes(String(i)) ? ruleWeekdays.splice(ruleWeekdays.indexOf(String(i)),1) : ruleWeekdays.push(String(i))">{{ w }}</span>
+                </div>
+              </template>
+            </van-field>
+            <van-field v-if="ruleFreq === 'date_list'" v-model="ruleDates" label="日期" placeholder="2026-11-05,2026-11-06" />
+            <van-field v-if="ruleFreq === 'every_n_days'" v-model="ruleEveryN" type="number" label="每隔 N 天" placeholder="1~30" />
+            <van-field v-if="ruleFreq === 'every_n_days'" v-model="ruleAnchor" label="起算日期" placeholder="2026-11-01" />
+            <van-field v-if="ruleFreq === 'monthly'" v-model="ruleMonthlyDays" label="每月几号" placeholder="1,15,28" />
+            <van-field label="时间">
+              <template #input>
+                <div class="time-row">
+                  <input v-model="ruleHour" type="number" min="0" max="23" class="time-input" />
+                  <span class="time-colon">:</span>
+                  <input v-model="ruleMinute" type="number" min="0" max="59" class="time-input" />
+                </div>
+              </template>
+            </van-field>
+          </div>
 
-          <van-field v-model="ruleMode" label="步数策略">
-            <template #input>
-              <select v-model="ruleMode" style="width:100%;border:none;background:transparent;font-size:14px;outline:none">
-                <option value="fixed">固定步数</option>
-                <option value="random_global">统一随机范围</option>
-                <option value="per_account">分账号设置</option>
-              </select>
+          <div class="form-sec-title">执行账号 <span>不选 = 全部</span></div>
+          <div class="form-sec">
+            <div class="chk-wrap">
+              <van-checkbox-group v-model="ruleAccountIds">
+                <van-checkbox v-for="a in accounts" :key="'ac'+a.id" :name="a.id" shape="square" class="acct-chk">{{ a.note || maskAccount(a.account || '') }}</van-checkbox>
+              </van-checkbox-group>
+              <div v-if="!accounts.length" class="hint-row" style="padding:6px 0">还没有账号，全部账号时会自动跳过</div>
+            </div>
+          </div>
+
+          <div class="form-sec-title">步数</div>
+          <div class="form-sec">
+            <van-field v-model="ruleMode" label="策略">
+              <template #input>
+                <select v-model="ruleMode" class="native-sel">
+                  <option value="fixed">固定步数</option>
+                  <option value="random_global">统一随机范围</option>
+                  <option value="per_account">分账号设置</option>
+                </select>
+              </template>
+            </van-field>
+            <van-field v-model="ruleSteps" label="固定步数" type="number" placeholder="15000" v-if="ruleMode === 'fixed'" />
+            <template v-if="ruleMode === 'random_global'">
+              <van-field v-model="ruleLo" label="随机下限" type="number" />
+              <van-field v-model="ruleHi" label="随机上限" type="number" />
             </template>
-          </van-field>
-          <van-field v-model="ruleSteps" label="固定步数" type="number" placeholder="15000" v-if="ruleMode === 'fixed'" />
-          <template v-if="ruleMode === 'random_global'">
-            <van-field v-model="ruleLo" label="随机下限" type="number" />
-            <van-field v-model="ruleHi" label="随机上限" type="number" />
-          </template>
-          <template v-if="ruleMode === 'per_account'">
-            <div v-for="a in accounts" :key="'pa'+a.id" class="per-row">
-              <div class="per-name">{{ a.note || maskAccount(a.zepp_user) }}</div>
+            <div v-for="a in accounts" :key="'pa'+a.id" class="per-row" v-if="ruleMode === 'per_account'">
+              <div class="per-name">{{ a.note || maskAccount(a.account || '') }}</div>
               <select v-model="rulePer[a.id].mode" class="per-sel">
                 <option value="fixed">固定</option>
                 <option value="random">随机</option>
               </select>
-              <van-field v-if="rulePer[a.id].mode !== 'random'" v-model="rulePer[a.id].steps" type="number" placeholder="步数" style="max-width:96px" />
+              <input v-if="rulePer[a.id].mode !== 'random'" v-model="rulePer[a.id].steps" type="number" class="per-input" placeholder="步数" />
               <template v-else>
-                <van-field v-model="rulePer[a.id].random_min" type="number" placeholder="下限" style="max-width:78px" />
-                <van-field v-model="rulePer[a.id].random_max" type="number" placeholder="上限" style="max-width:78px" />
+                <input v-model="rulePer[a.id].random_min" type="number" class="per-input sm" placeholder="下限" />
+                <input v-model="rulePer[a.id].random_max" type="number" class="per-input sm" placeholder="上限" />
               </template>
             </div>
-          </template>
-
-          <div class="sub-title">多时段（不填就用上面的时间）</div>
-          <div v-for="(s, i) in ruleSlots" :key="'sl'+i" class="slot-row">
-            <van-field v-model="s.t" placeholder="08:30" style="max-width:76px" />
-            <van-field v-model="s.window" type="number" placeholder="窗口分" style="max-width:70px" />
-            <van-field v-model="s.stages" type="number" placeholder="分几段" style="max-width:70px" />
-            <van-field v-model="s.gap" type="number" placeholder="段间隔" style="max-width:70px" />
-            <van-icon name="delete-o" color="#ee0a24" @click="ruleSlots.splice(i, 1)" />
           </div>
-          <van-button size="mini" plain type="primary" style="margin:6px 16px 0" @click="ruleSlots.push({ t: '08:30', window: 0, stages: 1, gap: 5 })">加一个时段</van-button>
 
-          <div class="sub-title">高级</div>
-          <van-field v-model="ruleRetry" type="number" label="失败重试" placeholder="0~3 次" />
-          <van-field v-model="ruleRetryGap" type="number" label="重试间隔" placeholder="5~60 分" />
-          <van-field v-model="ruleStagger" type="number" label="账号错峰" placeholder="0~60 秒" />
-          <van-cell title="已达标跳过" label="当天该账号已刷够就不重复刷" center>
-            <template #right-icon><van-switch v-model="ruleSkipDone" size="20px" /></template>
-          </van-cell>
+          <div class="form-sec-title">多时段 <span>不填就用上面的时间</span></div>
+          <div class="form-sec">
+            <div class="slot-head" v-if="ruleSlots.length">
+              <span>时间</span><span>窗口</span><span>段数</span><span>间隔</span><span></span>
+            </div>
+            <div v-for="(s, i) in ruleSlots" :key="'sl'+i" class="slot-row">
+              <input v-model="s.t" class="slot-input t" placeholder="08:30" />
+              <input v-model="s.window" type="number" class="slot-input" placeholder="窗口" />
+              <input v-model="s.stages" type="number" class="slot-input" placeholder="段数" />
+              <input v-model="s.gap" type="number" class="slot-input" placeholder="间隔" />
+              <van-icon name="cross" class="slot-del" @click="ruleSlots.splice(i, 1)" />
+            </div>
+            <div class="add-line" @click="ruleSlots.push({ t: '08:30', window: 0, stages: 1, gap: 5 })"><van-icon name="plus" /> 加一个时段</div>
+          </div>
+
+          <div class="form-sec-title">高级</div>
+          <div class="form-sec">
+            <van-field v-model="ruleRetry" type="number" label="失败重试" placeholder="0~3 次" />
+            <van-field v-model="ruleRetryGap" type="number" label="重试间隔" placeholder="5~60 分" />
+            <van-field v-model="ruleStagger" type="number" label="账号错峰" placeholder="0~60 秒" />
+            <van-cell title="已达标跳过" label="当天该账号已刷够就不重复刷" center>
+              <template #right-icon><van-switch v-model="ruleSkipDone" size="20px" /></template>
+            </van-cell>
+          </div>
         </div>
-        <div class="dlg-foot"><van-button type="primary" block round @click="saveRule">保存规则</van-button></div>
+        <div class="sheet-foot">
+          <van-button type="primary" block round @click="saveRule">保存规则</van-button>
+        </div>
       </van-popup>
     </div>
   `,
 };
-
 
 // ================= 执行记录 =================
 const Records = {
