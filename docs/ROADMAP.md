@@ -6,12 +6,12 @@
 ## 1. 邮箱改绑（🔜 已确认，下批开发）
 - Worker 新增两步发码验证接口：旧邮箱发码 → 新邮箱发码 → 改绑
 - 改绑成功后旧设备全部下线（所有旧 token 作废，强制重新登录）
-- **管理员邮箱（2864945262@qq.com）禁止自助改绑**，仅可数据库手动操作
+- **管理员邮箱（support@handemu.com）禁止自助改绑**，仅可数据库手动操作
 - APK：账户信息页「邮箱」行变为可点，贴底 Miuix 弹窗三步流程
 
 ## 2. 管理员面板（🔜 已确认，下批开发）
 - 入口：设置页「DemuAccount 入口下边」，仅 admin 角色显示，进二级页（复用 subPageVisible 统一机制）
-- Worker：users 表加 `role` 字段；2864945262@qq.com 设为 admin
+- Worker：users 表加 `role` 字段；support@handemu.com 设为 admin
 - 后端新增 admin 接口（跨 Worker 拉用户 + 本地查 Zepp/刷步）：
   - 用户列表（注册邮箱/昵称/注册时间/Zepp Life 账号数）
   - 单用户详情：Zepp Life 账号 + 今日/累计步数 + 最近刷步时间

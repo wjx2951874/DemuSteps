@@ -432,7 +432,7 @@
 - [x] **Worker 已部署**：custom domain `account.handemu.com` 自动绑定，DNS 已解析
 - [x] **线上验收逐项通过**：send-code 200 真实发信 / 已注册 409 / 60s 限频 429 / 格式 422 / register 错误码 400 / 重复注册 409 / login 200/401 / me 200 / 篡改签名 401 / 幽灵用户 401 / 跨项目同密钥 token 互信 / 禁用账户 403 / CORS 204 / 未知路径 404（完整证据表见 ACCEPTANCE.md）
 - [x] **SMTP 生产链路打通**：greeting→EHLO→AUTH LOGIN(登录密码即可，无需授权码)→MAIL FROM→RCPT→DATA 全通；RCPT 对不存在的收件人返回 554 属阿里云正常行为
-- [x] **全链路 JWT 互信（2026-10-24 复核，正式验收账号）**：`account.handemu.com` 登录 `2864945262@qq.com` 拿 token → `me` 200（id=5 `Demu账户`）→ 业务后端（本地同码同密钥）`/api/cron` 200 返回配置、`/api/zepp` 200 返回未绑定
+- [x] **全链路 JWT 互信（2026-10-24 复核，正式验收账号）**：`account.handemu.com` 登录 `support@handemu.com` 拿 token → `me` 200（id=5 `Demu账户`）→ 业务后端（本地同码同密钥）`/api/cron` 200 返回配置、`/api/zepp` 200 返回未绑定
 
 ### 剩余
 - [ ] **注册快乐路径待用户回传 QQ 邮箱验证码复核**（send-code 已真实发出，ACCEPTANCE.md §五 待办 1）
@@ -467,7 +467,7 @@
 | JWT 直通（接入后） | 本地用同一 `DEMU_JWT_SECRET` 签发 token 调 `/api/cron` → 200 返回业务数据 |
 | `account.handemu.com` | Worker `demu-auth` 已上线，custom domain 绑定，D1 `demu-auth-db` 迁移已应用（2026-10-24） |
 | 线上 send-code | 200，经 `smtp.qiye.aliyun.com:465` 真实发信（QQ 邮箱收到；不存在的收件人 554） |
-| 线上 login/me | login 200 发 token；me 200 返回 id=5 `2864945262@qq.com`（正式验收账号 `Demu账户`） |
+| 线上 login/me | login 200 发 token；me 200 返回 id=5 `support@handemu.com`（正式验收账号 `Demu账户`） |
 | 跨项目 JWT 互信（生产） | 线上登录 token 调业务后端（同 `DEMU_JWT_SECRET`）`/api/cron`、`/api/zepp` → 均 200 |
 | 公网 cron 读写 | 200，默认值 / 修改后值均正确 |
 | Zepp Life 绑定 | 真实账号绑定成功，返回脱敏 `134****8658`（历史验证） |
@@ -597,7 +597,7 @@ commit `8e849f1`，已推送 main。
 - [x] **网页白屏修复**：根因 = 前端依赖（Vue/Vant/axios）全部引 unpkg.com CDN，大陆访问不稳定加载失败 → 白屏。修复：三份依赖下载到 `web/vendor/` 由 FastAPI 同源托管（vant 用 4.9.15 完整全局构建 `lib/vant.min.js` 245KB，4.10.2 已移除 umd；CSS 同版本 `lib/index.css`），`index.html` 全部改相对路径 `/vendor/*`，零外链；重建 backend 镜像（web 目录 COPY 进镜像）→ 线上全部资源 200，已推送 `8064251`
 
 ### 补丁 2（2026-11-01 上午，验收发现）
-- [x] **验证码邮件发不出（SMTP 501）修复**：根因 = handemu.com 从 Spaceship 迁 CF 时 MX 记录未迁移，域名无 MX → 阿里云企业邮箱 MAIL FROM 501 拒发。已在 CF 补 MX（`mxn.mxhichina.com` 优先级 5 / `mxw.mxhichina.com` 优先级 10，proxied=False），实测 `2864945262@qq.com` 验证码发送成功
+- [x] **验证码邮件发不出（SMTP 501）修复**：根因 = handemu.com 从 Spaceship 迁 CF 时 MX 记录未迁移，域名无 MX → 阿里云企业邮箱 MAIL FROM 501 拒发。已在 CF 补 MX（`mxn.mxhichina.com` 优先级 5 / `mxw.mxhichina.com` 优先级 10，proxied=False），实测 `support@handemu.com` 验证码发送成功
 - [x] **找回密码支持用户名**：Worker forgot-code/reset-password 本已支持 identifier（邮箱或用户名→resolveLogin 定位绑定邮箱）；网页忘记密码页改「邮箱或用户名」输入 + 成功提示「验证码已发送至绑定邮箱」
 - [x] **密码规则统一**（6-16 位 + 大小写/数字/特殊字符至少两类 + 确认两遍）：Worker register/reset（passwordError()）+ 网页注册/忘记密码（checkPwRule() + confirm 字段）+ APK 注册页 validatePassword()；线上实测：弱密码 422「至少两类」、超16位 422「6-16 位」、强密码通过走到验证码
 - [x] **Worker 已部署上线**：wrangler 3.114 对新版 cfat_ token 的 /memberships 预检不兼容 → 换 **wrangler@4** 部署成功（Version bd326402，D1 绑定正常）；账户 f7ef343bb134c6856c799e81d43ca14d

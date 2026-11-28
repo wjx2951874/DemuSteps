@@ -10,16 +10,16 @@
 
 | # | 验收项 | 结果 | 请求 / 响应证据 |
 |---|---|---|---|
-| 1 | `send-code` 正常邮箱 → 200 | ✅ | `POST /api/auth/send-code {"email":"2864945262@qq.com"}` → **200** `{"ok":true,"message":"验证码已发送，请查收邮箱（10 分钟内有效）"}`；经 `smtp.qiye.aliyun.com:465` 真实发出（线上首封 8.33s，后续 5.8s） |
+| 1 | `send-code` 正常邮箱 → 200 | ✅ | `POST /api/auth/send-code {"email":"support@handemu.com"}` → **200** `{"ok":true,"message":"验证码已发送，请查收邮箱（10 分钟内有效）"}`；经 `smtp.qiye.aliyun.com:465` 真实发出（线上首封 8.33s，后续 5.8s） |
 | 2 | 已注册邮箱再 `send-code` → 409 | ✅ | 已注册邮箱 → **409** `{"detail":"该邮箱已注册，请直接登录"}`（线上复测通过） |
 | 3 | 60 秒内重复 `send-code` → 429 | ✅ | 本地 D1 回归：同一邮箱第二次发送 → **429** `{"detail":"发送过于频繁，请 59 秒后再试"}`；限流状态存 `verify_codes` 表，线上共享存储行为一致 |
 | 4 | 错误邮箱格式 → 422 | ✅ | `POST /api/auth/send-code {"email":"bad-email"}` → **422** `{"detail":"邮箱格式不正确"}`；`register` 同规则 |
-| 5 | `register` 正确验证码 → 200 发 token | ✅ | `POST /api/auth/register {"email":"2864945262@qq.com","password":"secret123","code":"609842","nickname":"Demu账户"}` → **200** `{"token":"eyJ...","email":"2864945262@qq.com","nickname":"Demu账户"}`，JWT `sub=5` |
+| 5 | `register` 正确验证码 → 200 发 token | ✅ | `POST /api/auth/register {"email":"support@handemu.com","password":"secret123","code":"609842","nickname":"Demu账户"}` → **200** `{"token":"eyJ...","email":"support@handemu.com","nickname":"Demu账户"}`，JWT `sub=5` |
 | 5b | `register` 错误验证码 → 400 | ✅ | 错误码 `000000` → **400** `{"detail":"验证码错误"}`；5 次错误后 **400** `{"detail":"验证码错误次数过多，请重新获取"}`（本地 D1 回归，记录随即删除） |
 | 5c | `register` 重复注册 → 409 | ✅ | 已注册邮箱 + 任意验证码 → **409** `{"detail":"该邮箱已注册，请直接登录"}` |
-| 6 | 返回 token 调 `me` → 200 正确用户 | ✅ | `GET /api/auth/me`（Bearer 登录 token）→ **200** `{"id":5,"email":"2864945262@qq.com","nickname":"Demu账户","email_verified":true,"is_admin":false,"created_at":"2026-10-24T08:54:26"}` |
+| 6 | 返回 token 调 `me` → 200 正确用户 | ✅ | `GET /api/auth/me`（Bearer 登录 token）→ **200** `{"id":5,"email":"support@handemu.com","nickname":"Demu账户","email_verified":true,"is_admin":false,"created_at":"2026-10-24T08:54:26"}` |
 | 6b | 伪造 / 篡改签名 token → 401 | ✅ | 签名篡改 → **401** `{"detail":"登录已过期，请重新登录"}`；幽灵用户 `sub=999999`（同 secret 签出的合法结构 token）→ **401** `{"detail":"用户不存在"}` |
-| 7 | `login` 正确密码 → 200 新 token | ✅ | `POST /api/auth/login {"email":"2864945262@qq.com","password":"secret123"}` → **200** `{"token":"eyJ...","email":"2864945262@qq.com","nickname":"Demu账户"}` |
+| 7 | `login` 正确密码 → 200 新 token | ✅ | `POST /api/auth/login {"email":"support@handemu.com","password":"secret123"}` → **200** `{"token":"eyJ...","email":"support@handemu.com","nickname":"Demu账户"}` |
 | 7b | `login` 错误密码 → 401 | ✅ | 错误密码 → **401** `{"detail":"邮箱或密码错误"}`；未注册邮箱 → **401** 同上 |
 | 8 | 刷步后端同款 JWT 能通过 `me`（跨项目互信） | ✅ | 独立进程用**同一个** `DEMU_JWT_SECRET` 签 `sub=3` 的 token 调线上 `me` → **200** 返回正确用户；换错误密钥签出的 token → **401**。证明所有 Demu 服务共享同一密钥即可互信，业务端只认 `sub` 整数 user_id |
 | 9 | 手机 QQ / 163 邮箱打开 HTML 模板渲染正常 | ✅ | 用户在手机 QQ 邮箱查收确认：品牌蓝头、6 位大号蓝色验证码、白色圆角卡片、页脚 `DemuAccount · handemu.com` 渲染正常 |
@@ -54,7 +54,7 @@
 
 ## 五、数据与收尾
 
-- 远程 D1 `users` 表仅保留验收账号 `2864945262@qq.com`（昵称 `Demu账户`，active，已验证）；临时演示账号 `test@handemu.com`、`disabled@handemu.com` 已删除。
+- 远程 D1 `users` 表仅保留验收账号 `support@handemu.com`（昵称 `Demu账户`，active，已验证）；临时演示账号 `test@handemu.com`、`disabled@handemu.com` 已删除。
 - 旧刷步库 `data/demu.db` 当前 users 表 0 行，无历史数据需迁移；迁移脚本 `scripts/migrate_users.py` 已备，格式通用、旧哈希无需重设密码。
 - 源码与 migration 已推送 `wjx2951874/DemuSteps` 仓库 `main` 分支，目录 `demu-auth-worker/`。
 
@@ -104,7 +104,7 @@
 | R2 | 错误邮箱 / 非法用户名 / 保留名 → 422 | ✅ | `email:"bad"` → **422** 邮箱格式不正确；`username:"ab"` → **422** 用户名格式不正确；`username:"admin"` → **422** 同一文案 |
 | R3 | `forgot-code` 不存在账号 → 200 泛化（防枚举） | ✅ | `ghost-not-exist@x.test` → **200** `{"ok":true,"message":"若该账号已注册，重置验证码已发送到绑定邮箱"}`，未发信 |
 | R4 | `reset-password` 不存在账号 → 400 泛化 | ✅ | **400** `{"detail":"验证码错误或账号不存在"}`，不暴露账号是否存在 |
-| R5 | 存量账号（id=5）用户名回填 `sun2951874`，`me` 正常 | ✅ | 重置后新 token 调 `me` → **200** `{id:5,email:"2864945262@qq.com",username:"sun2951874",nickname:"Demu账户",email_verified:true,is_admin:false,created_at:"2026-10-24T08:54:26"}` |
+| R5 | 存量账号（id=5）用户名回填 `sun2951874`，`me` 正常 | ✅ | 重置后新 token 调 `me` → **200** `{id:5,email:"support@handemu.com",username:"sun2951874",nickname:"Demu账户",email_verified:true,is_admin:false,created_at:"2026-10-24T08:54:26"}` |
 | R6 | 线上重置密码全流程：发码 → 验码 → 新 token；旧 token 401；旧密码 401、新密码 200 | ✅ | `forgot-code {identifier:"sun2951874"}` → **200** 发信；错码 `000000` → **400** 验证码错误；正确码 `544277` → **200** 新 token `v=3`；重置前 `v=2` token 调 `me` → **401** 登录已过期；错误密码登录 → **401** 账号或密码错误；新密码用户名登录 → **200**、邮箱登录 → **200**，均返回 `username:"sun2951874"`；`PATCH /profile` 200、缺昵称 422 |
 | R7 | 跨项目 JWT 互信：同密钥按当前版本号签 token → `me` 200；错密钥 / 版本不符 → 401 | ✅ | 同 `DEMU_JWT_SECRET` 手工签发 `v=3` token → `me` **200**（证明刷步/课程表/新项目同密钥可互信）；错密钥 token → **401**；`v=2` 旧版本 token → **401** 登录已过期 |
 | R8 | 重置密码邮件（主题 `【Demu 账户】重置密码验证码`）手机邮箱渲染正常 | ⏳ | 服务端已发信（`forgot-code` 200，SMTP 接受）；待用户在手机 QQ/163 邮箱肉眼确认品牌头、蓝色大号验证码、圆角卡片与新主题文案渲染正常 |
