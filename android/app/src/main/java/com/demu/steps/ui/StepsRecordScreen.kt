@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,8 +41,6 @@ import com.demu.steps.api.ApiException
 import com.demu.steps.api.LogItem
 import com.demu.steps.api.unauthorized
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -82,6 +81,7 @@ fun StepsRecordScreen(
 
     var raw by remember { mutableStateOf<List<LogItem>>(emptyList()) }
     var page by remember { mutableIntStateOf(1) }
+    var total by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<AccountOut>>(emptyList()) }
@@ -108,6 +108,7 @@ fun StepsRecordScreen(
             // 后端 /api/steps/history 的 page_size 上限是 100（超过直接 422「数值超出允许范围」），
             // 首屏要 200 条做本地筛选，就连续拉两页合并，而不是一次要 200。
             val first = Api.history(t, page = 1, pageSize = 100)
+            total = first.total
             var items = first.items
             var nextPage = 1
             if (items.isNotEmpty()) {
@@ -148,6 +149,16 @@ fun StepsRecordScreen(
         }
     }
 
+    val listScroll = rememberScrollState()
+    val atBottom by remember {
+        derivedStateOf {
+            val max = listScroll.maxValue
+            max > 0 && listScroll.value >= max - 160
+        }
+    }
+    // 200 条以内不摆按钮：滚到底就悄悄把剩下的补齐（最多试 3 次，失败就停下）
+    var autoTries by remember { mutableIntStateOf(0) }
+
     fun loadMore() {
         val t = token ?: return
         if (loadingMore) return
@@ -156,11 +167,19 @@ fun StepsRecordScreen(
             try {
                 val next = page + 1
                 val h = Api.history(t, page = next, pageSize = 100)
+                total = maxOf(total, h.total)
                 raw = raw + h.items
                 page = next
             } catch (_: Exception) {
             }
             loadingMore = false
+        }
+    }
+
+    LaunchedEffect(atBottom, raw.size, total) {
+        if (atBottom && raw.size < total && total in 1..200 && autoTries < 3 && !loadingMore && !loading) {
+            autoTries++
+            loadMore()
         }
     }
 
@@ -192,7 +211,7 @@ fun StepsRecordScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(listScroll)
                 .padding(padding),
         ) {
             // ---------- 筛选：分段控件（来源 / 时间）+ 账户一行 ----------
@@ -263,20 +282,47 @@ fun StepsRecordScreen(
                         RecordRow(log, nameOf(log, accounts)) { detail = log }
                         Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Button(
-                        onClick = { loadMore() },
-                        enabled = !loadingMore,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    Spacer(Modifier.height(6.dp))
+                    val hasMore = total > raw.size
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        if (loadingMore) {
-                            InfiniteProgressIndicator(size = 18.dp)
-                            Spacer(Modifier.width(8.dp))
+                        when {
+                            loadingMore -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                InfiniteProgressIndicator(size = 15.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "正在加载更早的记录…",
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
+                                )
+                            }
+
+                            // 超过 200 条才给入口，而且滚到底才出现
+                            hasMore && total > 200 && atBottom -> Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { loadMore() }
+                                    .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.04f))
+                                    .padding(horizontal = 11.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    "加载更早的记录",
+                                    fontSize = 11.5.sp,
+                                    color = MiuixTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                )
+                            }
+
+                            !hasMore -> Text(
+                                text = "已经到底了 · 共 $total 条",
+                                fontSize = 11.5.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+                            )
                         }
-                        Text(if (loadingMore) "加载中…" else "加载更早的记录")
                     }
-                    Spacer(Modifier.height(32.dp))
+                    Spacer(Modifier.height(22.dp))
                 }
             }
         }
