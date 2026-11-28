@@ -196,6 +196,39 @@
       transform: translateX(-50%) !important; border-radius: 14px 14px 0 0; }
   }
 
+
+  /* 执行记录：按天分组 */
+  .rec-groups { padding-top: 6px; }
+  .day-title { display: flex; align-items: baseline; gap: 8px; padding: 12px 20px 6px;
+    font-size: 13px; font-weight: 700; color: var(--text); }
+  .day-title span { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .rec-dot { width: 4px; align-self: stretch; border-radius: 3px; flex-shrink: 0; }
+  .rec-dot.ok { background: var(--brand); }
+  .rec-dot.fail { background: var(--err); }
+  .src-chip { display: inline-block; font-size: 10.5px; font-weight: 500; color: var(--muted);
+    background: rgba(127,127,127,.12); border-radius: 7px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+  .list-end { font-size: 12px; color: var(--muted); }
+
+  /* 积分余额卡：与首页概览卡统一成蓝色渐变 */
+  .points-card { background: linear-gradient(135deg,#1b7ef7 0%,#4f9bff 60%,#74b3ff 100%);
+    color: #fff; box-shadow: 0 12px 26px rgba(27,126,247,.24); position: relative; overflow: hidden; }
+  html[data-theme="dark"] .points-card { background: linear-gradient(135deg,#2a63b8 0%,#3f83dd 60%,#5a9de8 100%); }
+  .points-card::after { content: ""; position: absolute; right: -52px; top: -66px; width: 168px; height: 168px;
+    border-radius: 50%; background: rgba(255,255,255,.14); pointer-events: none; }
+  .points-card .plabel { color: rgba(255,255,255,.82); }
+  .points-card .num { color: #fff; }
+  .points-card .unit { color: rgba(255,255,255,.82); }
+  .points-card .stat3 .v { color: #fff; }
+  .points-card .stat3 .k { color: rgba(255,255,255,.78); }
+  .points-card .acct-usage { border-top-color: rgba(255,255,255,.24); }
+  .points-card .acct-ct { color: rgba(255,255,255,.82); }
+  .points-card .acct-hint { color: rgba(255,255,255,.72); }
+  .points-card .acct-row { color: #fff; }
+  .points-card .van-button { background: #fff; color: var(--brand-dark); border-color: #fff; }
+  html[data-theme="dark"] .points-card .fee-tip { background: rgba(255,255,255,.14); color: #fff; }
+
+  html[data-theme="dark"] .acct-avatar { background: rgba(77,149,255,.16); color: #9dc4ff; }
+  html[data-theme="dark"] .acct-avatar.big { background: linear-gradient(135deg,#2a63b8,#4d95ff); color: #fff; }
   /* ===== 用户侧视觉 v3 ===== */
   .top-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 4px; }
   .top-title { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
@@ -1298,36 +1331,70 @@ const Records = {
     const detail = ref(null);
     const page = ref(1);
     const total = ref(0);
-    async function load(p) {
+    const SOURCE = { cron: "定时", batch: "批量", manual: "手动", web: "网页", shortcut: "快捷指令" };
+    const sourceLabel = (s) => SOURCE[s] || "手动";
+    async function load(p, append) {
       loading.value = true;
       try {
         const d = await bizReq("get", "/api/steps/history?page=" + p + "&page_size=30");
-        logs.value = d.items || []; total.value = d.total || 0; page.value = p;
+        const items = d.items || [];
+        logs.value = append && p > 1 ? logs.value.concat(items) : items;
+        total.value = d.total || 0; page.value = p;
       } catch (e) { toast(e.message); }
       finally { loading.value = false; }
     }
     onMounted(() => load(1));
     function onDetailShow(v) { if (!v) detail.value = null; }
-    return { logs, loading, detail, page, total, load, fmtTime, maskAccount, onDetailShow };
+    const groups = computed(() => {
+      const now = new Date();
+      const day = (s) => { const d = new Date(s); return isNaN(d.getTime()) ? (s || "").slice(0, 10) : d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+      const label = (k) => {
+        const today = day(now.toISOString());
+        const y = new Date(now); y.setDate(y.getDate() - 1);
+        if (k === today) return "今天";
+        if (k === day(y.toISOString())) return "昨天";
+        return k.slice(5).replace("-", " 月 ") + " 日";
+      };
+      const out = [];
+      let cur = null;
+      logs.value.forEach((g) => {
+        const k = day(g.created_at);
+        if (!cur || cur.key !== k) { cur = { key: k, day: label(k), items: [] }; out.push(cur); }
+        cur.items.push(g);
+      });
+      return out;
+    });
+    return { logs, loading, detail, page, total, groups, load, fmtTime, maskAccount, onDetailShow, sourceLabel };
   },
   template: `
     <div class="page">
       <van-nav-bar title="执行记录" left-arrow class="nav-bar" @click-left="go('#/home')" />
-      <div v-if="loading" class="loading-box">正在加载记录…</div>
+      <div v-if="loading && !logs.length" class="loading-box">正在加载记录…</div>
       <div v-else-if="!logs.length" class="empty"><span class="ico">📄</span><div class="t">暂无执行记录</div><div>刷步成功后这里会留下每一次的结果</div></div>
-      <div class="rec-card" v-for="g in logs" :key="g.id" @click="detail = g">
-        <div class="rec-dot" :style="{ background: g.success ? '#1b7ef7' : '#ee0a24' }"></div>
-        <div class="rec-main">
-          <div class="t">{{ (g.rule_name || g.account_label || '账号') }}</div>
-          <div class="s">已同步 {{ g.steps }} 步{{ (!g.success && g.message) ? ' · ' + (g.message.length > 24 ? g.message.slice(0,24) + '…' : g.message) : '' }}</div>
+      <template v-else>
+        <div class="rec-groups">
+          <template v-for="gr in groups" :key="gr.key">
+            <div class="day-title">{{ gr.day }}<span>{{ gr.items.length }} 次</span></div>
+            <div class="rec-card" v-for="g in gr.items" :key="g.id" @click="detail = g">
+              <div class="rec-dot" :class="g.success ? 'ok' : 'fail'"></div>
+              <div class="rec-main">
+                <div class="t">
+                  {{ g.account_label || '账号' }}
+                  <span class="src-chip">{{ sourceLabel(g.source) }}</span>
+                </div>
+                <div class="s">{{ g.success ? ('已同步 ' + g.steps + ' 步') : ('失败' + (g.message ? ' · ' + (g.message.length > 22 ? g.message.slice(0, 22) + '…' : g.message) : '')) }}</div>
+              </div>
+              <div class="rec-time">{{ fmtTime(g.created_at).slice(11, 16) }}</div>
+            </div>
+          </template>
         </div>
-        <div class="rec-time">{{ fmtTime(g.created_at).slice(5,16) }}</div>
-      </div>
-      <div style="text-align:center;padding:14px">
-        <van-button v-if="logs.length < total" size="small" plain type="primary" @click="load(page + 1)">加载更多</van-button>
-      </div>
+        <div style="text-align:center;padding:10px 0 18px">
+          <van-button v-if="logs.length < total" size="small" plain type="primary" round :loading="loading" @click="load(page + 1, true)">加载更多（{{ logs.length }}/{{ total }}）</van-button>
+          <div v-else class="list-end">共 {{ total }} 条</div>
+        </div>
+      </template>
 
-      <van-popup :show="detail != null" @update:show="onDetailShow" round position="center" style="width:88%;border-radius:16px">
+      <van-popup :show="detail != null" @update:show="onDetailShow" round position="center" style="width:88%;border-radius:20px">
         <div class="dlg-head"><span class="dlg-title">执行详情</span><van-icon name="cross" class="dlg-close" @click="detail = null" /></div>
         <div class="dlg-body">
           <div class="detail-row"><span class="k">状态</span><span class="v" :style="{ color: detail.success ? '#07c160' : '#ee0a24' }">{{ detail.success ? '成功' : '失败' }}</span></div>
@@ -1335,7 +1402,7 @@ const Records = {
           <div class="detail-row"><span class="k">账号</span><span class="v">{{ detail.account_label || '-' }}</span></div>
           <div class="detail-row"><span class="k">同步步数</span><span class="v">{{ detail.steps }} 步</span></div>
           <div class="detail-row"><span class="k">执行时间</span><span class="v">{{ fmtTime(detail.created_at) }}</span></div>
-          <div class="detail-row"><span class="k">来源</span><span class="v">{{ detail.source === 'cron' ? '自动化' : (detail.source === 'batch' ? '批量刷步' : '手动') }}</span></div>
+          <div class="detail-row"><span class="k">来源</span><span class="v">{{ sourceLabel(detail.source) }}</span></div>
           <div class="detail-fail" v-if="!detail.success && detail.message">失败原因：{{ detail.message }}</div>
         </div>
       </van-popup>
