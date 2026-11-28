@@ -217,6 +217,13 @@ async def create_account(
                     "message": "这个 Zepp Life 账号刚被另一个账户抢先绑定，请刷新后重试"},
         )
     db.refresh(account)
+    # 试用台账回写 Zepp 指纹（同一 Zepp 号出现在多个试用账户则不再补发第二笔）
+    try:
+        from app.trial_guard import attach_zepp
+        attach_zepp(db, user.id, fp)
+        db.commit()
+    except Exception:
+        db.rollback()
     return {
         "ok": True,
         "points_left": balance(db, user.id),

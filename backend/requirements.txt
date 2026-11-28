@@ -9,3 +9,5 @@ pycryptodome>=3.20
 python-dotenv>=1.0
 # 云端托管（Render 免费 Postgres）数据库驱动
 psycopg2-binary>=2.9
+# 邮箱域名 MX/A 校验（判断域名能否收信，拦一次性壳域名）
+dnspython>=2.6

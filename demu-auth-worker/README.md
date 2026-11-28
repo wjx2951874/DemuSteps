@@ -74,3 +74,17 @@ rm users_import.sql    # 含哈希，导入后即删
 ## 验收记录
 
 见 `ACCEPTANCE.md`（部署完成后逐条 curl 结果）。
+
+## ⚠️ 部署基线（2026-11-28）
+
+线上 `demu-auth`（account.handemu.com）当前以 `deployed/index.js` 为准。
+`src/` 是早期源码，**缺少线上已有的 `/api/auth/change-email`、`/api/auth/change-password` 等端点**，
+直接用 `src/` 重建会把这些功能打回去。改动线上逻辑请改 `deployed/index.js` 后用
+Workers API（multipart：metadata + index.js）上传，并保留 `keep_bindings: ["secret_text"]`，
+否则 SMTP / JWT 密钥会被清空。
+
+已加的注册入口限流（2026-11-28）：按来源 IP 固定窗口计数（D1 表 `rate_limits`）——
+`/api/auth/send-code` 10 次/小时、25 次/天；`/api/auth/register` 8 次/天；
+`/api/auth/forgot-code` 5 次/小时；`/api/auth/change-email/send-code` 5 次/小时。
+IP 只存加盐 SHA-256 前 16 字节；D1 异常时 fail-open。
+

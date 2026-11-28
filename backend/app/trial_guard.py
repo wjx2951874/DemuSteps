@@ -11,6 +11,11 @@
   · 低风险（<40 分）：直接发满 10 分
   · 中风险（40~79 分）：先发 6 分（够绑定 5 + 首日 1），首次刷步成功再补 4 分
   · 高风险（≥80 分）：不发（不影响充值后正常使用）
+
+设备标识的边界：IMEI / IMSI 在 Android 10+ 已经被系统禁止给普通 App（READ_PRIVILEGED_PHONE_STATE
+是系统级权限），Google Play 也明令不许拿来做标识；iOS 快捷指令更是完全拿不到设备号。
+所以「没有设备标识」不可能是拒绝理由，只能降级为「先发一半、首次真正刷步后再补」，
+再用绑定后的 Zepp 账号指纹做二次校验。
 """
 import hashlib
 from datetime import datetime, timezone
@@ -118,11 +123,26 @@ def evaluate(db: Session, user_id: int, email: str = "", ip: str = "",
             reasons.append("同网络当日接近上限")
 
     if not dkey:
-        # 没有设备标识（网页/快捷指令直接调）本身是个弱信号：无法交叉验证
-        score += 10
-        reasons.append("缺少设备标识")
+        # 没有设备标识（网页 / 快捷指令直接调）本身是个弱信号：无法交叉验证
+        score += 15
+        reasons.append("缺少设备标识（网页/快捷指令路径）")
+
+    # 域名能否收信：没有 MX 也没有 A 的域名基本是「一次性壳」，比黑名单更能拦住新域名
+    try:
+        from app.email_quality import domain_receivable
+        if ekey and "@" in ekey:
+            receivable = domain_receivable(ekey.split("@", 1)[1])
+            if receivable is False:
+                score += 25
+                reasons.append("邮箱域名无法收信（无 MX/A 记录）")
+    except Exception:
+        pass
 
     tier = "denied" if score >= SCORE_DENY else ("defer" if score >= SCORE_DEFER else "full")
+    # 没有设备标识的路径（网页 / 快捷指令）一律走「先 6 后 4」：不给一次性领满的机会
+    if not dkey and tier == "full":
+        tier = "defer"
+        reasons.append("无设备标识，降级为分两次发放")
     return score, reasons, tier
 
 
@@ -145,6 +165,32 @@ def record(db: Session, user_id: int, email: str = "", ip: str = "",
     db.flush()
 
 
+def attach_zepp(db: Session, user_id: int, zepp_fp: str) -> None:
+    """绑定成功后把 Zepp 账号指纹回写到试用台账。
+
+    作用：Zepp 号可以随便注册，但「同一个 Zepp 号」出现在多个试用账户里，说明这个人在
+    换 Demu 账户重领试用。此时不发第二笔（首次刷步的 4 分），并留下观察记录。
+    """
+    from app.database import TrialGrant
+
+    fp = (zepp_fp or "").strip()
+    if not fp:
+        return
+    grant = db.query(TrialGrant).filter(TrialGrant.user_id == user_id).first()
+    if grant is None:
+        return
+    grant.zepp_fp = fp
+    same = (db.query(TrialGrant)
+            .filter(TrialGrant.zepp_fp == fp, TrialGrant.user_id != user_id)
+            .count())
+    if same > 0:
+        note = "同一 Zepp 账号出现在多个试用账户"
+        if note not in (grant.reasons or ""):
+            grant.reasons = ((grant.reasons or "") + ("；" if grant.reasons else "") + note)[:500]
+        grant.deferred_points = 0
+    db.flush()
+
+
 def settle_deferred(db: Session, user_id: int) -> int:
     """首次刷步成功后，把中风险账户的 4 分补上。返回补发积分（0=无需补发）。"""
     from app.database import PointAccount, PointLog, TrialGrant
@@ -156,6 +202,17 @@ def settle_deferred(db: Session, user_id: int) -> int:
              .first())
     if grant is None or grant.deferred_points <= 0:
         return 0
+    # 同一个 Zepp 号出现在别的试用账户：不再补发
+    if grant.zepp_fp:
+        same = (db.query(TrialGrant)
+                .filter(TrialGrant.zepp_fp == grant.zepp_fp,
+                        TrialGrant.user_id != user_id)
+                .count())
+        if same > 0:
+            grant.deferred_points = 0
+            grant.deferred_granted = True
+            db.flush()
+            return 0
     pts = int(grant.deferred_points)
     pa = db.query(PointAccount).filter(PointAccount.user_id == user_id).first()
     if pa is None:
