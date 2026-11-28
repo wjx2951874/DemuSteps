@@ -34,6 +34,7 @@ import com.demu.steps.api.AdminStats
 import com.demu.steps.api.AdminUser
 import com.demu.steps.api.LegacyAdminRow
 import com.demu.steps.api.LegacyPreviewOut
+import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.unauthorized
@@ -66,16 +67,17 @@ fun AdminPage(
 ) {
     val scope = rememberCoroutineScope()
     val adminScroll = MiuixScrollBehavior()
-    var stats by remember { mutableStateOf<AdminStats?>(null) }
-    var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
-    var records by remember { mutableStateOf<List<AdminRecord>>(emptyList()) }
-    var orders by remember { mutableStateOf<List<AdminOrder>>(emptyList()) }
+    // 进程内缓存：第二次进后台不用再等一圈
+    var stats by remember { mutableStateOf(AdminCache.stats) }
+    var users by remember { mutableStateOf(AdminCache.users) }
+    var records by remember { mutableStateOf(AdminCache.records) }
+    var orders by remember { mutableStateOf(AdminCache.orders) }
     var busy by remember { mutableStateOf(false) }
     var genPoints by remember { mutableStateOf("10") }
     var genCount by remember { mutableStateOf("1") }
     var genNote by remember { mutableStateOf("") }
     var genResult by remember { mutableStateOf("") }
-    var loaded by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(AdminCache.usersLoaded) }
     var usersPage by remember { mutableStateOf(false) }
     var remotePage by remember { mutableStateOf(false) }
     // 老用户补发名单（全量单号需邮箱验证码）
@@ -182,10 +184,10 @@ fun AdminPage(
 
     LaunchedEffect(token) {
         runCatch {
-            stats = Api.adminStats(token)
-            users = Api.adminUsers(token).items
-            records = Api.adminRecords(token).items
-            orders = Api.adminOrders(token).items
+            stats = Api.adminStats(token).also { AdminCache.stats = it }
+            users = Api.adminUsers(token).items.also { AdminCache.users = it; AdminCache.usersLoaded = true }
+            records = Api.adminRecords(token).items.also { AdminCache.records = it; AdminCache.recordsLoaded = true }
+            orders = Api.adminOrders(token).items.also { AdminCache.orders = it; AdminCache.ordersLoaded = true }
             legacyPreview = Api.legacyAdminPreview(token)
             loaded = true
         }
@@ -343,12 +345,7 @@ fun AdminPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                     if (!loaded) {
-                        Text(
-                            text = "加载中…",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(12.dp),
-                        )
+                        LoadingRow("读取中", compact = true)
                     } else if (orders.isEmpty()) {
                         Text(
                             text = "暂无待核销订单",
@@ -508,12 +505,7 @@ fun AdminPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                     if (!loaded) {
-                        Text(
-                            text = "加载中…",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(12.dp),
-                        )
+                        LoadingRow("读取中", compact = true)
                     } else if (records.isEmpty()) {
                         Text(
                             text = "暂无执行记录",

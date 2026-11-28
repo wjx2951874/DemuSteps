@@ -36,6 +36,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import com.demu.steps.api.AdminUser
 import com.demu.steps.api.AdminUserPoints
+import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
 import com.demu.steps.data.RemoteConfig
 import com.demu.steps.api.ApiException
@@ -74,8 +75,9 @@ fun AdminUsersScreen(
     val scope = rememberCoroutineScope()
     val scroll = MiuixScrollBehavior()
     var query by remember { mutableStateOf("") }
-    var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    // 上次的列表直接用上，进页面先有东西看；后台再静默刷新
+    var users by remember { mutableStateOf(AdminCache.users) }
+    var loading by remember { mutableStateOf(!AdminCache.usersLoaded) }
     var sheetUser by remember { mutableStateOf<AdminUser?>(null) }
     var overviewUser by remember { mutableStateOf<AdminUser?>(null) }
     var myRole by remember { mutableStateOf("admin") }
@@ -84,7 +86,12 @@ fun AdminUsersScreen(
         scope.launch {
             loading = true
             try {
-                users = Api.adminUsers(token, q = q).items
+                val items = Api.adminUsers(token, q = q).items
+                users = items
+                if (q.isBlank()) {
+                    AdminCache.users = items
+                    AdminCache.usersLoaded = true
+                }
             } catch (e: ApiException) {
                 if (e.unauthorized) onError("登录已过期", "请重新登录")
                 else onError("加载失败", e.message ?: "请稍后重试")
@@ -116,6 +123,7 @@ fun AdminUsersScreen(
             fallbackTitle = u.nickname?.takeIf { it.isNotBlank() } ?: u.email,
             onBack = { overviewUser = null },
             onError = onError,
+            prefill = u,
         )
         return
     }
@@ -151,12 +159,16 @@ fun AdminUsersScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            Text(
-                text = if (loading) "加载中…" else "共 ${users.size} 个用户",
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-            )
+            if (loading && users.isEmpty()) {
+                LoadingRow("读取用户列表")
+            } else {
+                Text(
+                    text = "共 ${users.size} 个用户" + if (loading) " · 刷新中" else "",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                )
+            }
             users.forEach { u ->
                 Card(
                     modifier = Modifier

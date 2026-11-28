@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -52,24 +53,30 @@ fun AdminUserOverviewScreen(
     fallbackTitle: String,
     onBack: () -> Unit,
     onError: (String, String) -> Unit,
+    prefill: com.demu.steps.api.AdminUser? = null,
 ) {
     val scroll = MiuixScrollBehavior()
-    var doc by remember { mutableStateOf<JsonObject?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    // 上次看过的档案直接铺开，再静默刷新；首次进入用列表里的概要先撑住头部
+    var doc by remember(userId) { mutableStateOf(AdminCache.overviews[userId]) }
+    var loading by remember(userId) { mutableStateOf(doc == null) }
 
     LaunchedEffect(userId) {
-        loading = true
-        doc = runCatching { Api.adminUserOverview(token, userId) }.getOrElse { e ->
-            onError("加载失败", e.message ?: "请稍后重试")
-            null
-        }
+        doc = runCatching { Api.adminUserOverview(token, userId) }
+            .onSuccess { AdminCache.overviews[userId] = it }
+            .getOrElse { e ->
+                if (doc == null) onError("加载失败", e.message ?: "请稍后重试")
+                doc
+            }
         loading = false
     }
 
     DemuBackHandler(enabled = true) { onBack() }
 
     val u = ovObj(doc, "user")
-    val name = ovP(u, "nickname").ifBlank { fallbackTitle }
+    val name = ovP(u, "nickname").ifBlank { prefill?.nickname.orEmpty() }.ifBlank { fallbackTitle }
+    val emailText = ovP(u, "email").ifBlank { prefill?.email.orEmpty() }
+    val usernameText = ovP(u, "username").ifBlank { prefill?.username.orEmpty() }
+    val roleText = ovP(u, "role").ifBlank { prefill?.role.orEmpty() }
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
@@ -91,12 +98,7 @@ fun AdminUserOverviewScreen(
                 .padding(horizontal = 16.dp),
         ) {
             if (loading) {
-                Text(
-                    text = "加载中…",
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(vertical = 20.dp, horizontal = 4.dp),
-                )
+                LoadingRow("读取用户档案")
                 return@Column
             }
 
@@ -107,9 +109,8 @@ fun AdminUserOverviewScreen(
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = buildString {
-                            val un = ovP(u, "username")
-                            if (un.isNotBlank()) append("@").append(un).append(" · ")
-                            append(ovP(u, "email"))
+                            if (usernameText.isNotBlank()) append("@").append(usernameText).append(" · ")
+                            append(emailText.ifBlank { "-" })
                         },
                         fontSize = 12.sp,
                         maxLines = 1,
@@ -117,7 +118,7 @@ fun AdminUserOverviewScreen(
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                     )
                 }
-                val role = ovP(u, "role")
+                val role = roleText
                 val (label, color) = when (role) {
                     "super" -> "超级管理员" to Color(0xFFFF6B00)
                     "admin" -> "管理员" to MiuixTheme.colorScheme.primary
