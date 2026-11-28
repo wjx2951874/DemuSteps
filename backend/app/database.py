@@ -35,6 +35,9 @@ class ZeppAccount(Base):
     # 已付过日费的「刷步日」个数（上限 10）：只有当天真的扣了 1 积分才 +1，
     # 没刷的日子不计入，所以 10 天会按实际使用顺延，不是绑定时钟的 10 个自然日。
     paid_days: Mapped[int] = mapped_column(Integer, default=0)
+    # 账号指纹（HMAC-SHA256，确定性）：用于「一个 Zepp 账号只能绑在一个 Demu 账户下」。
+    # 凭据本身是随机 IV 的 AES 密文，无法直接比对，所以额外存一份不可逆指纹，并加唯一索引。
+    zepp_fp: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, default=None)
 
     user: Mapped[User] = relationship()
 

@@ -5,7 +5,9 @@
 """
 import base64
 import hashlib
+import hmac
 import os
+import re
 
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
@@ -39,3 +41,17 @@ def decrypt_zepp_secret(cipher_b64: str) -> str:
     iv, ct = raw[:16], raw[16:]
     cipher = AES.new(key, AES.MODE_CBC, iv)
     return unpad(cipher.decrypt(ct), AES.block_size).decode("utf-8")
+
+
+def zepp_fingerprint(zepp_user: str) -> str:
+    """Zepp 账号指纹（HMAC-SHA256，确定性、不可逆）。
+
+    凭据是随机 IV 的 AES 密文，同一账号每次加密结果都不同，无法直接比对；
+    所以落库时额外存一份指纹，用来保证「一个 Zepp 账号只能绑在一个 Demu 账户下」。
+    归一化：去首尾空白、去空格/横线、转小写（手机号/邮箱写法差异不产生重复绑定）。
+    """
+    if not zepp_user:
+        return ""
+    norm = re.sub(r"[\s\-]", "", zepp_user.strip()).lower()
+    key = hashlib.sha256(_zepp_key() + b"|zepp-fp").digest()
+    return hmac.new(key, norm.encode("utf-8"), hashlib.sha256).hexdigest()

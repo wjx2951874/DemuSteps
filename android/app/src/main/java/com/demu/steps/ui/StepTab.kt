@@ -471,6 +471,9 @@ fun StepTab(
         loadAccounts()
     }
 
+    /** 非空时弹「账号已被其他账户绑定」确认框：取消 / 花 10 积分强制换绑 */
+    var rebindMessage by remember { mutableStateOf<String?>(null) }
+
     fun openAdd() {
         addNote = ""
         addUser = ""
@@ -480,7 +483,7 @@ fun StepTab(
         showAdd = true
     }
 
-    fun saveAdd() {
+    fun saveAdd(forceRebind: Boolean = false) {
         val t = currentToken
         if (t == null) {
             onNeedLogin { openAdd() }
@@ -501,14 +504,29 @@ fun StepTab(
         adding = true
         scope.launch {
             try {
-                Api.createAccount(t, addUser.trim(), addPass, note = addNote, randomMin = addMin.toInt(), randomMax = addMax.toInt())
+                Api.createAccount(
+                    t, addUser.trim(), addPass,
+                    note = addNote, randomMin = addMin.toInt(), randomMax = addMax.toInt(),
+                    forceRebind = forceRebind,
+                )
                 adding = false
                 showAdd = false
-                PlatformHooks.toast(if (addNote.isBlank()) "账号已添加并验证通过" else "「${addNote.trim()}」已添加并验证通过")
+                val okText = when {
+                    forceRebind -> "已强制换绑，扣除 10 积分"
+                    addNote.isBlank() -> "账号已添加并验证通过"
+                    else -> "「${addNote.trim()}」已添加并验证通过"
+                }
+                PlatformHooks.toast(okText)
                 loadAccounts()
             } catch (e: ApiException) {
                 adding = false
-                if (e.unauthorized) onSessionExpired() else showInfo("添加失败", e.message ?: "添加失败，请稍后重试")
+                when {
+                    e.unauthorized -> onSessionExpired()
+                    // 该 Zepp 账号已绑在别的 Demu 账户下：给「登录原账户」或「花 10 积分强制换绑」两条路
+                    e.status == 409 && e.code == "zepp_bound" -> rebindMessage = e.message
+                        ?: "该 Zepp Life 账号已绑定在其他 Demu 账户下，可登录原账户继续刷步，或消耗 10 积分强制换绑"
+                    else -> showInfo("添加失败", e.message ?: "添加失败，请稍后重试")
+                }
             } catch (e: Exception) {
                 adding = false
                 showInfo("网络错误", "无法连接服务器，请检查网络后重试")
@@ -1408,6 +1426,18 @@ fun StepTab(
         }
     }
 
+    ConfirmDialog(
+        title = "该 Zepp 账号已被绑定",
+        message = rebindMessage ?: "",
+        confirmText = "花 10 积分换绑",
+        cancelText = "取消",
+        show = rebindMessage != null,
+        onDismiss = { rebindMessage = null },
+        onConfirm = {
+            rebindMessage = null
+            saveAdd(forceRebind = true)
+        },
+    )
     InfoDialog(
         title = infoTitle,
         message = infoMessage,

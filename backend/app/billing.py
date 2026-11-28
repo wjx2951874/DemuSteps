@@ -38,6 +38,7 @@ from app.database import (
 # ---- 费率常量（可按运营调整） ----
 TRIAL_POINTS = 10      # 注册试用赠送：绑定 5 + 体验 5 天
 BIND_FEE = 5           # 绑定一个 Zepp Life 账号的费用
+FORCE_REBIND_FEE = 10  # 强制换绑：从别人账户名下抢过来的一次性费用（含绑定费，不再另扣 5）
 DAILY_FEE = 1          # 日费：当日首次刷步 1 积分，买当日 25 次额度
 FREE_CREDIT = 10       # 累计实际扣满 N 积分（日费 + 超额档位合计）后免日费
 FREE_TIMES = FREE_CREDIT  # 兼容新名
@@ -45,6 +46,7 @@ FREE_DAYS = FREE_CREDIT   # 兼容旧名
 FREE_REQUESTS = 25     # 每日免费请求次数
 TRIAL_REASON = "trial"
 BIND_REASON = "bind"
+REBIND_REASON = "rebind"
 DAILY_REASON = "daily"
 OVERUSE_REASON = "overuse"
 REDEEM_REASON = "redeem"
@@ -131,6 +133,17 @@ def bind_check_and_charge(db: Session, user_id: int) -> tuple[bool, str]:
     if pa.points < BIND_FEE:
         return False, f"绑定账号需 {BIND_FEE} 积分，当前余额 {pa.points} 积分，请先充值"
     charge(db, user_id, BIND_FEE, BIND_REASON, "绑定 Zepp Life 账号")
+    return True, ""
+
+
+def force_rebind_check_and_charge(db: Session, user_id: int) -> tuple[bool, str]:
+    """强制换绑：校验余额 ≥ 10 并扣费（这 10 积分已含绑定费，不再另扣 5）。"""
+    grant_trial(db, user_id)
+    pa = get_point_account(db, user_id)
+    if pa.points < FORCE_REBIND_FEE:
+        return False, (f"强制换绑需 {FORCE_REBIND_FEE} 积分，当前余额 {pa.points} 积分，"
+                       f"请先充值（也可登录原 Demu 账户继续使用该账号）")
+    charge(db, user_id, FORCE_REBIND_FEE, REBIND_REASON, "强制换绑 Zepp Life 账号")
     return True, ""
 
 

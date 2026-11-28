@@ -32,13 +32,14 @@ from pydantic import BaseModel
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
-from app.billing import (FREE_CREDIT, FREE_DAYS, FREE_REQUESTS, balance, bind_check_and_charge, paid_credit,
+from app.billing import (FREE_CREDIT, FREE_DAYS, FREE_REQUESTS, FORCE_REBIND_FEE, balance,
+                         bind_check_and_charge, force_rebind_check_and_charge, paid_credit,
                          release_request, reserve_request, request_due, settle_request)
 from app.config import BASE_DIR, MAX_STEPS, MIN_STEPS
 from app.database import (AccountDailyUsage, AppConfig, PointLog, ShortcutToken,
                          StepLog, ZeppAccount, utcnow)
 from app.deps import CurrentUser, get_current_user, get_db
-from app.security import decrypt_zepp_secret, encrypt_zepp_secret
+from app.security import decrypt_zepp_secret, encrypt_zepp_secret, zepp_fingerprint
 from app.zepp_client import submit_steps as _submit, verify_zepp
 from demu_auth.security import decode_token, mask_account
 from app.timeutil import bj_iso
@@ -727,11 +728,39 @@ async def shortcut_bind(
     if range_err:
         return _text(range_err)
 
+    # 一个 Zepp 账号只能绑在一个 Demu 账户下：先查归属，再验证凭据、扣费
+    fp = zepp_fingerprint(zepp_user)
+    mine = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid,
+                                        ZeppAccount.zepp_fp == fp).first()
+    if mine is not None:
+        return _text("[失败]\n这个 Zepp Life 账号你已经绑定过了，不用重复添加")
+    other = db.query(ZeppAccount).filter(ZeppAccount.zepp_fp == fp,
+                                         ZeppAccount.user_id != uid).first()
+    force = str(p.get("force_rebind") or "").strip().lower() in ("1", "true", "yes", "on")
+    if other is not None and not force:
+        from app.afdian import account_email
+        try:
+            mail = account_email(other.user_id) or ""
+            label = (mail.split("@")[0][:1] + "***@" + mail.split("@")[1]) if "@" in mail else "另一个账户"
+        except Exception:
+            label = "另一个账户"
+        return _text(f"[失败]\n该 Zepp Life 账号已绑定在另一个 Demu 账户（{label}）下\n"
+                     f"· 登录那个账户即可继续刷步\n"
+                     f"· 或在 App/网页里消耗 {FORCE_REBIND_FEE} 积分强制换绑（本次未扣费）")
+
     msg, ok = verify_zepp(zepp_user, zepp_password)
     if not ok:
         return _text(f"[失败]\nZepp Life 验证失败：{msg}，本次未扣费")
 
-    ok_bind, bind_msg = bind_check_and_charge(db, uid)
+    if other is not None:
+        ok_bind, bind_msg = force_rebind_check_and_charge(db, uid)
+        if ok_bind:
+            from app.routers.accounts import _detach_account_from_rules
+            _detach_account_from_rules(db, other.user_id, other.id)
+            db.delete(other)
+            db.flush()
+    else:
+        ok_bind, bind_msg = bind_check_and_charge(db, uid)
     if not ok_bind:
         return _text(f"[失败]\n{bind_msg}，本次未扣费")
 
@@ -740,11 +769,16 @@ async def shortcut_bind(
         note=note or None,
         zepp_user=encrypt_zepp_secret(zepp_user),
         zepp_password=encrypt_zepp_secret(zepp_password),
+        zepp_fp=fp,
         random_min=lo,
         random_max=hi,
     )
     db.add(acc)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        return _text("[失败]\n该 Zepp Life 账号刚被另一个账户抢先绑定，请重试")
     db.refresh(acc)
     label = acc.note or mask_account(zepp_user)
     return _text(

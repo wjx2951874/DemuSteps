@@ -11,13 +11,19 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.billing import balance, bind_check_and_charge
+from app.billing import (
+    FORCE_REBIND_FEE,
+    balance,
+    bind_check_and_charge,
+    force_rebind_check_and_charge,
+)
 from app.config import MAX_STEPS, MIN_STEPS
 from app.database import AutomationRule, ZeppAccount, load_json
 from app.deps import CurrentUser, get_current_user, get_db
-from app.security import decrypt_zepp_secret, encrypt_zepp_secret
+from app.security import decrypt_zepp_secret, encrypt_zepp_secret, zepp_fingerprint
 from app.zepp_client import verify_zepp
 from demu_auth.security import mask_account
 from datetime import timezone
@@ -32,6 +38,8 @@ class AccountIn(BaseModel):
     zepp_password: str | None = Field(default=None, max_length=128)
     random_min: int | None = Field(default=None, ge=MIN_STEPS, le=MAX_STEPS)
     random_max: int | None = Field(default=None, ge=MIN_STEPS, le=MAX_STEPS)
+    # 该 Zepp 账号已绑在别人账户下时：false=只提示（409），true=扣 10 积分强制换绑
+    force_rebind: bool = False
 
 
 def _validate_range(random_min: int | None, random_max: int | None) -> tuple[int, int]:
@@ -52,6 +60,34 @@ def _to_out(account: ZeppAccount) -> dict:
         "created_at": bj_iso(account.created_at),
         "updated_at": bj_iso(account.updated_at),
     }
+
+
+def _mask_email(mail: str) -> str:
+    if not mail or "@" not in mail:
+        return "另一个账户"
+    name, domain = mail.split("@", 1)
+    return f"{(name[:1] or '*')}***@{domain}"
+
+
+def _owner_label(user_id: int) -> str:
+    """绑定冲突时给对方看的归属提示：只暴露脱敏邮箱，绝不透出账户 id/昵称。"""
+    from app.afdian import account_email
+
+    try:
+        return _mask_email(account_email(user_id))
+    except Exception:
+        return "另一个账户"
+
+
+def _detach_account_from_rules(db: Session, user_id: int, account_id: int) -> None:
+    """把账号从该用户的自动化规则里摘掉（删账号 / 被强制换绑时都要做）。"""
+    rules = db.query(AutomationRule).filter(AutomationRule.user_id == user_id).all()
+    for rule in rules:
+        targets = [str(a) for a in rule.account_ids.split(",") if a.strip() and int(a) != account_id]
+        rule.account_ids = ",".join(targets)
+        per = load_json(rule.per_account, {})
+        per.pop(str(account_id), None)
+        rule.per_account = json.dumps(per, ensure_ascii=False)
 
 
 def _get_owned(db: Session, user_id: int, account_id: int) -> ZeppAccount:
@@ -87,29 +123,89 @@ async def create_account(
     if not zepp_password:
         raise HTTPException(status_code=422, detail="请填写 Zepp Life 密码")
     lo, hi = _validate_range(data.random_min, data.random_max)
+    fp = zepp_fingerprint(zepp_user)
+
+    # 一、同一个 Zepp 账号只允许绑在一个 Demu 账户下
+    mine = (
+        db.query(ZeppAccount)
+        .filter(ZeppAccount.user_id == user.id, ZeppAccount.zepp_fp == fp)
+        .first()
+    )
+    if mine is not None:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "zepp_already_mine",
+                    "message": "这个 Zepp Life 账号你已经绑定过了，不用重复添加"},
+        )
+    other = (
+        db.query(ZeppAccount)
+        .filter(ZeppAccount.zepp_fp == fp, ZeppAccount.user_id != user.id)
+        .first()
+    )
+    if other is not None and not data.force_rebind:
+        owner = _owner_label(other.user_id)
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "zepp_bound",
+                "owner": owner,
+                "force_points": FORCE_REBIND_FEE,
+                "message": (f"该 Zepp Life 账号已绑定在另一个 Demu 账户（{owner}）下。"
+                            f"如果那是你的号，直接登录该账户就能继续刷步；"
+                            f"否则可消耗 {FORCE_REBIND_FEE} 积分强制换绑到当前账户"
+                            f"（原账户将失去这个号的绑定与付费进度）"),
+            },
+        )
 
     # 添加前必须验证 Zepp Life 凭据：验证通过才落库，否则返回错误要求检查
     msg, ok = await asyncio.to_thread(verify_zepp, zepp_user, zepp_password)
     if not ok:
         raise HTTPException(status_code=422, detail=f"Zepp Life 验证失败：{msg}")
 
-    # 积分校验：绑定账号一次性扣 5 积分（余额不足拒绝绑定）
-    ok_bind, bind_msg = bind_check_and_charge(db, user.id)
-    if not ok_bind:
-        raise HTTPException(status_code=403, detail=bind_msg)
+    # 二、扣费：正常绑定 5 积分；强制换绑 10 积分（已含绑定费）
+    rebind_note = ""
+    if other is not None:
+        ok_bind, bind_msg = force_rebind_check_and_charge(db, user.id)
+        if not ok_bind:
+            raise HTTPException(status_code=403, detail=bind_msg)
+        # 原持有者：删绑定 + 摘掉他规则里对这个号的引用
+        _detach_account_from_rules(db, other.user_id, other.id)
+        db.delete(other)
+        db.flush()
+        rebind_note = f"，已强制换绑（扣 {FORCE_REBIND_FEE} 积分）"
+    else:
+        ok_bind, bind_msg = bind_check_and_charge(db, user.id)
+        if not ok_bind:
+            raise HTTPException(status_code=403, detail=bind_msg)
 
     account = ZeppAccount(
         user_id=user.id,
         note=(data.note or "").strip() or None,
         zepp_user=encrypt_zepp_secret(zepp_user),
         zepp_password=encrypt_zepp_secret(zepp_password),
+        zepp_fp=fp,
         random_min=lo,
         random_max=hi,
     )
     db.add(account)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # 并发下同一个号被两个人同时绑：唯一索引兜底，别抛 500
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "zepp_bound",
+                    "message": "这个 Zepp Life 账号刚被另一个账户抢先绑定，请刷新后重试"},
+        )
     db.refresh(account)
-    return {"ok": True, "points_left": balance(db, user.id), **_to_out(account)}
+    return {
+        "ok": True,
+        "points_left": balance(db, user.id),
+        "rebound": bool(rebind_note),
+        "message": f"账号已添加并验证通过{rebind_note}",
+        **_to_out(account),
+    }
 
 
 @router.put("/{account_id}")
@@ -165,13 +261,7 @@ def delete_account(
     db.delete(account)
 
     # 清理引用该账号的自动化规则：移出账号列表与分账号配置
-    rules = db.query(AutomationRule).filter(AutomationRule.user_id == user.id).all()
-    for rule in rules:
-        targets = [str(a) for a in rule.account_ids.split(",") if a.strip() and int(a) != account_id]
-        rule.account_ids = ",".join(targets)
-        per = load_json(rule.per_account, {})
-        per.pop(str(account_id), None)
-        rule.per_account = json.dumps(per, ensure_ascii=False)
+    _detach_account_from_rules(db, user.id, account_id)
 
     db.commit()
     return {"ok": True}

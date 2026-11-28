@@ -14,7 +14,14 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.delay
 
-class ApiException(message: String, val status: Int = 0) : Exception(message)
+class ApiException(
+    message: String,
+    val status: Int = 0,
+    /** 后端结构化错误码，例如 zepp_bound（Zepp 账号已绑在别的 Demu 账户下） */
+    val code: String? = null,
+    /** 结构化错误的完整 detail 对象（含 owner / force_points 等） */
+    val extra: JsonObject? = null,
+) : Exception(message)
 
 /** 401：token 失效/过期/缺失，需要重新登录 */
 val ApiException.unauthorized: Boolean get() = status == 401
@@ -37,13 +44,21 @@ object Api {
      * 旧实现直接把它截断后塞进弹窗，用户看到的就是一坨英文 JSON（且被弹窗裁掉半截）。
      * 现在：detail 是字符串直接用；是数组则取第一条 msg 翻成中文，再不行给兜底文案。
      */
-    private fun parseError(body: String?): String {
-        if (body.isNullOrBlank()) return "请求失败"
+    private data class ApiError(val message: String, val code: String? = null, val extra: JsonObject? = null)
+
+    private fun parseError(body: String?): ApiError {
+        if (body.isNullOrBlank()) return ApiError("请求失败")
         val element = runCatching { Json.parseToJsonElement(body) }.getOrNull()
-            ?: return "请求失败"
-        val obj = element as? JsonObject ?: return "请求失败"
+            ?: return ApiError("请求失败")
+        val obj = element as? JsonObject ?: return ApiError("请求失败")
         when (val detail = obj["detail"]) {
-            is JsonPrimitive -> return detail.contentOrNull?.takeIf { it.isNotBlank() } ?: "请求失败"
+            is JsonPrimitive -> return ApiError(detail.contentOrNull?.takeIf { it.isNotBlank() } ?: "请求失败")
+            is JsonObject -> {
+                val msg = (detail["message"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: "请求失败"
+                val code = (detail["code"] as? JsonPrimitive)?.contentOrNull
+                return ApiError(msg, code, detail)
+            }
             is JsonArray -> {
                 val first = detail.firstOrNull() as? JsonObject
                 val msg = (first?.get("msg") as? JsonPrimitive)?.contentOrNull.orEmpty()
@@ -63,11 +78,11 @@ object Api {
                     msg.isNotBlank() -> msg
                     else -> "请求参数不正确"
                 }
-                return if (field != null) "$friendly（$field）" else friendly
+                return ApiError(if (field != null) "$friendly（$field）" else friendly)
             }
-            else -> return "请求失败"
+            else -> return ApiError("请求失败")
         }
-        return "请求失败"
+        return ApiError("请求失败")
     }
 
     /** 单请求统一重试：仅网络层异常（连接重置/超时/断网）自动重试，最多 3 次，退避 500ms/1s。
@@ -98,7 +113,10 @@ object Api {
                     connectTimeoutMs = 25_000,
                     readTimeoutMs = 60_000,
                 )
-                if (code !in 200..299) throw ApiException(parseError(text), code)
+                if (code !in 200..299) {
+                    val err = parseError(text)
+                    throw ApiException(err.message, code, err.code, err.extra)
+                }
                 return text.ifBlank { "{}" }
             } catch (e: NetException) {
                 attempt++
@@ -340,12 +358,14 @@ object Api {
         note: String? = null,
         randomMin: Int?,
         randomMax: Int?,
+        forceRebind: Boolean = false,
     ): AccountOut = decode(request("POST", "/api/accounts", buildJsonObject {
         put("zepp_user", zeppUser)
         put("zepp_password", zeppPassword)
         if (!note.isNullOrBlank()) put("note", note.trim())
         if (randomMin != null) put("random_min", randomMin)
         if (randomMax != null) put("random_max", randomMax)
+        if (forceRebind) put("force_rebind", true)
     }, token))
 
     suspend fun updateAccount(
