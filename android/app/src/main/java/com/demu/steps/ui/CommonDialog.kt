@@ -76,9 +76,11 @@ object OverlayLayer {
 }
 
 /**
- * 弹窗按钮条 —— 完全照搬 miuix 官方示例的写法：
- * `Row + 两个 TextButton（weight 1f）+ 中间 20dp`，
- * 确认用 `textButtonColorsPrimary()`，危险操作 errorContainer 底 + error 文字。
+ * 弹窗按钮条：HyperOS 系统弹窗的胶囊按钮。
+ * - 高度 40dp，圆角 20dp（全胶囊）
+ * - 取消：secondaryVariant 灰底 + onSurfaceSecondary 文字
+ * - 确定：primary 主色底 + onPrimary 文字；危险操作改灰底 + error 文字
+ * - 两个按钮各占一半，中间 20dp
  */
 @Composable
 fun DialogActionRow(
@@ -91,7 +93,7 @@ fun DialogActionRow(
 ) {
     val primaryColors = if (danger) {
         ButtonDefaults.textButtonColors(
-            color = MiuixTheme.colorScheme.errorContainer,
+            color = MiuixTheme.colorScheme.secondaryVariant,
             textColor = MiuixTheme.colorScheme.error,
         )
     } else {
@@ -105,6 +107,12 @@ fun DialogActionRow(
             TextButton(
                 text = secondaryText,
                 onClick = onSecondary,
+                cornerRadius = 20.dp,
+                minHeight = 40.dp,
+                colors = ButtonDefaults.textButtonColors(
+                    color = MiuixTheme.colorScheme.secondaryVariant,
+                    textColor = MiuixTheme.colorScheme.onSurfaceSecondary,
+                ),
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(20.dp))
@@ -112,6 +120,8 @@ fun DialogActionRow(
         TextButton(
             text = primaryText,
             onClick = onPrimary,
+            cornerRadius = 20.dp,
+            minHeight = 40.dp,
             colors = primaryColors,
             modifier = Modifier.weight(1f),
         )
@@ -154,8 +164,8 @@ fun HyperDialog(
 
     OverlayDialog(
         show = show,
-        title = title,
-        summary = summary?.toUserMessage(),
+        title = null,
+        summary = null,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(
             DialogDefaults.outsideMargin.width,
@@ -165,7 +175,7 @@ fun HyperDialog(
         maxWidth = DialogDefaults.MaxWidth,
         largeScreen = centered,
         // 居中用官方默认圆角；底部贴边让官方按屏幕圆角推导（32..48dp）
-        cornerRadius = if (centered) DialogDefaults.CornerRadius else null,
+        cornerRadius = if (centered) DialogDefaults.CornerRadius else 24.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -176,6 +186,28 @@ fun HyperDialog(
                     Box(Modifier.align(Alignment.CenterEnd)) { it() }
                 }
             }
+            if (title != null) {
+                Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = DialogDefaults.titleColor(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (summary != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = summary.toUserMessage(),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
             content()
         }
     }
