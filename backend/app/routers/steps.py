@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.billing import balance, reserve_request, release_request
 from app.config import MAX_STEPS, MIN_STEPS
-from app.database import StepLog, ZeppAccount, utcnow
+from app.database import AutomationRule, StepLog, ZeppAccount, utcnow
 from app.deps import CurrentUser, get_current_user, get_db
 from app.routers.accounts import _get_owned
 from app.security import decrypt_zepp_secret
@@ -209,6 +209,15 @@ def history(
         q = q.filter(StepLog.created_at >= utcnow() - timedelta(days=days))
     total = q.count()
     rows = q.order_by(StepLog.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    # 老记录可能没存规则名（或规则后来改过名）：按 rule_id 回查当前规则名兜底
+    missing = {r.rule_id for r in rows if r.rule_id and not r.rule_name}
+    live_names = {}
+    if missing:
+        live_names = {
+            rid: name
+            for rid, name in db.query(AutomationRule.id, AutomationRule.name)
+            .filter(AutomationRule.id.in_(missing)).all()
+        }
     return {
         "total": total,
         "page": page,
@@ -224,7 +233,7 @@ def history(
                 "source": r.source,
                 "message": r.message,
                 "rule_id": r.rule_id,
-                "rule_name": r.rule_name,
+                "rule_name": r.rule_name or (live_names.get(r.rule_id) if r.rule_id else None),
                 "created_at": (bj_iso(r.created_at)),
             }
             for r in rows

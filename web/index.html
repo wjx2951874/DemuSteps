@@ -1421,7 +1421,7 @@ const Records = {
                   <span class="src-chip">{{ sourceLabel(g.source) }}</span>
                 </div>
                 <div class="s">
-                  <span v-if="g.source === 'cron' && g.rule_name">「{{ g.rule_name }}」 · </span>{{ g.success ? ('已同步 ' + g.steps + ' 步') : ('失败' + (g.message ? ' · ' + (g.message.length > 22 ? g.message.slice(0, 22) + '…' : g.message) : '')) }}
+                  <span v-if="g.source === 'cron' && (g.rule_name || ruleFilter)">「{{ g.rule_name || ruleFilter.name }}」 · </span>{{ g.success ? ('已同步 ' + g.steps + ' 步') : ('失败' + (g.message ? ' · ' + (g.message.length > 22 ? g.message.slice(0, 22) + '…' : g.message) : '')) }}
                 </div>
               </div>
               <div class="rec-time">{{ fmtTime(g.created_at).slice(11, 16) }}</div>
