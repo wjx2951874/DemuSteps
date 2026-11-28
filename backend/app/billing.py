@@ -93,22 +93,32 @@ def grant_trial(db: Session, user_id: int, ip: str = "", device_id: str = "",
                 email: str = "") -> tuple[bool, str]:
     """首次进入计费体系自动发放试用积分（仅一次）。
 
-    防刷：试用锚定「邮箱别名键 + 设备 + IP」三个维度（见 app.trial_guard）。
-    拒绝发放时不影响正常充值使用，只是没有这 10 分白送。
-    返回 (本次是否真的发了, 拒绝原因)。
+    防刷：先按「邮箱别名键 + 设备 + IP + 邮箱质量」算风险分，再分层处置
+    （见 app.trial_guard）：低风险发满 10 分；中风险先发 6 分、首次刷步成功补 4 分；
+    高风险不发（不影响充值后正常使用）。返回 (本次是否发了, 提示)。
     """
-    from app.trial_guard import claim_trial
+    from app.trial_guard import TRIAL_DEFER_FIRST, TRIAL_DEFER_REST, TRIAL_TOTAL_POINTS, evaluate, record
 
     pa = get_point_account(db, user_id)
     if pa.trial_granted:
         return False, ""
-    ok, reason = claim_trial(db, user_id, email=email, ip=ip, device_id=device_id)
+
+    score, reasons, tier = evaluate(db, user_id, email=email, ip=ip, device_id=device_id)
+    record(db, user_id, email=email, ip=ip, device_id=device_id, score=score, reasons=reasons, tier=tier)
     pa.trial_granted = True
-    if ok:
-        pa.points += TRIAL_POINTS
-        db.add(PointLog(user_id=user_id, delta=TRIAL_POINTS, reason=TRIAL_REASON, ref="注册试用赠送"))
+
+    if tier == "denied":
+        db.flush()
+        return False, "试用积分未发放（" + ("；".join(reasons) or "命中风控") + "）"
+
+    pts = TRIAL_TOTAL_POINTS if tier == "full" else TRIAL_DEFER_FIRST
+    pa.points += pts
+    ref = "注册试用赠送" if tier == "full" else "注册试用赠送（先发 6 分，首次刷步后补 4 分）"
+    db.add(PointLog(user_id=user_id, delta=pts, reason=TRIAL_REASON, ref=ref))
     db.flush()
-    return ok, reason
+    if tier == "defer":
+        return True, f"试用积分先发 {TRIAL_DEFER_FIRST} 分，首次刷步成功后再补 {TRIAL_DEFER_REST} 分"
+    return True, ""
 
 
 def balance(db: Session, user_id: int) -> int:

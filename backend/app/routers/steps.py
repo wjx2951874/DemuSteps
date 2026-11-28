@@ -100,6 +100,11 @@ async def run_single(
         message=msg[:500],
     ))
     db.commit()
+    if ok:
+        # 首次刷步成功 → 给「中风险」账户补发剩下的试用积分（只有一次）
+        from app.trial_guard import settle_deferred
+        if settle_deferred(db, user.id):
+            db.commit()
     return {"ok": ok, "steps": steps, "account": label, "message": msg, "points_left": balance(db, user.id)}
 
 
@@ -171,6 +176,10 @@ async def run_batch(
             "message": msg,
         })
         db.commit()  # 每个账号一轮就落盘，避免长事务
+        if ok:
+            from app.trial_guard import settle_deferred
+            if settle_deferred(db, user.id):
+                db.commit()
 
     return {"ok_count": ok_count, "fail_count": len(accounts) - ok_count, "results": results, "points_left": balance(db, user.id)}
 

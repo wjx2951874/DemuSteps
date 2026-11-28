@@ -300,6 +300,10 @@ object Api {
     suspend fun legacyMine(token: String): LegacyMineOut =
         decode(request("GET", "/api/points/legacy/mine", token = token))
 
+    /** 试用风控观察：近 N 天分层统计 + 最近判定记录 */
+    suspend fun adminTrialStats(token: String): JsonObject =
+        Json.parseToJsonElement(request("GET", "/api/admin/trial/stats", token = token)).jsonObject
+
     /** 管理端：读规则文案（管理员） */
     suspend fun adminPointRules(token: String): PointsRulesOut =
         decode(request("GET", "/api/admin/points/rules", token = token))

@@ -15,7 +15,7 @@
 """
 import random
 import string
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.tzutil import day_start_utc, today_cst_str
 
@@ -354,6 +354,58 @@ def my_orders(
 
 
 # ---------- 管理员侧 ----------
+
+@router.get("/api/admin/trial/stats")
+def trial_stats(request: Request, days: int = 30, db: Session = Depends(get_db)):
+    """试用风控观察台：按处置分层统计 + 最近判定记录（只给管理员）。
+
+    上线初期先看数据：命中率、误伤率、是否出现同设备/同 IP 批量领取，
+    再决定要不要把「中风险延迟发放」升级成更硬的拦截。
+    """
+    _require_admin(request, db)
+    from app.database import TrialGrant
+    from app.timeutil import bj_iso
+    from sqlalchemy import func as sa_func
+
+    since = datetime.utcnow() - timedelta(days=max(1, min(days, 180)))
+    rows = (db.query(TrialGrant.tier, sa_func.count(TrialGrant.id))
+            .filter(TrialGrant.created_at >= since)
+            .group_by(TrialGrant.tier).all())
+    counts = {tier: int(n) for tier, n in rows}
+    total = sum(counts.values()) or 1
+    recent = (db.query(TrialGrant)
+              .order_by(TrialGrant.id.desc()).limit(50).all())
+
+    def _mask_key(key: str) -> str:
+        if "@" not in (key or ""):
+            return key or "-"
+        name, domain = key.split("@", 1)
+        return f"{(name[:2] or '*')}***@{domain}"
+
+    return {
+        "days": days,
+        "counts": {
+            "full": counts.get("full", 0),
+            "defer": counts.get("defer", 0),
+            "denied": counts.get("denied", 0),
+        },
+        "blocked_ratio": round((counts.get("defer", 0) + counts.get("denied", 0)) / total, 3),
+        "items": [
+            {
+                "user_id": r.user_id,
+                "email": _mask_key(r.email_key),
+                "device": (r.device_id or "")[:8],
+                "ip": r.ip_share or "-",
+                "score": r.score,
+                "tier": r.tier,
+                "reasons": r.reasons,
+                "deferred_granted": r.deferred_granted,
+                "created_at": bj_iso(r.created_at),
+            }
+            for r in recent
+        ],
+    }
+
 
 @router.post("/api/admin/points/codes")
 def gen_codes(

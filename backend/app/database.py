@@ -279,6 +279,12 @@ class TrialGrant(Base):
     email_key: Mapped[str] = mapped_column(String(128), default="", index=True)
     device_id: Mapped[str] = mapped_column(String(64), default="", index=True)
     ip_share: Mapped[str] = mapped_column(String(64), default="", index=True)
+    # 风险评分与处置：full=正常发放 10 分；defer=先发 6 分，首次刷步成功再补 4 分；denied=不发
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    tier: Mapped[str] = mapped_column(String(16), default="full", index=True)
+    reasons: Mapped[str] = mapped_column(Text, default="")
+    deferred_points: Mapped[int] = mapped_column(Integer, default=0)
+    deferred_granted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
