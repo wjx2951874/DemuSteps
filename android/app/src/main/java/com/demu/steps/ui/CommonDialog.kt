@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,6 +73,74 @@ var smartInset: Dp = 20.dp
 /** 覆盖层计数：弹窗显示期间 +1，MainScreen 据此收起悬浮胶囊。 */
 object OverlayLayer {
     val active = androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/**
+ * MIUI X 原生弹窗按钮条：
+ * - 按钮区上方一条 0.5dp 分割线，两个按钮之间一条竖向分割线（不再用实心蓝色胶囊）
+ * - 按钮为纯文字，确定=主色、危险操作=error 色、取消=正文灰
+ * - 行高 50dp，文字 16sp Medium
+ */
+@Composable
+fun DialogActionRow(
+    primaryText: String,
+    onPrimary: () -> Unit,
+    modifier: Modifier = Modifier,
+    secondaryText: String? = null,
+    onSecondary: () -> Unit = {},
+    danger: Boolean = false,
+) {
+    val dividerColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(dividerColor)
+        )
+        Row(modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            if (secondaryText != null) {
+                DialogTextAction(
+                    text = secondaryText,
+                    onClick = onSecondary,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    Modifier
+                        .width(0.5.dp)
+                        .fillMaxHeight()
+                        .background(dividerColor)
+                )
+            }
+            DialogTextAction(
+                text = primaryText,
+                onClick = onPrimary,
+                color = if (danger) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DialogTextAction(
+    text: String,
+    onClick: () -> Unit,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            color = color,
+        )
+    }
 }
 
 /**
@@ -161,11 +230,9 @@ fun InfoDialog(
         show = show,
         onDismiss = onDismiss,
     ) {
-        TextButton(
-            text = "确定",
-            onClick = onDismiss,
-            colors = ButtonDefaults.textButtonColorsPrimary(),
-            modifier = Modifier.fillMaxWidth(),
+        DialogActionRow(
+            primaryText = "确定",
+            onPrimary = onDismiss,
         )
     }
 }
@@ -217,41 +284,22 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onCancel: () -> Unit = onDismiss,
 ) {
-    val confirmColors = if (confirmDanger) {
-        ButtonDefaults.textButtonColors(
-            color = MiuixTheme.colorScheme.errorContainer,
-            textColor = MiuixTheme.colorScheme.error,
-        )
-    } else {
-        ButtonDefaults.textButtonColorsPrimary()
-    }
     HyperDialog(
         title = title,
         summary = message,
         show = show,
         onDismiss = onDismiss,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (cancelText != null) {
-                TextButton(
-                    text = cancelText,
-                    onClick = onCancel,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            TextButton(
-                text = confirmText,
-                onClick = {
-                    onConfirm()
-                    onDismiss()
-                },
-                colors = confirmColors,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        DialogActionRow(
+            primaryText = confirmText,
+            onPrimary = {
+                onConfirm()
+                onDismiss()
+            },
+            secondaryText = cancelText,
+            onSecondary = onCancel,
+            danger = confirmDanger,
+        )
     }
 }
 
@@ -273,14 +321,6 @@ fun WindowConfirmDialog(
     onCancel: () -> Unit = onDismiss,
 ) {
     if (!show) return
-    val confirmColors = if (confirmDanger) {
-        ButtonDefaults.textButtonColors(
-            color = MiuixTheme.colorScheme.errorContainer,
-            textColor = MiuixTheme.colorScheme.error,
-        )
-    } else {
-        ButtonDefaults.textButtonColorsPrimary()
-    }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(),
@@ -316,27 +356,16 @@ fun WindowConfirmDialog(
                     )
                 }
                 Spacer(Modifier.height(20.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (cancelText != null) {
-                        TextButton(
-                            text = cancelText,
-                            onClick = onCancel,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    TextButton(
-                        text = confirmText,
-                        onClick = {
-                            onConfirm()
-                            onDismiss()
-                        },
-                        colors = confirmColors,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                DialogActionRow(
+                    primaryText = confirmText,
+                    onPrimary = {
+                        onConfirm()
+                        onDismiss()
+                    },
+                    secondaryText = cancelText,
+                    onSecondary = onCancel,
+                    danger = confirmDanger,
+                )
             }
         }
     }
