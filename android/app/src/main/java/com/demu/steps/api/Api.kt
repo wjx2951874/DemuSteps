@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -238,6 +239,87 @@ object Api {
     /** 重置该账户试用标记（误判处理） */
     suspend fun adminResetTrial(token: String, userId: Int): Boolean {
         request("POST", "/api/admin/users/$userId/reset-trial", token = token)
+        return true
+    }
+
+    // ---------- 超级管理员代操作（建号 / 代绑 Zepp / 代管规则）----------
+
+    /** 代建 Demu 账户（注册在账户服务上，成功后可直接用邮箱+密码登录） */
+    suspend fun adminCreateUser(
+        token: String,
+        email: String,
+        username: String,
+        password: String,
+        nickname: String,
+    ): JsonObject =
+        Json.parseToJsonElement(request("POST", "/api/admin/users", buildJsonObject {
+            put("email", email)
+            put("username", username)
+            put("password", password)
+            put("nickname", nickname)
+        }, token = token)).jsonObject["user"] as? JsonObject ?: JsonObject(emptyMap())
+
+    /** 代绑 Zepp 账号：真实登录验证通过才落库；force=true 时把该号从原账户迁走 */
+    suspend fun adminAddZepp(
+        token: String,
+        userId: Int,
+        zeppUser: String,
+        zeppPassword: String,
+        note: String,
+        randomMin: Int,
+        randomMax: Int,
+        force: Boolean = false,
+    ): Int {
+        val text = request("POST", "/api/admin/users/$userId/accounts", buildJsonObject {
+            put("zepp_user", zeppUser)
+            put("zepp_password", zeppPassword)
+            put("note", note)
+            put("random_min", randomMin)
+            put("random_max", randomMax)
+            if (force) put("force", true)
+        }, token = token)
+        return runCatching {
+            Json.parseToJsonElement(text).jsonObject["account_id"]?.jsonPrimitive?.contentOrNull?.toInt()
+        }.getOrNull() ?: 0
+    }
+
+    suspend fun adminDeleteZepp(token: String, userId: Int, accountId: Int): Boolean {
+        request("DELETE", "/api/admin/users/$userId/accounts/$accountId", token = token)
+        return true
+    }
+
+    /** 该用户名下的自动化规则（管理视图，只读关键字段） */
+    suspend fun adminUserRules(token: String, userId: Int): JsonArray =
+        Json.parseToJsonElement(
+            request("GET", "/api/admin/users/$userId/rules", token = token)
+        ).jsonObject["items"] as? JsonArray ?: JsonArray(emptyList())
+
+    suspend fun adminCreateRule(
+        token: String,
+        userId: Int,
+        name: String,
+        hour: Int,
+        minute: Int,
+        steps: Int,
+        accountIds: List<Int>,
+    ): JsonObject =
+        Json.parseToJsonElement(request("POST", "/api/admin/users/$userId/rules", buildJsonObject {
+            put("name", name)
+            put("hour", hour)
+            put("minute", minute)
+            put("fixed_steps", steps)
+            put("account_ids", JsonArray(accountIds.map { JsonPrimitive(it) }))
+        }, token = token)).jsonObject
+
+    suspend fun adminToggleRule(token: String, userId: Int, ruleId: Int): Boolean {
+        val text = request("POST", "/api/admin/users/$userId/rules/$ruleId/toggle", token = token)
+        return runCatching {
+            Json.parseToJsonElement(text).jsonObject["enabled"]?.jsonPrimitive?.booleanOrNull
+        }.getOrNull() ?: false
+    }
+
+    suspend fun adminDeleteRule(token: String, userId: Int, ruleId: Int): Boolean {
+        request("DELETE", "/api/admin/users/$userId/rules/$ruleId", token = token)
         return true
     }
 
