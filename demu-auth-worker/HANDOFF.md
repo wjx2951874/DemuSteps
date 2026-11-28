@@ -7,7 +7,7 @@
 - 线上地址：`https://account.handemu.com/api/auth/*`
 - Worker 名：`demu-auth`；D1 库：`demu-auth-db`（database_id `facd34c4-a726-4a19-9e68-746469f150cf`，region WNAM/LAX）
 - Cloudflare Account ID：`f7ef343bb134c6856c799e81d43ca14d`（Hdm2951874@gmail.com's Account）
-- 线上存量账号：仅 `id=5`，邮箱 `2864945262@qq.com`，昵称 `Demu账户`，active，已验证；本轮 migration 0004 会把其用户名固定为 `sun2951874`。
+- 线上存量账号：仅 `id=5`，邮箱 `support@handemu.com`，昵称 `Demu账户`，active，已验证；本轮 migration 0004 会把其用户名固定为 `sun2951874`。
 - 课程表业务库 `demu-db` 与本库相互独立，**不要动**。
 
 ## 2. 目录结构（本目录 `demu-auth-worker/`）
@@ -102,13 +102,13 @@ npx wrangler deploy
 
 ### 待办（交接后接着做）
 
-1. **R8 邮件肉眼确认**：用户在手机 QQ/163 邮箱打开 2864945262@qq.com 收到的「【Demu 账户】重置密码验证码」邮件，确认品牌头、蓝色大号验证码、圆角卡片、页脚 `Demu 账户 · handemu.com` 渲染正常；异常则修 `src/mailer.js` 模板后重新 `npx wrangler deploy`。
+1. **R8 邮件肉眼确认**：用户在手机 QQ/163 邮箱打开 support@handemu.com 收到的「【Demu 账户】重置密码验证码」邮件，确认品牌头、蓝色大号验证码、圆角卡片、页脚 `Demu 账户 · handemu.com` 渲染正常；异常则修 `src/mailer.js` 模板后重新 `npx wrangler deploy`。
 2. **线上无测试账号残留**：本轮线上只操作了存量 id=5，未新建测试账号；后续若本地/线上跑注册用例，验收后删除。
 3. 若业务后端（课程表 DemuCloud）要自己验 JWT 而不调 `/me`，验签后必须比对 payload `v` 与库内 `token_version`，否则重置密码后旧 token 在 7 天自然过期前仍可用（见第 6 节坑 5）。
 
 ### 线上账号现状（2026-10-24 验收后）
 
-- id=5：`2864945262@qq.com` / `sun2951874` / 昵称 `Demu账户` / `token_version=3` / active；验收时已重置密码，新密码由会话内单独告知用户，**不在仓库记录**。
+- id=5：`support@handemu.com` / `sun2951874` / 昵称 `Demu账户` / `token_version=3` / active；验收时已重置密码，新密码由会话内单独告知用户，**不在仓库记录**。
 
 ### 本地回归快速手法（无需真实收信）
 

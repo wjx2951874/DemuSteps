@@ -66,4 +66,4 @@ sqlite3 demu.db 'pragma integrity_check'   # 应输出 ok
 | `DEMU_ZEPP_ENC_KEY` | 已绑的 Zepp Life 密码解不开 → 刷步全失败 | 老账户刷一次步 |
 | `CF_API_TOKEN` / `CF_D1_DATABASE_ID` | D1 每日备份断掉 | `bash scripts/backup_d1.sh` 有输出 |
 
-`ADMIN_EMAIL` 当前值：`2864945262@qq.com`（固定收件人，**不要改成会变的东西**；代码里绝不取「当前登录用户的邮箱」）。
+`ADMIN_EMAIL` 当前值：`support@handemu.com`（固定收件人，**不要改成会变的东西**；代码里绝不取「当前登录用户的邮箱」）。

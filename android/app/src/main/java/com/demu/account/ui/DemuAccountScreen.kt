@@ -1,6 +1,7 @@
 package com.demu.account.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -57,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -377,7 +385,13 @@ fun DemuAccountScreen(
                                     },
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
+                        AgreementRow(
+                            checked = agreed,
+                            onCheckedChange = { agreed = it },
+                            onOpen = { legalDoc = it },
+                        )
+                        Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = { login() },
                             enabled = !loading,
@@ -453,7 +467,13 @@ fun DemuAccountScreen(
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(14.dp))
+                        AgreementRow(
+                            checked = agreed,
+                            onCheckedChange = { agreed = it },
+                            onOpen = { legalDoc = it },
+                        )
+                        Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = { register() },
                             enabled = !loading,
@@ -523,14 +543,6 @@ fun DemuAccountScreen(
                     }
                 }
 
-                if (mode != DemuAuthMode.Reset) {
-                    Spacer(Modifier.height(16.dp))
-                    AgreementRow(
-                        checked = agreed,
-                        onCheckedChange = { agreed = it },
-                        onOpen = { legalDoc = it },
-                    )
-                }
                 }
             }
             }
@@ -616,7 +628,7 @@ enum class LegalDoc(val title: String, val body: String) {
             "8.1 本协议的订立、生效、履行与解释适用中华人民共和国法律。\n" +
             "8.2 因本协议产生的争议，双方应友好协商解决；协商不成的，可向服务提供方所在地有管辖权的人民法院提起诉讼。\n\n" +
             "九、联系我们\n" +
-            "如对本协议有疑问，可通过邮箱 2864945262@qq.com 或应用内“设置 - 关于”中的联系方式与我们联系，" +
+            "如对本协议有疑问，可通过邮箱 support@handemu.com 或应用内“设置 - 关于”中的联系方式与我们联系，" +
             "我们将在 15 个工作日内答复。",
     ),
     Privacy(
@@ -655,7 +667,7 @@ enum class LegalDoc(val title: String, val body: String) {
             "八、本政策更新\n" +
             "政策更新后会在应用内或网页端提示；涉及处理目的、方式或信息类型的重大变更，会重新征得你的同意。\n\n" +
             "九、联系我们\n" +
-            "个人信息保护相关请求可通过邮箱 2864945262@qq.com 或应用内“设置 - 关于”中的联系方式提出，" +
+            "个人信息保护相关请求可通过邮箱 support@handemu.com 或应用内“设置 - 关于”中的联系方式提出，" +
             "我们将在 15 个工作日内答复。",
     ),
 }
@@ -666,41 +678,74 @@ private fun AgreementRow(
     onCheckedChange: (Boolean) -> Unit,
     onOpen: (LegalDoc) -> Unit,
 ) {
+    val primary = MiuixTheme.colorScheme.primary
+    val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+    val shape = RoundedCornerShape(4.5.dp)
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(
-            state = ToggleableState(checked),
-            onClick = { onCheckedChange(!checked) },
-        )
+        Box(
+            Modifier
+                .size(32.dp)
+                .clickable { onCheckedChange(!checked) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(17.dp)
+                    .background(if (checked) primary else Color.Transparent, shape)
+                    .border(1.dp, if (checked) primary else muted.copy(alpha = 0.4f), shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (checked) {
+                    Icon(
+                        imageVector = MiuixIcons.Ok,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+        }
         Text(
-            text = "我已阅读并同意",
-            fontSize = 12.5.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-        )
-        Text(
-            text = "《用户协议》",
-            fontSize = 12.5.sp,
-            color = MiuixTheme.colorScheme.primary,
-            modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
-        )
-        Text(
-            text = "和",
-            fontSize = 12.5.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-        )
-        Text(
-            text = "《隐私政策》",
-            fontSize = 12.5.sp,
-            color = MiuixTheme.colorScheme.primary,
-            modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
+            text = buildAnnotatedString {
+                append("我已阅读并同意")
+                withLink(
+                    LinkAnnotation.Clickable(
+                        tag = "terms",
+                        styles = TextLinkStyles(SpanStyle(color = primary)),
+                        linkInteractionListener = object : LinkInteractionListener {
+                            override fun onClick(link: LinkAnnotation) {
+                                onOpen(LegalDoc.Terms)
+                            }
+                        },
+                    ),
+                ) { append("《用户协议》") }
+                append("和")
+                withLink(
+                    LinkAnnotation.Clickable(
+                        tag = "privacy",
+                        styles = TextLinkStyles(SpanStyle(color = primary)),
+                        linkInteractionListener = object : LinkInteractionListener {
+                            override fun onClick(link: LinkAnnotation) {
+                                onOpen(LegalDoc.Privacy)
+                            }
+                        },
+                    ),
+                ) { append("《隐私政策》") }
+            },
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = muted,
+            modifier = Modifier.weight(1f),
         )
     }
 }
 
 @Composable
-private fun BrandHeader(subtitle: String) {    Row(
+private fun BrandHeader(subtitle: String) {
+    Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
