@@ -77,6 +77,7 @@ fun AdminUsersScreen(
     var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var sheetUser by remember { mutableStateOf<AdminUser?>(null) }
+    var overviewUser by remember { mutableStateOf<AdminUser?>(null) }
     var myRole by remember { mutableStateOf("admin") }
 
     fun reload(q: String = query) {
@@ -99,9 +100,24 @@ fun AdminUsersScreen(
         reload("")
     }
 
-    // 系统返回：面板开着就先关面板，否则回管理后台（不要直接退出到设置/桌面）
+    // 系统返回：面板开着先关面板；档案页由它自己的返回处理；否则回管理后台
     DemuBackHandler(enabled = true) {
-        if (sheetUser != null) sheetUser = null else onBack()
+        when {
+            sheetUser != null -> sheetUser = null
+            overviewUser == null -> onBack()
+        }
+    }
+
+    // 用户档案改成二级页（结构化卡片），不再塞进弹窗里的一坨文本
+    overviewUser?.let { u ->
+        AdminUserOverviewScreen(
+            token = token,
+            userId = u.id,
+            fallbackTitle = u.nickname?.takeIf { it.isNotBlank() } ?: u.email,
+            onBack = { overviewUser = null },
+            onError = onError,
+        )
+        return
     }
 
     Scaffold(
@@ -225,13 +241,25 @@ fun AdminUsersScreen(
                 user = editing,
                 onChanged = { reload() },
                 onError = onError,
+                onOpenOverview = {
+                    val target = sheetUser
+                    sheetUser = null
+                    overviewUser = target
+                },
                 onClose = { sheetUser = null },
             )
         }
     }
 }
 
-/** 单个用户的操作面板：邮箱 / 密码 / 积分 / 记录，全部原地提交 */
+/**
+ * 单个用户的操作面板。
+ *
+ * 布局原则（按用户反馈重做）：
+ * - 角色/工具用 MIUI 设置项式的「行」，每行左边标题右边状态，不再让三个彩色大按钮互相挤到换行
+ * - 输入框独占一行，操作放在右下角以「文字按钮」出现，不再和输入框抢宽度
+ * - 配色只分三层：主色（可执行）/ 红（危险）/ 灰（次要），同屏不再一片同色
+ */
 @Composable
 private fun UserActionSheet(
     token: String,
@@ -239,6 +267,7 @@ private fun UserActionSheet(
     user: AdminUser,
     onChanged: () -> Unit,
     onError: (String, String) -> Unit,
+    onOpenOverview: () -> Unit,
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -249,9 +278,8 @@ private fun UserActionSheet(
     var busy by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<AdminUserPoints?>(null) }
     var hint by remember { mutableStateOf<String?>(null) }
-    var reportOpen by remember { mutableStateOf(false) }
-    var reportText by remember { mutableStateOf("加载中…") }
     var currentRole by remember(user.id) { mutableStateOf(user.role) }
+    var confirmDemote by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(user.id) {
         runCatching { detail = Api.adminUserPoints(token, user.id) }
@@ -273,17 +301,37 @@ private fun UserActionSheet(
         }
     }
 
-    fun changeRole(role: String) {
+    fun applyRole(newRole: String) {
+        currentRole = newRole
+        hint = "角色已改为 " + when (newRole) {
+            "super" -> "超级管理员"
+            "admin" -> "管理员"
+            else -> "普通用户"
+        }
+        onChanged()
+    }
+
+    /** 改角色；降级自己是最后一个超管时，服务端返回 last_super，这里弹二次确认 */
+    fun changeRole(role: String, force: Boolean = false) {
         if (busy) return
-        run {
-            val updated = Api.adminSetUserRole(token, user.id, role)
-            currentRole = updated.role
-            hint = "角色已改为 " + when (updated.role) {
-                "super" -> "超级管理员"
-                "admin" -> "管理员"
-                else -> "普通用户"
+        scope.launch {
+            busy = true
+            hint = null
+            try {
+                val updated = Api.adminSetUserRole(token, user.id, role, force)
+                applyRole(updated.role)
+            } catch (e: ApiException) {
+                if (e.code == "last_super" && !force) {
+                    confirmDemote = role
+                } else if (e.unauthorized) {
+                    onError("登录已过期", "请重新登录")
+                } else {
+                    hint = e.message ?: "操作失败"
+                }
+            } catch (e: Exception) {
+                hint = "网络异常，请稍后重试"
             }
-            onChanged()
+            busy = false
         }
     }
 
@@ -297,7 +345,9 @@ private fun UserActionSheet(
         "admin" -> MiuixTheme.colorScheme.primary
         else -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f)
     }
-    val displayName = user.nickname?.takeIf { it.isNotBlank() } ?: user.username?.takeIf { it.isNotBlank() } ?: user.email
+    val displayName = user.nickname?.takeIf { it.isNotBlank() }
+        ?: user.username?.takeIf { it.isNotBlank() }
+        ?: user.email
 
     Column(
         modifier = Modifier
@@ -306,7 +356,7 @@ private fun UserActionSheet(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
-        // ---------- 头部：昵称 + @用户名（不再把内部 ID 摆在最显眼的位置） ----------
+        // ---------- 头部 ----------
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -341,112 +391,78 @@ private fun UserActionSheet(
         }
         Spacer(Modifier.height(14.dp))
 
-        // ---------- 角色权限（仅超级管理员可改） ----------
-        if (myRole == "super" && user.id != 0) {
-            AdminGroupTitle("角色权限")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(
-                        text = "当前身份：$roleLabel",
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextButton(
-                            text = if (currentRole == "admin" || currentRole == "super") "取消管理" else "普通用户",
-                            onClick = { changeRole("user") },
-                            enabled = !busy && currentRole != "user",
-                            colors = ButtonDefaults.textButtonColors(
-                                color = MiuixTheme.colorScheme.errorContainer,
-                                textColor = MiuixTheme.colorScheme.error,
-                            ),
-                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = "管理员",
-                            onClick = { changeRole("admin") },
-                            enabled = !busy && currentRole != "admin",
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = "超级管理员",
-                            onClick = { changeRole("super") },
-                            enabled = !busy && currentRole != "super",
-                            colors = ButtonDefaults.textButtonColors(
-                                color = Color(0xFFFF6B00).copy(alpha = 0.14f),
-                                textColor = Color(0xFFFF6B00),
-                            ),
-                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-        }
-
-        // ---------- 快捷工具 ----------
-        AdminGroupTitle("工具")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (RemoteConfig.flag("admin_archive")) {
-                TextButton(
-                    text = "查看用户档案",
-                    onClick = {
-                        reportOpen = true
-                        reportText = "加载中…"
-                        scope.launch {
-                            reportText = try {
-                                buildUserReport(Api.adminUserOverview(token, user.id))
-                            } catch (e: ApiException) {
-                                "读取失败：" + (e.message ?: "")
-                            } catch (e: Exception) {
-                                "网络异常，请稍后重试"
-                            }
-                        }
-                    },
-                    enabled = !busy,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+        // ---------- 角色权限（行式，仅超级管理员可点） ----------
+        AdminGroupTitle("角色权限")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                ActionRow(
+                    title = "普通管理员",
+                    summary = "能看用户与记录、处理订单，不能改别人的角色",
+                    checked = currentRole == "admin",
+                    enabled = myRole == "super" && !busy && currentRole != "admin" && user.id != 0,
+                    onClick = { changeRole("admin") },
+                )
+                RowDivider()
+                ActionRow(
+                    title = "超级管理员",
+                    summary = "可任命 / 撤销管理员；至少保留一个",
+                    checked = currentRole == "super",
+                    enabled = myRole == "super" && !busy && currentRole != "super" && user.id != 0,
+                    onClick = { changeRole("super") },
+                )
+                RowDivider()
+                ActionRow(
+                    title = "取消管理身份",
+                    summary = "恢复为普通用户，失去后台入口",
+                    checked = currentRole == "user",
+                    danger = true,
+                    enabled = myRole == "super" && !busy && currentRole != "user" && user.id != 0,
+                    onClick = { changeRole("user") },
                 )
             }
-            TextButton(
-                text = "重置试用",
-                onClick = {
-                    if (busy) return@TextButton
-                    run {
-                        Api.adminResetTrial(token, user.id)
-                        hint = "已重置试用标记"
-                        onChanged()
-                    }
-                },
-                enabled = !busy,
-                colors = ButtonDefaults.textButtonColors(
-                    color = MiuixTheme.colorScheme.secondaryContainer,
-                    textColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                ),
-                insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-            )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(14.dp))
+
+        // ---------- 工具 ----------
+        AdminGroupTitle("工具")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                if (RemoteConfig.flag("admin_archive")) {
+                    ActionRow(
+                        title = "查看用户档案",
+                        summary = "身份 / 积分 / 绑定账号 / 自动化 / 执行 / 流水 / 订单",
+                        enabled = !busy,
+                        onClick = onOpenOverview,
+                    )
+                    RowDivider()
+                }
+                ActionRow(
+                    title = "重置试用",
+                    summary = "清空试用台账，可重新发放试用积分",
+                    enabled = !busy,
+                    onClick = {
+                        if (busy) return@ActionRow
+                        run {
+                            Api.adminResetTrial(token, user.id)
+                            hint = "已重置试用标记"
+                            onChanged()
+                        }
+                    },
+                )
+            }
+        }
 
         hint?.let {
             Text(
                 text = it,
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
             )
         }
 
         // ---------- 登录账号 ----------
+        Spacer(Modifier.height(14.dp))
         AdminGroupTitle("登录账号")
         TextField(
             value = email,
@@ -457,16 +473,17 @@ private fun UserActionSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.End,
         ) {
-            Button(
+            TextButton(
+                text = "换绑邮箱",
                 onClick = {
-                    if (busy) return@Button
+                    if (busy) return@TextButton
                     val target = email.trim()
                     if (target.isEmpty()) {
                         hint = "请填写新邮箱"
-                        return@Button
+                        return@TextButton
                     }
                     run {
                         Api.adminUserEmail(token, user.id, target)
@@ -475,13 +492,10 @@ private fun UserActionSheet(
                     }
                 },
                 enabled = !busy && email.trim() != user.email,
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                minWidth = 0.dp,
-                insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                modifier = Modifier.padding(top = 8.dp),
-            ) { Text("换绑邮箱", fontSize = 13.sp) }
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
-        Spacer(Modifier.height(10.dp))
         TextField(
             value = password,
             onValueChange = { password = it },
@@ -491,15 +505,16 @@ private fun UserActionSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.End,
         ) {
-            Button(
+            TextButton(
+                text = "重置密码",
                 onClick = {
-                    if (busy) return@Button
+                    if (busy) return@TextButton
                     if (password.length < 6) {
                         hint = "新密码至少 6 位"
-                        return@Button
+                        return@TextButton
                     }
                     run {
                         Api.adminUserPassword(token, user.id, password)
@@ -508,15 +523,13 @@ private fun UserActionSheet(
                     }
                 },
                 enabled = !busy && password.isNotBlank(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                minWidth = 0.dp,
-                insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                modifier = Modifier.padding(top = 8.dp),
-            ) { Text("重置密码", fontSize = 13.sp) }
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
-        Spacer(Modifier.height(14.dp))
 
         // ---------- 积分 ----------
+        Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -553,16 +566,17 @@ private fun UserActionSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.End,
         ) {
-            Button(
+            TextButton(
+                text = "调整积分",
                 onClick = {
-                    if (busy) return@Button
+                    if (busy) return@TextButton
                     val delta = adjust.trim().toIntOrNull()
                     if (delta == null || delta == 0) {
                         hint = "请填写不等于 0 的积分数量"
-                        return@Button
+                        return@TextButton
                     }
                     run {
                         val left = Api.adminAdjustPoints(token, user.id, delta, adjustNote.trim())
@@ -574,11 +588,9 @@ private fun UserActionSheet(
                     }
                 },
                 enabled = !busy && adjust.isNotBlank(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                minWidth = 0.dp,
-                insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                modifier = Modifier.padding(top = 8.dp),
-            ) { Text("调整积分", fontSize = 13.sp) }
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
 
         // ---------- 兑换码 / 充值订单 / 流水 ----------
@@ -593,14 +605,14 @@ private fun UserActionSheet(
                     }
                     d.orders.forEach { o ->
                         InfoLine(
-                            "订单 ${o.orderNo.take(18)}",
-                            "${o.points} 积分 · ${o.status} · ${o.createdAt}",
+                            "${o.points} 积分 · ${o.status}",
+                            "${o.createdAt} · ${o.orderNo.take(12)}…",
                         )
                     }
                     d.logs.take(12).forEach { l ->
                         InfoLine(
                             if (l.delta > 0) "+${l.delta}" else "${l.delta}",
-                            "${l.reason.ifBlank { "积分" }} · ${l.ref.take(18)} · ${l.createdAt}",
+                            "${l.reason.ifBlank { "积分" }} · ${l.createdAt}",
                         )
                     }
                 }
@@ -621,16 +633,84 @@ private fun UserActionSheet(
     }
 
     HyperDialog(
-        show = reportOpen,
-        title = "用户档案",
-        summary = reportText,
-        onDismiss = { reportOpen = false },
+        show = confirmDemote != null,
+        title = "取消超级管理员？",
+        summary = "你是当前唯一的超级管理员。降级后 App 里将没有人能修改角色，需要直接改数据库才能恢复。",
+        onDismiss = { confirmDemote = null },
     ) {
         DialogActionRow(
-            primaryText = "关闭",
-            onPrimary = { reportOpen = false },
+            primaryText = "取消",
+            onPrimary = { confirmDemote = null },
+            secondaryText = "仍要降级",
+            onSecondary = {
+                val target = confirmDemote
+                confirmDemote = null
+                if (target != null) changeRole(target, force = true)
+            },
+            danger = true,
         )
     }
+}
+
+/** MIUI 设置项式操作行：左标题+说明，右侧状态（当前）/ 无 */
+@Composable
+private fun ActionRow(
+    title: String,
+    summary: String? = null,
+    checked: Boolean = false,
+    danger: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                maxLines = 1,
+                color = when {
+                    !enabled -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.32f)
+                    danger -> MiuixTheme.colorScheme.error
+                    else -> MiuixTheme.colorScheme.onBackground
+                },
+            )
+            if (!summary.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = summary,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = if (enabled) 0.45f else 0.28f),
+                )
+            }
+        }
+        if (checked) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "当前",
+                fontSize = 12.sp,
+                maxLines = 1,
+                color = MiuixTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp)
+            .height(0.6.dp)
+            .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+    )
 }
 
 private fun _p(o: JsonObject?, k: String): String =

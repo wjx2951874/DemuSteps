@@ -95,6 +95,8 @@ class RoleIn(BaseModel):
     # 兼容老客户端只传 is_admin；新客户端传 role（user / admin / super）
     is_admin: bool | None = None
     role: str | None = None
+    # 降级自己时，若系统将没有任何超级管理员，需要二次确认（force=true）
+    force: bool = False
 
 
 class StatusIn(BaseModel):
@@ -238,8 +240,6 @@ def _d1_update_user(user_id: int, field: str, value) -> dict | None:
 @router.post("/api/admin/users/{user_id}/role")
 def admin_user_role(user_id: int, body: RoleIn, request: Request, db: Session = Depends(get_db)):
     admin = _require_super(request, db)
-    if user_id == admin.id:
-        raise HTTPException(status_code=400, detail="不能修改自己的超级管理员身份")
     role = (body.role or "").strip().lower()
     if not role:
         if body.is_admin is None:
@@ -247,6 +247,21 @@ def admin_user_role(user_id: int, body: RoleIn, request: Request, db: Session = 
         role = "admin" if body.is_admin else "user"
     if role not in ("user", "admin", "super"):
         raise HTTPException(status_code=400, detail="角色仅支持 user / admin / super")
+
+    # 自己改自己：允许降级（方便验证普通管理员视角），但不允许自我提权/重复设超管；
+    # 如果降级后系统里一个 super 都不剩，要客户端二次确认（force=true），避免误锁死后台。
+    if user_id == admin.id:
+        if role == "super":
+            raise HTTPException(status_code=400, detail="你已经是超级管理员")
+        if role in ("admin", "user"):
+            supers = d1.query("SELECT COUNT(*) AS n FROM users WHERE role = 'super' AND status != 'disabled'") or []
+            n = int(supers[0].get("n", 0)) if supers else 0
+            if n <= 1 and not body.force:
+                raise HTTPException(status_code=409, detail={
+                    "code": "last_super",
+                    "message": "你是当前唯一的超级管理员，降级后将没有人能修改平台角色。确认要继续吗？",
+                    "need_confirm": True,
+                })
     try:
         rows = d1.query(
             "UPDATE users SET role = ?, is_admin = ? WHERE id = ? "
