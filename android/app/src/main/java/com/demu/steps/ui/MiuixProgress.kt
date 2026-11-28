@@ -12,6 +12,9 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -63,6 +66,38 @@ fun InfiniteProgressIndicator(
         strokeWidth = strokeWidth,
         orbitingDotSize = orbitingDotSize,
     )
+}
+
+/**
+ * 统一的轻量加载态：Miuix 的「内圈点 + 外圈轨道」指示器 + 一行说明。
+ * 后台各页面的「加载中…」纯文字全部换成了它。
+ */
+@Composable
+fun LoadingRow(
+    text: String = "加载中",
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = if (compact) 10.dp else 22.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InfiniteProgressIndicator(
+            size = if (compact) 15.dp else 19.dp,
+            color = MiuixTheme.colorScheme.primary,
+        )
+        if (text.isNotBlank()) {
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+            top.yukonga.miuix.kmp.basic.Text(
+                text = text,
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+            )
+        }
+    }
 }
 
 /**

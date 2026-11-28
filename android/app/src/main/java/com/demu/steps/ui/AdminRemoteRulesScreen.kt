@@ -25,6 +25,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.unauthorized
@@ -85,12 +86,25 @@ fun AdminRemoteRulesScreen(
     val scope = rememberCoroutineScope()
     val scroll = MiuixScrollBehavior()
 
-    var values by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var packsText by remember { mutableStateOf("") }
-    var flags by remember { mutableStateOf<Map<String, Pair<Boolean, String>>>(emptyMap()) }
-    var revision by remember { mutableStateOf(0) }
-    var updatedAt by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
+    // 先用本地缓存/远程配置里的数值把表单撑满，进页面立刻可看可改；再静默拉服务端完整文档
+    fun localValues(): Map<String, String> = (BILLING_FIELDS + RECHARGE_FIELDS).associate { f ->
+        val v = RemoteConfig.param(f.key, 0.0)
+        f.key to (if (v == v.toInt().toDouble()) v.toInt().toString() else v.toString())
+    }
+    fun localPacks(): String = RemoteConfig.packs().entries.joinToString(", ") { (k, v) ->
+        val amt = if (k == k.toInt().toDouble()) k.toInt().toString() else k.toString()
+        "$amt=$v"
+    }
+    fun localFlags(): Map<String, Pair<Boolean, String>> = listOf("admin_archive", "home_notice").associateWith { n ->
+        RemoteConfig.flag(n) to "100"
+    }
+
+    var values by remember { mutableStateOf(localValues()) }
+    var packsText by remember { mutableStateOf(localPacks()) }
+    var flags by remember { mutableStateOf(localFlags()) }
+    var revision by remember { mutableStateOf(RemoteConfig.revision()) }
+    var updatedAt by remember { mutableStateOf(RemoteConfig.updatedAt()) }
+    var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
 
@@ -122,9 +136,11 @@ fun AdminRemoteRulesScreen(
 
     fun load() {
         scope.launch {
-            loading = true
+            if (values.isEmpty()) loading = true
             try {
-                applyDoc(Api.adminRemoteConfig(token)["doc"]?.jsonObject ?: JsonObject(emptyMap()))
+                val d = Api.adminRemoteConfig(token)["doc"]?.jsonObject ?: JsonObject(emptyMap())
+                AdminCache.rulesDoc = d
+                applyDoc(d)
             } catch (e: ApiException) {
                 if (e.unauthorized) onError("登录已过期", "请重新登录")
                 else onError("加载失败", e.message ?: "请稍后重试")
@@ -135,7 +151,10 @@ fun AdminRemoteRulesScreen(
         }
     }
 
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) {
+        AdminCache.rulesDoc?.let { applyDoc(it) }
+        load()
+    }
 
     DemuBackHandler(enabled = true) { onBack() }
 
@@ -185,7 +204,9 @@ fun AdminRemoteRulesScreen(
                     }
                 }
                 val out = Api.adminSaveRemoteConfig(token, paramsObj, flagsObj)
-                applyDoc(out["doc"]?.jsonObject ?: JsonObject(emptyMap()))
+                val d = out["doc"]?.jsonObject ?: JsonObject(emptyMap())
+                AdminCache.rulesDoc = d
+                applyDoc(d)
                 RemoteConfig.refresh(token, force = true)
                 msg = "已保存并生效（服务端立即按新规则计算）"
             } catch (e: ApiException) {
@@ -236,8 +257,9 @@ fun AdminRemoteRulesScreen(
                 .padding(paddingValues)
                 .padding(16.dp),
         ) {
+            if (loading) LoadingRow("读取远程规则", compact = true)
             Text(
-                text = if (loading) "加载中…" else "版本 r$revision · ${updatedAt.ifBlank { "未保存过" }}",
+                text = if (loading) "同步中…" else "版本 r$revision · ${updatedAt.ifBlank { "未保存过" }}",
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
