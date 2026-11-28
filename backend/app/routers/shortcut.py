@@ -752,15 +752,21 @@ async def shortcut_bind(
     if not ok:
         return _text(f"[失败]\nZepp Life 验证失败：{msg}，本次未扣费")
 
+    from app.afdian import account_email
+    try:
+        mail = account_email(uid)
+    except Exception:
+        mail = ""
+    ctx = dict(ip=_client_ip(request), device_id=(request.headers.get("x-device-id") or "").strip(), email=mail)
     if other is not None:
-        ok_bind, bind_msg = force_rebind_check_and_charge(db, uid)
+        ok_bind, bind_msg = force_rebind_check_and_charge(db, uid, **ctx)
         if ok_bind:
             from app.routers.accounts import _detach_account_from_rules
             _detach_account_from_rules(db, other.user_id, other.id)
             db.delete(other)
             db.flush()
     else:
-        ok_bind, bind_msg = bind_check_and_charge(db, uid)
+        ok_bind, bind_msg = bind_check_and_charge(db, uid, **ctx)
     if not ok_bind:
         return _text(f"[失败]\n{bind_msg}，本次未扣费")
 

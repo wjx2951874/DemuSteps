@@ -266,6 +266,22 @@ class RedeemCode(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class TrialGrant(Base):
+    """试用积分发放台账：一台设备 / 一个邮箱 / 一个 IP 每天只能领一次试用。
+
+    只存邮箱别名键、设备哈希、IP 前两段，不存原始身份信息；
+    用来堵「Zepp 号随便注册 → 换号换账户无限领 10 分试用」的循环。
+    """
+    __tablename__ = "trial_grants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True, nullable=False)
+    email_key: Mapped[str] = mapped_column(String(128), default="", index=True)
+    device_id: Mapped[str] = mapped_column(String(64), default="", index=True)
+    ip_share: Mapped[str] = mapped_column(String(64), default="", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class AfdianBinding(Base):
     """【已停用】历史表：爱发电账号 ↔ Demu 账户的永久绑定。
 
