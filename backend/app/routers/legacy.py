@@ -86,12 +86,7 @@ def _new_code() -> str:
 
 # ---------- 用户侧 ----------
 
-@router.post("/api/points/legacy/claim")
-def claim(
-    data: ClaimIn,
-    user: CurrentUser = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
+def claim_legacy(user, db: Session, no: str) -> dict:
     """凭原付款订单号（微信交易单号 / 支付宝订单号）直接领取积分，一单一次。
 
     2026-11-14 起改为「直接入账」：不再发兑换码，校验通过就把 6 元档（30 积分）
@@ -101,7 +96,10 @@ def claim(
     只有 rowcount==1 的那个请求才有资格入账；另一个请求直接吃 409，
     避免同一单号被两个账户同时兑走（此前实测过双花）。
     """
-    no = _norm(data.order_no)
+    from fastapi import HTTPException
+    from app.billing import balance as _balance
+
+    no = _norm(no)
     if not no:
         raise HTTPException(status_code=400, detail="请填写订单号")
 
@@ -135,10 +133,10 @@ def claim(
     credit(db, user.id, pts, LEGACY_REASON, ref=no)
     db.commit()
 
-    from app.billing import balance as _balance
     bal = _balance(db, user.id)
     return {
         "ok": True,
+        "platform": "legacy",
         "points": pts,
         "balance": bal,
         "message": (
@@ -147,6 +145,15 @@ def claim(
             f"该订单号已锁定，不能再用于兑换。"
         ),
     }
+
+
+@router.post("/api/points/legacy/claim")
+def claim(
+    data: ClaimIn,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return claim_legacy(user, db, data.order_no)
 
 
 @router.get("/api/points/legacy/mine")

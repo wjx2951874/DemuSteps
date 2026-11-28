@@ -95,6 +95,10 @@ class OrderIn(BaseModel):
     points: int = Field(default=0, ge=0)
 
 
+class ClaimIn(BaseModel):
+    order_no: str = Field(min_length=4, max_length=64)
+
+
 class CodeGenIn(BaseModel):
     points: int = Field(ge=1, le=100000)
     count: int = Field(default=1, ge=1, le=100)
@@ -148,6 +152,12 @@ def get_balance(
     db.commit()
     pa = get_point_account(db, user.id)
     today_start = day_start_utc()
+    # 今日积分 = 今天实际扣掉的积分（日费 + 超额阶梯，取正值）
+    today_spent = -(db.query(sa_func.coalesce(sa_func.sum(PointLog.delta), 0)).filter(
+        PointLog.user_id == user.id,
+        PointLog.created_at >= today_start,
+        PointLog.delta < 0,
+    ).scalar() or 0)
     used_today = db.query(sa_func.count(StepLog.id)).filter(
         StepLog.user_id == user.id, StepLog.created_at >= today_start
     ).scalar() or 0
@@ -161,6 +171,7 @@ def get_balance(
         "total_recharged": pa.total_recharged,
         "trial_granted": pa.trial_granted,
         "used_today": used_today,
+        "today_points": int(today_spent),
         "total_used": total_used,
         # 今天还有没有「首次刷步扣 1 积分」的日费待扣（前端据此给准确提示）
         "daily_fee": DAILY_FEE,
@@ -249,6 +260,55 @@ def submit_order(
         "order_id": order.id,
         "status": order.status,
     }
+
+
+@router.post("/api/points/claim")
+def claim_order(
+    data: ClaimIn,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """统一领取入口：一个输入框同时收「爱发电订单号」和「微信/支付宝赞赏单号」。
+
+    - 33 位纯数字 → 走爱发电：登记 + 立即对账核销
+    - 其它 → 走老订单补发（微信交易单号 / 支付宝订单号）
+
+    爱发电订单如果留言里写的是「另一个真实存在的 Demu 账户」，auto_verify 会拒绝入账，
+    避免拿别人的订单号抢积分；这种情况会给用户明确提示。
+    """
+    import re
+    no = (data.order_no or "").strip().replace(" ", "")
+    if re.fullmatch(r"\d{33}", no):
+        ok, msg, order = create_order(db, user.id, no, "afdian", 0, 0)
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        db.commit()
+        auto_msg = ""
+        try:
+            from app import afdian
+            if afdian.enabled():
+                paid, note, pts = afdian.auto_verify(db, order.order_no)
+                if paid:
+                    db.commit()
+                    auto_msg = note
+                elif note:
+                    auto_msg = note
+        except Exception:
+            db.rollback()
+        return {
+            "ok": True,
+            "platform": "afdian",
+            "message": auto_msg or msg,
+            "points": order.points or 0,
+            "balance": balance(db, user.id),
+            "order_id": order.id,
+            "status": order.status,
+        }
+
+    if not no:
+        raise HTTPException(status_code=400, detail="请填写订单号")
+    from app.routers.legacy import claim_legacy
+    return claim_legacy(user, db, no)
 
 
 @router.get("/api/points/orders")
