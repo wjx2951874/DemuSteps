@@ -222,10 +222,11 @@ object Api {
         return obj["role"]?.jsonPrimitive?.contentOrNull ?: "admin"
     }
 
-    /** 设置角色（user / admin / super） */
-    suspend fun adminSetUserRole(token: String, userId: Int, role: String): AdminUser =
+    /** 设置角色（user / admin / super）；force=true 用于「降级自己是最后一个超管」二次确认 */
+    suspend fun adminSetUserRole(token: String, userId: Int, role: String, force: Boolean = false): AdminUser =
         decode(request("POST", "/api/admin/users/$userId/role", buildJsonObject {
             put("role", role)
+            if (force) put("force", true)
         }, token = token))
 
     /** 用户完整档案：身份/积分/绑定账号/当日用量/自动化/执行记录/流水/订单/风控/令牌 */
