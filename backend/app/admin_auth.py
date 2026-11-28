@@ -17,6 +17,7 @@ from app import d1
 ACCOUNT_BASE = "https://account.handemu.com"
 _TTL = 60
 _cache: dict[int, tuple[bool, float]] = {}
+_role_cache: dict[int, tuple[str, float]] = {}
 _lock = threading.Lock()
 
 
@@ -54,7 +55,51 @@ def _via_d1(user_id: int) -> bool | None:
         return None
 
 
+def role_of(token: str, user_id: int, db=None) -> str:
+    """返回 user / admin / super。
+
+    角色以 D1 的 users.role 为准（超级管理员可任命普通管理员）；D1 不可用时
+    退回账户服务的 is_admin 布尔值，只能区分「是不是管理员」。
+    """
+    now = time.time()
+    with _lock:
+        hit = _role_cache.get(user_id)
+        if hit and now - hit[1] < _TTL:
+            return hit[0]
+    role = None
+    if d1.enabled():
+        try:
+            rows = d1.query("SELECT role, is_admin FROM users WHERE id = ?", [user_id])
+            if rows:
+                raw = (rows[0].get("role") or "").strip().lower()
+                role = raw if raw in ("user", "admin", "super") else (
+                    "admin" if rows[0].get("is_admin") else "user")
+        except Exception:
+            role = None
+    if role is None:
+        value = _via_account_service(token, user_id)
+        if value is not None:
+            role = "admin" if value else "user"
+    if role is None:
+        # 本地兜底（老部署）
+        try:
+            from demu_auth.models import User as _U
+            row = db.query(_U).filter(_U.id == user_id).first() if db is not None else None
+            role = "admin" if (row and row.is_admin) else "user"
+        except Exception:
+            role = "user"
+    with _lock:
+        _role_cache[user_id] = (role, now)
+    return role
+
+
+def is_super(token: str, user_id: int, db=None) -> bool:
+    return role_of(token, user_id, db) == "super"
+
+
 def is_admin(token: str, user_id: int, db=None) -> bool:
+    if role_of(token, user_id, db) in ("admin", "super"):
+        return True
     value = _via_account_service(token, user_id)
     if value is None:
         value = _via_d1(user_id)
@@ -70,3 +115,4 @@ def forget(user_id: int) -> None:
     """改完角色立刻清缓存，避免 60 秒内还按旧身份判断"""
     with _lock:
         _cache.pop(user_id, None)
+        _role_cache.pop(user_id, None)

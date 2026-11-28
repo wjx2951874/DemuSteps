@@ -216,6 +216,30 @@ object Api {
             put("is_admin", isAdmin)
         }, token = token))
 
+    /** 当前调用者角色：user / admin / super（只有 super 能任免管理员） */
+    suspend fun adminWhoami(token: String): String {
+        val obj = Json.parseToJsonElement(request("GET", "/api/admin/whoami", token = token)).jsonObject
+        return obj["role"]?.jsonPrimitive?.contentOrNull ?: "admin"
+    }
+
+    /** 设置角色（user / admin / super） */
+    suspend fun adminSetUserRole(token: String, userId: Int, role: String): AdminUser =
+        decode(request("POST", "/api/admin/users/$userId/role", buildJsonObject {
+            put("role", role)
+        }, token = token))
+
+    /** 用户完整档案：身份/积分/绑定账号/当日用量/自动化/执行记录/流水/订单/风控/令牌 */
+    suspend fun adminUserOverview(token: String, userId: Int): JsonObject =
+        Json.parseToJsonElement(
+            request("GET", "/api/admin/users/$userId/overview", token = token)
+        ).jsonObject
+
+    /** 重置该账户试用标记（误判处理） */
+    suspend fun adminResetTrial(token: String, userId: Int): Boolean {
+        request("POST", "/api/admin/users/$userId/reset-trial", token = token)
+        return true
+    }
+
     suspend fun adminUserEmail(token: String, userId: Int, email: String): AdminUser =
         decode(request("POST", "/api/admin/users/$userId/email", buildJsonObject {
             put("email", email)

@@ -35,6 +35,10 @@ import com.demu.steps.api.AdminUser
 import com.demu.steps.api.AdminUserPoints
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import com.demu.steps.api.unauthorized
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +73,7 @@ fun AdminUsersScreen(
     var users by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var sheetUser by remember { mutableStateOf<AdminUser?>(null) }
+    var myRole by remember { mutableStateOf("admin") }
 
     fun reload(q: String = query) {
         scope.launch {
@@ -85,7 +90,10 @@ fun AdminUsersScreen(
         }
     }
 
-    LaunchedEffect(Unit) { reload("") }
+    LaunchedEffect(Unit) {
+        runCatching { myRole = Api.adminWhoami(token) }
+        reload("")
+    }
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
@@ -150,7 +158,7 @@ fun AdminUsersScreen(
                                 if (u.isAdmin) {
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = "管理员",
+                                        text = if (u.role == "super") "超级管理员" else "管理员",
                                         fontSize = 11.sp,
                                         color = MiuixTheme.colorScheme.primary,
                                     )
@@ -198,6 +206,7 @@ fun AdminUsersScreen(
         if (editing != null) {
             UserActionSheet(
                 token = token,
+                myRole = myRole,
                 user = editing,
                 onChanged = { reload() },
                 onError = onError,
@@ -211,6 +220,7 @@ fun AdminUsersScreen(
 @Composable
 private fun UserActionSheet(
     token: String,
+    myRole: String,
     user: AdminUser,
     onChanged: () -> Unit,
     onError: (String, String) -> Unit,
@@ -224,6 +234,9 @@ private fun UserActionSheet(
     var busy by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<AdminUserPoints?>(null) }
     var hint by remember { mutableStateOf<String?>(null) }
+    var reportOpen by remember { mutableStateOf(false) }
+    var reportText by remember { mutableStateOf("加载中…") }
+    var currentRole by remember(user.id) { mutableStateOf(user.role) }
 
     LaunchedEffect(user.id) {
         runCatching { detail = Api.adminUserPoints(token, user.id) }
@@ -264,6 +277,86 @@ private fun UserActionSheet(
             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
+
+        // ---------- 角色（仅超级管理员可改） ----------
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "角色：" + when (currentRole) {
+                    "super" -> "超级管理员"
+                    "admin" -> "管理员"
+                    else -> "普通用户"
+                },
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f),
+            )
+            if (myRole == "super" && user.id != 0) {
+                listOf(
+                    Triple("取消管理", "user", currentRole != "admin" && currentRole != "super"),
+                    Triple("设为管理员", "admin", currentRole != "admin"),
+                    Triple("设为超管", "super", currentRole != "super"),
+                ).forEach { (label, role, enabled) ->
+                    TextButton(
+                        text = label,
+                        onClick = {
+                            if (busy) return@TextButton
+                            run {
+                                val updated = Api.adminSetUserRole(token, user.id, role)
+                                currentRole = updated.role
+                                hint = "角色已改为 " + when (updated.role) {
+                                    "super" -> "超级管理员"
+                                    "admin" -> "管理员"
+                                    else -> "普通用户"
+                                }
+                                onChanged()
+                            }
+                        },
+                        enabled = !busy && enabled,
+                        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+
+        // ---------- 用户档案（尽可能多的记录） ----------
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TextButton(
+                text = "查看用户档案",
+                onClick = {
+                    reportOpen = true
+                    reportText = "加载中…"
+                    scope.launch {
+                        reportText = try {
+                            buildUserReport(Api.adminUserOverview(token, user.id))
+                        } catch (e: ApiException) {
+                            "读取失败：" + (e.message ?: "")
+                        } catch (e: Exception) {
+                            "网络异常，请稍后重试"
+                        }
+                    }
+                },
+                enabled = !busy,
+                insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            )
+            TextButton(
+                text = "重置试用",
+                onClick = {
+                    if (busy) return@TextButton
+                    run {
+                        Api.adminResetTrial(token, user.id)
+                        hint = "已重置试用标记"
+                        onChanged()
+                    }
+                },
+                enabled = !busy,
+                insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
 
         hint?.let {
             Text(
@@ -442,6 +535,123 @@ private fun UserActionSheet(
         }
         Spacer(Modifier.height(12.dp))
     }
+
+    HyperDialog(
+        show = reportOpen,
+        title = "用户档案",
+        summary = reportText,
+        onDismiss = { reportOpen = false },
+    ) {
+        DialogActionRow(
+            primaryText = "关闭",
+            onPrimary = { reportOpen = false },
+        )
+    }
+}
+
+private fun _p(o: JsonObject?, k: String): String =
+    (o?.get(k) as? JsonPrimitive)?.contentOrNull ?: ""
+
+private fun _obj(o: JsonObject?, k: String): JsonObject? = o?.get(k) as? JsonObject
+private fun _arr(o: JsonObject?, k: String): JsonArray? = o?.get(k) as? JsonArray
+
+/** 把 overview JSON 拼成一段可读档案（纯文本，方便管理员一眼看全） */
+private fun buildUserReport(root: JsonObject): String {
+    val sb = StringBuilder()
+    val u = _obj(root, "user")
+    sb.append("【身份】\n")
+    sb.append("ID ").append(_p(u, "id")).append(" · ").append(_p(u, "email")).append("\n")
+    sb.append("用户名 ").append(_p(u, "username").ifBlank { "-" })
+        .append(" · 昵称 ").append(_p(u, "nickname").ifBlank { "-" }).append("\n")
+    sb.append("角色 ").append(when (_p(u, "role")) {
+        "super" -> "超级管理员"; "admin" -> "管理员"; else -> "普通用户"
+    }).append(" · 状态 ").append(_p(u, "status"))
+        .append(" · 注册 ").append(_p(u, "created_at")).append("\n")
+
+    val pt = _obj(root, "points")
+    sb.append("\n【积分】\n余额 ").append(_p(pt, "balance"))
+        .append(" · 累计充值 ").append(_p(pt, "total_recharged"))
+        .append(" · 试用已发 ").append(if (_p(pt, "trial_granted") == "true") "是" else "否").append("\n")
+
+    _obj(root, "trial")?.let { t ->
+        sb.append("\n【风控试用】\n")
+        sb.append("评分 ").append(_p(t, "score")).append(" · 处置 ").append(_p(t, "tier"))
+            .append(" · 邮箱 ").append(_p(t, "email")).append("\n")
+        sb.append("设备 ").append(_p(t, "device").ifBlank { "-" })
+            .append(" · IP段 ").append(_p(t, "ip").ifBlank { "-" })
+            .append(" · Zepp指纹 ").append(_p(t, "zepp_fp").ifBlank { "-" }).append("\n")
+        sb.append("原因 ").append(_p(t, "reasons").ifBlank { "-" }).append("\n")
+        sb.append("待补发 ").append(_p(t, "deferred_points"))
+            .append(" · 已补 ").append(if (_p(t, "deferred_granted") == "true") "是" else "否")
+            .append(" · 判定时间 ").append(_p(t, "created_at")).append("\n")
+    }
+
+    sb.append("\n【绑定账号】\n")
+    val accs = _arr(root, "accounts")
+    if (accs == null || accs.isEmpty()) sb.append("无\n")
+    else accs.forEach { e ->
+        val a = e as? JsonObject ?: return@forEach
+        sb.append("#").append(_p(a, "id")).append(" ").append(_p(a, "note").ifBlank { "未命名" })
+            .append(" · ").append(_p(a, "zepp")).append(" · 指纹 ").append(_p(a, "fp").ifBlank { "-" }).append("\n")
+        sb.append("   范围 ").append(_p(a, "rand")).append(" · 已付日费 ").append(_p(a, "paid_days")).append(" 天")
+            .append(" · 今日 ").append(_p(a, "today_count")).append(" 次")
+            .append(if (_p(a, "today_charged") == "true") "（已扣日费）" else "").append("\n")
+        sb.append("   累计成功 ").append(_p(a, "total_success")).append(" 次 · 绑定 ").append(_p(a, "created_at")).append("\n")
+    }
+
+    sb.append("\n【自动化】\n")
+    val rules = _arr(root, "rules")
+    if (rules == null || rules.isEmpty()) sb.append("无\n")
+    else rules.forEach { e ->
+        val r = e as? JsonObject ?: return@forEach
+        sb.append(_p(r, "name")).append(" · ").append(if (_p(r, "enabled") == "true") "启用" else "停用")
+            .append(" · ").append(_p(r, "at")).append(" · ").append(_p(r, "frequency"))
+            .append(" · 账号 ").append(_p(r, "accounts"))
+            .append(" · 上次 ").append(_p(r, "last_run").ifBlank { "-" }).append("\n")
+    }
+
+    sb.append("\n【最近执行】\n")
+    val steps = _arr(root, "steps")
+    if (steps == null || steps.isEmpty()) sb.append("无\n")
+    else steps.forEach { e ->
+        val l = e as? JsonObject ?: return@forEach
+        sb.append(_p(l, "at").takeLast(8)).append(" ").append(_p(l, "account"))
+            .append(" ").append(_p(l, "steps")).append(" 步 ")
+            .append(if (_p(l, "ok") == "true") "成功" else "失败")
+            .append(" · ").append(_p(l, "source"))
+            .append(" ").append(_p(l, "msg")).append("\n")
+    }
+
+    sb.append("\n【积分流水】\n")
+    val logs = _arr(root, "point_logs")
+    if (logs == null || logs.isEmpty()) sb.append("无\n")
+    else logs.forEach { e ->
+        val l = e as? JsonObject ?: return@forEach
+        val d = _p(l, "delta")
+        sb.append(if (d.startsWith("-")) d else "+$d").append(" ").append(_p(l, "reason"))
+            .append(" · ").append(_p(l, "ref")).append(" · ").append(_p(l, "at").takeLast(8)).append("\n")
+    }
+
+    sb.append("\n【充值订单】\n")
+    val orders = _arr(root, "orders")
+    if (orders == null || orders.isEmpty()) sb.append("无\n")
+    else orders.forEach { e ->
+        val o = e as? JsonObject ?: return@forEach
+        sb.append(_p(o, "amount")).append(" 元 → ").append(_p(o, "points")).append(" 分 · ")
+            .append(_p(o, "status")).append(" · ").append(_p(o, "order_no").take(12)).append("…\n")
+    }
+
+    sb.append("\n【快捷指令令牌】\n")
+    val tokens = _arr(root, "tokens")
+    if (tokens == null || tokens.isEmpty()) sb.append("无\n")
+    else tokens.forEach { e ->
+        val t = e as? JsonObject ?: return@forEach
+        sb.append(_p(t, "label")).append(if (_p(t, "revoked") == "true") "（已吊销）" else "")
+            .append(" · 最近使用 ").append(_p(t, "last_used").ifBlank { "-" }).append("\n")
+    }
+
+    _p(root, "d1_note").takeIf { it.isNotBlank() }?.let { sb.append("\n⚠ ").append(it).append("\n") }
+    return sb.toString().trim()
 }
 
 @Composable

@@ -115,6 +115,7 @@ data class AdminUser(
     val email: String,
     val nickname: String? = null,
     @SerialName("is_admin") val isAdmin: Boolean = false,
+    val role: String = "user",
     val status: String = "active",
     val points: Int = 0,
     @SerialName("exec_count") val execCount: Int = 0,
