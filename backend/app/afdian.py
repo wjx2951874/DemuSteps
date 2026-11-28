@@ -34,7 +34,7 @@ POINT_RATE = float(os.getenv("AFDIAN_POINT_RATE", "3") or 3)
 #   2.5 元 → 10 积分 = 零买补余额（按 3 元/分算应为 7.5，这里按档位固定给 10）
 BONUS_PACKS = {6.0: 30, 3.0: 12, 2.5: 10}
 
-# 体验档升级包：3 元体验档（12 积分）之后，再付 4 元按 18 积分入账，
+# 体验档升级包：3 元体验档（12 积分）之后，再付 4 元按 18 积分入账（每账户仅一次），
 # 合计 3 + 4 = 7 元 / 30 积分 = 双号长期。
 # 比直接买 6 元档贵 1 元（这 1 元就是体验 7 天+分两期付的成本）：
 #   · 体验用户不会觉得被宰（总价 7 元，只多 1 元，且他真的多用了 7 天）
@@ -229,17 +229,25 @@ def points_for_amount(amount: float) -> int:
 def points_for_order(db: Session, user_id: int, amount: float) -> int:
     """订单金额 → 到账积分（含 3 元体验档的补差价升级）。
 
-    规则：用户已有 1 笔已核销的 3 元体验单，后面那笔 **4 元**（升级包）按 18 积分入账，
+    规则：用户已有 1 笔已核销的 3 元体验单，且本人**从未用过升级包**，那笔 4 元按 18 积分入账，
     3 + 4 = 7 元 = 30 积分 = 双号长期；直接买 6 元仍是 30 积分（更便宜 1 元）。
+
+    升级包每账户只给一次：第二笔 4 元起按常规汇率（4 元 = 12 积分），否则等于 4.5 分/元永久
+    折扣，比 3 元档（4 分/元）还便宜，等于绕开 6 元档。
     """
     if amount and round(amount, 2) == TRIAL_UPGRADE_AMOUNT:
         from app.database import RechargeOrder
-        prior = (db.query(RechargeOrder)
+        prior3 = (db.query(RechargeOrder)
+                  .filter(RechargeOrder.user_id == user_id,
+                          RechargeOrder.status == "verified",
+                          RechargeOrder.amount_cny == TRIAL_PACK_AMOUNT)
+                  .count())
+        used4 = (db.query(RechargeOrder)
                  .filter(RechargeOrder.user_id == user_id,
                          RechargeOrder.status == "verified",
-                         RechargeOrder.amount_cny == TRIAL_PACK_AMOUNT)
+                         RechargeOrder.amount_cny == TRIAL_UPGRADE_AMOUNT)
                  .count())
-        if prior >= 1:
+        if prior3 >= 1 and used4 == 0:
             return TRIAL_UPGRADE_POINTS
     return points_for_amount(amount)
 
