@@ -232,9 +232,16 @@ async function req(method, base, path, body) {
     return r.data;
   } catch (e) {
     const d = e.response && e.response.data;
-    const msg = (d && d.detail) || e.message || "请求失败";
+    let detail = d && d.detail;
+    let msg = detail;
+    // 后端结构化错误：detail 可能是字符串 / {code,message} / 校验数组
+    if (detail && typeof detail === "object" && !Array.isArray(detail)) msg = detail.message || "请求失败";
+    else if (Array.isArray(detail)) msg = (detail[0] && detail[0].msg) || "请求失败";
+    const err = new Error(msg || e.message || "请求失败");
+    err.status = e.response && e.response.status;
+    err.detail = detail;
     if (e.response && e.response.status === 401) { localStorage.removeItem("demu_token"); localStorage.removeItem("demu_me"); location.hash = "#/login"; }
-    throw new Error(msg);
+    throw err;
   }
 }
 // 代理路由是 /api/account-proxy/{path}，而页面里写的是 /api/auth/... → 去掉开头的 /api
@@ -1113,19 +1120,51 @@ const Points = {
   `,
 };
 
-// ================= 管理后台 =================
+// ================= 管理后台（v2：角色 / 档案 / 代建账户 / 代管 Zepp 与规则 / 远程规则） =================
 const Admin = {
   setup() {
     const tab = ref(0);
     const PAGE = 20;
     // 概览
     const stats = ref(null);
-    // 用户管理
+    // 身份
+    const myRole = ref("");
+    const isSuper = computed(() => myRole.value === "super");
+    // 用户
     const users = ref([]);
     const userTotal = ref(0);
     const userQ = ref("");
     const userStatus = ref("");
     const userPage = ref(1);
+    // 用户面板
+    const detailShow = ref(false);
+    const detail = ref(null);
+    const curUser = ref(null);
+    const rulesList = ref([]);
+    const busy = ref(false);
+    const emailDraft = ref("");
+    const passDraft = ref("");
+    const deltaDraft = ref("");
+    const deltaNote = ref("");
+    const zUser = ref("");
+    const zPass = ref("");
+    const zNote = ref("");
+    const zMin = ref("18000");
+    const zMax = ref("25000");
+    const zForce = ref(false);
+    const rName = ref("");
+    const rTime = ref("22:00");
+    const rSteps = ref("15000");
+    const rPicked = ref([]);
+    // 代建账户
+    const nuShow = ref(false);
+    const nuEmail = ref("");
+    const nuUser = ref("");
+    const nuPass = ref("");
+    const nuNick = ref("");
+    // 远程规则
+    const rc = ref(null);
+    const packsText = ref("");
     // 激活码
     const codes = ref([]);
     const codeTotal = ref(0);
@@ -1143,44 +1182,333 @@ const Admin = {
     const records = ref([]);
     const recTotal = ref(0);
     const recPage = ref(1);
-    // 老用户名单（二次验证保护）
+    // 老用户名单
     const lgStats = ref(null);
     const lgCode = ref("");
     const lgRows = ref([]);
     const lgSending = ref(false);
     const lgBusy = ref(false);
 
-    async function loadLegacyPreview() {
-      try { lgStats.value = await bizReq("get", "/api/admin/legacy/preview"); } catch (e) { toast(e.message); }
+    const roleText = (r) => (r === "super" ? "超级管理员" : (r === "admin" ? "管理员" : "普通用户"));
+    const pad = (n) => String(n == null ? 0 : n).padStart(2, "0");
+
+    async function boot() {
+      try { myRole.value = (await bizReq("get", "/api/admin/whoami")).role || "admin"; } catch (e) { }
+      loadStats();
+      loadUsers(1);
+      if (isSuper.value) loadRemote();
     }
+
+    async function loadStats() {
+      try { stats.value = await bizReq("get", "/api/admin/stats"); } catch (e) { toast(e.message); }
+    }
+
+    async function loadUsers(p) {
+      try {
+        const d = await bizReq("get", "/api/admin/users?q=" + encodeURIComponent(userQ.value) + "&status=" + userStatus.value + "&page=" + p + "&page_size=" + PAGE);
+        users.value = d.items || []; userTotal.value = d.total || 0; userPage.value = p;
+      } catch (e) { toast(e.message); }
+    }
+
+    // ---------- 用户面板 ----------
+    function resetDrafts(u) {
+      emailDraft.value = u.email || "";
+      passDraft.value = ""; deltaDraft.value = ""; deltaNote.value = "";
+      zUser.value = ""; zPass.value = ""; zNote.value = ""; zMin.value = "18000"; zMax.value = "25000"; zForce.value = false;
+      rName.value = ""; rTime.value = "22:00"; rSteps.value = "15000";
+    }
+
+    async function openUser(u) {
+      curUser.value = u;
+      detail.value = null;
+      rulesList.value = [];
+      rPicked.value = [];
+      resetDrafts(u);
+      detailShow.value = true;
+      await Promise.all([loadOverview(), loadRules()]);
+    }
+
+    async function loadOverview() {
+      if (!curUser.value) return;
+      try {
+        detail.value = await bizReq("get", "/api/admin/users/" + curUser.value.id + "/overview");
+        curUser.value = Object.assign({}, curUser.value, detail.value.user);
+        rPicked.value = (detail.value.accounts || []).map((a) => a.id);
+      } catch (e) { toast(e.message); detailShow.value = false; }
+    }
+
+    async function loadRules() {
+      if (!curUser.value) return;
+      try { const d = await bizReq("get", "/api/admin/users/" + curUser.value.id + "/rules"); rulesList.value = d.items || []; }
+      catch (e) { toast(e.message); }
+    }
+
+    async function changeRole(role, force) {
+      if (!isSuper.value) return toast("只有超级管理员能改角色");
+      if (!curUser.value) return;
+      try {
+        const d = await bizReq("post", "/api/admin/users/" + curUser.value.id + "/role", { role: role, force: !!force });
+        if (detail.value) detail.value.user.role = d.role;
+        curUser.value = Object.assign({}, curUser.value, { role: d.role, is_admin: d.is_admin });
+        toast("角色已改为 " + roleText(d.role));
+        loadUsers(userPage.value);
+      } catch (e) {
+        const dd = e.detail;
+        if (e.status === 409 && dd && dd.code === "last_super") {
+          try { await confirmDlg("取消超级管理员？", "你是当前唯一的超级管理员，降级后后台将没人能改角色，需要直接改数据库才能恢复。"); } catch (x) { return; }
+          return changeRole(role, true);
+        }
+        toast(e.message);
+      }
+    }
+
+    async function changeEmail() {
+      if (!curUser.value) return;
+      const target = emailDraft.value.trim();
+      if (!target || target.indexOf("@") < 0) return toast("请填写正确的邮箱");
+      try {
+        await bizReq("post", "/api/admin/users/" + curUser.value.id + "/email", { email: target });
+        toast("邮箱已换绑"); loadOverview();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function changePassword() {
+      if (!curUser.value) return;
+      if (passDraft.value.length < 6) return toast("新密码至少 6 位");
+      try {
+        await bizReq("post", "/api/admin/users/" + curUser.value.id + "/password", { password: passDraft.value });
+        passDraft.value = ""; toast("密码已重置，可直接用新密码登录");
+      } catch (e) { toast(e.message); }
+    }
+
+    async function adjustPoints() {
+      if (!curUser.value) return;
+      const delta = parseInt(deltaDraft.value, 10);
+      if (!delta) return toast("请填写不等于 0 的积分数量");
+      try {
+        const d = await bizReq("post", "/api/admin/users/" + curUser.value.id + "/points", { delta: delta, note: deltaNote.value.trim() });
+        deltaDraft.value = ""; deltaNote.value = "";
+        toast("已调整，当前余额 " + d.points); loadOverview();
+      } catch (e) { toast(e.message); }
+    }
+
+    async function resetTrial() {
+      if (!curUser.value) return;
+      try { await bizReq("post", "/api/admin/users/" + curUser.value.id + "/reset-trial"); toast("已重置试用标记"); loadOverview(); }
+      catch (e) { toast(e.message); }
+    }
+
+    async function setStatus(u) {
+      const next = u.status === "active" ? "disabled" : "active";
+      try {
+        await confirmDlg(next === "disabled" ? "禁用该用户？" : "恢复该用户？", next === "disabled" ? "禁用后对方无法登录 App 与网页。" : "恢复后即可正常使用。");
+      } catch (e) { return; }
+      try {
+        const d = await bizReq("post", "/api/admin/users/" + u.id + "/status", { status: next });
+        toast(next === "disabled" ? "已禁用" : "已启用");
+        if (curUser.value && curUser.value.id === u.id && detail.value) detail.value.user.status = d.status;
+        loadUsers(userPage.value);
+      } catch (e) { toast(e.message); }
+    }
+
+    // ---------- 代绑 Zepp ----------
+    async function addZepp(force) {
+      if (!curUser.value) return;
+      const u = zUser.value.trim(), p = zPass.value;
+      const lo = parseInt(zMin.value, 10), hi = parseInt(zMax.value, 10);
+      if (!u) return toast("请填写 Zepp 账号");
+      if (!p) return toast("请填写密码");
+      if (!lo || !hi) return toast("步数范围请填数字");
+      if (lo > hi) return toast("下限不能大于上限");
+      busy.value = true;
+      try {
+        await bizReq("post", "/api/admin/users/" + curUser.value.id + "/accounts", {
+          zepp_user: u, zepp_password: p, note: zNote.value.trim(),
+          random_min: lo, random_max: hi, force: !!force,
+        });
+        zUser.value = ""; zPass.value = ""; zNote.value = ""; zForce.value = false;
+        toast("已添加，可在下方给它配规则"); loadOverview(); loadRules();
+      } catch (e) {
+        const dd = e.detail;
+        if (e.status === 409 && dd && dd.code === "zepp_bound") {
+          try { await confirmDlg("强制迁移该 Zepp 账号？", dd.message || "该账号已在别的用户下，迁移后原用户将失去它。"); } catch (x) { busy.value = false; return; }
+          busy.value = false;
+          return addZepp(true);
+        }
+        toast(e.message);
+      } finally { busy.value = false; }
+    }
+
+    async function delZepp(a) {
+      if (!curUser.value) return;
+      try { await confirmDlg("删除账号", "删除后会同时从相关规则里摘除，确认？"); } catch (e) { return; }
+      try {
+        await bizReq("delete", "/api/admin/users/" + curUser.value.id + "/accounts/" + a.id);
+        toast("已删除"); loadOverview(); loadRules();
+      } catch (e) { toast(e.message); }
+    }
+
+    // ---------- 代管规则 ----------
+    async function addRule() {
+      if (!curUser.value) return;
+      const m = /^(\d{1,2})[:：](\d{2})$/.exec(rTime.value.trim());
+      const steps = parseInt(rSteps.value, 10);
+      if (!m) return toast("时间写成 22:00 这样");
+      if (m[1] > 23 || m[2] > 59) return toast("时间不合法");
+      if (!steps || steps < 100 || steps > 90000) return toast("步数填 100–90000");
+      if (!rPicked.value.length) return toast("至少选一个执行账号");
+      busy.value = true;
+      try {
+        await bizReq("post", "/api/admin/users/" + curUser.value.id + "/rules", {
+          name: rName.value.trim(), hour: parseInt(m[1], 10), minute: parseInt(m[2], 10),
+          fixed_steps: steps, account_ids: rPicked.value.slice(),
+        });
+        rName.value = ""; toast("已创建规则"); loadRules();
+      } catch (e) { toast(e.message); } finally { busy.value = false; }
+    }
+
+    async function toggleRule(r) {
+      if (!curUser.value) return;
+      try {
+        const d = await bizReq("post", "/api/admin/users/" + curUser.value.id + "/rules/" + r.id + "/toggle");
+        r.enabled = d.enabled; toast(d.enabled ? "已启用" : "已停用");
+      } catch (e) { toast(e.message); }
+    }
+
+    async function delRule(r) {
+      if (!curUser.value) return;
+      try { await confirmDlg("删除规则", "确认删除「" + (r.name || "规则") + "」？"); } catch (e) { return; }
+      try {
+        await bizReq("delete", "/api/admin/users/" + curUser.value.id + "/rules/" + r.id);
+        toast("已删除"); loadRules();
+      } catch (e) { toast(e.message); }
+    }
+
+    // ---------- 代建账户 ----------
+    async function createUserBeforeClose(action) {
+      if (action !== "confirm") return true;
+      const email = nuEmail.value.trim(), uname = nuUser.value.trim();
+      if (!email || email.indexOf("@") < 0) { toast("请填写正确的邮箱"); return false; }
+      if (uname.length < 3) { toast("用户名至少 3 位"); return false; }
+      if (nuPass.value.length < 6) { toast("密码至少 6 位"); return false; }
+      try {
+        await bizReq("post", "/api/admin/users", { email: email, username: uname, password: nuPass.value, nickname: nuNick.value.trim() });
+        const u = uname;
+        nuEmail.value = ""; nuUser.value = ""; nuPass.value = ""; nuNick.value = "";
+        toast("已创建 @" + u + "，把密码发给对方即可登录");
+        loadUsers(1);
+        return true;
+      } catch (e) { toast(e.message); return false; }
+    }
+
+    // ---------- 远程规则 ----------
+    async function loadRemote() {
+      try {
+        const d = await bizReq("get", "/api/admin/remote-config");
+        const doc = d.doc || {};
+        rc.value = {
+          labels: d.param_labels || {},
+          params: JSON.parse(JSON.stringify(doc.params || d.defaults.params || {})),
+          flags: JSON.parse(JSON.stringify(doc.flags || d.defaults.flags || {})),
+          texts: JSON.parse(JSON.stringify(doc.texts || d.defaults.texts || {})),
+          updated: doc.updated_at || "",
+        };
+        const packs = rc.value.params.packs || {};
+        packsText.value = Object.keys(packs).map((k) => k + ":" + packs[k]).join(",");
+      } catch (e) { toast(e.message); }
+    }
+
+    function parsePacks() {
+      const out = {};
+      packsText.value.split(",").forEach((pair) => {
+        const kv = pair.split(":");
+        const k = parseFloat((kv[0] || "").trim()), v = parseInt((kv[1] || "").trim(), 10);
+        if (k > 0 && v > 0) out[k] = v;
+      });
+      return out;
+    }
+
+    async function saveRemote() {
+      if (!rc.value) return;
+      const params = {};
+      Object.keys(rc.value.params).forEach((k) => {
+        if (k === "packs") return;
+        const v = rc.value.params[k];
+        params[k] = (typeof v === "number" || /^-?\d+(\.\d+)?$/.test(String(v))) ? Number(v) : v;
+      });
+      const packs = parsePacks();
+      if (Object.keys(packs).length) params.packs = packs;
+      const flags = {};
+      Object.keys(rc.value.flags).forEach((k) => {
+        const f = rc.value.flags[k];
+        flags[k] = Object.assign({}, f, { percent: Number(f.percent) });
+      });
+      busy.value = true;
+      try {
+        await bizReq("post", "/api/admin/remote-config", { params: params, flags: flags, texts: rc.value.texts });
+        toast("已保存，客户端最多 6 小时内更新（改完立刻对服务端生效）");
+        loadRemote();
+      } catch (e) { toast(e.message); } finally { busy.value = false; }
+    }
+
+    async function resetRemote() {
+      try { await confirmDlg("恢复默认？", "所有计费参数、开关灰度、文案都会回到出厂默认。"); } catch (e) { return; }
+      try { await bizReq("post", "/api/admin/remote-config", { reset: true }); toast("已恢复默认"); loadRemote(); }
+      catch (e) { toast(e.message); }
+    }
+
+    // ---------- 激活码 / 订单 / 记录 / 老用户 ----------
+    async function loadCodes(p) {
+      try {
+        const d = await bizReq("get", "/api/admin/points/codes?query=" + encodeURIComponent(codeQuery.value) + "&status=" + codeStatus.value + "&page=" + p + "&page_size=" + PAGE);
+        codes.value = d.items || []; codeTotal.value = d.total || 0; codePage.value = p;
+      } catch (e) { toast(e.message); }
+    }
+    async function loadOrders() { try { const d = await bizReq("get", "/api/admin/points/orders?status=" + orderStatus.value); orders.value = d.items || []; } catch (e) { toast(e.message); } }
+    async function gen() {
+      const pts = parseInt(genPoints.value, 10), cnt = parseInt(genCount.value, 10);
+      if (!pts || pts <= 0) return toast("面额积分需大于 0");
+      if (!cnt || cnt < 1 || cnt > 100) return toast("数量 1~100");
+      const ld = vant.showLoadingToast({ message: "生成中…", forbidClick: true, duration: 0 });
+      try {
+        const d = await bizReq("post", "/api/admin/points/codes", { points: pts, count: cnt, note: genNote.value || "" });
+        genResult.value = (d.items || []).map((x) => x.code).join("<br>");
+        loadCodes(1); toast("已生成 " + (d.items || []).length + " 条");
+      } catch (e) { toast(e.message); } finally { ld.close(); }
+    }
+    async function revokeOrder(o) {
+      try { await confirmDlg("撤回订单", "扣回 " + (o.points || 0) + " 积分并把订单标为已驳回？用户余额可能变负。"); } catch (e) { return; }
+      try { const d = await bizReq("post", "/api/admin/points/orders/" + o.id + "/revoke", { note: "后台撤回" }); toast((d && d.message) || "已撤回"); loadOrders(); }
+      catch (e) { toast(e.message); }
+    }
+    async function verifyOrder(o, approve, pts) {
+      try { await bizReq("post", "/api/admin/points/orders/" + o.id + "/verify", { approve: approve, points: pts || o.points }); toast(approve ? "已核销，积分已到账" : "已驳回"); loadOrders(); }
+      catch (e) { toast(e.message); }
+    }
+    async function loadRecords(p) {
+      try { const d = await bizReq("get", "/api/admin/records?page=" + p + "&page_size=" + PAGE); records.value = d.items || []; recTotal.value = d.total || 0; recPage.value = p; }
+      catch (e) { toast(e.message); }
+    }
+    async function loadLegacyPreview() { try { lgStats.value = await bizReq("get", "/api/admin/legacy/preview"); } catch (e) { toast(e.message); } }
     async function sendLegacyCode() {
       if (lgSending.value) return;
       lgSending.value = true;
-      try {
-        const d = await bizReq("post", "/api/admin/legacy/otp", {});
-        toast("验证码已发到 " + (d.sent_to || "管理员邮箱"));
-      } catch (e) { toast(e.message); } finally { lgSending.value = false; }
+      try { const d = await bizReq("post", "/api/admin/legacy/otp", {}); toast("验证码已发到 " + (d.sent_to || "管理员邮箱")); }
+      catch (e) { toast(e.message); } finally { lgSending.value = false; }
     }
     async function exportLegacy() {
       if (!lgCode.value.trim()) return toast("请先填入邮箱收到的 6 位验证码");
       if (lgBusy.value) return;
       lgBusy.value = true;
-      try {
-        const d = await bizReq("post", "/api/admin/legacy/export", { code: lgCode.value.trim() });
-        lgRows.value = d.items || [];
-        lgCode.value = "";
-        toast("已导出 " + d.count + " 条");
-      } catch (e) { toast(e.message); } finally { lgBusy.value = false; }
+      try { const d = await bizReq("post", "/api/admin/legacy/export", { code: lgCode.value.trim() }); lgRows.value = d.items || []; lgCode.value = ""; toast("已导出 " + d.count + " 条"); }
+      catch (e) { toast(e.message); } finally { lgBusy.value = false; }
     }
     function downloadLegacyCsv() {
       if (!lgRows.value.length) return;
       const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
       const head = ["交易单号", "金额(元)", "补发积分", "是否已兑", "兑换账户", "兑换时间"];
       const lines = [head.map(esc).join(",")];
-      lgRows.value.forEach((r) => lines.push([
-        r.order_no, r.amount_cny, r.points, r.claimed ? "已兑换" : "未兑换",
-        r.claimed_by || "", r.claimed_at || "",
-      ].map(esc).join(",")));
+      lgRows.value.forEach((r) => lines.push([r.order_no, r.amount_cny, r.points, r.claimed ? "已兑换" : "未兑换", r.claimed_by || "", r.claimed_at || ""].map(esc).join(",")));
       const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -1189,71 +1517,20 @@ const Admin = {
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     }
 
-    async function loadStats() {
-      try { stats.value = await bizReq("get", "/api/admin/stats"); } catch (e) { toast(e.message); }
-    }
-    async function loadUsers(p) {
-      try {
-        const d = await bizReq("get", "/api/admin/users?q=" + encodeURIComponent(userQ.value) + "&status=" + userStatus.value + "&page=" + p + "&page_size=" + PAGE);
-        users.value = d.items || []; userTotal.value = d.total || 0; userPage.value = p;
-      } catch (e) { toast(e.message); }
-    }
-    async function setRole(u) {
-      try {
-        await bizReq("post", "/api/admin/users/" + u.id + "/role", { is_admin: !u.is_admin });
-        toast(u.is_admin ? "已取消管理员" : "已设为管理员"); loadUsers(userPage.value);
-      } catch (e) { toast(e.message); }
-    }
-    async function setStatus(u) {
-      const next = u.status === "active" ? "disabled" : "active";
-      try {
-        await bizReq("post", "/api/admin/users/" + u.id + "/status", { status: next });
-        toast(next === "disabled" ? "已禁用该用户" : "已启用该用户"); loadUsers(userPage.value);
-      } catch (e) { toast(e.message); }
-    }
-    async function loadRecords(p) {
-      try {
-        const d = await bizReq("get", "/api/admin/records?page=" + p + "&page_size=" + PAGE);
-        records.value = d.items || []; recTotal.value = d.total || 0; recPage.value = p;
-      } catch (e) { toast(e.message); }
-    }
-    async function loadCodes(p) {
-      try {
-        const d = await bizReq("get", "/api/admin/points/codes?query=" + encodeURIComponent(codeQuery.value) + "&status=" + codeStatus.value + "&page=" + p + "&page_size=" + PAGE);
-        codes.value = d.items || []; codeTotal.value = d.total || 0; codePage.value = p;
-      } catch (e) { toast(e.message); }
-    }
-    async function loadOrders() {
-      try { const d = await bizReq("get", "/api/admin/points/orders?status=" + orderStatus.value); orders.value = d.items || []; }
-      catch (e) { toast(e.message); }
-    }
-    onMounted(() => { loadStats(); loadUsers(1); loadCodes(1); loadOrders(); loadRecords(1); });
-    async function gen() {
-      const pts = Number(genPoints.value), cnt = Number(genCount.value);
-      if (!pts || pts < 1) return toast("请输入面额积分");
-      if (!cnt || cnt < 1 || cnt > 100) return toast("数量需在 1~100");
-      const ld = vant.showLoadingToast({ message: "生成中…", forbidClick: true, duration: 0 });
-      try {
-        const d = await bizReq("post", "/api/admin/points/codes", { points: pts, count: cnt, note: genNote.value || "" });
-        genResult.value = (d.codes || []).join("<br>"); loadCodes(1);
-        vant.showDialog({ title: "生成成功", message: "已生成 " + d.codes.length + " 个兑换码（各 " + d.points + " 积分）" });
-      } catch (e) { toast(e.message); } finally { ld.close(); }
-    }
-    async function revokeOrder(o) {
-      try { await confirmDlg("撤回订单", "扣回 " + (o.points || 0) + " 积分并把订单标为已驳回？用户余额可能变负。"); }
-      catch (e) { return; }
-      try {
-        const d = await bizReq("post", "/api/admin/points/orders/" + o.id + "/revoke", { note: "后台撤回" });
-        toast((d && d.message) || "已撤回"); loadOrders();
-      } catch (e) { toast(e.message); }
-    }
-    async function verifyOrder(o, approve, pts) {
-      try {
-        await bizReq("post", "/api/admin/points/orders/" + o.id + "/verify", { approve, points: pts || o.points });
-        toast(approve ? "已核销，积分已到账" : "已驳回"); loadOrders();
-      } catch (e) { toast(e.message); }
-    }
-    return { tab, PAGE, stats, users, userTotal, userQ, userStatus, userPage, loadUsers, setRole, setStatus, records, recTotal, recPage, loadRecords, codes, codeTotal, codeQuery, codeStatus, genPoints, genCount, genNote, genResult, orders, orderStatus, codePage, PAGE: PAGE, loadCodes, loadOrders, gen, verifyOrder, revokeOrder, fmtTime, lgStats, lgCode, lgRows, lgSending, lgBusy, loadLegacyPreview, sendLegacyCode, exportLegacy, downloadLegacyCsv };
+    onMounted(boot);
+
+    return {
+      tab, PAGE, isSuper, myRole, roleText, pad,
+      stats, users, userTotal, userQ, userStatus, userPage, loadUsers, openUser, setStatus,
+      detailShow, detail, curUser, rulesList, busy, loadOverview, loadRules,
+      emailDraft, passDraft, deltaDraft, deltaNote, zUser, zPass, zNote, zMin, zMax, zForce,
+      rName, rTime, rSteps, rPicked, changeRole, changeEmail, changePassword, adjustPoints, resetTrial, addZepp, delZepp, addRule, toggleRule, delRule,
+      nuShow, nuEmail, nuUser, nuPass, nuNick, createUserBeforeClose,
+      rc, packsText, loadRemote, saveRemote, resetRemote,
+      codes, codeTotal, codeQuery, codeStatus, codePage, genPoints, genCount, genNote, genResult, loadCodes, loadOrders, gen,
+      orders, orderStatus, verifyOrder, revokeOrder, records, recTotal, recPage, loadRecords,
+      lgStats, lgCode, lgRows, lgSending, lgBusy, loadLegacyPreview, sendLegacyCode, exportLegacy, downloadLegacyCsv,
+    };
   },
   template: `
     <div class="page">
@@ -1269,37 +1546,75 @@ const Admin = {
               <div class="stat-box"><div class="stat-num">{{ stats.total_points }}</div><div class="stat-label">平台积分余额</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.admin_users }}</div><div class="stat-label">管理员数</div></div>
             </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:10px">当前身份：{{ roleText(myRole) }}</div>
           </div>
         </van-tab>
+
         <van-tab title="用户">
           <div class="admin-card">
             <div style="display:flex;gap:8px;margin-bottom:10px">
-              <van-field v-model="userQ" placeholder="搜索邮箱 / 昵称" clearable style="flex:1" @keyup.enter="loadUsers(1)" />
+              <van-field v-model="userQ" placeholder="搜索邮箱 / 昵称 / 用户名" clearable style="flex:1" @keyup.enter="loadUsers(1)" />
               <select v-model="userStatus" @change="loadUsers(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
                 <option value="">全部状态</option>
                 <option value="active">正常</option>
                 <option value="disabled">已禁用</option>
               </select>
             </div>
-            <van-button size="small" type="primary" plain style="margin-bottom:6px" @click="loadUsers(1)">搜索</van-button>
+            <div style="display:flex;gap:8px">
+              <van-button size="small" type="primary" plain @click="loadUsers(1)">搜索</van-button>
+              <van-button v-if="isSuper" size="small" type="primary" @click="nuShow = true">代建 Demu 账户</van-button>
+            </div>
             <div v-if="!users.length" class="empty" style="padding:24px 0">未找到用户</div>
-            <div class="code-item" v-for="u in users" :key="u.id">
+            <div class="code-item" v-for="u in users" :key="u.id" @click="openUser(u)">
               <div style="flex:1;min-width:0">
-                <div style="font-weight:600">{{ u.nickname || u.email }} <span v-if="u.is_admin" class="tag-used" style="font-size:11px;padding:1px 6px;border-radius:8px">管理员</span></div>
+                <div style="font-weight:600">
+                  {{ u.nickname || u.email }}
+                  <span v-if="u.is_admin" class="tag-used" style="font-size:11px;padding:1px 6px;border-radius:8px;margin-left:4px">{{ roleText(u.role) }}</span>
+                  <span v-if="u.status !== 'active'" class="tag-disabled" style="font-size:11px;padding:1px 6px;border-radius:8px;margin-left:4px">已禁用</span>
+                </div>
                 <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">
-                  {{ u.email }} · #{{ u.id }} · {{ u.points }} 积分 · {{ u.exec_count }} 次执行 · {{ fmtTime(u.created_at) }}
+                  <template v-if="u.username">@{{ u.username }} · </template>{{ u.email }} · {{ u.points }} 积分 · {{ u.exec_count }} 次执行
                 </div>
               </div>
-              <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
-                <van-button size="mini" :type="u.is_admin ? 'default' : 'primary'" plain @click="setRole(u)">{{ u.is_admin ? '取消管理员' : '设管理员' }}</van-button>
-                <van-button size="mini" :type="u.status === 'active' ? 'danger' : 'success'" plain @click="setStatus(u)">{{ u.status === 'active' ? '禁用' : '启用' }}</van-button>
-              </div>
+              <van-icon name="arrow" color="#c8cdd6" />
             </div>
             <div style="text-align:center;margin-top:8px">
               <van-button v-if="users.length === PAGE" size="mini" plain type="primary" @click="loadUsers(userPage + 1)">加载更多</van-button>
             </div>
           </div>
         </van-tab>
+
+        <van-tab v-if="isSuper" title="远程规则">
+          <div class="admin-card" v-if="rc">
+            <h3>计费参数</h3>
+            <div v-for="(v, k) in rc.params" :key="k" style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <div style="flex:1;font-size:13px">{{ rc.labels[k] || k }}</div>
+              <van-field v-if="k !== 'packs'" v-model="rc.params[k]" type="number" input-align="right" style="max-width:110px" />
+              <van-field v-else v-model="packsText" input-align="right" style="max-width:200px" placeholder="6:30,3:12" />
+            </div>
+            <h3 style="margin-top:14px">开关与灰度</h3>
+            <div v-for="(f, k) in rc.flags" :key="k" style="margin-bottom:12px">
+              <div style="display:flex;align-items:center">
+                <div style="flex:1;font-size:13px">{{ f.note || k }}</div>
+                <van-switch v-model="f.on" size="22px" />
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+                <div style="font-size:12px;color:var(--muted);flex:1">灰度百分比（0-100）</div>
+                <van-field v-model="f.percent" type="number" input-align="right" style="max-width:90px" />
+              </div>
+            </div>
+            <h3>文案</h3>
+            <van-field v-model="rc.texts.home_notice" type="textarea" rows="2" placeholder="首页公告，留空即不显示" />
+            <div style="font-size:12px;color:var(--muted);margin-top:8px">服务端立刻生效；App 端最多 6 小时拉一次，重开 App 也会刷新</div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <van-button size="small" type="primary" :loading="busy" @click="saveRemote">保存</van-button>
+              <van-button size="small" plain @click="resetRemote">恢复默认</van-button>
+              <van-button size="small" plain type="primary" @click="loadRemote">刷新</van-button>
+            </div>
+          </div>
+          <div v-else class="admin-card"><div class="empty" style="padding:20px 0">读取中…</div></div>
+        </van-tab>
+
         <van-tab title="激活码">
           <div class="admin-card">
             <h3>生成激活码</h3>
@@ -1339,6 +1654,7 @@ const Admin = {
             </div>
           </div>
         </van-tab>
+
         <van-tab title="订单核销">
           <div class="admin-card">
             <div style="display:flex;gap:8px;margin-bottom:10px">
@@ -1365,6 +1681,7 @@ const Admin = {
             </div>
           </div>
         </van-tab>
+
         <van-tab title="执行记录">
           <div class="admin-card">
             <h3>全局执行记录（{{ recTotal }}）</h3>
@@ -1383,6 +1700,7 @@ const Admin = {
             </div>
           </div>
         </van-tab>
+
         <van-tab title="老用户名单">
           <div class="admin-card">
             <div style="display:flex;align-items:center;justify-content:space-between">
@@ -1396,39 +1714,164 @@ const Admin = {
               <div class="stat-box"><div class="stat-num">{{ lgStats.points_pending }}</div><div class="stat-label">待发积分</div></div>
             </div>
             <div v-else class="empty" style="padding:16px 0">点「刷新」加载统计</div>
-            <div v-if="lgStats && lgStats.sample && lgStats.sample.length" style="margin-top:12px;font-size:12px;color:var(--muted);line-height:1.9">
-              <div>打码样例：</div>
-              <div v-for="(x, i) in lgStats.sample.slice(0, 5)" :key="i">{{ x.order_no }} · {{ x.points }} 积分 {{ x.claimed ? '· 已兑' : '' }}</div>
-            </div>
           </div>
           <div class="admin-card">
             <h3>导出全量单号（需邮箱验证码）</h3>
-            <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">
-              验证码发到固定的管理员邮箱，10 分钟有效、只能用一次；每次导出都会记审计。
-            </div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">验证码发到固定的管理员邮箱，10 分钟有效、只能用一次；每次导出都会记审计。</div>
             <van-button block plain type="primary" :loading="lgSending" @click="sendLegacyCode">发送验证码到管理员邮箱</van-button>
             <van-field v-model="lgCode" label="验证码" placeholder="6 位数字" type="digit" maxlength="6" style="margin-top:10px" />
             <van-button block type="primary" round :loading="lgBusy" @click="exportLegacy">验证并导出</van-button>
             <van-button v-if="lgRows.length" block plain round style="margin-top:10px" @click="downloadLegacyCsv">下载 CSV（{{ lgRows.length }} 条）</van-button>
           </div>
-          <div class="admin-card" v-if="lgRows.length">
-            <h3>已导出（{{ lgRows.length }} 条）</h3>
-            <div class="code-item" v-for="r in lgRows.slice(0, 30)" :key="r.order_no">
-              <div>
-                <div style="font-family:ui-monospace,Menlo,monospace;font-size:13px">{{ r.order_no }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ r.amount_cny }} 元 · {{ r.points }} 积分</div>
-              </div>
-              <span :class="r.claimed ? 'tag-used' : 'tag-unused'">{{ r.claimed ? '已兑换' : '未兑换' }}</span>
-            </div>
-            <div v-if="lgRows.length > 30" style="font-size:12px;color:var(--muted);margin-top:8px">仅显示前 30 条，完整名单请下载 CSV</div>
-          </div>
         </van-tab>
       </van-tabs>
+
+      <van-popup v-model:show="detailShow" position="bottom" round :style="{ height: '88%', maxWidth: '480px', left: '50%', transform: 'translateX(-50%)', overflowY: 'auto' }">
+        <div v-if="!detail" class="empty" style="padding:36px 0">读取中…</div>
+        <template v-else>
+          <div style="padding:14px 16px 6px">
+            <div style="display:flex;align-items:flex-start">
+              <div style="flex:1;min-width:0">
+                <div style="font-size:17px;font-weight:700">{{ detail.user.nickname || detail.user.username || detail.user.email }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">@{{ detail.user.username }} · {{ detail.user.email }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ detail.user.status === 'active' ? '正常' : '已禁用' }} · 注册 {{ fmtTime(detail.user.created_at) }}</div>
+              </div>
+              <span class="tag-used" style="flex-shrink:0">{{ roleText(detail.user.role) }}</span>
+              <van-icon name="cross" size="18" style="margin-left:10px;margin-top:2px" @click="detailShow = false" />
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3>角色权限</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <van-button size="small" :type="detail.user.role === 'user' ? 'primary' : 'default'" plain :disabled="!isSuper || busy" @click="changeRole('user')">普通用户</van-button>
+              <van-button size="small" :type="detail.user.role === 'admin' ? 'primary' : 'default'" plain :disabled="!isSuper || busy" @click="changeRole('admin')">管理员</van-button>
+              <van-button size="small" :type="detail.user.role === 'super' ? 'primary' : 'default'" plain :disabled="!isSuper || busy" @click="changeRole('super')">超级管理员</van-button>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:8px">{{ isSuper ? '管理员能看数据、处理订单；只有超级管理员能任免角色' : '你没有任免角色的权限' }}</div>
+            <van-button size="small" :type="detail.user.status === 'active' ? 'danger' : 'success'" plain style="margin-top:10px" @click="setStatus(detail.user)">{{ detail.user.status === 'active' ? '禁用这个用户' : '恢复这个用户' }}</van-button>
+          </div>
+
+          <div class="admin-card">
+            <h3>积分</h3>
+            <div style="font-size:14px">余额 {{ detail.points.balance }} · 累计充值 {{ detail.points.total_recharged }} · 试用已发 {{ detail.points.trial_granted ? '是' : '否' }}</div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <van-field v-model="deltaDraft" type="number" placeholder="正数加 / 负数扣" style="flex:0 0 46%" />
+              <van-field v-model="deltaNote" placeholder="备注（记进流水）" style="flex:1" />
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <van-button size="small" type="primary" plain @click="adjustPoints">调整积分</van-button>
+              <van-button size="small" plain @click="resetTrial">重置试用</van-button>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3>登录账号</h3>
+            <div style="display:flex;gap:8px;align-items:center">
+              <van-field v-model="emailDraft" placeholder="邮箱" style="flex:1" />
+              <van-button size="small" plain type="primary" @click="changeEmail">换绑</van-button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+              <van-field v-model="passDraft" type="password" placeholder="新密码（至少 6 位）" style="flex:1" />
+              <van-button size="small" plain type="primary" @click="changePassword">重置</van-button>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3>绑定的 Zepp 账号（{{ (detail.accounts || []).length }}）</h3>
+            <div v-if="!(detail.accounts || []).length" class="empty" style="padding:10px 0">还没有绑定</div>
+            <div class="code-item" v-for="a in (detail.accounts || [])" :key="a.id">
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600">{{ a.note || '未命名账号' }} <span style="font-weight:400;color:var(--muted);font-size:12px">{{ a.zepp }}</span></div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ a.rand }} · 已付 {{ a.paid_days }} 天 · 成功 {{ a.total_success }} 次</div>
+              </div>
+              <van-button v-if="isSuper" size="mini" plain type="danger" @click="delZepp(a)">删除</van-button>
+            </div>
+            <div v-if="isSuper" style="border-top:1px solid rgba(0,0,0,.06);margin-top:10px;padding-top:10px">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">代绑：真实验证 Zepp 登录，不计积分、不走试用风控</div>
+              <div style="display:flex;gap:8px">
+                <van-field v-model="zUser" placeholder="Zepp 账号" style="flex:1" />
+                <van-field v-model="zPass" type="password" placeholder="密码" style="flex:1" />
+              </div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <van-field v-model="zNote" placeholder="备注（可选）" style="flex:1" />
+                <van-field v-model="zMin" type="number" placeholder="步数下限" style="max-width:100px" />
+                <van-field v-model="zMax" type="number" placeholder="上限" style="max-width:90px" />
+              </div>
+              <van-checkbox v-model="zForce" shape="square" style="margin-top:8px;font-size:13px">强制迁移（该号在别人名下时迁过来）</van-checkbox>
+              <van-button size="small" type="primary" :loading="busy" style="margin-top:8px" @click="addZepp(false)">添加账号</van-button>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3>自动化规则（{{ rulesList.length }}）</h3>
+            <div v-if="!rulesList.length" class="empty" style="padding:10px 0">还没有规则</div>
+            <div class="code-item" v-for="r in rulesList" :key="r.id">
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600">{{ r.name }} <span :class="r.enabled ? 'tag-used' : 'tag-disabled'" style="font-size:11px">{{ r.enabled ? '启用' : '停用' }}</span></div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">每天 {{ pad(r.hour) }}:{{ pad(r.minute) }} · {{ r.fixed_steps }} 步 · {{ (r.account_ids || []).length }} 个账号</div>
+                <div v-if="r.last_run" style="font-size:12px;color:var(--muted)">上次执行 {{ r.last_run }}</div>
+              </div>
+              <div v-if="isSuper" style="display:flex;gap:6px;flex-shrink:0">
+                <van-button size="mini" plain type="primary" @click="toggleRule(r)">{{ r.enabled ? '停用' : '启用' }}</van-button>
+                <van-button size="mini" plain type="danger" @click="delRule(r)">删除</van-button>
+              </div>
+            </div>
+            <div v-if="isSuper" style="border-top:1px solid rgba(0,0,0,.06);margin-top:10px;padding-top:10px">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">新建：每天固定时间、固定步数；复杂调度请让用户自己在自动化页改</div>
+              <div style="display:flex;gap:8px">
+                <van-field v-model="rName" placeholder="规则名（可选）" style="flex:1" />
+                <van-field v-model="rTime" placeholder="22:00" style="max-width:84px" />
+                <van-field v-model="rSteps" type="number" placeholder="步数" style="max-width:96px" />
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:8px">执行账号</div>
+              <van-checkbox-group v-model="rPicked" direction="horizontal" style="margin-top:6px">
+                <van-checkbox v-for="a in (detail.accounts || [])" :key="a.id" :name="a.id" shape="square" style="margin:0 14px 6px 0;font-size:13px">{{ a.note || a.zepp }}</van-checkbox>
+              </van-checkbox-group>
+              <van-button size="small" type="primary" :loading="busy" style="margin-top:6px" @click="addRule">新建规则</van-button>
+            </div>
+          </div>
+
+          <div class="admin-card" v-if="(detail.steps || []).length">
+            <h3>最近执行</h3>
+            <div class="code-item" v-for="(s, i) in (detail.steps || [])" :key="i">
+              <div style="flex:1;min-width:0">
+                <div>{{ s.account }} · {{ s.steps }} 步 <span :class="s.ok ? 'tag-used' : 'tag-disabled'" style="font-size:11px">{{ s.ok ? '成功' : '失败' }}</span></div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(s.at) }} · {{ s.source }}<template v-if="s.msg"> · {{ s.msg }}</template></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-card" v-if="(detail.point_logs || []).length">
+            <h3>积分流水</h3>
+            <div class="code-item" v-for="(l, i) in (detail.point_logs || [])" :key="i">
+              <div style="flex:1;min-width:0">
+                <div style="font-size:13px">{{ l.reason }}<template v-if="l.ref"> · {{ l.ref }}</template></div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(l.at) }}</div>
+              </div>
+              <span :style="{ color: (l.delta || '').indexOf('-') === 0 ? '#e34d59' : '#07c160', fontWeight: 600 }">{{ l.delta }}</span>
+            </div>
+          </div>
+
+          <div style="height:20px"></div>
+        </template>
+      </van-popup>
+
+      <van-dialog v-model:show="nuShow" title="代建 Demu 账户" show-cancel-button confirm-button-text="创建" :before-close="createUserBeforeClose">
+        <div style="padding:6px 4px 0">
+          <van-field v-model="nuEmail" label="邮箱" placeholder="登录邮箱" />
+          <van-field v-model="nuUser" label="用户名" placeholder="登录标识，如 zhangsan" />
+          <van-field v-model="nuPass" type="password" label="初始密码" placeholder="至少 6 位" />
+          <van-field v-model="nuNick" label="昵称" placeholder="可选" />
+          <div style="font-size:12px;color:var(--muted);padding:8px 16px 4px">新账户是普通用户，0 积分；建好后可代绑 Zepp、代配规则。</div>
+        </div>
+      </van-dialog>
     </div>
   `,
 };
 
 const RuleEdit = { setup() { return {}; }, template: `<div></div>` };
+
 
 return { Login, Register, Forgot, Home, Points, Records, RuleEdit, Admin };
 })();
