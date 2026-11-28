@@ -963,10 +963,10 @@ const Points = {
     }
     function openAfdian() { if (afdianUrl.value) location.href = afdianUrl.value; }
 
-    /* 爱发电订单号认领：前端只校验「33 位数字」，金额与积分由后端按真实订单换算，用户填不了 */
+    /* 爱发电订单号认领：前端只校验「27 位数字」，金额与积分由后端按真实订单换算，用户填不了 */
     async function claimOrder() {
       const no = afdianOrderNo.value.trim().replace(/\s+/g, "");
-      if (!/^\d{33}$/.test(no)) return vant.showDialog({ title: "订单号不对", message: "爱发电订单号是 33 位数字，请检查是否复制完整" });
+      if (!/^\d{27}$/.test(no)) return vant.showDialog({ title: "订单号不对", message: "爱发电订单号是 27 位数字，请检查是否复制完整" });
       orderBusy.value = true;
       try {
         const d = await bizReq("post", "/api/points/order", { order_no: no, platform: "afdian" });
@@ -1028,11 +1028,11 @@ const Points = {
       <div class="section-title">爱发电订单</div>
       <div class="admin-card">
         <div style="font-size:13px;line-height:1.8;color:var(--muted)">
-          赞助完成后把 <b style="color:var(--text)">33 位订单号</b>填进来即可自动到账。留言里写注册邮箱或账号能更快对上；
+          赞助完成后把 <b style="color:var(--text)">27 位订单号</b>填进来即可自动到账。留言里写注册邮箱或账号能更快对上；
           没写、或者写错了也不影响——凭订单号就能认领，一笔订单只能兑换一次，先到先得。
         </div>
-        <van-field v-model="afdianOrderNo" label="订单号" maxlength="33" inputmode="numeric" placeholder="33 位数字" clearable style="margin-top:10px" />
-        <van-button block type="primary" round style="margin-top:12px" :loading="orderBusy" :disabled="orderBusy || afdianOrderNo.trim().length !== 33" @click="claimOrder">
+        <van-field v-model="afdianOrderNo" label="订单号" maxlength="27" inputmode="numeric" placeholder="27 位数字" clearable style="margin-top:10px" />
+        <van-button block type="primary" round style="margin-top:12px" :loading="orderBusy" :disabled="orderBusy || afdianOrderNo.trim().length !== 27" @click="claimOrder">
           {{ orderBusy ? '查询中…' : '查询并到账' }}
         </van-button>
       </div>

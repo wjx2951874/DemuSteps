@@ -299,7 +299,7 @@ fun PointsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "爱发电赞助：留言里写 Demu 注册邮箱或账号，系统核对后自动到账；忘了写留言、或者写错了也没关系，付款后把 33 位订单号填在下面，照样能领。",
+                        text = "爱发电赞助：留言里写 Demu 注册邮箱或账号，系统核对后自动到账；忘了写留言、或者写错了也没关系，付款后把 27 位订单号填在下面，照样能领。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
@@ -330,7 +330,7 @@ fun PointsPage(
                     TextField(
                         value = orderInput,
                         onValueChange = { v -> orderInput = v.trim().take(64) },
-                        label = "订单号（爱发电 33 位数字 / 微信·支付宝交易单号）",
+                        label = "订单号（爱发电 27 位数字 / 微信·支付宝交易单号）",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -341,7 +341,7 @@ fun PointsPage(
                             val no = orderInput.trim().replace(" ", "")
                             if (no.length < 8) {
                                 keyboard?.hide()
-                                tip("订单号不对", "请把完整订单号填进来：爱发电 33 位数字，微信用「交易单号」，支付宝用「订单号」")
+                                tip("订单号不对", "请把完整订单号填进来：爱发电 27 位数字，微信用「交易单号」，支付宝用「订单号」")
                                 return@Button
                             }
                             keyboard?.hide()
