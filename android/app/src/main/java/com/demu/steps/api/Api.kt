@@ -240,6 +240,39 @@ object Api {
         return true
     }
 
+    // ---------- 远程配置（remote config）----------
+
+    /** 客户端拉配置：规则数值 / 开关（服务端已按版本+白名单+分桶解析）/ 文案 */
+    suspend fun appConfig(token: String?, ver: Int): JsonObject =
+        Json.parseToJsonElement(
+            request("GET", "/api/app/config?ver=$ver", token = token)
+        ).jsonObject
+
+    /** 后台读完整配置（含默认值与字段中文名） */
+    suspend fun adminRemoteConfig(token: String): JsonObject =
+        Json.parseToJsonElement(
+            request("GET", "/api/admin/remote-config", token = token)
+        ).jsonObject
+
+    /** 后台保存配置；只传要改的部分（服务端做合并 + 校验），reset=true 恢复默认 */
+    suspend fun adminSaveRemoteConfig(
+        token: String,
+        params: JsonObject? = null,
+        flags: JsonObject? = null,
+        texts: JsonObject? = null,
+        reset: Boolean = false,
+    ): JsonObject {
+        val body = buildJsonObject {
+            if (params != null) put("params", params)
+            if (flags != null) put("flags", flags)
+            if (texts != null) put("texts", texts)
+            if (reset) put("reset", true)
+        }
+        return Json.parseToJsonElement(
+            request("POST", "/api/admin/remote-config", body, token = token)
+        ).jsonObject
+    }
+
     suspend fun adminUserEmail(token: String, userId: Int, email: String): AdminUser =
         decode(request("POST", "/api/admin/users/$userId/email", buildJsonObject {
             put("email", email)

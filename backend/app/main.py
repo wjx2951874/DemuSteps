@@ -14,8 +14,9 @@ from demu_auth.database import init_db
 
 from app.config import WEB_DIR
 from app.database import ensure_schema
-from app.routers import accounts, admin, automation, legacy, points, shortcut, steps
+from app.routers import accounts, admin, automation, legacy, points, remote, shortcut, steps
 from app.scheduler import start_scheduler, stop_scheduler
+from app import remote_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -24,6 +25,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 async def lifespan(app: FastAPI):
     init_db()
     ensure_schema()
+    # 启动即加载远程规则，保证进程内常量与库里一致
+    try:
+        remote_config.sync(remote_config.load())
+    except Exception as e:  # 配置异常不能拦住启动
+        logging.getLogger("demu.remote").warning("启动加载远程配置失败：%s", e)
     start_scheduler()
     yield
     stop_scheduler()
@@ -47,6 +53,18 @@ app.include_router(legacy.router)
 app.include_router(automation.router)
 app.include_router(points.router)
 app.include_router(admin.router)
+app.include_router(remote.router)
+
+
+@app.middleware("http")
+async def _remote_config_ttl(request, call_next):
+    """每分钟最多一次：读库 → 回写模块常量，做到「后台改完规则，线上真的按新规则算」"""
+    if request.url.path.startswith("/api/"):
+        try:
+            remote_config.refresh_if_stale()
+        except Exception:
+            pass
+    return await call_next(request)
 
 
 _BOOT_TS = time.time()  # 进程启动时刻，用于健康检查的启动宽限期

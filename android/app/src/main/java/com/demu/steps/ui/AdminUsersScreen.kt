@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.demu.steps.api.AdminUser
 import com.demu.steps.api.AdminUserPoints
 import com.demu.steps.api.Api
+import com.demu.steps.data.RemoteConfig
 import com.demu.steps.api.ApiException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -325,7 +326,7 @@ private fun UserActionSheet(
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TextButton(
+            if (RemoteConfig.flag("admin_archive")) TextButton(
                 text = "查看用户档案",
                 onClick = {
                     reportOpen = true
