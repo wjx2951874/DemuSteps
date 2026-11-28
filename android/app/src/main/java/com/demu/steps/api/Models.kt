@@ -305,6 +305,8 @@ data class PointsOut(
     @SerialName("total_recharged") val totalRecharged: Int = 0,
     @SerialName("trial_granted") val trialGranted: Boolean = false,
     @SerialName("used_today") val usedToday: Int = 0,
+    /** 今日积分 = 今天实际扣掉的积分（日费 + 超额阶梯合计） */
+    @SerialName("today_points") val todayPoints: Int = 0,
     @SerialName("total_used") val totalUsed: Int = 0,
     /** 本次刷步的日费（当日首刷 1 积分；累计已付满 10 积分后免收） */
     @SerialName("daily_fee_pending") val dailyFeePending: Boolean = false,
@@ -368,6 +370,18 @@ data class RedeemOut(
 data class OrderSubmitOut(
     val ok: Boolean = false,
     val message: String = "",
+    @SerialName("order_id") val orderId: Int = 0,
+    val status: String = "pending",
+)
+
+/** 统一领取结果：爱发电订单 / 微信·支付宝赞赏单号 共用 */
+@Serializable
+data class ClaimOut(
+    val ok: Boolean = false,
+    val message: String = "",
+    val platform: String = "",
+    val points: Int = 0,
+    val balance: Int = 0,
     @SerialName("order_id") val orderId: Int = 0,
     val status: String = "pending",
 )

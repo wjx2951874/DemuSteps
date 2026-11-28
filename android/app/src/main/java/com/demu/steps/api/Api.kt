@@ -265,6 +265,12 @@ object Api {
         }, token = token))
 
     // ---------- 积分（用户侧，2026-11-01 billing 体系） ----------
+    /** 统一领取：33 位数字=爱发电订单号，其它=微信/支付宝赞赏单号 */
+    suspend fun claimPoints(token: String, orderNo: String): ClaimOut =
+        decode(request("POST", "/api/points/claim", buildJsonObject {
+            put("order_no", orderNo.trim())
+        }, token = token))
+
     /** 老用户补发：原微信/支付宝订单号直兑 30 积分（一单一次，兑后锁死） */
     suspend fun legacyClaim(token: String, orderNo: String): LegacyClaimOut =
         decode(request("POST", "/api/points/legacy/claim", buildJsonObject {

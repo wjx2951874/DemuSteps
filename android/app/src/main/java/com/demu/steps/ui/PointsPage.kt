@@ -89,10 +89,7 @@ fun PointsPage(
 
     var codeInput by remember { mutableStateOf("") }
     var orderInput by remember { mutableStateOf("") }
-    // 老用户补发：原微信/支付宝订单号直兑
-    var legacyInput by remember { mutableStateOf("") }
     var legacyItems by remember { mutableStateOf<List<LegacyClaimItem>>(emptyList()) }
-    var legacyBusy by remember { mutableStateOf(false) }
 
     var tipTitle by remember { mutableStateOf("") }
     var tipBody by remember { mutableStateOf("") }
@@ -208,7 +205,11 @@ fun PointsPage(
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth()) {
+                        StatCol("今日积分", points?.let { "−${it.todayPoints}" } ?: "—", textColor, Modifier.weight(1f))
                         StatCol("今日合计", points?.let { "${it.usedToday} 次" } ?: "—", textColor, Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth()) {
                         StatCol("累计已用", points?.let { "${it.totalUsed} 次" } ?: "—", textColor, Modifier.weight(1f))
                         StatCol("累计充值", points?.let { "${it.totalRecharged} 积分" } ?: "—", textColor, Modifier.weight(1f))
                     }
@@ -293,15 +294,29 @@ fun PointsPage(
             }
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 赞助充值（留言只写账户或账号，不再有绑定码/订单号） ----------
-            GroupTitle("赞助充值")
+            // ---------- 赞助 / 赞赏（爱发电 + 微信·支付宝 合并成一个入口） ----------
+            GroupTitle("赞助与领取")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "在爱发电赞助时，留言里直接写你的 Demu 注册邮箱或账号即可，系统核对后自动到账，不用绑定码。没写留言、或写错了也没关系——拿到订单号后在下面对认领。",
+                        text = "爱发电赞助：留言里写 Demu 注册邮箱或账号，系统核对后自动到账；忘了写留言、或者写错了也没关系，付款后把 33 位订单号填在下面，照样能领。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "微信 / 支付宝赞赏：当年买过「运动刷步助手」快捷指令的老订单，直接填当年的交易单号（微信在账单详情里找「交易单号」，支付宝找「订单号」）。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "如果爱发电订单的留言里写的是别人的账号，系统不会把积分记给那个号，提交时会被拦下，需要找管理员核对。",
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     )
                     if (afdianUrl.isNotBlank()) {
                         Spacer(Modifier.height(14.dp))
@@ -311,71 +326,90 @@ fun PointsPage(
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("去爱发电主页赞助") }
                     }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
-            // ---------- 爱发电订单号认领（只填订单号，金额与积分由后端按真实订单换算） ----------
-            GroupTitle("爱发电订单")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "在爱发电付款后，把 33 位订单号填在这里即可认领；金额和积分按真实订单自动换算，不用自己填。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                     TextField(
                         value = orderInput,
-                        onValueChange = { v -> orderInput = v.filter { it.isDigit() }.take(33) },
-                        label = "爱发电订单号（33 位数字）",
+                        onValueChange = { v -> orderInput = v.trim().take(64) },
+                        label = "订单号（爱发电 33 位数字 / 微信·支付宝交易单号）",
+                        useLabelAsPlaceholder = true,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = {
-                            val no = orderInput.trim()
-                            if (!Regex("^\\d{33}$").matches(no)) {
+                            val no = orderInput.trim().replace(" ", "")
+                            if (no.length < 8) {
                                 keyboard?.hide()
-                                tip("订单号不对", "爱发电订单号是 33 位数字，请检查是否复制完整")
+                                tip("订单号不对", "请把完整订单号填进来：爱发电 33 位数字，微信用「交易单号」，支付宝用「订单号」")
                                 return@Button
                             }
                             keyboard?.hide()
                             busy = true
                             scope.launch {
                                 try {
-                                    val r = Api.submitPointsOrder(token, no)
+                                    val r = Api.claimPoints(token, no)
                                     orderInput = ""
+                                    val done = r.points > 0 || r.status == "verified"
                                     tip(
-                                        if (r.status == "verified") "兑换成功" else "已提交",
-                                        r.message.ifBlank { "订单已提交" },
+                                        if (done) "领取成功" else "已提交",
+                                        r.message.ifBlank {
+                                            if (done) "已到账 ${r.points} 积分" else "订单已提交，核对后到账"
+                                        },
                                     )
                                     refresh()
                                 } catch (e: ApiException) {
                                     if (e.unauthorized) onSessionExpired()
-                                    else tip("提交失败", e.message ?: "订单号不对或已被使用")
+                                    else tip("领取失败", e.message ?: "订单号不对或已被使用")
                                 } catch (_: Exception) {
                                     tip("网络错误", "无法连接服务器，请稍后重试")
                                 }
                                 busy = false
                             }
                         },
-                        enabled = !busy && orderInput.trim().length >= 33,
+                        enabled = !busy && orderInput.trim().length >= 8,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (busy) "处理中…" else "认领订单") }
+                    ) { Text(if (busy) "处理中…" else "领取积分") }
                 }
             }
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 我的订单 ----------
-            if (orders.isNotEmpty()) {
+            // ---------- 我的订单（爱发电 + 赞赏 合并成一张列表） ----------
+            val mergedOrders = buildList {
+                orders.forEach { o ->
+                    add(
+                        MergedOrderView(
+                            no = o.orderNo,
+                            sub = buildString {
+                                append("爱发电")
+                                if (o.amountCny > 0) append(" · ${o.amountCny}元")
+                                val t = o.createdAt?.replace("T", " ")?.take(16).orEmpty()
+                                if (t.isNotBlank()) append(" · $t")
+                            },
+                            status = orderStatusLabel(o),
+                            ok = o.status == "verified",
+                            ts = o.createdAt.orEmpty(),
+                        )
+                    )
+                }
+                legacyItems.forEach { l ->
+                    add(
+                        MergedOrderView(
+                            no = l.orderNo,
+                            sub = "微信 / 支付宝赞赏 · ${formatLegacyTime(l.claimedAt)}",
+                            status = "已到账 ${l.points} 积分",
+                            ok = true,
+                            ts = l.claimedAt.orEmpty(),
+                        )
+                    )
+                }
+            }.sortedByDescending { it.ts }
+            if (mergedOrders.isNotEmpty()) {
                 GroupTitle("我的订单")
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        orders.take(5).forEach { o ->
+                        mergedOrders.take(6).forEach { o ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -383,19 +417,18 @@ fun PointsPage(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = o.orderNo, fontSize = 13.sp)
+                                    Text(text = o.no, fontSize = 13.sp)
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "${o.createdAt?.replace("T", " ")?.take(16) ?: ""}" +
-                                            if (o.amountCny > 0) " · ${o.amountCny}元" else "",
+                                        text = o.sub,
                                         fontSize = 11.sp,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                     )
                                 }
                                 Text(
-                                    text = orderStatusLabel(o),
+                                    text = o.status,
                                     fontSize = 12.sp,
-                                    color = if (o.status == "verified") MiuixTheme.colorScheme.primary
+                                    color = if (o.ok) MiuixTheme.colorScheme.primary
                                     else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                 )
                             }
@@ -500,91 +533,6 @@ fun PointsPage(
                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.78f),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(22.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "老用户补发",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "补发 30 积分",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.primary,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            TextField(
-                value = legacyInput,
-                onValueChange = { legacyInput = it },
-                label = "订单编号",
-                // 之前的黑框就是 label 浮起后那块底色：当占位符用就不会多出一块
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = {
-                    val no = legacyInput.trim().replace(" ", "")
-                    if (no.isBlank()) {
-                        keyboard?.hide()
-                        tip("兑换失败", "请先填写原微信/支付宝订单号")
-                        return@Button
-                    }
-                    keyboard?.hide()
-                    legacyBusy = true
-                    scope.launch {
-                        try {
-                            val r = Api.legacyClaim(token, no)
-                            legacyInput = ""
-                            tip("兑换成功", r.message.ifBlank { "30 积分已到账，当前余额 ${r.balance} 积分" })
-                            refresh()
-                        } catch (e: ApiException) {
-                            if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "订单号不对")
-                        } catch (_: Exception) {
-                            tip("网络错误", "无法连接服务器，请稍后重试")
-                        }
-                        legacyBusy = false
-                    }
-                },
-                enabled = !legacyBusy && legacyInput.trim().isNotBlank(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (legacyBusy) "处理中…" else "兑换 30 积分") }
-            if (legacyItems.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "已兑换记录",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(4.dp))
-                legacyItems.forEach { item ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = item.orderNo, fontSize = 13.sp, maxLines = 2)
-                            Text(
-                                text = "已兑换 ${item.points} 积分 · ${formatLegacyTime(item.claimedAt)}",
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                            )
-                        }
-                        Text(
-                            text = "已兑换",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { keyboard?.hide(); showRules = false },
@@ -594,6 +542,15 @@ fun PointsPage(
         }
     }
 }
+
+/** 我的订单：爱发电 / 赞赏 合并成同一行的展示模型 */
+private data class MergedOrderView(
+    val no: String,
+    val sub: String,
+    val status: String,
+    val ok: Boolean,
+    val ts: String,
+)
 
 @Composable
 private fun StatCol(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
