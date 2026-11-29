@@ -436,104 +436,7 @@ function fmtTime(s) { if (!s) return "-"; const d = new Date(s); if (isNaN(d.get
 function toast(t) { vant.showToast(t); }
 function confirmDlg(title, msg) { return vant.showConfirmDialog({ title, message: msg }); }
 
-// 法律文本（与 App 内登录页协议弹窗保持一致）
-const LEGAL = {
-  terms: {
-    title: "用户协议",
-    body: `生效日期：2026 年 11 月 28 日
-
-欢迎使用 Demu Steps（以下简称“本服务”）。本服务由 Demu（个人开发者，以下简称“我们”）运营，提供 Zepp Life 步数同步、自动化刷步、积分充值与账户管理等功能，访问入口包括移动客户端与网页 step.handemu.com。
-
-一、协议范围
-1.1 本协议是你与我们之间就注册、登录和使用本服务达成的约定。你在登录或注册页面勾选同意，即表示已完整阅读并接受本协议及《隐私政策》。
-1.2 若你未满 18 周岁，应在监护人陪同下阅读，并在取得监护人同意后使用本服务。
-
-二、账户
-2.1 你需使用有效邮箱注册，并对账户名、密码及账户下的一切操作负责，请勿出借、转让或共享账户。
-2.2 你应保证注册信息真实、准确。因信息错误导致无法接收验证码、无法找回密码等后果，由你自行承担。
-2.3 如发现账户被他人未经授权使用，请立即修改密码并通过下方联系方式告知我们。
-
-三、服务内容与使用规范
-3.1 本服务通过 Zepp Life 相关接口提交步数数据，需你自愿绑定本人的 Zepp 账户；绑定凭证经加密后存储。
-3.2 自动化规则与定时任务按你设定的时间、步数执行。因第三方服务调整、网络故障或设备离线导致执行失败，我们会记录执行结果，但不承担由此产生的间接损失。
-3.3 你不得利用本服务从事违法违规活动，包括但不限于伪造身份、攻击或干扰第三方服务、批量注册、倒卖账户、利用自动化能力实施欺诈或侵害他人合法权益。
-3.4 对异常调用、恶意获取积分或影响服务稳定的账户，我们有权采取限制功能、暂停或终止服务等措施。
-
-四、积分与付费
-4.1 积分用于兑换刷步次数等虚拟权益，不具有法定货币属性，不可兑换现金、不可转让。
-4.2 充值页展示的价格、兑换比例与赠送规则以页面实时显示为准。因备注、订单号填写错误导致未到账的，可凭支付凭证申请人工核对。
-4.3 除法律另有规定或页面另有说明外，已消耗的积分不予退还。
-
-五、知识产权
-5.1 本服务的软件、界面、文案等权利归我们或相关权利人所有。未经许可，不得复制、反编译、二次分发或用于商业用途。
-5.2 你在使用中提交的步数记录、规则配置等数据归你所有，我们仅为提供服务之目的处理。
-
-六、免责与责任限制
-6.1 本服务按“现状”提供。我们会尽合理努力保障可用性，但不承诺服务完全不中断、无错误。
-6.2 因不可抗力、第三方服务中断、网络攻击、你的设备或网络原因造成的损失，我们在法律允许的范围内不承担责任。
-6.3 本服务为辅助记录工具，步数结果不作为医疗、保险、薪酬或任何第三方评定的依据。
-
-七、协议变更与终止
-7.1 我们可能根据功能调整或法律要求更新本协议，更新后会在应用内提示；继续使用视为接受更新后的协议。
-7.2 你可随时停止使用并申请注销账户。注销后，除法律要求保留的信息外，我们将删除或匿名化你的数据。
-
-八、法律适用与争议解决
-8.1 本协议的订立、生效、履行与解释适用中华人民共和国法律。
-8.2 因本协议产生的争议，双方应友好协商解决；协商不成的，可向服务提供方所在地有管辖权的人民法院提起诉讼。
-
-九、联系我们
-如对本协议有疑问，可通过邮箱 support@handemu.com 或应用内“设置 - 关于”中的联系方式与我们联系，我们将在 15 个工作日内答复。`,
-  },
-  privacy: {
-    title: "隐私政策",
-    body: `生效日期：2026 年 11 月 28 日
-
-Demu Steps 重视你的个人信息保护。本政策说明我们收集哪些信息、如何使用与保护，以及你享有的权利。
-
-一、我们收集的信息
-1.1 账户信息：注册邮箱、用户名、昵称、密码（仅保存不可逆哈希值）、你主动上传的头像。
-1.2 第三方账户信息：你主动绑定 Zepp 账户时提交的账号与密码，经加密后存储，仅用于代你提交步数。
-1.3 业务数据：刷步记录（时间、步数、来源、关联的自动化规则）、自动化规则配置、积分余额与充值订单信息。
-1.4 设备与日志：为保障安全与排查故障，服务器会记录访问时间、IP 地址、请求路径、客户端版本与错误日志。
-
-二、我们如何使用信息
-2.1 提供账户注册、登录、找回密码与身份校验。
-2.2 执行刷步与定时任务，展示历史记录与统计。
-2.3 计算积分、核对充值、处理售后与申诉。
-2.4 安全风控、反滥用、故障排查与服务优化。
-2.5 向你发送验证码、服务通知等必要信息；不会发送与你无关的营销信息。
-
-三、存储与保护
-3.1 数据存储于中华人民共和国境内的云服务器；Zepp 凭证与账户密码采用加密存储，传输使用 HTTPS。
-3.2 我们采取访问控制、最小权限、日志审计等措施，但互联网环境无法保证绝对安全。
-3.3 账户信息在账户存续期间保留；刷步记录默认保留 12 个月；注销后 30 日内删除或匿名化，法律另有规定的除外。
-
-四、共享、委托处理与公开披露
-4.1 为完成步数同步，需将你绑定的 Zepp 账户凭证与步数提交至 Zepp Life 相关服务。
-4.2 我们使用云服务器、对象存储、邮件送达、支付与内容分发等第三方服务商，仅向其提供完成服务所必需的信息。
-4.3 除法律法规要求或司法机关、行政机关依法调取外，我们不会公开披露你的个人信息。
-4.4 我们不会出售你的个人信息。
-
-五、你的权利
-5.1 你有权查询、更正你的账户资料与业务数据。
-5.2 你有权删除刷步记录、解绑 Zepp 账户、注销账户。
-5.3 你可通过应用内渠道提出查阅、复制、删除或撤回同意的请求，我们将在 15 个工作日内处理。
-
-六、未成年人保护
-6.1 本服务主要面向成年人。未满 14 周岁的儿童不应自行注册；未满 18 周岁的未成年人应在监护人同意与指导下使用。
-6.2 如我们发现在未取得监护人同意的情况下收集了儿童个人信息，将尽快删除。
-
-七、本地存储
-网页端使用浏览器本地存储保存登录凭证与界面偏好，用于维持登录状态；你可在浏览器中清除，清除后需重新登录。
-
-八、本政策更新
-政策更新后会在应用内或网页端提示；涉及处理目的、方式或信息类型的重大变更，会重新征得你的同意。
-
-九、联系我们
-个人信息保护相关请求可通过邮箱 support@handemu.com 或应用内“设置 - 关于”中的联系方式提出，我们将在 15 个工作日内答复。`,
-  },
-};
-
+const LEGAL_SLUGS = { terms: "account", privacy: "privacy", steps: "steps" };
 
 const { Login, Register, Forgot, LegalPage, Home, Points, Records, RuleEdit, Admin } = (function () {
 
@@ -545,7 +448,7 @@ const Login = {
     const loading = ref(false);
     async function submit() {
       if (!form.identifier || !form.password) return toast("请输入账号和密码");
-      if (!agreed.value) return toast("请先阅读并同意《用户协议》和《隐私政策》");
+      if (!agreed.value) return toast("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》");
       loading.value = true;
       try {
         const d = await authReq("post", "/api/auth/login", { identifier: form.identifier, password: form.password });
@@ -571,7 +474,7 @@ const Login = {
           <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">登 录</van-button>
         </van-form>
         <van-checkbox v-model="agreed" shape="square" icon-size="15px" class="auth-agree">
-          我已阅读并同意<a href="#/terms" class="agree-link">《用户协议》</a>和<a href="#/privacy" class="agree-link">《隐私政策》</a>
+          我已阅读并同意<a href="#/terms" class="agree-link">《Demu 统一账户服务协议》</a>和<a href="#/privacy" class="agree-link">《隐私政策》</a>
         </van-checkbox>
         <div class="auth-link-row">
           <a href="#/register">注册账户</a>
@@ -601,7 +504,7 @@ const Register = {
       const r = checkPwRule(form.password);
       if (r) return toast(r);
       if (form.password !== form.confirm) return toast("两次输入的密码不一致");
-      if (!agreed.value) return toast("请先阅读并同意《用户协议》和《隐私政策》");
+      if (!agreed.value) return toast("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》");
       loading.value = true;
       try {
         const d = await authReq("post", "/api/auth/register", { email: form.email, code: form.code, username: form.username, nickname: form.nickname || form.username, password: form.password });
@@ -634,7 +537,7 @@ const Register = {
           <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">注 册</van-button>
         </van-form>
         <van-checkbox v-model="agreed" shape="square" icon-size="15px" class="auth-agree">
-          我已阅读并同意<a href="#/terms" class="agree-link">《用户协议》</a>和<a href="#/privacy" class="agree-link">《隐私政策》</a>
+          我已阅读并同意<a href="#/terms" class="agree-link">《Demu 统一账户服务协议》</a>和<a href="#/privacy" class="agree-link">《隐私政策》</a>
         </van-checkbox>
         <div class="auth-link-row"><a href="#/login">已有账户？去登录</a></div>
       </div>
@@ -2569,20 +2472,40 @@ const Admin = {
 };
 
 const LegalPage = {
-  props: { doc: { type: String, default: "terms" } },
+  props: { doc: { type: String, default: "account" } },
   setup(props) {
-    const data = computed(() => LEGAL[props.doc] || LEGAL.terms);
-    return { data };
+    const data = reactive({ title: "加载中…", body: "", version: "", effective_date: "" });
+    const error = ref("");
+    async function load() {
+      const slug = LEGAL_SLUGS[props.doc] || props.doc;
+      error.value = "";
+      data.title = "加载中…";
+      data.body = "";
+      try {
+        const r = await fetch(`/api/legal/${slug}?t=${Date.now()}`, { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        data.title = d.title || "法律文本";
+        data.body = d.body || "";
+        data.version = d.version || "";
+        data.effective_date = d.effective_date || "";
+      } catch (e) {
+        error.value = "法律文本加载失败，请检查网络后刷新页面。";
+      }
+    }
+    watch(() => props.doc, load, { immediate: true });
+    return { data, error };
   },
   template: `
     <div class="legal-wrap">
       <div class="legal-head">
         <a href="#/login" class="legal-back">‹ 返回登录</a>
         <h1>{{ data.title }}</h1>
-        <p>Demu Steps · step.handemu.com</p>
+        <p>Demu 个人项目 · 版本 {{ data.version }} · 生效日期 {{ data.effective_date }}</p>
       </div>
-      <div class="legal-body">{{ data.body }}</div>
-      <div class="legal-foot">© 2026 Demu Steps</div>
+      <div class="legal-body" v-if="!error">{{ data.body }}</div>
+      <div class="legal-body" v-else style="color:#b42318">{{ error }}</div>
+      <div class="legal-foot">本页面与网页端、安卓端读取同一版本 · © 2026 Demu</div>
     </div>
   `,
 };
