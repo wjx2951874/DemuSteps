@@ -18,6 +18,11 @@ step.handemu.com {
     # 入口与 wasm/js 每次都要和服务器核对：否则浏览器会复用旧的 demu.js，看起来像「回退到旧版」
     # 注意：`/` 这个入口本身不在 *.html 里，之前会被浏览器启发式缓存成旧版页面（用户看到「还要求输入金额」的老积分页）
     @freshness path / /index.html *.js *.wasm *.html *.map
+    @legal path /legal /legal/* /api/legal /api/legal/*
+    header @legal Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    header @legal Pragma "no-cache"
+    header @legal Expires "0"
+
     header @freshness Cache-Control "no-cache, must-revalidate"
     @entry path / /index.html
     header @entry Cache-Control "no-store"

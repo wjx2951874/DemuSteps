@@ -102,7 +102,6 @@ fun SettingsTab(
     var adminPage by remember { mutableStateOf(false) }
     var pointsPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var showPrivacy by remember { mutableStateOf(false) }
     // 积分余额（设置页入口 summary 展示）：先读本地缓存秒显，再静默刷新
     var pointsBalance by remember {
         mutableStateOf(
@@ -526,8 +525,8 @@ fun SettingsTab(
                 onClick = { browse("https://github.com/wjx2951874/DemuSteps") },
             )
             ArrowPreference(
-                title = "隐私说明",
-                onClick = { showPrivacy = true },
+                title = "隐私政策",
+                onClick = { browse("https://step.handemu.com/legal/privacy") },
             )
             if (crashText != null) {
                 ArrowPreference(
@@ -546,15 +545,6 @@ fun SettingsTab(
     // 昵称保存中：全屏加载（居中 64dp 大转圈）
     FullScreenLoading(show = savingNickname)
 
-    // 隐私说明弹窗：HyperFlow SettingsScreen 同款（左对齐正文 + 「知道了」大按钮），
-    // 不走 InfoDialog——后者正文居中且强制 20dp 间距，长段落观感与 HyperFlow 不一致
-    PrivacyDialog(
-        show = showPrivacy,
-        text = "本应用的所有数据均在你的许可下处理：Zepp Life 账号密码经加密后仅存储于" +
-            "你自己配置的刷步服务器，App 本身不上传任何其他个人信息；步数数据仅同步至" +
-            "你本人的 Zepp Life 账号，可随时在应用内删除账户与全部数据。",
-        onDismiss = { showPrivacy = false },
-    )
 }
 
 /** 只读信息行（Miuix 原生文字，无箭头不可点）：用于邮箱/用户名/注册时间等静态字段 */
