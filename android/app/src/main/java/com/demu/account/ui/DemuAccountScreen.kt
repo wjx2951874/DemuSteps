@@ -1,7 +1,6 @@
 package com.demu.account.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,14 +36,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -591,25 +591,45 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
             webView.destroy()
         }
     }
-    HyperDialog(
-        show = true,
-        title = doc.title,
-        onDismiss = onDismiss,
-        centered = true,
-        bottomInset = 20.dp,
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+        ),
     ) {
-        AndroidView(
-            factory = { webView },
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(480.dp)
-                .clip(RoundedCornerShape(18.dp)),
-        )
-        Spacer(Modifier.height(14.dp))
-        DialogActionRow(
-            primaryText = "关闭",
-            onPrimary = onDismiss,
-        )
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MiuixTheme.colorScheme.surface)
+                .padding(20.dp),
+        ) {
+            Text(
+                text = doc.title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(460.dp)
+                    .clip(RoundedCornerShape(14.dp)),
+            )
+            Spacer(Modifier.height(12.dp))
+            TextButton(
+                text = "关闭",
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -634,18 +654,20 @@ private fun AgreementRow(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalArrangement = Arrangement.Center,
         ) {
+            val context = LocalContext.current
             Text(
                 text = "我已阅读并同意",
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp,
                 color = muted,
             )
-            Text(
+            TextButton(
                 text = "《Demu 统一账户服务协议》",
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp,
-                color = primary,
-                modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
+                onClick = {
+                    Toast.makeText(context, "正在打开服务协议", Toast.LENGTH_SHORT).show()
+                    onOpen(LegalDoc.Terms)
+                },
+                colors = ButtonDefaults.textButtonColors(),
             )
             Text(
                 text = "和",
@@ -653,12 +675,13 @@ private fun AgreementRow(
                 lineHeight = 19.sp,
                 color = muted,
             )
-            Text(
+            TextButton(
                 text = "《隐私政策》",
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp,
-                color = primary,
-                modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
+                onClick = {
+                    Toast.makeText(context, "正在打开隐私政策", Toast.LENGTH_SHORT).show()
+                    onOpen(LegalDoc.Privacy)
+                },
+                colors = ButtonDefaults.textButtonColors(),
             )
         }
     }

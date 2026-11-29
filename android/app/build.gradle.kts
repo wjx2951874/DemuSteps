@@ -20,8 +20,9 @@ android {
         // 14 = 0.6.10-beta：登录页法律文本改为统一远程页，内容更新不再依赖发版
         // 15 = 0.6.11-beta：修复 Miuix Text 不触发 LinkAnnotation，协议链接改 ClickableText
         // 16 = 0.6.12-beta：ClickableText 偏移命中仍失效，改为独立 Text + Modifier.clickable
-        versionCode = 16
-        versionName = "0.6.12-beta"
+        // 17 = 0.6.13-beta：改用 TextButton 真实按钮 + 系统 Dialog，点击有 Toast 反馈
+        versionCode = 17
+        versionName = "0.6.13-beta"
     }
 
     signingConfigs {
