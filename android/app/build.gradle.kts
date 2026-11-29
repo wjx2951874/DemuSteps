@@ -19,8 +19,9 @@ android {
         // 11 = 0.6.7-beta：本地缓存 + 刷步进度框 + 遮罩 0.2 + 网络错误根治 + 版本号正式对外可辨
         // 14 = 0.6.10-beta：登录页法律文本改为统一远程页，内容更新不再依赖发版
         // 15 = 0.6.11-beta：修复 Miuix Text 不触发 LinkAnnotation，协议链接改 ClickableText
-        versionCode = 15
-        versionName = "0.6.11-beta"
+        // 16 = 0.6.12-beta：ClickableText 偏移命中仍失效，改为独立 Text + Modifier.clickable
+        versionCode = 16
+        versionName = "0.6.12-beta"
     }
 
     signingConfigs {
