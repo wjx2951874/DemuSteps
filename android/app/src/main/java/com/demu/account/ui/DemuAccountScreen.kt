@@ -23,6 +23,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -37,13 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -633,36 +632,26 @@ private fun AgreementRow(
             state = ToggleableState(checked),
             onClick = { onCheckedChange(!checked) },
         )
-        Text(
-            text = buildAnnotatedString {
-                append("我已阅读并同意")
-                withLink(
-                    LinkAnnotation.Clickable(
-                        tag = "terms",
-                        styles = TextLinkStyles(SpanStyle(color = primary)),
-                        linkInteractionListener = object : LinkInteractionListener {
-                            override fun onClick(link: LinkAnnotation) {
-                                onOpen(LegalDoc.Terms)
-                            }
-                        },
-                    ),
-                ) { append("《Demu 统一账户服务协议》") }
-                append("和")
-                withLink(
-                    LinkAnnotation.Clickable(
-                        tag = "privacy",
-                        styles = TextLinkStyles(SpanStyle(color = primary)),
-                        linkInteractionListener = object : LinkInteractionListener {
-                            override fun onClick(link: LinkAnnotation) {
-                                onOpen(LegalDoc.Privacy)
-                            }
-                        },
-                    ),
-                ) { append("《隐私政策》") }
+        val annotated = buildAnnotatedString {
+            append("我已阅读并同意")
+            pushStringAnnotation(tag = "legal", annotation = "terms")
+            withStyle(SpanStyle(color = primary)) { append("《Demu 统一账户服务协议》") }
+            pop()
+            append("和")
+            pushStringAnnotation(tag = "legal", annotation = "privacy")
+            withStyle(SpanStyle(color = primary)) { append("《隐私政策》") }
+            pop()
+        }
+        ClickableText(
+            text = annotated,
+            style = TextStyle(color = muted, fontSize = 13.5.sp, lineHeight = 19.sp),
+            onClick = { offset ->
+                val hit = annotated.getStringAnnotations(tag = "legal", start = offset, end = offset).firstOrNull()
+                when (hit?.item) {
+                    "terms" -> onOpen(LegalDoc.Terms)
+                    "privacy" -> onOpen(LegalDoc.Privacy)
+                }
             },
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
-            color = muted,
             modifier = Modifier.weight(1f),
         )
     }
