@@ -23,8 +23,9 @@ android {
         // 17 = 0.6.13-beta：改用 TextButton 真实按钮 + 系统 Dialog，点击有 Toast 反馈
         // 18 = 0.6.14-beta：协议链接透明底蓝字，WebView 加载无导航栏的嵌入式法律页
         // 19 = 0.6.15-beta：法律弹窗改回 Miuix HyperDialog，WebView 跟随 Miuix 主题配色
-        versionCode = 19
-        versionName = "0.6.15-beta"
+        // 20 = 0.6.16-beta：登录页处于独立 Dialog 层级，OverlayDialog 挂不上宿主；改系统独立窗口 + Miuix 卡片
+        versionCode = 20
+        versionName = "0.6.16-beta"
     }
 
     signingConfigs {
