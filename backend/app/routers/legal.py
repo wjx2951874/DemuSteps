@@ -100,7 +100,7 @@ def _nav(active: str) -> str:
     return "".join(parts)
 
 
-def _page(data: dict, slug: str, doc: dict, embedded: bool = False) -> str:
+def _page(data: dict, slug: str, doc: dict, embedded: bool = False, fg: str = "", bg: str = "") -> str:
     title = html.escape(doc.get("title", "Demu 法律文本"))
     body = html.escape(doc.get("body", ""))
     version = html.escape(str(data.get("version", "")))
@@ -108,6 +108,11 @@ def _page(data: dict, slug: str, doc: dict, embedded: bool = False) -> str:
     contact = html.escape(str(data.get("contact", "support@handemu.com")))
 
     if embedded:
+        # 客户端可传入主题色（6 位 hex，不带 #），让 WebView 与原生弹窗配色一致。
+        import re
+        text_color = f"#{fg}" if re.fullmatch(r"[0-9a-fA-F]{6}", fg or "") else ""
+        bg_color = f"#{bg}" if re.fullmatch(r"[0-9a-fA-F]{6}", bg or "") else "transparent"
+        text_css = f"color:{text_color};" if text_color else "color:var(--text);"
         return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -119,8 +124,8 @@ def _page(data: dict, slug: str, doc: dict, embedded: bool = False) -> str:
 :root {{ --text:#111318; --brand:#4f6ef7; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --text:#f4f5f7; --brand:#8fa2ff; }} }}
 * {{ box-sizing:border-box; }}
-html,body {{ margin:0; padding:0; background:transparent; }}
-body {{ color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }}
+html,body {{ margin:0; padding:0; background:{bg_color}; }}
+body {{ {text_css} font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }}
 .body {{ white-space:pre-wrap; overflow-wrap:anywhere; font-size:14.5px; line-height:1.85; padding:0; }}
 </style>
 </head>
@@ -192,6 +197,6 @@ def legal_home():
 
 
 @router.get("/legal/{slug}", response_class=HTMLResponse)
-def legal_page(slug: str, embedded: bool = False):
+def legal_page(slug: str, embedded: bool = False, fg: str = "", bg: str = ""):
     data, doc = _document(slug)
-    return HTMLResponse(_page(data, slug, doc, embedded=embedded), headers=NO_STORE)
+    return HTMLResponse(_page(data, slug, doc, embedded=embedded, fg=fg, bg=bg), headers=NO_STORE)
