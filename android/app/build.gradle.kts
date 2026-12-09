@@ -21,8 +21,9 @@ android {
         // 15 = 0.6.11-beta：修复 Miuix Text 不触发 LinkAnnotation，协议链接改 ClickableText
         // 16 = 0.6.12-beta：ClickableText 偏移命中仍失效，改为独立 Text + Modifier.clickable
         // 17 = 0.6.13-beta：改用 TextButton 真实按钮 + 系统 Dialog，点击有 Toast 反馈
-        versionCode = 17
-        versionName = "0.6.13-beta"
+        // 18 = 0.6.14-beta：协议链接透明底蓝字，WebView 加载无导航栏的嵌入式法律页
+        versionCode = 18
+        versionName = "0.6.14-beta"
     }
 
     signingConfigs {

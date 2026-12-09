@@ -100,12 +100,33 @@ def _nav(active: str) -> str:
     return "".join(parts)
 
 
-def _page(data: dict, slug: str, doc: dict) -> str:
+def _page(data: dict, slug: str, doc: dict, embedded: bool = False) -> str:
     title = html.escape(doc.get("title", "Demu 法律文本"))
     body = html.escape(doc.get("body", ""))
     version = html.escape(str(data.get("version", "")))
     effective = html.escape(str(data.get("effective_date", "")))
     contact = html.escape(str(data.get("contact", "support@handemu.com")))
+
+    if embedded:
+        return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>{title}</title>
+<style>
+:root {{ --text:#111318; --brand:#4f6ef7; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --text:#f4f5f7; --brand:#8fa2ff; }} }}
+* {{ box-sizing:border-box; }}
+html,body {{ margin:0; padding:0; background:transparent; }}
+body {{ color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }}
+.body {{ white-space:pre-wrap; overflow-wrap:anywhere; font-size:14.5px; line-height:1.85; padding:0; }}
+</style>
+</head>
+<body><div class="body">{body}</div></body>
+</html>"""
+
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -167,10 +188,10 @@ h1 {{ margin:0 0 8px; font-size:24px; line-height:1.3; letter-spacing:-.3px; }}
 def legal_home():
     data = _load()
     docs = data.get("documents") or {}
-    return HTMLResponse(_page(data, "account", docs.get("account", {})), headers=NO_STORE)
+    return HTMLResponse(_page(data, "account", docs.get("account", {}), embedded=False), headers=NO_STORE)
 
 
 @router.get("/legal/{slug}", response_class=HTMLResponse)
-def legal_page(slug: str):
+def legal_page(slug: str, embedded: bool = False):
     data, doc = _document(slug)
-    return HTMLResponse(_page(data, slug, doc), headers=NO_STORE)
+    return HTMLResponse(_page(data, slug, doc, embedded=embedded), headers=NO_STORE)
