@@ -617,13 +617,14 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.92f)
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                     .heightIn(max = 620.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(32.dp))
                     .background(cardBg)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
