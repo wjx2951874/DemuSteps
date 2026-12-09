@@ -2,6 +2,7 @@ package com.demu.account.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -46,11 +48,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.demu.steps.ui.DialogActionRow
-import com.demu.steps.ui.HyperDialog
+import top.yukonga.miuix.kmp.layout.DialogDefaults
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -575,18 +579,18 @@ enum class LegalDoc(val title: String, val url: String) {
 private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
     if (doc == null) return
     val context = LocalContext.current
-    // WebView 与 Miuix 弹窗保持同一套 surface / onSurface 配色，不再出现黑底突兀感。
-    val surface = MiuixTheme.colorScheme.surface
+    // WebView 与弹窗卡片共用 Miuix 官方背景 / 前景色，避免深色模式下出现黑底突兀感。
+    val cardBg = DialogDefaults.backgroundColor()
     val onSurface = MiuixTheme.colorScheme.onSurface
     val fgHex = String.format("%06X", onSurface.toArgb() and 0xFFFFFF)
-    val bgHex = String.format("%06X", surface.toArgb() and 0xFFFFFF)
+    val bgHex = String.format("%06X", cardBg.toArgb() and 0xFFFFFF)
     val webView = remember(doc, fgHex, bgHex) {
         WebView(context).apply {
             webViewClient = WebViewClient()
             settings.javaScriptEnabled = false
             settings.domStorageEnabled = false
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            setBackgroundColor(surface.toArgb())
+            setBackgroundColor(cardBg.toArgb())
             loadUrl("${doc.url}?embedded=1&fg=$fgHex&bg=$bgHex&t=" + System.currentTimeMillis())
         }
     }
@@ -596,25 +600,66 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
             webView.destroy()
         }
     }
-    HyperDialog(
-        show = true,
-        title = doc.title,
-        onDismiss = onDismiss,
-        centered = true,
-        bottomInset = 20.dp,
+    // 登录页本身处于独立 Dialog 窗口内，Miuix OverlayDialog 依赖外层 Scaffold 的 overlay 宿主，
+    // 在这一层挂不上宿主会不显示；这里自己开系统窗口（同 DemuSheetDialog / WindowConfirmDialog），
+    // 卡片仍走 Miuix 官方背景与圆角，保持 MX 观感。
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        AndroidView(
-            factory = { webView },
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(440.dp)
-                .clip(RoundedCornerShape(14.dp)),
-        )
-        Spacer(Modifier.height(14.dp))
-        DialogActionRow(
-            primaryText = "关闭",
-            onPrimary = onDismiss,
-        )
+                .fillMaxSize()
+                .imePadding()
+                .background(Color.Black.copy(alpha = 0.42f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .heightIn(max = 620.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(cardBg)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {},
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = doc.title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        color = onSurface,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    AndroidView(
+                        factory = { webView },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(440.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    DialogActionRow(
+                        primaryText = "关闭",
+                        onPrimary = onDismiss,
+                    )
+                }
+            }
+        }
     }
 }
 
