@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,12 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.widget.Toast
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -582,7 +583,7 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
             settings.domStorageEnabled = false
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            loadUrl(doc.url + "?t=" + System.currentTimeMillis())
+            loadUrl("${doc.url}?embedded=1&t=" + System.currentTimeMillis())
         }
     }
     DisposableEffect(doc) {
@@ -641,6 +642,13 @@ private fun AgreementRow(
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+    val linkColors = ButtonDefaults.textButtonColors(
+        color = Color.Transparent,
+        disabledColor = Color.Transparent,
+        textColor = primary,
+        disabledTextColor = muted,
+    )
+    val linkStyle = TextStyle(color = primary, fontSize = 13.5.sp, lineHeight = 19.sp)
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -654,34 +662,40 @@ private fun AgreementRow(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            val context = LocalContext.current
             Text(
                 text = "我已阅读并同意",
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp,
                 color = muted,
             )
+            Spacer(Modifier.width(2.dp))
             TextButton(
                 text = "《Demu 统一账户服务协议》",
-                onClick = {
-                    Toast.makeText(context, "正在打开服务协议", Toast.LENGTH_SHORT).show()
-                    onOpen(LegalDoc.Terms)
-                },
-                colors = ButtonDefaults.textButtonColors(),
+                onClick = { onOpen(LegalDoc.Terms) },
+                colors = linkColors,
+                insideMargin = PaddingValues(0.dp),
+                minWidth = 0.dp,
+                minHeight = 0.dp,
+                cornerRadius = 0.dp,
+                textStyle = linkStyle,
             )
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = "和",
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp,
                 color = muted,
             )
+            Spacer(Modifier.width(4.dp))
             TextButton(
                 text = "《隐私政策》",
-                onClick = {
-                    Toast.makeText(context, "正在打开隐私政策", Toast.LENGTH_SHORT).show()
-                    onOpen(LegalDoc.Privacy)
-                },
-                colors = ButtonDefaults.textButtonColors(),
+                onClick = { onOpen(LegalDoc.Privacy) },
+                colors = linkColors,
+                insideMargin = PaddingValues(0.dp),
+                minWidth = 0.dp,
+                minHeight = 0.dp,
+                cornerRadius = 0.dp,
+                textStyle = linkStyle,
             )
         }
     }
