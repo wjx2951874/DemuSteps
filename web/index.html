@@ -1113,6 +1113,11 @@ const Home = {
             <div class="menu-main"><div class="menu-t">执行记录</div></div>
             <van-icon name="arrow" class="menu-arrow" />
           </div>
+          <div class="menu-row" v-if="me" @click="openShortcut">
+            <van-icon name="link-o" class="menu-ico" />
+            <div class="menu-main"><div class="menu-t">快捷指令令牌</div><div class="menu-s">签发并管理 iOS 快捷指令授权</div></div>
+            <van-icon name="arrow" class="menu-arrow" />
+          </div>
           <div class="menu-row" v-if="me && isAdmin" @click="go('#/admin')">
             <van-icon name="manager-o" class="menu-ico" />
             <div class="menu-main"><div class="menu-t">管理后台</div></div>
@@ -2622,6 +2627,7 @@ const App = {
 const app = createApp(App);
 // 手写 hash 路由：给模板一个 go()，避免 van-cell 的 to= / 模板里的 location.hash 取不到
 app.config.globalProperties.go = (h) => { location.hash = h; };
+app.config.globalProperties.openShortcut = () => { location.href = "/shortcut/"; };
 app.use(vant).mount("#app");
 </script>
 </body>
