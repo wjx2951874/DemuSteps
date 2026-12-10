@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -672,13 +671,13 @@ private fun AgreementRow(
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+    val body2 = MiuixTheme.textStyles.body2
     val linkColors = ButtonDefaults.textButtonColors(
         color = Color.Transparent,
         disabledColor = Color.Transparent,
         textColor = primary,
         disabledTextColor = muted,
     )
-    val linkStyle = TextStyle(color = primary, fontSize = 13.5.sp, lineHeight = 19.sp)
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -694,9 +693,7 @@ private fun AgreementRow(
         ) {
             Text(
                 text = "我已阅读并同意",
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp,
-                color = muted,
+                style = body2.copy(color = muted),
             )
             Spacer(Modifier.width(2.dp))
             TextButton(
@@ -707,14 +704,12 @@ private fun AgreementRow(
                 minWidth = 0.dp,
                 minHeight = 0.dp,
                 cornerRadius = 0.dp,
-                textStyle = linkStyle,
+                textStyle = body2.copy(color = primary),
             )
             Spacer(Modifier.width(4.dp))
             Text(
                 text = "和",
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp,
-                color = muted,
+                style = body2.copy(color = muted),
             )
             Spacer(Modifier.width(4.dp))
             TextButton(
@@ -725,7 +720,7 @@ private fun AgreementRow(
                 minWidth = 0.dp,
                 minHeight = 0.dp,
                 cornerRadius = 0.dp,
-                textStyle = linkStyle,
+                textStyle = body2.copy(color = primary),
             )
         }
     }

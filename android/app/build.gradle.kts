@@ -25,8 +25,9 @@ android {
         // 19 = 0.6.15-beta：法律弹窗改回 Miuix HyperDialog，WebView 跟随 Miuix 主题配色
         // 20 = 0.6.16-beta：登录页处于独立 Dialog 层级，OverlayDialog 挂不上宿主；改系统独立窗口 + Miuix 卡片
         // 21 = 0.6.17-beta：法律弹窗改为 Miuix 底部贴边样式，修正账户协议登录方式残留
-        versionCode = 21
-        versionName = "0.6.17-beta"
+        // 22 = 0.6.18-beta：登录协议行统一 Miuix 主题 body2 字号，去掉自绘字号/行高与胶囊覆盖
+        versionCode = 22
+        versionName = "0.6.18-beta"
     }
 
     signingConfigs {
