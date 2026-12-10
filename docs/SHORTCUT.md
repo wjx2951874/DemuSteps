@@ -89,8 +89,8 @@
 | `[失败] 请求未携带令牌` | 没传 token | 检查 `?token=` 或变量是否为空 |
 | `[失败] 令牌无效/已吊销` | 令牌错/被吊销 | 重新登录，或到 `/shortcut/` 重新获取 |
 | `[失败] 服务维护中` | `status.service=down` | 等公告恢复 |
-| `[失败] mode 仅支持 fixed 与 random` | 模式拼错 | 固定写 `fixed`/`random` |
-| `[失败] 固定模式缺少 steps` | fixed 没带步数 | 补 `&steps=` |
+| `[失败] 步数模式仅支持 fixed 与 random` | 模式拼错 | 固定写 `fixed`/`random` |
+| `[失败] 固定步数模式缺少步数参数` | fixed 没带步数 | 补 `&steps=` |
 | `[失败] 步数必须在 1000 ~ 98800 之间` | 越界 | 按范围输入 |
 | `[失败] 未匹配到账号` | account 传了不存在的 id | 先拉 `/accounts` 看 id |
 | `[失败] Zepp Life 验证失败` | Zepp 账号/密码不对 | 核对后在网页重新绑定 |

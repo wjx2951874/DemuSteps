@@ -273,8 +273,8 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
             json={"identifier": identifier, "password": password},
             timeout=12,
         )
-    except Exception as exc:
-        return _text(f"[失败]\n无法连接账号服务（{type(exc).__name__}），请稍后重试")
+    except Exception:
+        return _text("[失败]\n网络连接失败，请检查网络后稍后重试")
     if resp.status_code != 200:
         detail = ""
         try:
@@ -421,7 +421,7 @@ async def set_settings(
 
     account_id = p.get("account_id") or p.get("account") or ""
     if str(account_id).strip() in ("", "all"):
-        return _text("[失败]\n缺少 account 参数，请先调用 /accounts 获取账号列表")
+        return _text("[失败]\n缺少账号参数，请先获取账号列表")
     try:
         aid = int(str(account_id).strip())
     except ValueError:
@@ -467,9 +467,9 @@ def run(
         return _text(f"[失败]\n服务维护中：{st.get('notice') or '请稍后重试'}")
 
     if mode not in ("fixed", "random"):
-        return _text("[失败]\nmode 仅支持 fixed（固定）与 random（随机）")
+        return _text("[失败]\n步数模式仅支持 fixed（固定）与 random（随机）")
     if mode == "fixed" and steps is None:
-        return _text("[失败]\n固定模式缺少 steps 参数")
+        return _text("[失败]\n固定步数模式缺少步数参数")
     if steps is not None and not (MIN_STEPS <= steps <= MAX_STEPS):
         return _text(f"[失败]\n步数必须在 {MIN_STEPS:,} ~ {MAX_STEPS:,} 之间")
 
@@ -493,7 +493,7 @@ def run(
         # 同账号冷却：30 秒内重复刷会被 Zepp 判异常，也能挡住并发轰炸
         left = _cooldown_left(acc.id)
         if left > 0:
-            results.append(f"{label}：刚刷过，{left} 秒后再点")
+            results.append(f"{label}：冷却中，请 {left} 秒后再试")
             continue
 
         # 占位 + 预扣（并发安全：先原子计次并落盘，再按新次数算费）
@@ -507,8 +507,8 @@ def run(
             zepp_user = decrypt_zepp_secret(acc.zepp_user)
             zepp_password = decrypt_zepp_secret(acc.zepp_password)
             msg, ok = _submit(zepp_user, zepp_password, plan)
-        except Exception as exc:
-            msg, ok = f"刷步调用异常：{type(exc).__name__}", False
+        except Exception:
+            msg, ok = "刷步调用异常，请稍后重试", False
 
         if ok:
             ok_count += 1
@@ -652,8 +652,8 @@ async def shortcut_signup_send(request: Request):
         return _text("[失败]\n邮箱格式不正确")
     try:
         r = requests.post(f"{ACCOUNT_BASE}/api/auth/send-code", json={"email": email}, timeout=12)
-    except Exception as exc:
-        return _text(f"[失败]\n验证码发送失败（{type(exc).__name__}），请稍后重试")
+    except Exception:
+        return _text("[失败]\n验证码发送失败，请检查网络后稍后重试")
     if r.status_code != 200:
         try:
             detail = r.json().get("detail") or ""
@@ -686,8 +686,8 @@ async def shortcut_signup(request: Request, db: Session = Depends(get_db)):
                   "username": username, "code": code},
             timeout=15,
         )
-    except Exception as exc:
-        return _text(f"[失败]\n无法连接注册服务（{type(exc).__name__}），请稍后重试")
+    except Exception:
+        return _text("[失败]\n网络连接失败，请检查网络后稍后重试")
     if r.status_code not in (200, 201):
         try:
             detail = r.json().get("detail") or ""
@@ -744,7 +744,7 @@ async def shortcut_bind(
     mine = db.query(ZeppAccount).filter(ZeppAccount.user_id == uid,
                                         ZeppAccount.zepp_fp == fp).first()
     if mine is not None:
-        return _text("[失败]\n这个 Zepp Life 账号你已经绑定过了，不用重复添加")
+        return _text("[失败]\n该 Zepp Life 账号已绑定在本账户，无需重复添加")
     other = db.query(ZeppAccount).filter(ZeppAccount.zepp_fp == fp,
                                          ZeppAccount.user_id != uid).first()
     force = str(p.get("force_rebind") or "").strip().lower() in ("1", "true", "yes", "on")
@@ -923,7 +923,7 @@ def shortcut_digest(request: Request, token: Optional[str] = Query(default=None)
         head = f"[成功]\n昨日 {len(labels)} 个账号刷步完成，共 {total:,} 步"
     lines = [head]
     if bad:
-        first = (bad[0].message or "原因没记下来")[:24]
+        first = (bad[0].message or "失败原因未记录")[:24]
         lines.append(f"另有 {len(bad)} 次失败（{first}）")
     lines.append(f"今日已用 {used} 次，每个账号各 {FREE_REQUESTS} 次额度，余额 {balance(db, uid)} 积分")
     if accts:
