@@ -1,11 +1,11 @@
 {
   "name": "DemuSteps",
-  "version": "0.6.23-beta",
-  "description": "Demu 刷步快捷指令：登录、刷步、账户概览、刷步记录、每日战报、兑换码；注册、绑定 Zepp 账号、充值、订单登记在网页完成。",
+  "version": "0.6.24-beta",
+  "description": "Demu 刷步快捷指令：登录、刷步、账户概览、刷步记录、每日战报、兑换码、修改随机区间、绑号、充值与订单登记；注册在网页完成。",
   "color": "blue",
   "glyph": 59511,
   "actions": [
-    {"comment": "① 登录：账号密码换长期令牌。令牌本次运行内使用；跨次持久化见 SHORTCUT.md 文件缓存一节。"},
+    {"comment": "① 登录：账号密码换长期令牌。令牌本次运行内使用；跨次持久化见 BUILD-GUIDE.md 文件缓存一节。"},
     {"ask": "Demu 邮箱或用户名", "kind": "Text", "as": "ident"},
     {"ask": "Demu 密码", "kind": "Text", "as": "password"},
     {"get_url": "https://step.handemu.com/api/shortcut/login", "method": "POST",
@@ -16,7 +16,7 @@
       {"exit": true}
     ]},
 
-    {"comment": "② 主菜单：刷步 / 概览 / 记录 / 战报 / 兑换码 / 网页功能"},
+    {"comment": "② 主菜单"},
     {"menu": "选择功能", "cases": {
       "刷步": [
         {"get_url": "https://step.handemu.com/api/shortcut/accounts?token={{token}}", "as": "accText"},
@@ -54,7 +54,39 @@
           "json": {"token": "{{token}}", "code": "{{code}}"}, "as": "redeem"},
         {"show": "{{redeem}}"}
       ],
-      "绑定账号 / 充值 / 订单": [
+      "修改随机区间": [
+        {"get_url": "https://step.handemu.com/api/shortcut/settings?token={{token}}", "as": "setText"},
+        {"split": "{{setText}}", "separator": "New Lines", "as": "setLines"},
+        {"choose": "{{setLines}}", "prompt": "选择账号", "as": "setPicked"},
+        {"split": "{{setPicked}}", "separator": "|", "as": "setParts"},
+        {"item": "{{setParts}}", "which": "First Item", "as": "setAccountId"},
+        {"ask": "随机下限（1000~98800）", "kind": "Number", "as": "rMin"},
+        {"ask": "随机上限（1000~98800）", "kind": "Number", "as": "rMax"},
+        {"get_url": "https://step.handemu.com/api/shortcut/settings", "method": "POST",
+          "json": {"token": "{{token}}", "account_id": "{{setAccountId}}", "random_min": "{{rMin}}", "random_max": "{{rMax}}"},
+          "as": "setRes"},
+        {"show": "{{setRes}}"}
+      ],
+      "绑定 Zepp 账号": [
+        {"ask": "Zepp Life 账号（手机号/邮箱）", "kind": "Text", "as": "zeppUser"},
+        {"ask": "Zepp Life 密码", "kind": "Text", "as": "zeppPwd"},
+        {"ask": "备注名（可留空）", "kind": "Text", "as": "note"},
+        {"get_url": "https://step.handemu.com/api/shortcut/bind", "method": "POST",
+          "json": {"token": "{{token}}", "zepp_user": "{{zeppUser}}", "zepp_password": "{{zeppPwd}}", "note": "{{note}}"},
+          "as": "bindRes"},
+        {"show": "{{bindRes}}"}
+      ],
+      "充值引导": [
+        {"get_url": "https://step.handemu.com/api/shortcut/recharge?token={{token}}", "as": "recharge"},
+        {"show": "{{recharge}}"}
+      ],
+      "订单登记": [
+        {"ask": "爱发电订单号（至少 10 位）", "kind": "Text", "as": "orderNo"},
+        {"get_url": "https://step.handemu.com/api/shortcut/order", "method": "POST",
+          "json": {"token": "{{token}}", "order_no": "{{orderNo}}"}, "as": "orderRes"},
+        {"show": "{{orderRes}}"}
+      ],
+      "注册 / 其他": [
         {"open_url": "https://step.handemu.com/"}
       ]
     }}
