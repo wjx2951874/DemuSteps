@@ -1,3 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="theme-color" content="#0e1014" />
+<title>DemuSteps 安装单 · 照着拼快捷指令</title>
+<style>
+  :root{--bg:#0e1014;--card:#171a21;--card2:#1d2129;--line:#2a2f3a;--fg:#eef1f6;--dim:#98a0ae;
+        --ok:#31c46b;--bad:#ff5c5c;--accent:#3b8cff;--warn:#ffb020}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.62 -apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+       padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 40px)}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .lead{color:var(--dim);font-size:13px;margin-bottom:14px}
+  nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+  nav.toc a{font-size:12px;color:var(--dim);border:1px solid var(--line);padding:6px 10px;border-radius:999px;text-decoration:none}
+  nav.toc a:active{color:var(--fg);border-color:var(--accent)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 14px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  h2 .tag{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-weight:400}
+  p{margin:8px 0;color:#c8cfdb;font-size:14px}
+  code,kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px}
+  .box{position:relative;background:#0b0d12;border:1px solid var(--line);border-radius:12px;
+       padding:12px 44px 12px 12px;margin:8px 0;white-space:pre-wrap;word-break:break-all;
+       font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;color:#dfe6f2}
+  .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
+        font-size:11px;border-radius:8px;padding:5px 9px;cursor:pointer}
+  .copy:active{color:var(--fg)}
+  .copy.ok{color:var(--ok);border-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:500;font-size:12px}
+  td code{color:#9ecbff}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin:8px 0}
+  .kv span:first-child{color:var(--dim)}
+  .note{border-left:3px solid var(--warn);padding:6px 0 6px 10px;margin:10px 0;color:#e7d5b3;font-size:13px}
+  .tip{border-left:3px solid var(--ok);padding:6px 0 6px 10px;margin:10px 0;color:#c3e6d0;font-size:13px}
+  .bad{border-left:3px solid var(--bad);padding:6px 0 6px 10px;margin:10px 0;color:#f2c9c9;font-size:13px}
+  .step{display:flex;gap:10px;margin:10px 0}
+  .step .n{flex:0 0 26px;height:26px;border-radius:8px;background:#20262f;border:1px solid var(--line);
+           display:grid;place-items:center;font-size:12px;color:var(--dim)}
+  .step .c{flex:1}
+  .step .c b{color:#e8edf6}
+  footer{color:var(--dim);font-size:11px;text-align:center;margin-top:20px}
+  .copyall{display:block;width:100%;margin:4px 0 18px;padding:12px;border-radius:14px;border:1px solid var(--accent);
+           background:#16233a;color:#9ecbff;font:inherit;font-size:14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DemuSteps 安装单</h1>
+  <div class="lead">分阶段一条线照着拼 · 每步动作与参数可一键复制 · 与手册、一键刷步页同一套接口</div>
+  <nav class="toc">
+    <a href="/shortcut/build/" style="border-color:#3b8cff;color:#9ecbff">线性安装单（本页）</a>
+    <a href="/shortcut/manual/">动作手册</a>
+    <a href="/shortcut/copy/">旧版文案库</a>
+    <a href="/quick/">一键刷步页</a>
+    <a href="/shortcut/">令牌管理</a>
+  </nav>
+  <button class="copyall" id="copyAll">复制整份步骤</button>
+
   <section>
     <h2>阶段 0 · 准备 <span class="tag">1 步</span></h2>
     <p class="goal">产出：一个空快捷指令</p>
