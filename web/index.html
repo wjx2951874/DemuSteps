@@ -152,6 +152,15 @@
   .dlg-body { padding: 6px 18px 16px; max-height: 60vh; overflow-y: auto; }
   .dlg-foot { padding: 0 18px 18px; }
 
+  /* 使用教程弹窗：分节正文 */
+  .guide-sec { font-size: 14px; font-weight: 700; margin: 14px 0 6px; }
+  .guide-sec:first-child { margin-top: 2px; }
+  .guide-p { font-size: 13px; line-height: 1.7; color: var(--text); margin: 4px 0; }
+  .guide-list { margin: 4px 0; padding-left: 18px; }
+  .guide-list li { font-size: 13px; line-height: 1.7; margin: 4px 0; }
+  .guide-note { font-size: 12px; line-height: 1.6; color: var(--muted); margin: 8px 0; padding: 10px 12px; background: rgba(127,127,127,.08); border-radius: 10px; }
+  .guide-p a { color: var(--brand); }
+
   .rec-card { background: var(--card); margin: 0 16px 10px; border-radius: 14px; padding: 12px 14px;
     display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 8px rgba(23,43,90,.04); cursor: pointer; }
   .rec-dot { width: 4px; align-self: stretch; border-radius: 3px; flex-shrink: 0; }
@@ -912,7 +921,7 @@ const Home = {
     function logout() { localStorage.removeItem("demu_token"); localStorage.removeItem("demu_me"); location.hash = "#/login"; }
 
     /* ---------- 账户资料 / 外观 / 密码 / 邮箱 ---------- */
-    const profileDlg = ref(false), themeDlg = ref(false), pwdDlg = ref(false), emailDlg = ref(false);
+    const profileDlg = ref(false), themeDlg = ref(false), pwdDlg = ref(false), emailDlg = ref(false), guideDlg = ref(false);
     const nickInput = ref(""), saving = ref(false);
     const oldPwd = ref(""), newPwd = ref("");
     const oldCode = ref(""), newCode = ref(""), newEmail = ref(""), cd1 = ref(0), cd2 = ref(0);
@@ -995,7 +1004,7 @@ const Home = {
       newAcctDlg, acctForm,
       loadAll, runSingle, doSingle, openBatch, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, ruleSummary, nextRun, openRuleRecords,
       addAccount, logout, isAdmin, maskAccount,
-      profileDlg, themeDlg, pwdDlg, emailDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
+      profileDlg, themeDlg, pwdDlg, emailDlg, guideDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail };
   },
   template: `
@@ -1114,6 +1123,7 @@ const Home = {
           <div class="menu-row" @click="themeDlg = true"><van-icon name="eye-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">外观</div></div><div class="menu-val">{{ themeLabel }}</div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="pwdDlg = true"><van-icon name="lock" class="menu-ico" /><div class="menu-main"><div class="menu-t">修改密码</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="emailDlg = true"><van-icon name="envelop-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">换绑邮箱</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="guideDlg = true"><van-icon name="info-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">使用教程</div><div class="menu-s">Zepp 绑定 · 刷步 · 定时 · 快捷指令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
         </div>
 
         <div class="menu-card" style="margin-top:14px">
@@ -1169,6 +1179,55 @@ const Home = {
             </div>
           </div>
           <div class="dlg-foot"><van-button type="primary" block round :loading="saving" @click="changeEmail">确认换绑</van-button></div>
+        </van-popup>
+
+        <van-popup v-model:show="guideDlg" round position="center" style="width:88%;max-width:420px;border-radius:20px">
+          <div class="dlg-head"><span class="dlg-title">使用教程</span><van-icon name="cross" class="dlg-close" @click="guideDlg = false" /></div>
+          <div class="dlg-body">
+            <div class="guide-sec">一、先在 Zepp Life 绑定要展示的平台</div>
+            <div class="guide-p">Demu 只负责修改你 Zepp Life 账户内的步数；步数要出现在微信运动、支付宝运动等平台，需要先在 Zepp Life 里完成第三方绑定授权。</div>
+            <ol class="guide-list">
+              <li>在应用商店下载「Zepp Life（原小米运动）」，用中国大陆手机号或邮箱注册，并设置登录密码。请勿使用小米账号、微信、QQ 等一键登录方式，否则 Demu 无法用账号密码绑定。</li>
+              <li>打开 Zepp Life，进入「我的 → 第三方接入」，选择要同步的平台：微信按提示关注「华米科技」公众号并完成绑定；支付宝跳转到支付宝后点击「确认授权」。</li>
+              <li>首次绑定后通常需要等待约 24 小时才开始同步，建议在 8:00–21:00 操作。数据存在延迟，请直接到对应平台的运动页面查看结果。</li>
+            </ol>
+            <div class="guide-note">QQ 运动暂不支持通过本服务同步；个别账号如被平台风控，可能出现步数不同步（绿色能量等其他功能可能正常），需等待平台恢复。</div>
+
+            <div class="guide-sec">二、在 Demu 绑定 Zepp Life 账号</div>
+            <ol class="guide-list">
+              <li>在网页或 App 注册并登录 Demu 账户。</li>
+              <li>新增账号：填写 Zepp Life 的手机号 / 邮箱、登录密码和备注（如「主号」），提交后系统会先校验账号密码是否正确。</li>
+              <li>绑定一个 Zepp Life 账号扣 5 积分；新注册赠送 10 积分试用。一个 Zepp Life 账号只能绑定在一个 Demu 账户下。</li>
+            </ol>
+
+            <div class="guide-sec">三、手动刷步</div>
+            <ol class="guide-list">
+              <li>在账号卡片选择「刷步」，可选择固定步数，或在随机区间内自动取值。</li>
+              <li>提交后等待结果；成功后步数写入 Zepp Life，再按第一节所述同步到已绑定的第三方平台。</li>
+              <li>在「执行记录」里查看每次刷步的步数、时间、来源与结果；失败会显示原因。</li>
+            </ol>
+
+            <div class="guide-sec">四、定时自动化</div>
+            <ol class="guide-list">
+              <li>新建规则，选择生效账号、步数方式和执行时间（每天 / 每周指定日期 / 每月指定日期），保存后规则自动生效。</li>
+              <li>到点系统自动执行；可在记录中查看执行情况，规则可随时开关、编辑或删除。</li>
+            </ol>
+
+            <div class="guide-sec">五、iOS 快捷指令方式</div>
+            <div class="guide-p">除 App 和网页外，iPhone 上也可通过「快捷指令」调用服务：</div>
+            <ol class="guide-list">
+              <li>打开令牌页 <a href="https://step.handemu.com/shortcut/" target="_blank">https://step.handemu.com/shortcut/</a> ，用 Demu 账户登录，生成一条长期令牌并复制。令牌只保存摘要、不保存你的 Zepp Life 密码，可随时在该页面吊销。</li>
+              <li>在 iOS「快捷指令」App 中拼装动作：登录校验 → 拉取账号清单 → 选择账号 → 选择步数方式 → 调用刷步接口 → 显示结果。</li>
+              <li>可将快捷指令添加到主屏幕或小组件，一步点开；也可在「自动化」中设置每天定时运行。若令牌泄露，回到令牌页吊销后重新生成即可。</li>
+            </ol>
+
+            <div class="guide-sec">六、常见问题</div>
+            <div class="guide-p"><b>提交成功但平台看不到步数：</b>先确认 Zepp Life 内第三方已绑定且已满 24 小时；数据存在延迟，稍后再到对应平台查看；再核对 Zepp Life 账号密码是否填写正确。</div>
+            <div class="guide-p"><b>提示「账号或密码错误」：</b>确认 Zepp Life 是用账号密码登录，而非微信 / 小米账号一键登录；可在 Zepp Life 内重置密码后再填。</div>
+            <div class="guide-p"><b>提示积分不足：</b>进入「积分中心」通过兑换码或爱发电订单充值；失败的刷步不扣费。</div>
+            <div class="guide-p"><b>长期不同步：</b>可在 Zepp Life 内注销账号后重新注册，并重新完成第三方绑定，再回到 Demu 绑定。</div>
+            <div class="guide-note">服务规则按当前方案执行，平台保留调整权；具体积分与扣费规则以「积分中心」展示为准。</div>
+          </div>
         </van-popup>
       </div>
 

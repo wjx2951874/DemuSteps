@@ -133,16 +133,19 @@ fun SettingsTab(
     var crashPage by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashText = PlatformHooks.readCrash() }
+    // 使用教程二级页
+    var guidePage by remember { mutableStateOf(false) }
     // 二级页走独立窗口：主界面顶栏/底栏不再隐藏（隐藏即重排，退出时就是那一下闪）
-    LaunchedEffect(accountPage, adminPage, pointsPage, crashPage) {
-        onSubPageChange(accountPage || adminPage || pointsPage || crashPage)
+    LaunchedEffect(accountPage, adminPage, pointsPage, crashPage, guidePage) {
+        onSubPageChange(accountPage || adminPage || pointsPage || crashPage || guidePage)
     }
     // 系统返回：二级页返回列表，不直接退出应用
-    DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
+    DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage || guidePage) {
         if (accountPage) accountPage = false
         if (adminPage) adminPage = false
         if (pointsPage) pointsPage = false
         if (crashPage) crashPage = false
+        if (guidePage) guidePage = false
     }
 
     val sScroll = rememberScrollState()
@@ -150,6 +153,7 @@ fun SettingsTab(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val crashScroll = MiuixScrollBehavior()
     val accountScroll = MiuixScrollBehavior()
+    val guideScroll = MiuixScrollBehavior()
     // 滚动 tick：只服务液态玻璃 backdrop 重录；非液态模式短路，避免每帧整屏重绘
     LaunchedEffect(sScroll, barStyle) {
         if (barStyle != 2) return@LaunchedEffect
@@ -241,6 +245,63 @@ fun SettingsTab(
                         modifier = Modifier.weight(1f),
                     ) { Text("清除") }
                 }
+            }
+        }
+        }
+    } else if (guidePage) {
+        SubPageWindow(show = true, onDismiss = { guidePage = false }) {
+        Scaffold(
+            containerColor = MiuixTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxSize().nestedScroll(guideScroll.nestedScrollConnection),
+            topBar = {
+                TopAppBar(
+                    largeTitle = "使用教程",
+                    scrollBehavior = guideScroll,
+                    title = "使用教程",
+                    navigationIcon = { MiuixBackButton(onClick = { guidePage = false }) },
+                )
+            },
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                GuideSectionTitle("一、先在 Zepp Life 绑定要展示的平台")
+                GuideBody("Demu 只负责修改你 Zepp Life 账户内的步数；步数要出现在微信运动、支付宝运动等平台，需要先在 Zepp Life 里完成第三方绑定授权。")
+                GuideBody("1. 在应用商店下载「Zepp Life（原小米运动）」，用中国大陆手机号或邮箱注册，并设置登录密码。请勿使用小米账号、微信、QQ 等一键登录方式，否则 Demu 无法用账号密码绑定。")
+                GuideBody("2. 打开 Zepp Life，进入「我的 → 第三方接入」，选择要同步的平台：微信按提示关注「华米科技」公众号并完成绑定；支付宝跳转到支付宝后点击「确认授权」。")
+                GuideBody("3. 首次绑定后通常需要等待约 24 小时才开始同步，建议在 8:00–21:00 操作。数据存在延迟，请直接到对应平台的运动页面查看结果。")
+                GuideNote("QQ 运动暂不支持通过本服务同步；个别账号如被平台风控，可能出现步数不同步（绿色能量等其他功能可能正常），需等待平台恢复。")
+
+                GuideSectionTitle("二、在 Demu 绑定 Zepp Life 账号")
+                GuideBody("1. 在网页或 App 注册并登录 Demu 账户。")
+                GuideBody("2. 新增账号：填写 Zepp Life 的手机号 / 邮箱、登录密码和备注（如「主号」），提交后系统会先校验账号密码是否正确。")
+                GuideBody("3. 绑定一个 Zepp Life 账号扣 5 积分；新注册赠送 10 积分试用。一个 Zepp Life 账号只能绑定在一个 Demu 账户下。")
+
+                GuideSectionTitle("三、手动刷步")
+                GuideBody("1. 在账号卡片选择「刷步」，可选择固定步数，或在随机区间内自动取值。")
+                GuideBody("2. 提交后等待结果；成功后步数写入 Zepp Life，再按第一节所述同步到已绑定的第三方平台。")
+                GuideBody("3. 在「执行记录」里查看每次刷步的步数、时间、来源与结果；失败会显示原因。")
+
+                GuideSectionTitle("四、定时自动化")
+                GuideBody("1. 新建规则，选择生效账号、步数方式和执行时间（每天 / 每周指定日期 / 每月指定日期），保存后规则自动生效。")
+                GuideBody("2. 到点系统自动执行；可在记录中查看执行情况，规则可随时开关、编辑或删除。")
+
+                GuideSectionTitle("五、iOS 快捷指令方式")
+                GuideBody("除 App 和网页外，iPhone 上也可通过「快捷指令」调用服务：")
+                GuideBody("1. 打开令牌页 https://step.handemu.com/shortcut/ ，用 Demu 账户登录，生成一条长期令牌并复制。令牌只保存摘要、不保存你的 Zepp Life 密码，可随时在该页面吊销。")
+                GuideBody("2. 在 iOS「快捷指令」App 中拼装动作：登录校验 → 拉取账号清单 → 选择账号 → 选择步数方式 → 调用刷步接口 → 显示结果。")
+                GuideBody("3. 可将快捷指令添加到主屏幕或小组件，一步点开；也可在「自动化」中设置每天定时运行。若令牌泄露，回到令牌页吊销后重新生成即可。")
+
+                GuideSectionTitle("六、常见问题")
+                GuideBody("提交成功但平台看不到步数：先确认 Zepp Life 内第三方已绑定且已满 24 小时；数据存在延迟，稍后再到对应平台查看；再核对 Zepp Life 账号密码是否填写正确。")
+                GuideBody("提示「账号或密码错误」：确认 Zepp Life 是用账号密码登录，而非微信 / 小米账号一键登录；可在 Zepp Life 内重置密码后再填。")
+                GuideBody("提示积分不足：进入「积分中心」通过兑换码或爱发电订单充值；失败的刷步不扣费。")
+                GuideBody("长期不同步：可在 Zepp Life 内注销账号后重新注册，并重新完成第三方绑定，再回到 Demu 绑定。")
+                GuideNote("服务规则按当前方案执行，平台保留调整权；具体积分与扣费规则以「积分中心」展示为准。")
             }
         }
         }
@@ -528,6 +589,11 @@ fun SettingsTab(
                 title = "隐私政策",
                 onClick = { browse("https://step.handemu.com/legal/privacy") },
             )
+            ArrowPreference(
+                title = "使用教程",
+                summary = "Zepp 绑定 · 刷步 · 定时 · 快捷指令",
+                onClick = { guidePage = true },
+            )
             if (crashText != null) {
                 ArrowPreference(
                     title = "崩溃日志",
@@ -566,6 +632,42 @@ private fun InfoRow(title: String, value: String) {
             text = value,
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+/** 教程小节标题：body1 加粗 */
+@Composable
+private fun GuideSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.body1,
+        fontWeight = FontWeight.Bold,
+        color = MiuixTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
+    )
+}
+
+/** 教程正文：body2 常规行距 */
+@Composable
+private fun GuideBody(text: String) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(vertical = 3.dp),
+    )
+}
+
+/** 教程备注：浅灰卡片 + 次要色小字 */
+@Composable
+private fun GuideNote(text: String) {
+    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+            modifier = Modifier.padding(12.dp),
         )
     }
 }
