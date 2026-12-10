@@ -630,7 +630,7 @@ const Home = {
     try { _meRaw = JSON.parse(localStorage.getItem("demu_me") || "null"); } catch (e) { localStorage.removeItem("demu_me"); }
     const me = ref(_meRaw);
     const points = ref(HomeCache.points || null);
-    const active = ref(0);
+    const active = ref(HomeTab.active);
     const loading = ref(false);
     const announcement = ref("");
     // 刷步
@@ -1133,7 +1133,7 @@ const Home = {
         </div>
         <div class="about-line">Demu 刷步 · 网页版</div>
 
-        <van-popup v-model:show="profileDlg" round position="center" style="width:88%;border-radius:20px">
+        <van-popup teleport="body" v-model:show="profileDlg" round position="center" style="width:88%;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">编辑资料</span><van-icon name="cross" class="dlg-close" @click="profileDlg = false" /></div>
           <div class="dlg-body">
             <div style="display:flex;align-items:center;gap:12px;margin:6px 0 16px">
@@ -1150,7 +1150,7 @@ const Home = {
           <div class="dlg-foot"><van-button type="primary" block round :loading="saving" @click="saveProfile">保存</van-button></div>
         </van-popup>
 
-        <van-popup v-model:show="themeDlg" round position="bottom">
+        <van-popup teleport="body" v-model:show="themeDlg" round position="bottom">
           <div class="dlg-head"><span class="dlg-title">外观</span><van-icon name="cross" class="dlg-close" @click="themeDlg = false" /></div>
           <div class="dlg-body">
             <div class="pick-row" :class="{ on: theme === 'auto' }" @click="setTheme('auto')">跟随系统</div>
@@ -1159,7 +1159,7 @@ const Home = {
           </div>
         </van-popup>
 
-        <van-popup v-model:show="pwdDlg" round position="center" style="width:88%;border-radius:20px">
+        <van-popup teleport="body" v-model:show="pwdDlg" round position="center" style="width:88%;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">修改密码</span><van-icon name="cross" class="dlg-close" @click="pwdDlg = false" /></div>
           <div class="dlg-body">
             <div class="form-sec">
@@ -1170,7 +1170,7 @@ const Home = {
           <div class="dlg-foot"><van-button type="primary" block round :loading="saving" @click="changePwd">保存</van-button></div>
         </van-popup>
 
-        <van-popup v-model:show="emailDlg" round position="center" style="width:88%;border-radius:20px">
+        <van-popup teleport="body" v-model:show="emailDlg" round position="center" style="width:88%;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">换绑邮箱</span><van-icon name="cross" class="dlg-close" @click="emailDlg = false" /></div>
           <div class="dlg-body">
             <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">需要旧邮箱和新邮箱各收一次验证码，一个月只能改一次。</div>
@@ -1183,7 +1183,7 @@ const Home = {
           <div class="dlg-foot"><van-button type="primary" block round :loading="saving" @click="changeEmail">确认换绑</van-button></div>
         </van-popup>
 
-        <van-popup v-model:show="guideDlg" round position="center" style="width:88%;max-width:420px;border-radius:20px">
+        <van-popup teleport="body" v-model:show="guideDlg" round position="center" style="width:88%;max-width:420px;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">使用教程</span><van-icon name="cross" class="dlg-close" @click="guideDlg = false" /></div>
           <div class="dlg-body">
             <div class="guide-sec">一、先在 Zepp Life 绑定要展示的平台</div>
@@ -1237,20 +1237,9 @@ const Home = {
         </van-popup>
       </div>
 
-      <van-tabbar v-model="active" fixed placeholder safe-area-inset-bottom>
-        <van-tabbar-item>
-          <template #icon>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/></svg>
-          </template>
-          刷步
-        </van-tabbar-item>
-        <van-tabbar-item icon="clock-o">自动化</van-tabbar-item>
-        <van-tabbar-item icon="setting-o">设置</van-tabbar-item>
-      </van-tabbar>
-
       <van-action-sheet v-model:show="acctMenu" :actions="acctMenuActions" cancel-text="取消" />
 
-      <van-popup v-model:show="stepsDlg" round position="bottom">
+      <van-popup teleport="body" v-model:show="stepsDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">同步步数</span><van-icon name="cross" class="dlg-close" @click="stepsDlg = false" /></div>
         <div class="dlg-body">
           <div class="mode-row">
@@ -1265,7 +1254,7 @@ const Home = {
         <div class="dlg-foot"><van-button type="primary" block round @click="doSingle">开始同步</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="batchDlg" round position="bottom">
+      <van-popup teleport="body" v-model:show="batchDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">全部账号刷步</span><van-icon name="cross" class="dlg-close" @click="batchDlg = false" /></div>
         <div class="dlg-body">
           <div class="form-sec"><van-field v-model="batchSteps" type="number" label="步数" placeholder="1000 ~ 98800" /></div>
@@ -1274,7 +1263,7 @@ const Home = {
         <div class="dlg-foot"><van-button type="primary" block round @click="runBatch">开始同步</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="newAcctDlg" round position="bottom">
+      <van-popup teleport="body" v-model:show="newAcctDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">绑定 Zepp Life 账号</span><van-icon name="cross" class="dlg-close" @click="newAcctDlg = false" /></div>
         <div class="dlg-body">
           <div class="form-sec">
@@ -1288,7 +1277,7 @@ const Home = {
         <div class="dlg-foot"><van-button type="primary" block round @click="addAccount">验证并绑定</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="acctEditDlg" round position="bottom">
+      <van-popup teleport="body" v-model:show="acctEditDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">编辑账号</span><van-icon name="cross" class="dlg-close" @click="acctEditDlg = false" /></div>
         <div class="dlg-body">
           <div class="form-sec">
@@ -1302,7 +1291,7 @@ const Home = {
         <div class="dlg-foot"><van-button type="primary" block round @click="saveAcct">保存</van-button></div>
       </van-popup>
 
-      <van-popup v-model:show="ruleDlg" round position="bottom" style="height:92%">
+      <van-popup teleport="body" v-model:show="ruleDlg" round position="bottom" style="height:92%">
         <div class="sheet-sticky">
           <div class="dlg-head"><span class="dlg-title">{{ ruleEditingId != null ? '编辑规则' : '新建规则' }}</span><van-icon name="cross" class="dlg-close" @click="ruleDlg = false" /></div>
         </div>
@@ -1763,7 +1752,7 @@ const Points = {
       </div>
 
       <!-- 积分规则弹窗（含老用户补发） -->
-      <van-popup v-model:show="rulesDlg" round position="center" style="width:90%;border-radius:18px;max-height:82vh">
+      <van-popup teleport="body" v-model:show="rulesDlg" round position="center" style="width:90%;border-radius:18px;max-height:82vh">
         <div class="dlg-head"><span class="dlg-title">积分规则</span><van-icon name="cross" class="dlg-close" @click="rulesDlg = false" /></div>
         <div class="dlg-body">
           <div style="font-size:13px;line-height:1.8;color:var(--text);white-space:pre-line">{{ rulesText }}</div>
@@ -2394,7 +2383,7 @@ const Admin = {
         </van-tab>
       </van-tabs>
 
-      <van-popup v-model:show="detailShow" position="bottom" round :style="{ height: '88%', maxWidth: '480px', left: '50%', transform: 'translateX(-50%)', overflowY: 'auto' }">
+      <van-popup teleport="body" v-model:show="detailShow" position="bottom" round :style="{ height: '88%', maxWidth: '480px', left: '50%', transform: 'translateX(-50%)', overflowY: 'auto' }">
         <div v-if="!detail" class="empty" style="padding:36px 0">读取中…</div>
         <template v-else>
           <div style="padding:14px 16px 6px">
@@ -2583,11 +2572,17 @@ const RuleEdit = { setup() { return {}; }, template: `<div></div>` };
 return { Login, Register, Forgot, LegalPage, Home, Points, Records, RuleEdit, Admin };
 })();
 
+// 底栏当前分区（0 刷步 / 1 自动化 / 2 设置），根级常驻底栏与 Home 共享；须置于组件 IIFE 之外，App 才能访问
+const HomeTab = reactive({ active: 0 });
+
 const App = {
   setup() {
     const route = ref(location.hash || "#/login");
     window.addEventListener("hashchange", () => { route.value = location.hash || "#/login"; window.scrollTo(0, 0); });
-    return { route };
+    const mainRoutes = ["#/home", "#/points", "#/records", "#/admin"];
+    const inMain = computed(() => mainRoutes.includes(route.value));
+    function goTab(n) { HomeTab.active = n; location.hash = "#/home"; }
+    return { route, inMain, goTab, homeTab: HomeTab };
   },
   template: `
     <Login v-if="route === '#/login'" />
@@ -2595,11 +2590,23 @@ const App = {
     <Forgot v-else-if="route === '#/forgot'" />
     <LegalPage v-else-if="route === '#/terms'" doc="terms" />
     <LegalPage v-else-if="route === '#/privacy'" doc="privacy" />
-    <Home v-else-if="route === '#/home'" />
-    <Points v-else-if="route === '#/points'" />
-    <Records v-else-if="route === '#/records'" />
-    <Admin v-else-if="route === '#/admin'" />
-    <Home v-else />
+    <template v-else>
+      <Home v-if="route === '#/home'" />
+      <Points v-else-if="route === '#/points'" />
+      <Records v-else-if="route === '#/records'" />
+      <Admin v-else-if="route === '#/admin'" />
+      <Home v-else />
+      <van-tabbar v-if="inMain" :active="homeTab.active" fixed placeholder safe-area-inset-bottom>
+        <van-tabbar-item @click="goTab(0)">
+          <template #icon>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/></svg>
+          </template>
+          刷步
+        </van-tabbar-item>
+        <van-tabbar-item icon="clock-o" @click="goTab(1)">自动化</van-tabbar-item>
+        <van-tabbar-item icon="setting-o" @click="goTab(2)">设置</van-tabbar-item>
+      </van-tabbar>
+    </template>
   `,
   components: { Login, Register, Forgot, LegalPage, Home, Points, Records, Admin },
 };
