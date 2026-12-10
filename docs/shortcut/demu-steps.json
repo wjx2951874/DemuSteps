@@ -1,0 +1,62 @@
+{
+  "name": "DemuSteps",
+  "version": "0.6.23-beta",
+  "description": "Demu 刷步快捷指令：登录、刷步、账户概览、刷步记录、每日战报、兑换码；注册、绑定 Zepp 账号、充值、订单登记在网页完成。",
+  "color": "blue",
+  "glyph": 59511,
+  "actions": [
+    {"comment": "① 登录：账号密码换长期令牌。令牌本次运行内使用；跨次持久化见 SHORTCUT.md 文件缓存一节。"},
+    {"ask": "Demu 邮箱或用户名", "kind": "Text", "as": "ident"},
+    {"ask": "Demu 密码", "kind": "Text", "as": "password"},
+    {"get_url": "https://step.handemu.com/api/shortcut/login", "method": "POST",
+      "json": {"identifier": "{{ident}}", "password": "{{password}}", "label": "iPhone 快捷指令"},
+      "as": "token"},
+    {"if": ["{{token}}", "contains", "[失败]"], "then": [
+      {"show": "{{token}}"},
+      {"exit": true}
+    ]},
+
+    {"comment": "② 主菜单：刷步 / 概览 / 记录 / 战报 / 兑换码 / 网页功能"},
+    {"menu": "选择功能", "cases": {
+      "刷步": [
+        {"get_url": "https://step.handemu.com/api/shortcut/accounts?token={{token}}", "as": "accText"},
+        {"split": "{{accText}}", "separator": "New Lines", "as": "accLines"},
+        {"choose": "{{accLines}}", "prompt": "选择账号", "as": "picked"},
+        {"split": "{{picked}}", "separator": "|", "as": "accParts"},
+        {"item": "{{accParts}}", "which": "First Item", "as": "accountId"},
+        {"menu": "步数方式", "cases": {
+          "随机步数": [
+            {"get_url": "https://step.handemu.com/api/shortcut/run?token={{token}}&account={{accountId}}&mode=random", "as": "runResult"},
+            {"show": "{{runResult}}"}
+          ],
+          "指定步数": [
+            {"ask": "步数（1000~98800）", "kind": "Number", "as": "steps"},
+            {"get_url": "https://step.handemu.com/api/shortcut/run?token={{token}}&account={{accountId}}&mode=fixed&steps={{steps}}", "as": "runResult"},
+            {"show": "{{runResult}}"}
+          ]
+        }}
+      ],
+      "账户概览": [
+        {"get_url": "https://step.handemu.com/api/shortcut/me?token={{token}}", "as": "me"},
+        {"show": "{{me}}"}
+      ],
+      "刷步记录": [
+        {"get_url": "https://step.handemu.com/api/shortcut/logs?token={{token}}&limit=10", "as": "logs"},
+        {"show": "{{logs}}"}
+      ],
+      "每日战报": [
+        {"get_url": "https://step.handemu.com/api/shortcut/digest?token={{token}}", "as": "digest"},
+        {"show": "{{digest}}"}
+      ],
+      "兑换码": [
+        {"ask": "兑换码", "kind": "Text", "as": "code"},
+        {"get_url": "https://step.handemu.com/api/shortcut/redeem", "method": "POST",
+          "json": {"token": "{{token}}", "code": "{{code}}"}, "as": "redeem"},
+        {"show": "{{redeem}}"}
+      ],
+      "绑定账号 / 充值 / 订单": [
+        {"open_url": "https://step.handemu.com/"}
+      ]
+    }}
+  ]
+}
