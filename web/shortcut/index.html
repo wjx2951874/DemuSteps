@@ -55,6 +55,8 @@
     <input id="identifier" type="text" autocomplete="username" placeholder="邮箱或用户名" />
     <label>密码</label>
     <input id="password" type="password" autocomplete="current-password" placeholder="账户密码" />
+    <label>标签（可选，区分设备 / 快捷指令）</label>
+    <input id="tokenLabel" type="text" maxlength="64" placeholder="如：iPhone 快捷指令 / 备用手机" />
     <button id="btnLogin">登录并生成令牌</button>
     <p class="msg" id="loginMsg"></p>
   </div>
@@ -117,9 +119,11 @@ async function login() {
 }
 
 async function mint() {
+  const label = $("tokenLabel").value.trim();
   const r = await fetch(API + "/api/shortcut/token", {
     method: "POST",
-    headers: { Authorization: "Bearer " + jwt },
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + jwt },
+    body: JSON.stringify({ label }),
   });
   const data = await r.json();
   if (!r.ok) throw new Error(data.detail || "签发失败");
@@ -135,15 +139,19 @@ async function loadList() {
     const li = document.createElement("li");
     const d = (it.created_at || "").slice(0, 10);
     const used = it.last_used_at ? it.last_used_at.slice(0, 16).replace("T", " ") : "未使用";
-    li.innerHTML = `<span>${it.label || "iOS 快捷指令"}<div class="meta">创建 ${d} · 最近 ${used}</div></span>`;
+    const label = it.label || "iOS 快捷指令";
+    li.innerHTML = `<span><b>${label}</b><div class="meta">创建 ${d} · 最近 ${used}</div></span>`;
     const b = document.createElement("button");
     b.className = "revoke";
     b.textContent = "吊销";
     b.onclick = async () => {
-      await fetch(API + "/api/shortcut/token/" + it.id, {
+      if (!confirm(`确认吊销「${label}」？吊销后这条快捷指令将立即失效。`)) return;
+      const r = await fetch(API + "/api/shortcut/token/" + it.id, {
         method: "DELETE",
         headers: { Authorization: "Bearer " + jwt },
       });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || res.ok === false) { alert(res.detail || "吊销失败，请重试"); return; }
       await loadList();
     };
     li.appendChild(b);

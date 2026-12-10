@@ -303,6 +303,20 @@ async def shortcut_login(request: Request, db: Session = Depends(get_db)):
     return _text(_mint(db, uid, label[:40]))
 
 
+@router.post("/token")
+async def create_token(request: Request, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    """网页端：JWT 登录后签发一条长期快捷指令令牌，可选带标签区分设备/指令。"""
+    p = await _params(request)
+    label = (p.get("label") or "iOS 快捷指令").strip()[:64] or "iOS 快捷指令"
+    raw = _mint(db, user.id, label)
+    row = db.query(ShortcutToken).filter(ShortcutToken.token_hash == _hash(raw)).first()
+    return {
+        "token": raw,
+        "label": label,
+        "created_at": bj_iso(row.created_at) if row else None,
+    }
+
+
 @router.get("/token")
 def list_tokens(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = (
