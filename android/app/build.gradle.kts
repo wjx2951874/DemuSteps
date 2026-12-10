@@ -28,8 +28,9 @@ android {
         // 22 = 0.6.18-beta：登录协议行统一 Miuix 主题 body2 字号，去掉自绘字号/行高与胶囊覆盖
         // 23 = 0.6.19-beta：设置页新增使用教程二级页（Zepp 绑定 · 刷步 · 定时 · 快捷指令）
         // 24 = 0.6.20-beta：教程页横向留白 16→20dp，缓解长文贴边
-        versionCode = 24
-        versionName = "0.6.20-beta"
+        // 25 = 0.6.21-beta：教程页横向留白 20→24dp，进一步放宽左右边距
+        versionCode = 25
+        versionName = "0.6.21-beta"
     }
 
     signingConfigs {
