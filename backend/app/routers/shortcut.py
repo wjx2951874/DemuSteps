@@ -63,7 +63,6 @@ _RATE_LOCK = threading.Lock()
 _COOLDOWN: dict[int, float] = {}
 _COOLDOWN_LOCK = threading.Lock()
 RUN_COOLDOWN = 30          # 同一 Zepp Life 账号两次刷步至少间隔（秒），防并发轰炸把号刷封
-TOKEN_DAYS = 180           # 快捷指令令牌有效期（到期提示重新获取）
 
 
 def _rate_ok(key: str, limit: int, window: int) -> bool:
@@ -183,11 +182,7 @@ def _resolve_user(request: Request, token: Optional[str], db: Session):
         .first()
     )
     if row:
-        created = row.created_at
-        if created is not None:
-            age_days = (utcnow() - created.replace(tzinfo=created.tzinfo or utcnow().tzinfo)).days
-            if age_days > TOKEN_DAYS:
-                return None, f"[失败]\n令牌已过期（有效期 {TOKEN_DAYS} 天），请访问 step.handemu.com/shortcut/ 获取新令牌"
+        # 令牌长期有效，不设过期；唯一失效方式是在网页端吊销。
         row.last_used_at = utcnow()
         db.commit()
         return row.user_id, None
@@ -589,9 +584,8 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         .order_by(ShortcutToken.id.desc())
         .first()
     )
-    if tok and tok.created_at is not None:
-        expire = tok.created_at.replace(tzinfo=None) + timedelta(days=TOKEN_DAYS)
-        lines.append(f"- 令牌：{tok.label or '未命名'}，有效期至 {expire.strftime('%Y-%m-%d')}")
+    if tok:
+        lines.append(f"- 令牌：{tok.label or '未命名'}，长期有效（可在网页端吊销）")
     return _text("\n".join(lines))
 
 
