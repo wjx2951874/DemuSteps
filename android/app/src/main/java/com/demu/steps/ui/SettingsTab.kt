@@ -267,7 +267,7 @@ fun SettingsTab(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
             ) {
                 GuideSectionTitle("一、先在 Zepp Life 绑定要展示的平台")
                 GuideBody("Demu 只负责修改你 Zepp Life 账户内的步数；步数要出现在微信运动、支付宝运动等平台，需要先在 Zepp Life 里完成第三方绑定授权。")
