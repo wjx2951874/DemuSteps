@@ -1,6 +1,8 @@
 name: Build Release APK
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       create_release:
@@ -76,12 +78,12 @@ jobs:
         if: ${{ inputs.create_release }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.6.8-beta.${{ github.run_number }}
-          name: DemuSteps 0.6.8-beta (build ${{ github.run_number }})
+          tag_name: v0.6.19-beta.${{ github.run_number }}
+          name: DemuSteps 0.6.19-beta (build ${{ github.run_number }})
           body: |
             自动构建：GitHub Actions
-            - versionCode 12 / versionName 0.6.8-beta
-            - 新增积分中心（余额 / 兑换码 / 爱发电订单 / 流水）
+            - versionCode 23 / versionName 0.6.19-beta
+            - 设置页新增「使用教程」二级页：Zepp 绑定 · 刷步 · 定时 · iOS 快捷指令
           files: android/app/build/outputs/apk/release/app-release.apk
           prerelease: true
         env:
