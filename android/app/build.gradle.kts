@@ -29,8 +29,9 @@ android {
         // 23 = 0.6.19-beta：设置页新增使用教程二级页（Zepp 绑定 · 刷步 · 定时 · 快捷指令）
         // 24 = 0.6.20-beta：教程页横向留白 16→20dp，缓解长文贴边
         // 25 = 0.6.21-beta：教程页横向留白 20→24dp，进一步放宽左右边距
-        versionCode = 25
-        versionName = "0.6.21-beta"
+        // 26 = 0.6.22-beta：教程第一节插入 Zepp 登录/注册两张裁剪截图与图注
+        versionCode = 26
+        versionName = "0.6.22-beta"
     }
 
     signingConfigs {

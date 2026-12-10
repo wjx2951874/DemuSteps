@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,9 +35,12 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.DrawableRes
+import com.demu.steps.R
 import com.demu.account.ui.DemuAccountCard
 import com.demu.account.ui.DemuAccountPage
 import com.demu.account.ui.DemuProfile
@@ -274,6 +278,8 @@ fun SettingsTab(
                 GuideBody("1. 在应用商店下载「Zepp Life（原小米运动）」，先注册一套账密：打开后在登录页点底部「注册」，地区选「中国大陆」（注册后国家/地区不可修改）；用手机号或邮箱设置登录密码并牢记（后面 Demu 绑号要填）；勾选「我已阅读并同意」协议后再提交。请勿使用 Apple、小米、微信等第三方账号一键授权登录，否则 Demu 无法用账号密码绑定。")
                 GuideBody("2. 打开 Zepp Life，进入「我的 → 第三方接入」，选择要同步的平台：微信按提示关注「华米科技」公众号并完成绑定；支付宝跳转到支付宝后点击「确认授权」。")
                 GuideBody("3. 首次绑定后通常需要等待约 24 小时才开始同步，建议在 8:00–21:00 操作。数据存在延迟，请直接到对应平台的运动页面查看结果。")
+                GuideImage(R.drawable.guide_login, "① Zepp Life 登录页：点底部「注册」进入注册")
+                GuideImage(R.drawable.guide_register, "② 注册页：选中国大陆，填手机号/邮箱、设密码并牢记，勾选协议后提交")
                 GuideNote("QQ 运动暂不支持通过本服务同步；个别账号如被平台风控，可能出现步数不同步（绿色能量等其他功能可能正常），需等待平台恢复。")
 
                 GuideSectionTitle("二、在 Demu 绑定 Zepp Life 账号")
@@ -668,6 +674,27 @@ private fun GuideNote(text: String) {
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
             modifier = Modifier.padding(12.dp),
+        )
+    }
+}
+
+/** 教程配图：圆角截图 + 次要色图注 */
+@Composable
+private fun GuideImage(@DrawableRes resId: Int, caption: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Image(
+            painter = painterResource(resId),
+            contentDescription = caption,
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp)),
+        )
+        Text(
+            text = caption,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

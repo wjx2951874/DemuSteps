@@ -160,6 +160,8 @@
   .guide-list li { font-size: 13px; line-height: 1.7; margin: 4px 0; }
   .guide-note { font-size: 12px; line-height: 1.6; color: var(--muted); margin: 8px 0; padding: 10px 12px; background: rgba(127,127,127,.08); border-radius: 10px; }
   .guide-p a { color: var(--brand); }
+  .guide-img { width: 100%; border-radius: 16px; margin: 10px 0 2px; display: block; }
+  .guide-cap { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 2px 0 10px; }
 
   .rec-card { background: var(--card); margin: 0 16px 10px; border-radius: 14px; padding: 12px 14px;
     display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 8px rgba(23,43,90,.04); cursor: pointer; }
@@ -1191,6 +1193,10 @@ const Home = {
               <li>打开 Zepp Life，进入「我的 → 第三方接入」，选择要同步的平台：微信按提示关注「华米科技」公众号并完成绑定；支付宝跳转到支付宝后点击「确认授权」。</li>
               <li>首次绑定后通常需要等待约 24 小时才开始同步，建议在 8:00–21:00 操作。数据存在延迟，请直接到对应平台的运动页面查看结果。</li>
             </ol>
+            <img class="guide-img" src="/guide/guide-login.jpg" alt="Zepp Life 登录页：点底部注册" />
+            <div class="guide-cap">① Zepp Life 登录页：点底部「注册」进入注册</div>
+            <img class="guide-img" src="/guide/guide-register.jpg" alt="注册页：选中国大陆、设密码并牢记、勾选协议" />
+            <div class="guide-cap">② 注册页：选中国大陆，填手机号/邮箱、设密码并牢记，勾选协议后提交</div>
             <div class="guide-note">QQ 运动暂不支持通过本服务同步；个别账号如被平台风控，可能出现步数不同步（绿色能量等其他功能可能正常），需等待平台恢复。</div>
 
             <div class="guide-sec">二、在 Demu 绑定 Zepp Life 账号</div>
