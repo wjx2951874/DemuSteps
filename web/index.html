@@ -1365,6 +1365,7 @@ const Records = {
     const logs = ref([]);
     const loading = ref(false);
     const detail = ref(null);
+    const detailShow = ref(false);
     const page = ref(1);
     const total = ref(0);
     const SOURCE = { cron: "定时", batch: "批量", manual: "手动", web: "网页", shortcut: "快捷指令" };
@@ -1400,7 +1401,8 @@ const Records = {
     function clearRuleFilter() { ruleFilter.value = null; autoTries = 0; load(1); window.scrollTo({ top: 0 }); }
     onMounted(() => { load(1); window.addEventListener("scroll", onScroll, { passive: true }); });
     onBeforeUnmount(() => window.removeEventListener("scroll", onScroll));
-    function onDetailShow(v) { if (!v) detail.value = null; }
+    function openDetail(g) { detail.value = g; detailShow.value = true; }
+    function closeDetail() { detailShow.value = false; }
     const groups = computed(() => {
       const now = new Date();
       const day = (s) => { const d = new Date(s); return isNaN(d.getTime()) ? (s || "").slice(0, 10) : d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
@@ -1420,7 +1422,7 @@ const Records = {
       });
       return out;
     });
-    return { logs, loading, detail, page, total, groups, nearBottom, load, fmtTime, maskAccount, onDetailShow, sourceLabel, ruleFilter, clearRuleFilter };
+    return { logs, loading, detail, detailShow, page, total, groups, nearBottom, load, fmtTime, maskAccount, openDetail, closeDetail, sourceLabel, ruleFilter, clearRuleFilter };
   },
   template: `
     <div class="page">
@@ -1435,11 +1437,11 @@ const Records = {
         <div class="rec-groups">
           <template v-for="gr in groups" :key="gr.key">
             <div class="day-title">{{ gr.day }}<span>{{ gr.items.length }} 次</span></div>
-            <div class="rec-card" v-for="g in gr.items" :key="g.id" @click="detail = g">
+            <div class="rec-card" v-for="g in gr.items" :key="g.id" @click="openDetail(g)">
               <div class="rec-dot" :class="g.success ? 'ok' : 'fail'"></div>
               <div class="rec-main">
                 <div class="t">
-                  {{ g.account_label || '账号' }}
+                  {{ g.account_name || g.account_label || '账号' }}
                   <span class="src-chip">{{ sourceLabel(g.source) }}</span>
                 </div>
                 <div class="s">
@@ -1458,12 +1460,12 @@ const Records = {
         </div>
       </template>
 
-      <van-popup :show="detail != null" @update:show="onDetailShow" round position="center" style="width:88%;border-radius:20px">
-        <div class="dlg-head"><span class="dlg-title">执行详情</span><van-icon name="cross" class="dlg-close" @click="detail = null" /></div>
+      <van-popup v-model:show="detailShow" round position="center" style="width:88%;border-radius:20px">
+        <div class="dlg-head"><span class="dlg-title">执行详情</span><van-icon name="cross" class="dlg-close" @click="closeDetail" /></div>
         <div class="dlg-body">
           <div class="detail-row"><span class="k">状态</span><span class="v" :style="{ color: detail.success ? '#07c160' : '#ee0a24' }">{{ detail.success ? '成功' : '失败' }}</span></div>
           <div class="detail-row"><span class="k">执行规则</span><span class="v">{{ detail.rule_name || '未命名规则' }}</span></div>
-          <div class="detail-row"><span class="k">账号</span><span class="v">{{ detail.account_label || '-' }}</span></div>
+          <div class="detail-row"><span class="k">账号</span><span class="v">{{ detail.account_name || detail.account_label || '-' }}</span></div>
           <div class="detail-row"><span class="k">同步步数</span><span class="v">{{ detail.steps }} 步</span></div>
           <div class="detail-row"><span class="k">执行时间</span><span class="v">{{ fmtTime(detail.created_at) }}</span></div>
           <div class="detail-row"><span class="k">来源</span><span class="v">{{ sourceLabel(detail.source) }}</span></div>
