@@ -4,6 +4,7 @@
 > 不在快捷指令里存 Zepp Life 账号密码。逻辑全在后端，**改功能不用重发指令**。
 >
 > 指令规格文件：`docs/shortcut/demu-steps.json`（shortcut-forge 格式）；未签名产物：`docs/shortcut/demu-steps.unsigned.shortcut`。
+> 在 iPhone 上手动照着拖动作的拼接步骤：`docs/shortcut/BUILD-GUIDE.md`。
 
 ## 一、能力分层
 
