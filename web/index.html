@@ -1464,7 +1464,7 @@ const Records = {
         <div class="dlg-head"><span class="dlg-title">执行详情</span><van-icon name="cross" class="dlg-close" @click="closeDetail" /></div>
         <div class="dlg-body">
           <div class="detail-row"><span class="k">状态</span><span class="v" :style="{ color: detail.success ? '#07c160' : '#ee0a24' }">{{ detail.success ? '成功' : '失败' }}</span></div>
-          <div class="detail-row"><span class="k">执行规则</span><span class="v">{{ detail.rule_name || '未命名规则' }}</span></div>
+          <div class="detail-row" v-if="detail.source === 'cron' && detail.rule_name"><span class="k">执行规则</span><span class="v">{{ detail.rule_name }}</span></div>
           <div class="detail-row"><span class="k">账号</span><span class="v">{{ detail.account_name || detail.account_label || '-' }}</span></div>
           <div class="detail-row"><span class="k">同步步数</span><span class="v">{{ detail.steps }} 步</span></div>
           <div class="detail-row"><span class="k">执行时间</span><span class="v">{{ fmtTime(detail.created_at) }}</span></div>
