@@ -78,12 +78,12 @@ jobs:
         if: ${{ inputs.create_release }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.6.19-beta.${{ github.run_number }}
-          name: DemuSteps 0.6.19-beta (build ${{ github.run_number }})
+          tag_name: v0.6.20-beta.${{ github.run_number }}
+          name: DemuSteps 0.6.20-beta (build ${{ github.run_number }})
           body: |
             自动构建：GitHub Actions
-            - versionCode 23 / versionName 0.6.19-beta
-            - 设置页新增「使用教程」二级页：Zepp 绑定 · 刷步 · 定时 · iOS 快捷指令
+            - versionCode 24 / versionName 0.6.20-beta
+            - 教程页横向留白 16→20dp，缓解长文贴边
           files: android/app/build/outputs/apk/release/app-release.apk
           prerelease: true
         env:
