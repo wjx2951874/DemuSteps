@@ -1,156 +1,179 @@
 # 快捷指令（iOS Shortcuts）方案
 
-> 取代 2022 年版「运动刷步助手」那套：不再把 API 地址藏在飞书文档第 53 行、
-> 不再用 ikey + pushplus 手工激活、不再在快捷指令里存 Zepp Life 账号密码。
-> 新版快捷指令约 14 个 action，逻辑全在后端，**改功能不用动快捷指令、不用重发 iCloud 链接**。
+> 取代 2022 年版「运动刷步助手」那套：不再把 API 地址藏在飞书文档里、不再用 ikey + pushplus 手工激活、
+> 不在快捷指令里存 Zepp Life 账号密码。逻辑全在后端，**改功能不用重发指令**。
+>
+> 指令规格文件：`docs/shortcut/demu-steps.json`（shortcut-forge 格式）；未签名产物：`docs/shortcut/demu-steps.unsigned.shortcut`。
 
-## 一、接口契约（全部纯文本，方便快捷指令直接展示）
+## 一、能力分层
 
-| 接口 | 鉴权 | 说明 |
+**指令内完成（轻交互、可脚本化）**
+
+- 登录换长期令牌
+- 选账号、选随机/指定步数、刷步
+- 账户概览（余额/今日用量/账号数/令牌到期）
+- 刷步记录、每日战报
+- 兑换码入账
+
+**引导跳网页（交互重、要切 App、要输 Zepp 密码/付款/对账）**
+
+- 注册 Demu 账户（邮箱收验证码）
+- 绑定/换绑 Zepp Life 账号
+- 充值付款、订单号登记、积分流水核对
+
+网页入口：`https://step.handemu.com/`；令牌管理：`https://step.handemu.com/shortcut/`。
+
+## 二、接口契约（前缀 `/api/shortcut`，除网页令牌接口外返回纯文本）
+
+### 2.1 免鉴权
+
+| 接口 | 方法 | 入参 | 返回 |
+|---|---|---|---|
+| `/status` | GET | 无 | JSON：`service`/`version`/`notice`/`endpoint`/`accounts_url`/`run_url`/`min_steps`/`max_steps` |
+| `/signup/send` | POST | JSON `{email}` | 纯文本：验证码已发送，10 分钟内有效 |
+| `/signup` | POST | JSON `{email,password,username,code}` | 纯文本：长期令牌（注册成功自动登录换令牌） |
+
+### 2.2 令牌鉴权（`?token=` 或 `Authorization: Bearer`）
+
+| 接口 | 方法 | 入参 | 返回 |
+|---|---|---|---|
+| `/login` | POST | JSON `{identifier,password,label?}` | 纯文本长期令牌；失败首行 `[失败]` |
+| `/accounts` | GET | `token` | 每行 `id｜名称`，首行 `all｜全部账号` |
+| `/settings` | GET | `token`，可选 `account=id` | 每行 `id｜名称｜下限｜上限` |
+| `/settings` | POST | `token` + `account_id`/`account`，可选 `random_min,random_max,note` | 纯文本保存结果 |
+| `/run` | GET | `token`,`account`（`all`/`id`/`1,2`）,`mode`（`fixed`/`random`）,`steps`（fixed 必填，1000~98800） | 纯文本结果，首行 `[成功]`/`[失败]` |
+| `/me` | GET | `token` | 余额、今日用量、账号数、令牌到期 |
+| `/logs` | GET | `token`,`limit=1~50`（默认 10） | 最近 N 条刷步记录 |
+| `/bind` | POST | `token` + `zepp_user,zepp_password,note?`，可选 `random_min,random_max` | 纯文本：成功带 `账号ID=`；扣 5 积分 |
+| `/redeem` | POST | `token` + `code` | 纯文本入账结果与新余额 |
+| `/recharge` | GET | `token` | 充值地址 + 绑定码/掩码邮箱 |
+| `/order` | POST | `token` + `order_no` | 订单登记对账结果 |
+| `/digest` | GET | `token` | 昨日战绩 + 今日剩余额度/余额 |
+
+### 2.3 网页令牌管理（Bearer JWT，不给快捷指令用）
+
+| 接口 | 方法 | 说明 |
 |---|---|---|
-| `GET /api/shortcut/status` | 无 | 服务状态 / 版本 / 公告，返回 JSON |
-| `GET /api/shortcut/settings` | 令牌 | 账号设置：`id|名称|下限|上限`（可带 `account=id` 过滤） |
-| `POST /api/shortcut/settings` | 令牌 | 保存随机区间 / 备注到服务端，网页与 APP 同源 |
-| `GET /api/shortcut/me` | 令牌 | 余额 / 今日用量与额度 / 账号数 / 令牌到期（纯文本） |
-| `GET /api/shortcut/logs` | 令牌 | 最近 N 条刷步记录，`limit=1~50`（纯文本） |
-| `GET /api/shortcut/accounts` | token | 账号清单，每行 `id｜名称`，首行 `all｜全部账号` |
-| `GET /api/shortcut/run` | token | 刷步，纯文本结果，首行以「成功」/「失败」开头 |
-| `POST /api/shortcut/token` | Bearer JWT | 签发长期快捷指令令牌（网页用） |
-| `GET /api/shortcut/token` | Bearer JWT | 列出已签发令牌 |
-| `DELETE /api/shortcut/token/{id}` | Bearer JWT | 吊销令牌 |
+| `/token` | GET | 列出当前账户已签发的快捷指令令牌 |
+| `/token/{id}` | DELETE | 吊销一条令牌（吊销后立刻失效） |
 
-`run` 参数：`token`（必填）、`account`（`all` 或 `1` 或 `1,2`）、`mode`（`fixed`/`random`）、`steps`（fixed 时必填，1000~98800）。
+### 2.4 参数与规则
 
-返回示例：
+- 步数范围：**1000 ~ 98800**；固定模式必须带 `steps`，随机模式不需要。
+- 随机区间默认 `18000 ~ 25000`，存服务端账号记录，网页/APP/指令三处同源。
+- 鉴权两种写法都行：`?token=xxx`（指令最省动作）或 `Authorization: Bearer xxx`。
+- 写接口同时接受 JSON 体、表单体、URL 参数；密码不要放 URL（会进访问日志）。
+- 令牌有效期 **180 天**；数据库只存 sha256 摘要，看不到明文。
+
+### 2.5 返回示例
 
 ```
-成功｜1/1 个账号已刷步｜余额 9
-主号 成功：15000 步
+[成功]
+2/2 个账号刷步完成，余额 27 积分
+主号 23,690 步
+小号 18,200 步
 ```
 
 ```
-失败｜0/1 个账号刷步失败｜余额 9
-主号 失败：账号或密码错误
+[失败]
+0/2 个账号刷步失败，余额 27 积分，本次未扣费
+主号：Zepp Life 登录失败
 ```
 
-## 二、令牌从哪来
+### 2.6 常见错误对照
 
-打开 `https://step.handemu.com/shortcut/` → 输入 Demu 账户邮箱和密码 → 生成令牌 → 复制。
+| 返回首行 | 原因 | 处理 |
+|---|---|---|
+| `[失败] 请求未携带令牌` | 没传 token | 检查 `?token=` 或变量是否为空 |
+| `[失败] 令牌无效/已吊销/已过期` | 令牌错/被吊销/超 180 天 | 重新登录，或到 `/shortcut/` 重新获取 |
+| `[失败] 服务维护中` | `status.service=down` | 等公告恢复 |
+| `[失败] mode 仅支持 fixed 与 random` | 模式拼错 | 固定写 `fixed`/`random` |
+| `[失败] 固定模式缺少 steps` | fixed 没带步数 | 补 `&steps=` |
+| `[失败] 步数必须在 1000 ~ 98800 之间` | 越界 | 按范围输入 |
+| `[失败] 未匹配到账号` | account 传了不存在的 id | 先拉 `/accounts` 看 id |
+| `[失败] Zepp Life 验证失败` | Zepp 账号/密码不对 | 核对后在网页重新绑定 |
+| `[失败] 账号或密码错误` | Demu 登录失败 | 核对邮箱/密码 |
+| `[失败] 该 Zepp 账号已绑定在另一个 Demu 账户` | 换绑归属冲突 | 登录原账户，或在网页消耗 10 积分强制换绑 |
 
-- 令牌只存 sha256 摘要，数据库里看不到明文；
-- 长期有效（不受 JWT 7 天限制），可随时在页面里吊销；
-- 换了手机就再生成一条，旧的在列表里吊销即可。
+## 三、指令规格（docs/shortcut/demu-steps.json）
 
-## 三、快捷指令拼装清单（约 14 个动作，5 分钟）
+主菜单动作链（与生成产物一致）：
 
-> 在「快捷指令」App 新建，按下面顺序加。带「」的是动作名称，其余是字段值。
-> 文本动作里插入变量：长按输入框 → 「插入变量」。
+1. **登录**：输入邮箱/用户名 + 密码 → POST `/login` 取令牌；返回含 `[失败]` 就提示并退出。
+2. **主菜单**：
+   - **刷步**：GET `/accounts` → 换行拆分 → 列表选号 → 竖线拆分 → 取首项为账号 ID → 选随机/指定步数 → GET `/run` → 显示结果。
+   - **账户概览**：GET `/me` → 显示。
+   - **刷步记录**：GET `/logs?limit=10` → 显示。
+   - **每日战报**：GET `/digest` → 显示。
+   - **兑换码**：输入码 → POST `/redeem` → 显示。
+   - **绑定账号 / 充值 / 订单**：打开网页 `https://step.handemu.com/`。
 
-**① 登录并自动保存令牌（不用去网页复制）**
+### 3.1 本地构建与校验（Linux 任何系统）
 
-快捷指令内直接登录，一次性把邮箱+密码换成长期令牌，存到自己的文件里，之后不再问。
+```bash
+# 安装 shortcut-forge（隔离 venv）
+python3 -m venv /tmp/forge-venv && /tmp/forge-venv/bin/pip install -q shortcut-forge
 
-1. 「获取文件」→ 路径 `Shortcuts/DemuToken.txt`（iCloud Drive 里 Shortcuts 文件夹）
-2. 「如果」→ 输入为 ①，条件「没有值」（文件不存在或为空才走登录）
-3. 　「要求输入」→ 提示「Demu 邮箱」→ 「设定变量」`账号`
-4. 　「要求输入」→ 提示「Demu 密码」（纯文本）→ 「设定变量」`密码`
-5. 　「获取 URL 的内容」→ URL `https://step.handemu.com/api/shortcut/login`
-　 　方法 `POST`；请求头加 `Content-Type: application/json`；
-　 　请求体选 `JSON`，内容：`{"identifier":"〔账号〕","password":"〔密码〕"}`
-　 　（返回纯文本：成功就是一串 `ds_` 令牌，失败是 `失败｜...`）
-6. 　「存储文件」→ 把第 5 步结果存到 `Shortcuts/DemuToken.txt`（覆盖已存在）
-7. 　「设定变量」`令牌` = 第 5 步结果
-8. 「结束如果」；若文件本来就有值，「设定变量」`令牌` = 第 1 步结果
+# 由 spec 生成未签名 .shortcut
+/tmp/forge-venv/bin/shortcut-forge build docs/shortcut/demu-steps.json \
+  -o docs/shortcut/demu-steps.unsigned.shortcut
 
-> 密码**不落盘**：只有令牌存进文件。令牌泄漏就在 `/shortcut/` 页面吊销重登。
-> 第一次运行会弹两次输入；之后每次都直接跳过，不再问。
-
-**①·补充：没有账号的人，在快捷指令里直接注册 + 绑号**
-
-三个接口，全程不用开网页：
-
+# 校验（0 errors）
+/tmp/forge-venv/bin/shortcut-forge lint docs/shortcut/demu-steps.unsigned.shortcut
 ```
-POST /api/shortcut/signup/send   {"email":"…"}                        → 成功｜验证码已发到邮箱
-POST /api/shortcut/signup        {"email":"…","password":"…","username":"…","code":"123456"} → 返回 ds_ 令牌
-POST /api/shortcut/bind?token=…  {"zepp_user":"…","zepp_password":"…","note":"主号"} → 成功｜已绑定 主号 / 账号ID=3｜余额 5
+
+> lint 的 SF014 警告（"每次运行都请求、未做日缓存"）针对配置类动作；刷步/概览/记录本就应实时请求，**不需要缓存**，该警告可忽略。
+
+### 3.2 签名与分发（必须 macOS）
+
+iOS 15 起，导入的指令必须是 Apple 签名归档（文件头 `AEA1`）；未签名 plist 仅 Mac 可导入，**iOS 拒绝**。签名只能在 macOS 完成：
+
+```bash
+# 在 Mac 上（shortcut-forge 封装）
+shortcut-forge build docs/shortcut/demu-steps.json --sign
+
+# 或系统命令
+shortcuts sign --mode anyone \
+  -i docs/shortcut/demu-steps.unsigned.shortcut \
+  -o DemuSteps.signed.shortcut
 ```
 
-快捷指令里的顺序（接在「登录失败」分支后面）：
+- `anyone`：任何设备可导入；`people-who-know-me`：仅通讯录联系人。
+- iCloud 链接（`icloud.com/shortcuts/…`）只能在 iPhone/Mac 的 App 内分享生成，**不能服务端程序化生成或更新**。
+- 签名时 Apple 会收副本校验；远程云 runner（无头）没有登录态、签名器也不认手写产物，闭环不成立。
 
-1. 「要求输入」邮箱 → 变量 `邮箱`
-2. 「获取 URL 的内容」POST `/api/shortcut/signup/send`，JSON `{"email":"〔邮箱〕"}`
-3. 「显示提醒」→ 提示「验证码已发到邮箱，去收一下」
-4. 「要求输入」验证码（数字）→ `验证码`；「要求输入」密码 → `密码`；「要求输入」用户名 → `用户名`
-5. 「获取 URL 的内容」POST `/api/shortcut/signup`，JSON 把四个变量填进去 → 得到 `ds_` 令牌
-6. 「存储文件」`Shortcuts/DemuToken.txt`（覆盖）→ 设变量 `令牌`
-7. 绑号： 「要求输入」Zepp Life 账号 / 密码 → POST `/api/shortcut/bind?token=〔令牌〕`
-   JSON `{"zepp_user":"…","zepp_password":"…","note":"主号"}` → 首行「成功」，返回里的 `账号ID=` 直接拿去刷步
+## 四、令牌跨次持久化（文件缓存）
 
-注意三点：
+当前 spec 内令牌只在本次运行内有效。要做到"首次登录后不再问密码"，用 iCloud Drive 文件缓存令牌（iOS 15 可用；iOS 27 也可改用 Stored Content）。
 
-- 注册**必须邮箱验证码**（6 位，10 分钟内有效），所以新用户至少要弹 4 次输入；嫌烦就直接「打开 URL」跳到 `/shortcut/` 注册页，回来再跑一次自动登录
-- 密码规则来自账户服务：**6-16 位，且至少包含大写字母、小写字母、数字、特殊符号中的两类**
-- 新注册赠送 10 积分（绑 1 个号 5 + 5 天日费），所以首次绑号不会卡在余额
+文件路径：`Shortcuts/DemuToken.txt`。相关动作（raw 兜底，参数以真机实测为准）：
 
-**①·备用（手动粘贴令牌，不想让快捷指令碰密码就用这个）**
+| 环节 | 动作标识符 | 关键参数 |
+|---|---|---|
+| 读取文件 | `is.workflow.actions.documentpicker.open` | `WFFileStorageService="iCloud Drive"`、`WFShowFilePicker=false`、`WFGetFilePath="Shortcuts/DemuToken.txt"`、`WFFileErrorIfNotFound=false` |
+| 保存文件 | `is.workflow.actions.documentpicker.save` | `WFFileStorageService="iCloud Drive"`、`WFAskWhereToSave=false`、`WFFileDestinationPath="Shortcuts/DemuToken.txt"`、`WFSaveFileOverwrite=true` |
 
-1. 「文本」→ 粘贴你在 `/shortcut/` 拿到的令牌
-2. 「设定变量」→ 变量名 `令牌`，输入为 ①
+> 待真机核对：读取文件内容的动作标识符、文件输出到文本的接线；首跑在 Mac/iPhone 上导入后按提示调整。令牌失效时删掉 `DemuToken.txt` 重登即可。
 
-**② 服务状态闸门 + 取端点**
+## 五、注册 / 绑号 / 充值为什么留在网页
 
-3. 「获取 URL 的内容」→ URL `https://step.handemu.com/api/shortcut/status`，方法 `GET`
-   （**整个快捷指令里唯一写死的地址**，只当"总机号"用）
-4. 「获取字典值」→ 获取 `service`，来自 ③
-5. 「如果」→ 输入为 ④，条件「是」，值 `down`
-6. 　「显示提醒」或「显示结果」→ 文本：服务维护中，请稍后再试
-7. 　「停止此快捷指令」
-8. 「结束如果」
-8b. 「获取字典值」→ 获取 `run_url`，来自 ③ → 「设定变量」`刷步URL`
-8c. 「获取字典值」→ 获取 `accounts_url`，来自 ③ → 「设定变量」`账号URL`
+- **注册**：必须邮箱 6 位验证码（10 分钟有效）。iOS 15 切到邮件收码时指令会被挂起，存在状态丢失风险；指令内注册至少要弹 4 次输入。留网页一次完成更稳。
+- **绑号**：要先向 Zepp Life 验证账号密码，失败直接不扣费；绑 1 个号扣 5 积分。网页表单校验提示更完整。
+- **充值/订单**：走爱发电付款、订单号对账，网页内完成；指令只提供 `/recharge`、`/order` 备用接口。
 
-**③ 选账号**
+后端注册链路本身已就绪（`/signup/send`、`/signup`）：若后续要在指令内做注册，按第三节菜单结构加一个分支，复用登录段的取令牌流程即可。
 
-9. 「获取 URL 的内容」→ URL：「文本」里写 变量 `账号URL` + `?token=` + 变量 `令牌`
-10. 「从列表中选择」→ 输入为 ⑨，拆分方式「换行」→ 得到 `1｜主号` 这种字符串
-11. 「拆分文本」→ 输入为 ⑩，分隔符 `|`；「从列表中获取项目」→ 第 1 项 → 变量 `账号ID`
+## 六、换域名怎么办（指令零改动）
 
-**④ 选步数方式**
+指令只把 `https://step.handemu.com/api/shortcut/status` 当"总机号"，真正的 API 根地址由 `endpoint`/`accounts_url`/`run_url` 下发（服务端读 `PUBLIC_BASE_URL`，没配就按转发头自动还原协议和主机）。
 
-12. 「从菜单中选取」→ 选项：`随机步数` / `指定步数`
-13. 指定步数分支：　「要求输入」→ 类型「数字」，提示「今天想刷多少步（1000~98800）」→ 变量 `步数`
-    随机步数分支：　「文本」→ `random` → 变量 `模式`；指定分支里 `模式` 设为 `fixed`
+1. 新域名先上 Caddy，`PUBLIC_BASE_URL` 改成新域并重启 backend；
+2. 旧域保留一条 308 跳到新域（iOS「获取 URL 的内容」自动跟随重定向）；
+3. 旧域彻底退役后再下线。真要换"总机号"本身，改指令里那一行即可。
 
-**⑤ 刷步**
+## 七、服务公告（不用发版）
 
-14. 「获取 URL 的内容」→ URL 用「文本」动作拼：
-    变量 `刷步URL` + `?token=〔令牌〕&account=〔账号ID〕&mode=〔模式〕&steps=〔步数〕`
-    方法 `GET`
-15. 「显示结果」→ 输入为 ⑭
-
-完成。建议再加：
-
-- 「添加到主屏幕」或放到小组件，一步点开；
-- 「自动化」里设"每天 22:00 运行"，替掉 App 的定时刷步；
-- 「如果」判断结果文本包含「失败」时可加通知，成功就不打扰。
-
-## 三·五、换域名怎么办（快捷指令零改动）
-
-快捷指令只把 `https://step.handemu.com/api/shortcut/status` 当"总机号"，真正的 API 根地址由这个接口的
-`endpoint` / `accounts_url` / `run_url` 下发（服务端读 `PUBLIC_BASE_URL`，没配就按转发头自动还原协议和主机）。
-
-换域时按顺序做三步，用户端不用动：
-
-1. 新域名先上 Caddy，`PUBLIC_BASE_URL` 改成新域并重启 backend —— 新请求立刻拿到新端点；
-2. 旧域保留一条 308 跳到新域（`redir https://step.handemu.com{uri} permanent`）——
-   iOS「获取 URL 的内容」会自动跟随重定向，写死旧域的快捷指令照旧能用；
-3. 旧域彻底退役后再下线。真要换"总机号"本身，改一次快捷指令里的那一行即可（其余参数全是变量）。
-
-> 想更省事：把总机号做成你自己的永久短域名（如 `d.handemu.com`），后端换几次都不影响它。
-
-## 四、服务公告怎么改（不用发版）
-
-服务器上 `data/shortcut_status.json`（后端每次请求实时读取）：
+服务器 `data/shortcut_status.json`（后端每次请求实时读取）：
 
 ```json
 {
@@ -162,76 +185,43 @@ POST /api/shortcut/bind?token=…  {"zepp_user":"…","zepp_password":"…","not
 }
 ```
 
-- `service`: `ok` 正常 / `degraded` 降级（能刷步但会附公告）/ `down` 维护（直接拦下并提示 notice）
-- 改完立即生效，**不用重建镜像、不用动快捷指令**。
+- `service`：`ok` 正常 / `degraded` 降级（能刷步但附公告）/ `down` 维护（拦下并提示 notice）。
+- 改完立即生效，不用重建镜像、不用动指令。
+
+VPS 一键命令（`/root/demusteps/status.sh`）：
 
 ```bash
-ssh root@<vps>
-vi /root/demusteps/data/shortcut_status.json   # 改完即生效
+sh status.sh                          # 看当前
+sh status.sh 0.7.0 "国庆期间照常服务"    # 改版本 + 公告
+sh status.sh "" "" down                # 只标维护中
 ```
 
-## 五、部署
+## 八、部署
 
 ```bash
-cd /root/demusteps            # 拉代码后
+cd /root/demusteps
 docker compose build backend && docker compose up -d backend
 curl -s https://step.handemu.com/api/shortcut/status
 ```
 
-新表 `shortcut_tokens` 由 `ensure_schema()` 里的 `create_all` 自动建，无需手工迁移。
+新表 `shortcut_tokens` 由 `ensure_schema()` 的 `create_all` 自动建，无需手工迁移。
 
-## 六、老用户怎么迁
-
-2022 版的 `ikey` / 激活码体系在这里彻底停用：快捷指令只认 Demu 账户令牌。
-
-- 老用户按第三节重新拼一条快捷指令（或你直接发一条新的 iCloud 链接给他们）；
-- 原激活码不做自动抵扣，若要补偿，用后端「兑换码」批量生成积分发给老用户（需你定额度和名单口径）；
-- 老用户没有 Demu 账户的，先在 App / 网页注册，再绑 Zepp Life 账号，最后拿令牌。
-
-## 版本号与公告怎么改（不需要 GitHub、不需要重建）
-
-| 你要改的东西 | 改哪里 | 生效方式 |
-|---|---|---|
-| 快捷指令看到的版本号 / 公告 / 维护状态 | VPS 上 `data/shortcut_status.json` | 保存即生效（后端每次请求实时读文件） |
-| 后端代码版本（发版记录） | git commit / 镜像 tag | 需重建镜像，与日常运营无关 |
-| 快捷指令本体 | 用户手机上的动作 | 只有动作结构变了才需要动 |
-
-一键命令（VPS 上已放在 `/root/demusteps/status.sh`）：
-
-```bash
-sh status.sh                          # 看当前
-sh status.sh 0.7.0 "国庆期间照常服务"    # 改版本 + 公告（updated_at 自动写今天）
-sh status.sh "" "" down                # 只标维护中（ok / degraded / down）
-```
-
-公告为空时，快捷指令的「版本公告」动作会退回文案库里的默认话术。
-
-
-## 防滥用（2026-11-14 加）
+## 九、防滥用
 
 | 机制 | 值 | 防的是什么 |
 |---|---|---|
-| 同账号冷却 | 30 秒 | 并发轰炸把 Zepp Life 号刷到风控；顺带挡住「连点把免费额度刷穿」 |
+| 同账号冷却 | 30 秒 | 并发轰炸把 Zepp 号刷到风控；挡住连点刷穿免费额度 |
 | 登录限速 | 每 IP 8 次 / 10 分钟 | 撞库 |
-| 发验证码限速 | 每 IP 3 次 / 10 分钟 | 拿别人邮箱当靶子刷验证码、烧 SMTP 额度 |
-| 令牌有效期 | 180 天 | 令牌被截图/日志泄露后永久可用 |
-| 计费原子化 | `reserve_request()` 先原子计次+预扣，失败 `release_request()` 退款退次 | **并发绕过阶梯计费**：旧的两段式（预检→执行→结算）会被并发读同一 count，导致 26~100 次那档的 2 积分只扣一次 |
+| 发验证码限速 | 每 IP 3 次 / 10 分钟 | 刷别人邮箱、烧 SMTP 额度 |
+| 令牌有效期 | 180 天 | 令牌被泄露后永久可用 |
+| 计费原子化 | `reserve_request()` 先原子计次预扣，失败 `release_request()` 退款退次 | 并发绕过阶梯计费 |
 
-计费仍然只在服务端判定，客户端改不了积分；能拿到的最多是「合法额度内多刷几次」，超额一律先扣费后执行。
+计费只在服务端判定，客户端改不了积分；超额一律先扣费后执行。
 
+## 十、老用户迁移
 
-## 新用户主流程（2026-11-14 定稿）
+2022 版 `ikey`/激活码体系彻底停用，指令只认 Demu 账户令牌。
 
-```
-跑一次
-└ GET /status（第一步）→ service≠ok 就提示维护并停止；再看 updated_at 是否变化 → 弹公告
-└ 令牌空 → 登录 / 注册菜单 → 拿 token 存文件
-└ GET /accounts  → 变量「账号清单」
-     包含「失败」？ ── 是 → 输 Zepp Life 账号密码 → POST /bind（扣 5 积分）
-                  └─ 否 → 跳过
-└ GET /run（随机范围读服务端存的 random_min/max）
-```
-
-- 绑号与刷步**同一次运行连着走**，不需要跑第二遍。
-- 没号的人会被闸门挡住，只看到绑号输入；有号的人直接刷。
-- 随机范围不在快捷指令里现填，统一存 `ZeppAccount.random_min/max`，网页端账号卡片、APP 刷步页、快捷指令 `/settings` 三处读同一张表。
+- 老用户按第三节重新生成指令（或由你发新的 iCloud 链接）；
+- 原激活码不自动抵扣，补偿用后端「兑换码」批量生成积分（额度和名单口径另定）；
+- 没有 Demu 账户的，先在 App/网页注册，绑 Zepp Life 号，再拿令牌。
