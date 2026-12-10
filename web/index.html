@@ -1460,7 +1460,7 @@ const Records = {
         </div>
       </template>
 
-      <van-popup v-model:show="detailShow" round position="center" style="width:88%;border-radius:20px">
+      <van-popup v-model:show="detailShow" teleport="body" round position="center" style="width:88%;border-radius:20px;background:var(--card)">
         <div class="dlg-head"><span class="dlg-title">执行详情</span><van-icon name="cross" class="dlg-close" @click="closeDetail" /></div>
         <div class="dlg-body">
           <div class="detail-row"><span class="k">状态</span><span class="v" :style="{ color: detail.success ? '#07c160' : '#ee0a24' }">{{ detail.success ? '成功' : '失败' }}</span></div>
