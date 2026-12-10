@@ -30,8 +30,10 @@ android {
         // 24 = 0.6.20-beta：教程页横向留白 16→20dp，缓解长文贴边
         // 25 = 0.6.21-beta：教程页横向留白 20→24dp，进一步放宽左右边距
         // 26 = 0.6.22-beta：教程第一节插入 Zepp 登录/注册两张裁剪截图与图注
-        versionCode = 27
-        versionName = "0.6.23-beta"
+        // 27 = 0.6.23-beta：教程按新大纲重排并润色文案
+        // 28 = 0.6.24-beta：教程定稿，第二节拆分注册/绑号小节，同步网页/App/文档
+        versionCode = 28
+        versionName = "0.6.24-beta"
     }
 
     signingConfigs {

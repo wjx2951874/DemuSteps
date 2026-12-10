@@ -155,6 +155,7 @@
   /* 使用教程弹窗：分节正文 */
   .guide-sec { font-size: 14px; font-weight: 700; margin: 14px 0 6px; }
   .guide-sec:first-child { margin-top: 2px; }
+  .guide-sub { font-size: 12.5px; font-weight: 700; margin: 8px 0 4px; }
   .guide-p { font-size: 13px; line-height: 1.7; color: var(--text); margin: 4px 0; }
   .guide-list { margin: 4px 0; padding-left: 18px; }
   .guide-list li { font-size: 13px; line-height: 1.7; margin: 4px 0; }
@@ -1187,55 +1188,55 @@ const Home = {
           <div class="dlg-head"><span class="dlg-title">使用教程</span><van-icon name="cross" class="dlg-close" @click="guideDlg = false" /></div>
           <div class="dlg-body">
             <div class="guide-sec">一、注册并登录 Demu 账户</div>
-            <div class="guide-p">在网页或安卓 App 注册并登录自己的 Demu 账户。</div>
+            <div class="guide-p">在网页或安卓 App 上注册并登录 Demu 账户。</div>
 
-            <div class="guide-sec">二、通过邮箱注册 Zepp Life 账号</div>
-            <div class="guide-p">Demu 只能改动你 Zepp Life 账户里的步数，所以先注册一个 Zepp Life 账号。</div>
+            <div class="guide-sec">二、注册 Zepp Life 账号并与 Demu 刷步关联</div>
+            <div class="guide-p">Demu 刷步只能修改 Zepp Life 账户里的步数，所以需要先注册一个 Zepp Life 账号并绑定至 Demu 刷步。</div>
+            <div class="guide-sub">注册 Zepp Life 账户</div>
             <ol class="guide-list">
-              <li>在应用商店下载「Zepp Life（原小米运动）」，打开后在登录页点底部「注册」，地区选择「中国大陆」（注册后国家/地区不可修改）。</li>
-              <li>用邮箱注册并设置登录密码；<b>邮箱和密码一定要记牢</b>，后面在 Demu 绑号时要填。</li>
-              <li>勾选「我已阅读并同意」相关协议后再提交。不要用 Apple、小米、微信等第三方账号一键登录，否则 Demu 无法用账号密码绑定。</li>
+              <li>在应用商店下载「Zepp Life（原小米运动）」，打开后在登录页点底部「注册」，地区选「中国大陆」（注册后不能再改）。</li>
+              <li>用邮箱注册并设置登录密码；邮箱和密码一定要记牢，后面在 Demu 刷步绑定账号时要填。</li>
+              <li>勾选「我已阅读并同意」相关协议后提交。不要用 Apple、小米、微信等第三方账号一键登录，否则 Demu 没法用账号密码绑定。</li>
             </ol>
             <img class="guide-img" src="/guide/guide-login.jpg" alt="Zepp Life 登录页：点底部注册" />
             <div class="guide-cap">① Zepp Life 登录页：点底部「注册」进入注册</div>
             <img class="guide-img" src="/guide/guide-register.jpg" alt="注册页：选中国大陆、邮箱注册、设密码并牢记、勾选协议" />
             <div class="guide-cap">② 注册页：选中国大陆，用邮箱注册、设密码并牢记，勾选协议后提交</div>
-            <ol class="guide-list">
-              <li>回到 Demu 新增账号：填写 Zepp Life 的邮箱、登录密码和备注（如「主号」），提交后系统先校验账密是否正确。绑定一个 Zepp Life 账号扣 5 积分；新注册赠送 10 积分试用；一个 Zepp Life 账号只能绑定在一个 Demu 账户下。</li>
-            </ol>
+            <div class="guide-sub">绑定到 Demu 刷步</div>
+            <div class="guide-p">回到 Demu 新增账号：填写 Zepp Life 的邮箱、登录密码和备注（如「主号」），提交后系统先校验账密是否正确。绑定一个 Zepp Life 账号扣 5 积分；新注册赠送 10 积分试用；一个 Zepp Life 账号只能绑定在一个 Demu 账户下。</div>
 
-            <div class="guide-sec">三、绑定同步平台</div>
-            <div class="guide-p">想让步数显示在微信运动、支付宝运动等平台，要先在 Zepp Life 里完成授权绑定。</div>
+            <div class="guide-sec">三、绑定第三方平台</div>
+            <div class="guide-p">若希望步数出现在微信运动、支付宝运动等平台，需先在 Zepp Life 里完成授权绑定。</div>
             <ol class="guide-list">
-              <li>打开 Zepp Life，进入「我的 → 第三方接入」，选择要同步的平台：微信按提示关注「华米科技」公众号并完成绑定；支付宝跳转后点击「确认授权」。</li>
-              <li>首次绑定后一般要等约 24 小时才开始同步，建议在 8:00–21:00 操作。数据有延迟，直接到对应平台的运动页面查看结果即可。</li>
+              <li>打开 Zepp Life，进入「我的 → 第三方接入」，选择要同步的平台：微信在扫码后按提示关注「华米科技」公众号并完成绑定；支付宝跳转后点「确认授权」。</li>
+              <li>首次绑定后刷步数据有延迟，直接到对应平台的运动页面查看即可。</li>
             </ol>
-            <div class="guide-note">QQ 运动暂不支持通过本服务同步；个别账号若被平台风控，可能出现步数不同步（绿色能量等其他功能可能正常），等平台恢复即可。</div>
+            <div class="guide-note">QQ 运动暂不支持同步；部分用户的微信/支付宝账号可能被平台风控，可能步数不同步、被平台暂时封禁步数排名等功能，届时请暂停使用本工具至功能恢复。</div>
 
             <div class="guide-sec">四、手动刷步</div>
             <div class="guide-p">可在安卓 App 或网页上操作。</div>
             <ol class="guide-list">
               <li>在账号卡片点「刷步」，可选固定步数，或在随机区间内自动取值。</li>
-              <li>提交后等待结果：成功后步数写入 Zepp Life，再按第三节同步到已绑定的平台。</li>
-              <li>在「执行记录」里查看每次刷步的步数、时间、来源和结果，失败会显示原因。</li>
+              <li>提交后等待结果：成功后步数写入 Zepp Life，会同步到第三节已绑定的平台。</li>
+              <li>可在「执行记录」里查看每次刷步的步数、时间、来源和结果，其中失败的刷步会显示原因。</li>
             </ol>
 
             <div class="guide-sec">五、自动化刷步</div>
             <ol class="guide-list">
-              <li>新建规则，选择生效账号、步数方式和执行时间（每天 / 每周指定日期 / 每月指定日期），保存后自动生效。</li>
-              <li>到点系统自动执行，可在记录里查看执行情况；规则随时可以开关、编辑或删除。</li>
+              <li>新建规则，选择生效账号、步数方式和执行时间（每天 / 每周指定日期 / 每月指定日期 / 其他自定义规则），保存后自动生效。</li>
+              <li>远端服务器将会按照自动化规则自动执行，可在记录里查看执行情况；规则随时可开关、编辑或删除。</li>
             </ol>
 
             <div class="guide-sec">六、iOS 快捷指令</div>
-            <div class="guide-p">除 App 和网页外，iPhone 也能用「快捷指令」调用服务：</div>
+            <div class="guide-p">除网页外，iPhone 还能用「快捷指令」调用服务：</div>
             <ol class="guide-list">
-              <li>打开令牌页 <a href="https://step.handemu.com/shortcut/" target="_blank">https://step.handemu.com/shortcut/</a> ，登录 Demu 账户，生成一条长期令牌并复制。令牌只保存摘要，不存 Zepp Life 密码，可随时在该页面吊销。</li>
-              <li>在 iOS「快捷指令」里依次拼装动作：登录校验 → 拉取账号清单 → 选择账号 → 选择步数方式 → 调用刷步接口 → 显示结果。</li>
-              <li>可加到主屏幕或小组件，一键点开；也能在「自动化」里设置每天定时运行。令牌一旦泄露，回令牌页吊销后重新生成即可。</li>
+              <li>根据指引前往网页注册 Demu 账户，并在快捷指令中输入 Demu 账号和密码以获取令牌（后期可在网页中管理用户令牌）。</li>
+              <li>在 iOS「快捷指令」里根据提示为指定 Zepp Life 账户按照自定义规则刷步。</li>
+              <li>可加到主屏幕或小组件，一键运行。</li>
             </ol>
 
             <div class="guide-sec">七、常见问题</div>
-            <div class="guide-p"><b>提交成功但平台看不到步数：</b>先确认 Zepp Life 第三方已绑定且满 24 小时；数据有延迟，稍后再看；再核对 Zepp Life 账号密码是否填对。</div>
+            <div class="guide-p"><b>提交成功但平台看不到步数：</b>先确认 Zepp Life 第三方已绑定（若已绑定仍未同步，可能账号被第三方平台风控，建议过一段时间再使用本工具）；数据有延迟，稍后再看。</div>
             <div class="guide-p"><b>提示「账号或密码错误」：</b>确认 Zepp Life 是用账号密码登录，而不是微信 / 小米一键登录；可在 Zepp Life 内重置密码后再填。</div>
             <div class="guide-p"><b>提示积分不足：</b>进「积分中心」通过兑换码或爱发电订单充值；刷步失败不扣费。</div>
             <div class="guide-p"><b>长期不同步：</b>可在 Zepp Life 内注销后重新注册，重新完成第三方绑定，再回 Demu 绑定。</div>
