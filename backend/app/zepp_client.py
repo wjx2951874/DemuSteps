@@ -51,8 +51,8 @@ def verify_zepp(zepp_user: str, zepp_password: str, timeout: float = 15.0) -> tu
     socket.setdefaulttimeout(timeout)
     try:
         token, msg = zepp_helper.login_access_token(zepp_user.strip(), zepp_password)
-    except Exception as exc:
-        return f"验证异常：{type(exc).__name__}", False
+    except Exception:
+        return "网络或服务暂时不可用，请稍后重试", False
     finally:
         socket.setdefaulttimeout(old_default_timeout)
     if token is None:
