@@ -263,7 +263,7 @@ fun AdminPage(
             SectionTitle("远程规则")
             AdminEntryCard(
                 title = "规则与开关",
-                subtitle = "试用积分 / 绑定费 / 日费 / 免费次数 / 充值价目 / 功能灰度，改完服务端立即生效",
+                subtitle = "试用积分 / 绑定费 / 当日首刷费 / 免费次数 / 充值价目 / 功能灰度，改完服务端立即生效",
                 onClick = { remotePage = true },
             )
             Spacer(Modifier.height(14.dp))

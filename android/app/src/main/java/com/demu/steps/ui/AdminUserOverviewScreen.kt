@@ -213,7 +213,7 @@ fun AdminUserOverviewScreen(
                         Text(
                             text = buildString {
                                 append("今日 ").append(ovP(a, "today_count").ifBlank { "0" }).append(" 次")
-                                if (ovP(a, "today_charged") == "true") append("（已扣日费）")
+                                if (ovP(a, "today_charged") == "true") append("（今日已收首刷费）")
                                 append(" · 付费 ").append(ovP(a, "paid_days").ifBlank { "0" }).append(" 天")
                                 append(" · 累计成功 ").append(ovP(a, "total_success").ifBlank { "0" }).append(" 次")
                             },
