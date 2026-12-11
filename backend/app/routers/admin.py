@@ -91,6 +91,13 @@ def _require_super(request, db: Session) -> CurrentUser:
     return user
 
 
+def _admin_ref(admin) -> str:
+    """管理员手动调整的流水备注：有昵称就写「管理员 昵称」，没有就写「管理员手动调整」。
+    旧实现拼的是 `管理员调整（#5）`，在 App 里等于给用户看了一个内部编号。"""
+    name = getattr(admin, "nickname", None) or getattr(admin, "username", None) or ""
+    return f"管理员 {name}" if name else "管理员手动调整"
+
+
 class RoleIn(BaseModel):
     # 兼容老客户端只传 is_admin；新客户端传 role（user / admin / super）
     is_admin: bool | None = None
@@ -681,7 +688,7 @@ def admin_adjust_points(user_id: int, body: PointsAdjustIn, request: Request, db
             delta=body.delta,
             reason="admin",
             # 备注优先；没有备注就写「管理员手动调整」，不再暴露内部编号
-            ref=(body.note.strip() or f"管理员 {getattr(admin, 'nickname', '') or getattr(admin, 'username', '') or '手动调整'}"),
+            ref=(body.note.strip() or _admin_ref(admin)),
         )
     )
     db.commit()
