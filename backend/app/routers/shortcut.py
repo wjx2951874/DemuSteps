@@ -576,7 +576,7 @@ def me(request: Request, token: Optional[str] = Query(default=None), db: Session
         cnt = u.count if u else 0
         label = _safe_label(a)
         left_credit = max(0, FREE_CREDIT - paid_credit(db, a.id))
-        extra = f"，免日费还差 {left_credit} 积分" if left_credit > 0 else "，已免日费"
+        extra = f"，免首刷费还差 {left_credit} 积分" if left_credit > 0 else "，已免首刷费"
         lines.append(f"- {label}：今日 {cnt}/{FREE_REQUESTS} 次{extra}")
     tok = (
         db.query(ShortcutToken)

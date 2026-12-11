@@ -59,8 +59,8 @@ private val BILLING_FIELDS = listOf(
     RuleField("trial_defer_rest", "首次刷步后补发", "分"),
     RuleField("bind_fee", "绑定账号扣费", "分"),
     RuleField("force_rebind_fee", "强制换绑扣费", "分"),
-    RuleField("daily_fee", "每日日费", "分"),
-    RuleField("free_credit", "免日费累计积分", "分"),
+    RuleField("daily_fee", "当日首刷费", "分"),
+    RuleField("free_credit", "免首刷累计积分", "分"),
     RuleField("free_requests", "每日免费次数", "次"),
 )
 
