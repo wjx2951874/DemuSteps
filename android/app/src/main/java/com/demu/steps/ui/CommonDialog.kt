@@ -295,11 +295,7 @@ fun WindowConfirmDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(),
     ) {
-        val view = androidx.compose.ui.platform.LocalView.current
-        DisposableEffect(Unit) {
-            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0.3f)
-            onDispose { }
-        }
+        com.demu.steps.platform.DialogDimEffect(0.3f)
         Box(
             modifier = Modifier
                 .fillMaxWidth()

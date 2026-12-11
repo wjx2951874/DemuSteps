@@ -382,8 +382,7 @@ fun AdminPage(
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                     )
                                     Text(
-                                        text = adminTime(o.createdAt) +
-                                            (if (o.status == "pending" && adminExpired(o.createdAt)) " · 已超时" else ""),
+                                        text = adminTime(o.createdAt) + (if (o.expired) " · 已超时" else ""),
                                         style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
                                     )
@@ -671,23 +670,6 @@ internal fun adminPlatformLabel(platform: String): String = when (platform.lower
     "manual" -> "手动登记"
     "legacy" -> "老订单"
     else -> platform.ifBlank { "未知来源" }
-}
-
-/** pending 单超过 30 分钟就是支付超时了，后台不该继续当「待处理」看 */
-internal fun adminExpired(raw: String?): Boolean {
-    val v = raw.orEmpty().trim()
-    if (v.isBlank()) return false
-    return try {
-        val t = java.time.OffsetDateTime.parse(v)
-        java.time.Duration.between(t, java.time.OffsetDateTime.now()).toMinutes() >= 30
-    } catch (_: Exception) {
-        try {
-            val t = java.time.LocalDateTime.parse(v.replace(" ", "T").take(19))
-            java.time.Duration.between(t, java.time.LocalDateTime.now()).toMinutes() >= 30
-        } catch (_: Exception) {
-            false
-        }
-    }
 }
 
 @Composable

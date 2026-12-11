@@ -512,6 +512,10 @@ def admin_orders(
                 "points": r.points,
                 "status": r.status,
                 "created_at": bj_iso(r.created_at),
+                # 30 分钟未支付就是死单，交给前端直接标「已超时」，避免前端解析时区
+                "expired": r.status == "pending" and (
+                    datetime.now(timezone.utc).replace(tzinfo=None) - r.created_at
+                ).total_seconds() >= 30 * 60,
             }
             for r in rows
         ]

@@ -166,6 +166,7 @@ data class AdminOrder(
     @SerialName("amount_cny") val amountCny: Float = 0f,
     val points: Int = 0,
     val status: String = "pending",
+    val expired: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
 )
 
