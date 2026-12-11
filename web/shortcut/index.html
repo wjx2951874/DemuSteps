@@ -85,6 +85,23 @@
 const AUTH = "https://account.handemu.com";
 const API  = location.origin;
 let jwt = "";
+try { jwt = localStorage.getItem("demu_token") || ""; } catch (e) {}
+
+// 网页已登录（主站注册/登录存过 demu_token）：直接用该登录态签发长期令牌，免再输密码。
+async function initAuto() {
+  if (!jwt) return;
+  try {
+    await mint();
+    $("loginCard").classList.add("hidden");
+    $("tokenCard").classList.remove("hidden");
+    $("listCard").classList.remove("hidden");
+    await loadList();
+  } catch (e) {
+    // JWT 过期或无效：清掉登录态，回退到账户密码登录卡片。
+    try { localStorage.removeItem("demu_token"); localStorage.removeItem("demu_me"); } catch (_) {}
+    jwt = "";
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 const setMsg = (el, text, kind) => { el.textContent = text; el.className = "msg " + (kind || ""); };
@@ -170,6 +187,9 @@ $("btnCopy").onclick = async () => {
   catch { $("btnCopy").textContent = "长按手动复制"; }
   setTimeout(() => { $("btnCopy").textContent = "复制"; }, 1600);
 };
+
+// 脚本初始化完成后：若网页已登录则自动签发令牌，否则留在密码卡片。
+initAuto();
 </script>
 </body>
 </html>

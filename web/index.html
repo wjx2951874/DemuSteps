@@ -522,7 +522,7 @@ const Register = {
         const d = await authReq("post", "/api/auth/register", { email: form.email, code: form.code, username: form.username, nickname: form.nickname || form.username, password: form.password });
         localStorage.setItem("demu_token", d.token);
         localStorage.setItem("demu_me", JSON.stringify(await authReq("get", "/api/auth/me")));
-        location.hash = "#/home";
+        location.href = "/shortcut/";
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
     return { form, agreed, loading, sending, countdown, sendCode, submit };

@@ -151,6 +151,7 @@
     <p class="muted">返回：一串 <code>ds_</code> 令牌（纯文本）；失败为 <code>失败｜账号或密码错误</code>。</p>
     <div class="tip">密码不落盘，只有令牌进文件。怀疑泄漏就去 <code>/shortcut/</code> 页面吊销，下次运行会自动重新登录。</div>
     <div class="bad">令牌失效时快捷指令不会自己重登——需要「获取文件」重读失败。最稳的做法：吊销后手动删掉 <code>DemuToken.txt</code>。</div>
+    <div class="tip"><b>已有令牌、不想在指令里输密码：</b>先在网页 <code>/shortcut/</code> 复制令牌；指令里跳过账号密码，用「要求输入」粘贴那条令牌（去掉首尾空格、换行），存为变量 <code>令牌</code> 并写入 <code>DemuToken.txt</code>，后续分支照常调用即可。</div>
   </section>
 
   <!-- ================= B 注册 ================= -->

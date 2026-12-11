@@ -117,8 +117,8 @@
     </div></div>
   </section>
   <section>
-    <h2>阶段 2 · 拿令牌（登录 / 注册两条路） <span class="tag">15 步</span></h2>
-    <p class="goal">产出：令牌存进本地文件。第一次运行会弹菜单让你选「登录已有账号」还是「注册新账号」，之后不再问。</p>
+    <h2>阶段 2 · 拿令牌（登录 / 粘贴令牌 / 注册三条路） <span class="tag">16 步</span></h2>
+    <p class="goal">产出：令牌存进本地文件。第一次运行会弹菜单，选「登录已有账号」「粘贴已有令牌」或「注册新账号」，之后不再问。</p>
 
     <div class="step"><div class="n">8</div><div class="c">
       <span class="act">获取文件</span>
@@ -134,10 +134,11 @@
 
     <div class="step"><div class="n">10</div><div class="c">
       <span class="act">从菜单中选取</span>
-      <p>在「如果」里面加这个动作，建<b>两个菜单项</b>，名字照抄：</p>
+      <p>在「如果」里面加这个动作，建<b>三个菜单项</b>，名字照抄：</p>
       <div class="box" data-copy>登录已有账号
+粘贴已有令牌
 注册新账号</div>
-      <div class="note">点菜单项会展开它自己的分支区：<b>11~14 步放「登录已有账号」，15~17 步放「注册新账号」（注册只打开网页，不输验证码）</b>。</div>
+      <div class="note">点菜单项会展开它自己的分支区：<b>11~14 步放「登录已有账号」；第 15 步放「粘贴已有令牌」；16~18 步放「注册新账号」（注册只打开网页，不输验证码）</b>。</div>
     </div></div>
 
     <div class="step"><div class="n">11</div><div class="c">
@@ -178,6 +179,12 @@
     </div></div>
 
     <div class="step"><div class="n">15</div><div class="c">
+      <span class="branch b3">粘贴已有令牌</span>
+      <span class="act">要求输入 + 设定变量</span>
+      <p>提示「<b>粘贴从 step.handemu.com/shortcut/ 复制的令牌</b>」，类型「文本」→「设定变量」名称 <code>令牌</code>。粘贴时把首尾空格、换行删掉。</p>
+    </div></div>
+
+    <div class="step"><div class="n">16</div><div class="c">
       <span class="branch b2">注册新账号</span>
       <span class="act">打开 URL</span>
       <p>注册直接走网页，别在快捷指令里输验证码：</p>
@@ -185,22 +192,22 @@
       <p>网页上填邮箱、收验证码、设密码和用户名，30 秒一条线做完。</p>
     </div></div>
 
-    <div class="step"><div class="n">16</div><div class="c">
+    <div class="step"><div class="n">17</div><div class="c">
       <span class="branch b2">注册新账号</span>
       <span class="act">显示提醒</span>
       <p>标题「去网页注册」，消息「注册好回来自动登录：关掉网页，再点一次主屏图标，这次选「登录已有账号」」。</p>
       <div class="note">为什么不在这里注册：邮箱验证码要来回切 App 抄 6 位数，还常被系统弹窗打断，网页一条流程更稳、出错也好重来。</div>
     </div></div>
 
-    <div class="step"><div class="n">17</div><div class="c">
+    <div class="step"><div class="n">18</div><div class="c">
       <span class="branch b2">注册新账号</span>
       <span class="act">停止此快捷指令</span>
       <p>注册分支到此为止，别落到下面的「存储文件」——网页注册完还没登录，这会儿没有令牌可存。</p>
     </div></div>
 
-    <div class="step"><div class="n">18</div><div class="c">
+    <div class="step"><div class="n">19</div><div class="c">
       <span class="act">存储文件</span>
-      <p><b>这一步要放在「从菜单中选取」外面</b>——两个分支走完都会执行到它，共用一处：</p>
+      <p><b>这一步要放在「从菜单中选取」外面</b>——三个分支走完都会执行到它，共用一处：</p>
       <p>把 <code>令牌</code> 存到 <code>Shortcuts/DemuToken.txt</code>，打开「<b>覆盖</b>」。</p>
       <div class="bad">存之前必须过一道闸：这套接口成功、失败都回 HTTP 200，账号密码输错时返回的是
         <code>[失败] 账号或密码错误</code>。少了判断，这句话会被<b>原样存成「令牌」</b>，之后每次运行都报令牌无效。</div>

@@ -5,12 +5,19 @@
   "color": "blue",
   "glyph": 59511,
   "actions": [
-    {"comment": "① 登录：账号密码换长期令牌。令牌本次运行内使用；跨次持久化见 BUILD-GUIDE.md 文件缓存一节。"},
-    {"ask": "Demu 邮箱或用户名", "kind": "Text", "as": "ident"},
-    {"ask": "Demu 密码", "kind": "Text", "as": "password"},
-    {"get_url": "https://step.handemu.com/api/shortcut/login", "method": "POST",
-      "json": {"identifier": "{{ident}}", "password": "{{password}}", "label": "iPhone 快捷指令"},
-      "as": "token"},
+    {"comment": "① 登录方式：账号密码换长期令牌，或直接粘贴网页端已签发的令牌。令牌本次运行内使用；跨次持久化见 BUILD-GUIDE.md 文件缓存一节。"},
+    {"menu": "登录方式", "cases": {
+      "账号密码登录": [
+        {"ask": "Demu 邮箱或用户名", "kind": "Text", "as": "ident"},
+        {"ask": "Demu 密码", "kind": "Text", "as": "password"},
+        {"get_url": "https://step.handemu.com/api/shortcut/login", "method": "POST",
+          "json": {"identifier": "{{ident}}", "password": "{{password}}", "label": "iPhone 快捷指令"},
+          "as": "token"}
+      ],
+      "粘贴已有令牌": [
+        {"ask": "粘贴从 step.handemu.com/shortcut/ 复制的令牌", "kind": "Text", "as": "token"}
+      ]
+    }},
     {"if": ["{{token}}", "contains", "[失败]"], "then": [
       {"show": "{{token}}"},
       {"exit": true}
