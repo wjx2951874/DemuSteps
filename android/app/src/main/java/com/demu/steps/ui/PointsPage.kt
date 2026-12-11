@@ -451,53 +451,8 @@ fun PointsPage(
                 Spacer(Modifier.height(16.dp))
             }
 
-            // ---------- 兑换码 ----------
-            GroupTitle("兑换码")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    TextField(
-                        value = codeInput,
-                        onValueChange = { codeInput = it.take(24) },
-                        label = "兑换码",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val code = codeInput.trim()
-                            // 本地先拦：比等后端 422 再弹英文 JSON 友好得多
-                            if (code.length != 16) {
-                                keyboard?.hide()
-                                tip("兑换失败", "兑换码是 16 位字母数字，请检查是否复制完整")
-                                return@Button
-                            }
-                            keyboard?.hide()
-                            busy = true
-                            scope.launch {
-                                try {
-                                    val r = Api.redeemPoints(token, code)
-                                    codeInput = ""
-                                    tip("兑换成功", r.message.ifBlank { "已到账 ${r.points} 积分" })
-                                    refresh()
-                                } catch (e: ApiException) {
-                                    if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "兑换码无效")
-                                } catch (_: Exception) {
-                                    tip("网络错误", "无法连接服务器，请稍后重试")
-                                }
-                                busy = false
-                            }
-                        },
-                        enabled = !busy && codeInput.trim().length >= 16,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (busy) "处理中…" else "兑换") }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
-            // ---------- 微信赞助（爱发电）+ 历史赞赏单号领取 ----------
-            GroupTitle("微信赞助（爱发电）")
+            // ---------- 爱发电赞助（可使用微信支付）+ 历史赞赏单号领取 ----------
+            GroupTitle("爱发电赞助（可使用微信支付）")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -573,6 +528,51 @@ fun PointsPage(
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(if (busy) "处理中…" else "领取积分") }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // ---------- 兑换码 ----------
+            GroupTitle("兑换码")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    TextField(
+                        value = codeInput,
+                        onValueChange = { codeInput = it.take(24) },
+                        label = "兑换码",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val code = codeInput.trim()
+                            // 本地先拦：比等后端 422 再弹英文 JSON 友好得多
+                            if (code.length != 16) {
+                                keyboard?.hide()
+                                tip("兑换失败", "兑换码是 16 位字母数字，请检查是否复制完整")
+                                return@Button
+                            }
+                            keyboard?.hide()
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val r = Api.redeemPoints(token, code)
+                                    codeInput = ""
+                                    tip("兑换成功", r.message.ifBlank { "已到账 ${r.points} 积分" })
+                                    refresh()
+                                } catch (e: ApiException) {
+                                    if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "兑换码无效")
+                                } catch (_: Exception) {
+                                    tip("网络错误", "无法连接服务器，请稍后重试")
+                                }
+                                busy = false
+                            }
+                        },
+                        enabled = !busy && codeInput.trim().length >= 16,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (busy) "处理中…" else "兑换") }
                 }
             }
             Spacer(Modifier.height(16.dp))
