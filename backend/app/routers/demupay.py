@@ -116,6 +116,25 @@ def list_skus():
         return {"enabled": True, "items": []}
 
 
+def _attach_dict(raw) -> dict:
+    """把 attach 统一成 dict。
+
+    网关早期会把对象存成「字符串套字符串」，所以这里最多解三层：
+    拿到 str 就再 json.loads 一次，直到是 dict 或解析失败为止。
+    """
+    cur = raw
+    for _ in range(4):
+        if isinstance(cur, dict):
+            return cur
+        if not cur or not isinstance(cur, str):
+            return {}
+        try:
+            cur = json.loads(cur)
+        except Exception:
+            return {}
+    return cur if isinstance(cur, dict) else {}
+
+
 class DemuPayOrderIn(BaseModel):
     product_id: int = Field(gt=0)
     qty: int = Field(default=1, ge=1, le=10)
@@ -140,7 +159,7 @@ def create_demupay_order(
     order = _sign_call("POST", "/api/server/orders", {
         "product_id": data.product_id,
         "qty": data.qty,
-        "attach": json.dumps({"user_id": user.id, "points": points}, separators=(",", ":")),
+        "attach": {"user_id": user.id, "points": points},
         "buyer_ref": f"demu-{user.id}",
     })
 
@@ -212,11 +231,7 @@ def query_demupay_order(
         raise HTTPException(status_code=400, detail="在线支付暂未开放")
 
     data = _sign_call("GET", f"/api/server/orders/{order_no}")
-    attach = {}
-    try:
-        attach = json.loads(data.get("attach") or "{}")
-    except Exception:
-        attach = {}
+    attach = _attach_dict(data.get("attach"))
     if int(attach.get("user_id") or 0) != user.id:
         raise HTTPException(status_code=403, detail="订单不属于当前账户")
 
@@ -257,15 +272,17 @@ async def demupay_notify(request: Request, db: Session = Depends(get_db)):
 
     try:
         body = json.loads(raw.decode("utf-8"))
-        attach = json.loads(body.get("attach") or "{}")
+        attach = _attach_dict(body.get("attach"))
         user_id = int(attach.get("user_id") or 0)
+        points = int(body.get("points") or 0)
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=400, detail="报文格式错误")
     if user_id <= 0:
         raise HTTPException(status_code=400, detail="缺少 user_id")
 
     order_no = str(body.get("out_trade_no") or "")
-    points = int(body.get("points") or 0)
     if not order_no or points <= 0:
         raise HTTPException(status_code=400, detail="订单号或积分数不合法")
 
