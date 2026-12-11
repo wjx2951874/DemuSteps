@@ -456,21 +456,14 @@ fun PointsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "微信付款请走爱发电：留言里写 Demu 注册邮箱或账号，系统核对后自动到账；忘了写留言、或者写错了也没关系，付款后把订单号填在下面，照样能领。",
+                        text = "爱发电赞助支持微信支付和支付宝，但需要注册爱发电账号才能完成赞助。爱发电订单留言里写 Demu 账户绑定的邮箱或用户名，系统核对后自动到账对应积分；若未填写留言则需要复制爱发电订单号（不是微信/支付宝订单号）至输入框中领取。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "微信 / 支付宝赞赏：当年买过「运动刷步助手」快捷指令的老订单，直接填当年的交易单号（微信在账单详情里找「交易单号」，支付宝找「订单号」）。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "如果爱发电订单的留言里写的是别人的账号，系统不会把积分记给那个号，提交时会被拦下，需要找管理员核对。",
+                        text = "请勿泄露爱发电订单号以防止被误领；若留言区填写了一个存在的非你本人的 Demu 账户会导致积分到账至该 Demu 账户，请及时联系 Demu 客服处理。",
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
