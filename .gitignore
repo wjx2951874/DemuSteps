@@ -35,6 +35,11 @@ Thumbs.db
 /tmp/
 *.log
 
+# ---------- 本地数据（不入库） ----------
+/data/
+*.db-shm
+*.db-wal
+
 # ---------- 第三方参考（不入库） ----------
 vendor/Miuix/
 android/.kotlin/

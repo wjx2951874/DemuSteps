@@ -123,7 +123,7 @@ object CrashLog {
         runCatching {
             android.widget.Toast.makeText(
                 context,
-                "检测到上次崩溃，栈已复制到剪贴板，请粘贴发给作者",
+                "检测到上次崩溃，栈已复制到剪贴板，可粘贴反馈给客服",
                 android.widget.Toast.LENGTH_LONG,
             ).show()
         }

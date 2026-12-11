@@ -187,6 +187,13 @@
   .admin-card h3 { margin: 0 0 12px; font-size: 15px; }
   .notice-bar { margin: 10px 16px 0; background: rgba(27,126,247,.08); color: var(--brand);
     border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.5; display: flex; gap: 6px; align-items: flex-start; }
+  .guide-banner { margin: 10px 16px 0; background: rgba(27,126,247,.10); border-radius: 14px; padding: 12px 12px;
+    display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .guide-banner-ico { color: var(--brand); font-size: 20px; flex: none; }
+  .guide-banner-main { flex: 1; min-width: 0; }
+  .guide-banner-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .guide-banner-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .guide-banner-close { color: var(--muted); font-size: 16px; flex: none; padding: 4px; }
   .mode-row { display: flex; gap: 10px; padding: 4px 16px 10px; }
   .mode-chip { flex: 1; text-align: center; padding: 8px 0; border-radius: 10px; font-size: 13px;
     background: rgba(0,0,0,.045); color: var(--text); }
@@ -926,6 +933,13 @@ const Home = {
 
     /* ---------- 账户资料 / 外观 / 密码 / 邮箱 ---------- */
     const profileDlg = ref(false), themeDlg = ref(false), pwdDlg = ref(false), emailDlg = ref(false), guideDlg = ref(false);
+
+    // 首页教程引导条：看过教程 / 手动关闭后不再显示
+    const guideRead = ref(localStorage.getItem("guide_read") === "1");
+    const guideBannerDismissed = ref(localStorage.getItem("guide_banner_dismissed") === "1");
+    const showGuideBanner = computed(() => !guideRead.value && !guideBannerDismissed.value);
+    function openGuide() { guideDlg.value = true; guideRead.value = true; localStorage.setItem("guide_read", "1"); }
+    function dismissGuideBanner() { guideBannerDismissed.value = true; localStorage.setItem("guide_banner_dismissed", "1"); }
     const nickInput = ref(""), saving = ref(false);
     const oldPwd = ref(""), newPwd = ref("");
     const oldCode = ref(""), newCode = ref(""), newEmail = ref(""), cd1 = ref(0), cd2 = ref(0);
@@ -1009,7 +1023,8 @@ const Home = {
       loadAll, runSingle, doSingle, openBatch, runBatch, openEdit, openCreate, saveRule, toggleRule, deleteRule, ruleSummary, nextRun, openRuleRecords,
       addAccount, logout, isAdmin, maskAccount,
       profileDlg, themeDlg, pwdDlg, emailDlg, guideDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
-      theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail };
+      theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail,
+      showGuideBanner, dismissGuideBanner, openGuide };
   },
   template: `
     <div class="page">
@@ -1027,6 +1042,15 @@ const Home = {
             <div><b>{{ todayCount }}</b> 次今日</div>
             <div><b>{{ todayPoints }}</b> 分消耗</div>
           </div>
+        </div>
+
+        <div v-if="showGuideBanner" class="guide-banner" @click="openGuide">
+          <van-icon name="info-o" class="guide-banner-ico" />
+          <div class="guide-banner-main">
+            <div class="guide-banner-title">新手指引</div>
+            <div class="guide-banner-sub">查看使用教程，完成 Zepp 绑定与刷步</div>
+          </div>
+          <van-icon name="cross" class="guide-banner-close" @click.stop="dismissGuideBanner" />
         </div>
 
         <div v-if="announcement" class="notice-bar"><van-icon name="volume-o" />{{ announcement }}</div>
@@ -1062,8 +1086,8 @@ const Home = {
         <div class="top-bar">
           <div class="top-title">自动化</div>
           <div class="top-acts">
-            <button class="ghost-btn" @click="go('#/records')"><van-icon name="records" /></button>
-            <button class="ghost-btn" @click="openCreate"><van-icon name="plus" /></button>
+            <button v-if="me" class="ghost-btn" @click="go('#/records')"><van-icon name="records" /></button>
+            <button v-if="me" class="ghost-btn" @click="openCreate"><van-icon name="plus" /></button>
           </div>
         </div>
         <div v-if="!loaded" class="loading-box">正在加载规则…</div>
@@ -1132,7 +1156,9 @@ const Home = {
           <div class="menu-row" @click="themeDlg = true"><van-icon name="eye-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">外观</div></div><div class="menu-val">{{ themeLabel }}</div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="pwdDlg = true"><van-icon name="lock" class="menu-ico" /><div class="menu-main"><div class="menu-t">修改密码</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="emailDlg = true"><van-icon name="envelop-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">换绑邮箱</div></div><van-icon name="arrow" class="menu-arrow" /></div>
-          <div class="menu-row" @click="guideDlg = true"><van-icon name="info-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">使用教程</div><div class="menu-s">Zepp 绑定 · 刷步 · 定时 · 快捷指令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="openGuide"><van-icon name="info-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">使用教程</div><div class="menu-s">Zepp 绑定 · 刷步 · 定时 · 快捷指令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="go('#/privacy')"><van-icon name="shield-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">隐私政策</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="go('#/terms')"><van-icon name="bookmark-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">Demu 统一账户服务协议</div></div><van-icon name="arrow" class="menu-arrow" /></div>
         </div>
 
         <div class="menu-card" style="margin-top:14px">
@@ -1236,7 +1262,7 @@ const Home = {
             <div class="guide-sec">六、iOS 快捷指令</div>
             <div class="guide-p">除网页外，iPhone 还能用「快捷指令」调用服务：</div>
             <ol class="guide-list">
-              <li>根据指引前往网页注册 Demu 账户，并在快捷指令中输入 Demu 账号和密码以获取令牌（后期可在网页中管理用户令牌）。</li>
+              <li>根据指引前往网页注册并登录 Demu 账户，在网页令牌页生成令牌后复制，粘贴到快捷指令里即可（无需再填账号密码）；令牌可在网页中查看与吊销。</li>
               <li>在 iOS「快捷指令」里根据提示为指定 Zepp Life 账户按照自定义规则刷步。</li>
               <li>可加到主屏幕或小组件，一键运行。</li>
             </ol>
@@ -1244,7 +1270,7 @@ const Home = {
             <div class="guide-sec">七、常见问题</div>
             <div class="guide-p"><b>提交成功但平台看不到步数：</b>先确认 Zepp Life 第三方已绑定（若已绑定仍未同步，可能账号被第三方平台风控，建议过一段时间再使用本工具）；数据有延迟，稍后再看。</div>
             <div class="guide-p"><b>提示「账号或密码错误」：</b>确认 Zepp Life 是用账号密码登录，而不是微信 / 小米一键登录；可在 Zepp Life 内重置密码后再填。</div>
-            <div class="guide-p"><b>提示积分不足：</b>进「积分中心」通过兑换码或爱发电订单充值；刷步失败不扣费。</div>
+            <div class="guide-p"><b>提示积分不足：</b>进「积分中心」通过兑换码或在线支付充值；刷步失败不扣费。</div>
             <div class="guide-p"><b>长期不同步：</b>可在 Zepp Life 内注销后重新注册，重新完成第三方绑定，再回 Demu 绑定。</div>
             <div class="guide-note">服务规则按当前方案执行，平台保留调整权；具体积分与扣费以「积分中心」展示为准。</div>
           </div>
@@ -1545,7 +1571,7 @@ const Records = {
 };
 
 // ================= 积分中心 =================
-// 与移动端 PointsPage 对齐：余额大卡（今日已用/累计已用/累计充值）→ 兑换码 → 赞助充值 → 我的订单 → 积分流水
+// 与移动端 PointsPage 对齐：余额大卡 → 兑换码 → 在线充值 → 历史订单认领 → 我的订单 → 积分流水
 // 右上角 i 打开「积分规则」弹窗，规则正文后端下发，弹窗底部接「老用户补发」。
 const RULES_FALLBACK = `· 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
   买过 3 元档的，首次补 4 元升级包到 30 积分（合计 7 元，每账户仅一次，之后 4 元按 12 积分）；2.5 元 = 10 积分
@@ -1565,7 +1591,8 @@ const reasonLabel = (r) => ({
   redeem: "兑换码兑换", order: "订单充值", admin: "管理员调整", refund: "刷步失败退款",
 }[r] || (r || "积分变动"));
 
-const orderLabel = (o) => o.status === "pending" ? "待核销"
+const orderLabel = (o) => o.expired ? "已超时"
+  : o.status === "pending" ? "待核销"
   : o.status === "verified" ? ("已到账 " + (o.points || 0) + " 积分")
   : o.status === "void" ? "已驳回" : (o.status || "");
 
@@ -1585,6 +1612,62 @@ const Points = {
     const afdianOrderNo = ref("");
     const orderBusy = ref(false);
     const packs = ref([]);
+
+    // 在线支付（DemuPay / 支付宝）：套餐 → 建单 → 二维码/深链 → 轮询到账
+    const paySkus = ref([]);
+    const payEnabled = ref(false);
+    const payDlg = ref(false);
+    const payBusy = ref(false);
+    const payOrder = ref(null);
+    const payQr = ref("");
+    const payAlipays = ref("");
+    const payOrderNo = ref("");
+    const payPoll = ref(null);
+    const payTip = ref("请使用支付宝扫码完成支付");
+
+    async function loadSkus() {
+      try {
+        const d = await bizReq("get", "/api/points/demupay/skus");
+        payEnabled.value = !!(d && d.enabled);
+        paySkus.value = (d && d.items) || [];
+      } catch (e) { payEnabled.value = false; paySkus.value = []; }
+    }
+    function stopPoll() { if (payPoll.value) { clearInterval(payPoll.value); payPoll.value = null; } }
+    function closePay() { stopPoll(); payDlg.value = false; payOrder.value = null; payQr.value = ""; payAlipays.value = ""; payOrderNo.value = ""; payTip.value = "请使用支付宝扫码完成支付"; }
+
+    async function startPay(sku) {
+      payBusy.value = true;
+      try {
+        const d = await bizReq("post", "/api/points/demupay/order", { product_id: sku.id, qty: 1 });
+        payOrderNo.value = d.order_no;
+        payQr.value = d.qr_url || "";
+        payAlipays.value = d.alipays || "";
+        payOrder.value = d;
+        payTip.value = "请使用支付宝扫码完成支付";
+        payDlg.value = true;
+        stopPoll();
+        payPoll.value = setInterval(pollOrder, 3000);
+      } catch (e) { toast(e.message || "下单失败，请稍后再试"); }
+      finally { payBusy.value = false; }
+    }
+    async function pollOrder() {
+      if (!payOrderNo.value) return;
+      try {
+        const d = await bizReq("get", "/api/points/demupay/order/" + payOrderNo.value);
+        if (d.credited || d.status === "delivered") {
+          stopPoll();
+          vant.showDialog({ title: "充值成功", message: (d && d.message) || ("已到账 " + (d.points || "") + " 积分") });
+          closePay();
+          load();
+        } else if (["closed", "canceled", "timeout", "expired"].includes(d.status)) {
+          stopPoll();
+          payTip.value = "订单已超时，请重新发起支付";
+        } else {
+          payTip.value = "等待支付完成…";
+        }
+      } catch (e) { /* 单次轮询失败不打断，下一轮再试 */ }
+    }
+    function openAlipay() { if (payAlipays.value) location.href = payAlipays.value; }
 
     async function load() {
       try {
@@ -1606,7 +1689,7 @@ const Points = {
         }
       } catch (e) { toast(e.message); }
     }
-    onMounted(load);
+    onMounted(() => { load(); loadSkus(); });
 
     async function redeem() {
       const code = codeInput.value.trim().replace(/\s+/g, "");
@@ -1657,6 +1740,7 @@ const Points = {
 
     return { balance, logs, orders, rulesText, afdianUrl, codeInput, busy, rulesDlg, legacyNo, legacyItems, legacyBusy,
       packs, afdianOrderNo, orderBusy, claimOrder,
+      paySkus, payEnabled, payDlg, payBusy, payOrder, payQr, payAlipays, payTip, startPay, openAlipay, closePay,
       load, redeem, claimLegacy, openAfdian, reasonLabel, orderLabel, fmtTime };
   },
   template: `
@@ -1694,7 +1778,20 @@ const Points = {
         </van-button>
       </div>
 
-      <!-- 充值套餐 -->
+      <!-- 在线充值（支付宝） -->
+      <template v-if="payEnabled && paySkus.length">
+        <div class="section-title">在线充值</div>
+        <div class="admin-card">
+          <div class="pack-row" v-for="sku in paySkus" :key="sku.id">
+            <div class="pack-amt">{{ (sku.price_cents / 100).toFixed(1) }} 元</div>
+            <div class="pack-pt">→ {{ sku.points }} 积分</div>
+            <div class="pack-tip">{{ sku.description || '' }}</div>
+            <van-button size="mini" type="primary" round :loading="payBusy" @click="startPay(sku)">支付宝充值</van-button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 历史套餐展示 -->
       <template v-if="packs.length">
         <div class="section-title">充值套餐</div>
         <div class="admin-card">
@@ -1703,30 +1800,20 @@ const Points = {
             <div class="pack-pt">→ {{ p.points }} 积分</div>
             <div class="pack-tip">{{ p.amount === 6 ? '最划算' : (p.amount === 3 ? '一个号约 7 天' : '') }}</div>
           </div>
-          <div style="font-size:12px;color:var(--muted);margin-top:8px">在爱发电选对应金额赞助，留言写注册邮箱或绑定码，系统自动核对到账</div>
         </div>
       </template>
 
-      <!-- 赞助充值 -->
-      <div class="section-title">赞助充值</div>
+      <!-- 历史订单认领：填订单号核对到账，金额以真实订单为准 -->
+      <div class="section-title">历史订单认领</div>
       <div class="admin-card">
         <div style="font-size:13px;line-height:1.8;color:var(--muted)">
-          在爱发电赞助时，留言里写你的 Demu 注册邮箱或账号，系统核对后自动到账，不用绑定码；没写也没关系，下面用订单号也能认领。
+          此前通过其他渠道充值的，把 <b style="color:var(--text)">订单号</b>填进来即可自动到账；留言里写过注册邮箱或账号能更快对上，凭订单号也能认领，一笔订单只能兑换一次。
         </div>
         <div v-if="balance && balance.recharge_code" class="bind-line">
           <div>绑定码 <b>{{ balance.recharge_code }}</b></div>
           <div v-if="balance.bind_email">账户邮箱 {{ balance.bind_email }}</div>
         </div>
-        <van-button v-if="afdianUrl" block type="primary" round style="margin-top:14px" @click="openAfdian">去爱发电主页赞助</van-button>
-      </div>
-
-      <!-- 爱发电订单：只填订单号，金额由爱发电真实订单决定 -->
-      <div class="section-title">爱发电订单</div>
-      <div class="admin-card">
-        <div style="font-size:13px;line-height:1.8;color:var(--muted)">
-          赞助完成后把 <b style="color:var(--text)">订单号</b>填进来即可自动到账。留言里写注册邮箱或账号能更快对上；
-          没写、或者写错了也不影响——凭订单号就能认领，一笔订单只能兑换一次，先到先得。
-        </div>
+        <van-button v-if="afdianUrl" block type="primary" round style="margin-top:14px" @click="openAfdian">前往充值页面</van-button>
         <van-field v-model="afdianOrderNo" label="订单号" maxlength="27" inputmode="numeric" placeholder="订单号" clearable style="margin-top:10px" />
         <van-button block type="primary" round style="margin-top:12px" :loading="orderBusy" :disabled="orderBusy || afdianOrderNo.trim().length !== 27" @click="claimOrder">
           {{ orderBusy ? '查询中…' : '查询并到账' }}
@@ -1785,6 +1872,21 @@ const Points = {
               </div>
             </div>
           </div>
+        </div>
+      </van-popup>
+
+      <!-- 支付宝支付弹窗：扫码 / 拉起支付宝，轮询到账 -->
+      <van-popup teleport="body" v-model:show="payDlg" round position="center" style="width:88%;max-width:360px;border-radius:20px" @close="closePay">
+        <div class="dlg-head"><span class="dlg-title">支付宝充值</span><van-icon name="cross" class="dlg-close" @click="closePay" /></div>
+        <div class="dlg-body" style="text-align:center">
+          <div v-if="payOrder" style="font-size:13px;color:var(--muted);margin-bottom:12px">
+            应付 <b style="color:var(--text)">{{ (payOrder.amount_cents / 100).toFixed(2) }} 元</b> · 到账 {{ payOrder.points }} 积分
+          </div>
+          <img v-if="payQr" :src="payQr" alt="支付宝收款二维码" style="width:170px;height:170px;border-radius:14px;margin:0 auto;display:block" />
+          <div style="font-size:13px;color:var(--text);margin-top:14px">{{ payTip }}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">支付成功后自动到账，无需手动领取</div>
+          <van-button v-if="payAlipays" block type="primary" round style="margin-top:16px" @click="openAlipay">打开支付宝付款</van-button>
+          <div v-if="payAlipays" style="font-size:11px;color:var(--muted);margin-top:8px">手机端也可点上方按钮直接拉起支付宝</div>
         </div>
       </van-popup>
     </div>
@@ -2326,7 +2428,7 @@ const Admin = {
             <van-field v-model="rc.texts.home_notice" type="textarea" rows="2" placeholder="首页公告，留空即不显示" />
             <h3 style="margin-top:14px">积分规则文案</h3>
             <van-field v-model="rulesDraft" type="textarea" rows="5" placeholder="展示给用户的积分规则说明，留空恢复默认" />
-            <van-field v-model="afdianDraft" placeholder="爱发电主页地址，留空用默认" style="margin-top:8px" />
+            <van-field v-model="afdianDraft" placeholder="赞助页面地址，留空用默认" style="margin-top:8px" />
             <van-button size="small" type="primary" :loading="rulesSaving" @click="saveRules" style="margin-top:8px">保存规则文案</van-button>
             <div style="font-size:12px;color:var(--muted);margin-top:8px">服务端立刻生效；App 端最多 6 小时拉一次，重开 App 也会刷新</div>
             <div style="display:flex;gap:8px;margin-top:10px">
@@ -2422,12 +2524,14 @@ const Admin = {
                 <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">{{ o.order_no }}</div>
                 <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ o.platform }} · {{ o.amount_cny }} 元 · {{ fmtTime(o.created_at) }}</div>
               </div>
-              <div v-if="o.status === 'pending'" style="display:flex;gap:6px;flex-shrink:0">
+              <div v-if="o.status === 'pending' && !o.expired" style="display:flex;gap:6px;flex-shrink:0">
                 <van-button size="mini" type="success" @click="verifyOrder(o, true, o.points || 10)">核销</van-button>
                 <van-button size="mini" plain type="danger" @click="verifyOrder(o, false)">驳回</van-button>
               </div>
               <div v-else style="display:flex;gap:8px;align-items:center;flex-shrink:0">
-                <span :class="o.status === 'verified' ? 'tag-used' : 'tag-disabled'">{{ o.status === 'verified' ? '已到账 ' + o.points + ' 积分' : '已驳回' }}</span>
+                <span v-if="o.expired" class="tag-disabled">已超时</span>
+                <span v-else-if="o.status === 'verified'" class="tag-used">已到账 {{ o.points }} 积分</span>
+                <span v-else class="tag-disabled">已驳回</span>
                 <van-button v-if="o.status === 'verified'" size="mini" plain type="danger" @click="revokeOrder(o)">撤回</van-button>
               </div>
             </div>
@@ -2675,7 +2779,7 @@ const LegalPage = {
       <div class="legal-head">
         <a href="#/login" class="legal-back">‹ 返回登录</a>
         <h1>{{ data.title }}</h1>
-        <p>Demu 个人项目 · 版本 {{ data.version }} · 生效日期 {{ data.effective_date }}</p>
+        <p>Demu 刷步服务 · 版本 {{ data.version }} · 生效日期 {{ data.effective_date }}</p>
       </div>
       <div class="legal-body" v-if="!error">{{ data.body }}</div>
       <div class="legal-body" v-else style="color:#b42318">{{ error }}</div>

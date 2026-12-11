@@ -79,6 +79,7 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Contacts
@@ -264,6 +265,8 @@ fun StepTab(
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
     onSubPageChange: (Boolean) -> Unit,
+    /** 打开使用教程二级页（首页引导条点击进入） */
+    onOpenGuide: () -> Unit = {},
     /** 打开「刷步记录」二级页（与自动化页右上角 i 同一个页面） */
     onOpenRecord: () -> Unit = {},
     /** 打开「刷步记录」并按该账户预筛选（账户卡片长按菜单第二项） */
@@ -279,6 +282,9 @@ fun StepTab(
     }
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // 首页教程引导条：看过教程 / 手动叉掉后不再显示（持久化在 Store）
+    var guideBannerDismissed by remember { mutableStateOf(Store.guideBannerDismissed) }
+    val showGuideBanner = !Store.guideRead && !guideBannerDismissed
     // 刷步进行中的进度框（用户要求：带进度条的持续框，不盖全屏）
     var progressVisible by remember { mutableStateOf(false) }
     var progressTitle by remember { mutableStateOf("正在刷步") }
@@ -902,6 +908,55 @@ fun StepTab(
                 // 页面大标题已移到 MainScreen 的 Miuix TopAppBar（largeTitle）——
                 // Miuix 的大标题是 TopAppBar 的一部分，会随内容滚动折叠，不能手搓 Text 放滚动区里。
 
+                // 首页教程引导条：点击卡片进教程；右侧叉号关闭，看过教程后自动不再显示
+                if (showGuideBanner) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
+                            .clickable { onOpenGuide() },
+                        colors = CardDefaults.cardColors(
+                            containerColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.10f),
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Info,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "新手指引",
+                                    style = MiuixTheme.textStyles.body1,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MiuixTheme.colorScheme.onBackground,
+                                )
+                                Text(
+                                    "查看使用教程，完成 Zepp 绑定与刷步",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                )
+                            }
+                            Icon(
+                                imageVector = MiuixIcons.Close,
+                                contentDescription = "关闭引导",
+                                tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clickable {
+                                        guideBannerDismissed = true
+                                        Store.guideBannerDismissed = true
+                                    },
+                            )
+                        }
+                    }
+                }
 
                 // 账户分组标题 + 右侧一个紧凑「全部刷步」胶囊（替代原来独占一整块的大卡）
                 Row(
