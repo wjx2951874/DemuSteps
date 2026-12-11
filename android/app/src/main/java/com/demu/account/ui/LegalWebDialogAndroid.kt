@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.demu.steps.ui.DialogActionRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -121,13 +120,6 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -
                             .fillMaxWidth()
                             .height(440.dp)
                             .clip(RoundedCornerShape(14.dp)),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    DialogActionRow(
-                        secondaryText = "不同意",
-                        onSecondary = onDismiss,
-                        primaryText = "同意",
-                        onPrimary = onAgree,
                     )
                 }
             }

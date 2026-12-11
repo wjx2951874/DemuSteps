@@ -185,7 +185,13 @@ fun DemuAccountScreen(
                     if (left == 0) break
                 }
             } catch (e: Exception) {
-                fail(e.message ?: "验证码发送失败")
+                val ex = e as? com.demu.steps.api.ApiException
+                if (!reset && (ex?.status == 409 || e.message?.contains("邮箱") == true)) {
+                    emailTaken = true
+                    fail("该邮箱已注册，可直接登录")
+                } else {
+                    fail(e.message ?: "验证码发送失败")
+                }
             } finally {
                 loading = false
             }
@@ -262,6 +268,10 @@ fun DemuAccountScreen(
         }
         if (!EMAIL_RE.matches(email.trim())) {
             fail("请输入正确的邮箱格式")
+            return
+        }
+        if (emailTaken) {
+            fail("该邮箱已注册，请直接登录")
             return
         }
         if (!CODE_RE.matches(code.trim())) {
@@ -508,7 +518,7 @@ fun DemuAccountScreen(
                                         Spacer(Modifier.height(12.dp))
                                         TextField(
                                             value = email,
-                                            onValueChange = { email = it; resetError() },
+                                            onValueChange = { email = it; resetError(); emailTaken = false },
                                             label = "邮箱",
                                             singleLine = true,
                                             enabled = !loading,
@@ -524,6 +534,20 @@ fun DemuAccountScreen(
                                             canSend = EMAIL_RE.matches(email.trim()),
                                             onSend = { sendCode(email, reset = false) },
                                         )
+                                        if (emailTaken) {
+                                            Spacer(Modifier.height(8.dp))
+                                            TextButton(
+                                                text = "使用该邮箱直接登录",
+                                                onClick = {
+                                                    identifier = email.trim()
+                                                    switchMode(DemuAuthMode.Login)
+                                                },
+                                                colors = ButtonDefaults.textButtonColors(
+                                                    textColor = MiuixTheme.colorScheme.primary,
+                                                ),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
                                         Spacer(Modifier.height(12.dp))
                                         AgreementRow(
                                             checked = agreed,
@@ -723,7 +747,6 @@ fun DemuAccountScreen(
     LegalDocDialog(
         legalDoc,
         onDismiss = { legalDoc = null },
-        onAgree = { agreed = true; legalDoc = null },
     )
 
     AgreePromptDialog(
@@ -818,7 +841,7 @@ private fun PasswordRuleRow(ok: Boolean, text: String) {
 private fun UserCheckIcon(state: UserCheck) {
     when (state) {
         UserCheck.Checking -> InfiniteProgressIndicator(
-            modifier = Modifier.padding(end = 6.dp),
+            modifier = Modifier.padding(end = 16.dp),
             size = 20.dp,
             color = MiuixTheme.colorScheme.onSurface,
         )
@@ -826,13 +849,13 @@ private fun UserCheckIcon(state: UserCheck) {
             imageVector = MiuixIcons.Ok,
             contentDescription = "用户名可用",
             tint = Color(0xFF34C759),
-            modifier = Modifier.padding(end = 6.dp),
+            modifier = Modifier.padding(end = 16.dp),
         )
         UserCheck.Taken -> Icon(
             imageVector = MiuixIcons.Close,
             contentDescription = "用户名不可用",
             tint = Color(0xFFE5484D),
-            modifier = Modifier.padding(end = 6.dp),
+            modifier = Modifier.padding(end = 16.dp),
         )
         UserCheck.Idle -> Unit
     }
