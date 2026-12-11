@@ -33,6 +33,8 @@ kotlin {
                 "**/ui/MainScreen.kt",
                 // 记录二级页依赖 java.time（仅 APK 用，入口在 MainScreen 内）
                 "**/ui/StepsRecordScreen.kt",
+                // 协议弹窗的 WebView 实现：浏览器端改用 LegalDocDialogWeb.kt 新标签打开
+                "**/account/ui/LegalWebDialogAndroid.kt",
             )
             dependencies {
                 implementation("org.jetbrains.compose.runtime:runtime:1.12.0")
