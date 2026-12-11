@@ -47,8 +47,9 @@ android {
         // 41 = 0.6.37-beta：面板回滚官方底部贴边形态；弹窗内标题/正文/提示文案改为居中，综合确认整段居中排列
         // 42 = 0.6.38-beta：确认弹窗正文改 AnnotatedString 自然折行；头像弹窗按钮颜色归位；用户名不可用/格式错误改输入框下内联提示，不再弹窗打断
         // 43 = 0.6.39-beta：登录页协议行同样改单文本 AnnotatedString 自然折行，去掉 FlowRow 片段拆分
-        versionCode = 43
-        versionName = "0.6.39-beta"
+        // 44 = 0.6.40-beta：用户名格式不符本地即判红叉+内联提示；发送验证码按钮要求用户名已通过检测才置蓝
+        versionCode = 44
+        versionName = "0.6.40-beta"
     }
 
     signingConfigs {
