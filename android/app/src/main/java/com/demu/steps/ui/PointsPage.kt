@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
@@ -237,7 +238,7 @@ fun PointsPage(
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth()) {
-                        StatCol("今日积分", points?.let { "−${it.todayPoints}" } ?: "—", textColor, Modifier.weight(1f))
+                        StatCol("今日消耗", points?.let { if (it.todayPoints == 0) "0" else "−${it.todayPoints}" } ?: "—", textColor, Modifier.weight(1f))
                         StatCol("今日合计", points?.let { "${it.usedToday} 次" } ?: "—", textColor, Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
@@ -597,7 +598,13 @@ fun PointsPage(
                     add(
                         RecordRow(
                             title = reasonLabel(l.reason),
-                            sub = shortRef(l.ref),
+                            sub = when (l.reason) {
+                                "order" -> "支付宝赞助 · " + l.ref.removePrefix("DemuPay ").trim()
+                                "refund" -> if (l.ref.startsWith("DemuPay-revoke ")) {
+                                    "退款冲正 · " + l.ref.removePrefix("DemuPay-revoke ").trim()
+                                } else l.ref
+                                else -> l.ref
+                            },
                             right = if (l.delta >= 0) "+${l.delta}" else "${l.delta}",
                             positive = l.delta >= 0,
                             neutral = l.delta == 0,
@@ -666,6 +673,9 @@ fun PointsPage(
                                         Text(
                                             text = r.sub,
                                             fontSize = 11.sp,
+                                            lineHeight = 15.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                         )
                                     }
@@ -785,10 +795,10 @@ private fun reasonLabel(reason: String): String {
     return when (reason) {
     "trial" -> "注册试用赠送"
     "bind" -> "绑定账号"
-    "daily" -> "每日额度"
-    "overuse" -> "超额请求"
+    "daily" -> "每日日费"
+    "overuse" -> "超额阶梯"
     "redeem" -> "兑换码兑换"
-    "order" -> "订单充值"
+    "order" -> "充值到账"
     "admin" -> "管理员调整"
     "refund" -> "退款扣回"
     else -> reason.ifBlank { "积分变动" }
