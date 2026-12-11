@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,12 +53,14 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -1054,9 +1057,9 @@ private fun AdminGroupTitle(title: String) {
     )
 }
 
-/** 入口卡：管理首页用它跳二级页 */
+/** 入口卡：管理首页用它跳二级页。右侧用箭头代替「进入」二字，副标题可省略 */
 @Composable
-fun AdminEntryCard(title: String, subtitle: String, onClick: () -> Unit) {
+fun AdminEntryCard(title: String, subtitle: String = "", onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1069,19 +1072,26 @@ fun AdminEntryCard(title: String, subtitle: String, onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                )
+                if (subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    )
+                }
             }
-            Text(text = "进入", fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
+            Icon(
+                imageVector = MiuixIcons.More,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
