@@ -72,7 +72,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 积分中心（用户侧二级页，2026-11-05 补）：
- * 余额 / 今日已用 / 累计充值 + 规则说明 + 兑换码 + 爱发电订单登记 + 我的订单 + 积分流水。
+ * 余额 / 今日已用 / 累计充值 + 分段获取积分（支付宝/爱发电/兑换码）+ 合并积分记录。
  * 对接 points.py 五个用户侧接口（balance/logs/redeem/order/orders）。
  */
 @Composable
@@ -444,9 +444,9 @@ fun PointsPage(
                                             cancelWait = false
                                             if (!finished) {
                                                 if (cancelled) {
-                                                    tip("已停止等待", "如果已经付款，积分仍会自动到账，可在下方「我的订单」查看")
+                                                    tip("已停止等待", "如果已经付款，积分仍会自动到账，可在下方「积分记录」查看")
                                                 } else {
-                                                    tip("等待超时", "付完款积分会自动到账，可在下方「我的订单」里查看")
+                                                    tip("等待超时", "付完款积分会自动到账，可在下方「积分记录」里查看")
                                                 }
                                             }
                                         } catch (e: ApiException) {
