@@ -89,7 +89,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # 2026-12-11 起网页端停用（王家鑫：「网页不用了，APK 继续用」），只出 APK。
+  # 保留 job 定义便于日后恢复：把下面的 if 删掉即可重新构建 wasm 产物。
   web:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
