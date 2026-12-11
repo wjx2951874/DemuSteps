@@ -38,7 +38,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.demu.steps.platform.TutorialImage
 import com.demu.account.ui.DemuAccountCard
 import com.demu.account.ui.DemuAccountPage
 import com.demu.account.ui.DemuProfile
@@ -50,6 +49,10 @@ import com.demu.steps.api.StepsAccountApi
 import com.demu.steps.api.unauthorized
 import com.demu.steps.data.Store
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -81,7 +84,7 @@ private const val ACCOUNT_SYNC_INTERVAL_MS = 15 * 60 * 1000L
  *        （与 HyperFlow beta 的 Route.Theme / ThemeSettingsScreen 同款：深色模式 ArrowPreference
  *        + 悬浮导航栏 Switch + 液态玻璃 Switch（仅悬浮开启时显示）都在二级页里，主页不摊开）
  * - 服务器：固定 https://step.handemu.com（不提供手动地址输入；旧 SharedPreferences 残留地址曾致「网络错误」）
- * - 关于：版本、作者、源代码、隐私说明
+ * - 关于：版本号、检测更新、教程、隐私政策、账户协议
  */
 @Composable
 fun SettingsTab(
@@ -95,6 +98,8 @@ fun SettingsTab(
     onLogout: () -> Unit,
     onSessionExpired: () -> Unit,
     onError: (String, String) -> Unit,
+    /** 打开使用教程二级页 */
+    onOpenGuide: () -> Unit = {},
     onSubPageChange: (Boolean) -> Unit,
 ) {
     // 先展示本地缓存（跨境拉取慢，避免进设置页等半天），后台静默刷新
@@ -142,19 +147,20 @@ fun SettingsTab(
     var crashPage by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashText = PlatformHooks.readCrash() }
-    // 使用教程二级页
-    var guidePage by remember { mutableStateOf(false) }
+
+    // 检测更新：拉取服务端最新版本，有新版弹更新弹窗
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateLatest by remember { mutableStateOf<JsonObject?>(null) }
     // 二级页走独立窗口：主界面顶栏/底栏不再隐藏（隐藏即重排，退出时就是那一下闪）
-    LaunchedEffect(accountPage, adminPage, pointsPage, crashPage, guidePage) {
-        onSubPageChange(accountPage || adminPage || pointsPage || crashPage || guidePage)
+    LaunchedEffect(accountPage, adminPage, pointsPage, crashPage) {
+        onSubPageChange(accountPage || adminPage || pointsPage || crashPage)
     }
     // 系统返回：二级页返回列表，不直接退出应用
-    DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage || guidePage) {
+    DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
         if (accountPage) accountPage = false
         if (adminPage) adminPage = false
         if (pointsPage) pointsPage = false
         if (crashPage) crashPage = false
-        if (guidePage) guidePage = false
     }
 
     val sScroll = rememberScrollState()
@@ -235,7 +241,6 @@ fun SettingsTab(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val crashScroll = MiuixScrollBehavior()
     val accountScroll = MiuixScrollBehavior()
-    val guideScroll = MiuixScrollBehavior()
     // 滚动 tick：只服务液态玻璃 backdrop 重录；非液态模式短路，避免每帧整屏重绘
     LaunchedEffect(sScroll, barStyle) {
         if (barStyle != 2) return@LaunchedEffect
@@ -306,6 +311,27 @@ fun SettingsTab(
         PlatformHooks.openUrl(url)
     }
 
+    /** 拉取服务端最新版本并与本地版本号比对，有新版弹更新提示 */
+    fun checkUpdate() {
+        if (updateChecking) return
+        scope.launch {
+            updateChecking = true
+            try {
+                val latest = Api.appLatest()["latest"]?.jsonObject
+                val vc = latest?.get("version_code")?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+                if (vc > PlatformHooks.versionCode) {
+                    updateLatest = latest
+                } else {
+                    PlatformHooks.toast("当前已是最新版本")
+                }
+            } catch (e: Exception) {
+                PlatformHooks.toast("检查更新失败，请稍后重试")
+            } finally {
+                updateChecking = false
+            }
+        }
+    }
+
     // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
     if (crashPage) {
         // 二级页统一走独立窗口：主界面不隐藏顶栏/底栏，退出时不整页重排
@@ -358,72 +384,6 @@ fun SettingsTab(
                         modifier = Modifier.weight(1f),
                     ) { Text("清除") }
                 }
-            }
-        }
-        }
-    } else if (guidePage) {
-        SubPageWindow(show = true, onDismiss = { guidePage = false }) {
-        Scaffold(
-            containerColor = MiuixTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxSize().nestedScroll(guideScroll.nestedScrollConnection),
-            topBar = {
-                TopAppBar(
-                    largeTitle = "使用教程",
-                    scrollBehavior = guideScroll,
-                    title = "使用教程",
-                    navigationIcon = { MiuixBackButton(onClick = { guidePage = false }) },
-                )
-            },
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 8.dp),
-            ) {
-                GuideSectionTitle("一、注册并登录 Demu 账户")
-                GuideBody("在网页或安卓 App 上注册并登录 Demu 账户。")
-
-                GuideSectionTitle("二、注册 Zepp Life 账号并与 Demu 刷步关联")
-                GuideBody("Demu 刷步只能修改 Zepp Life 账户里的步数，所以需要先注册一个 Zepp Life 账号并绑定至 Demu 刷步。")
-                GuideSub("注册 Zepp Life 账户")
-                GuideBody("1. 在应用商店下载「Zepp Life（原小米运动）」，打开后在登录页点底部「注册」，地区选「中国大陆」（注册后不能再改）。")
-                GuideBody("2. 用邮箱注册并设置登录密码；邮箱和密码一定要记牢，后面在 Demu 刷步绑定账号时要填。")
-                GuideBody("3. 勾选「我已阅读并同意」相关协议后提交。不要用 Apple、小米、微信等第三方账号一键登录，否则 Demu 没法用账号密码绑定。")
-                TutorialImage("guide_login", "① Zepp Life 登录页：点底部「注册」进入注册")
-                TutorialImage("guide_register", "② 注册页：选中国大陆，用邮箱注册、设密码并牢记，勾选协议后提交")
-                GuideSub("绑定到 Demu 刷步")
-                GuideBody("回到 Demu 新增账号：填写 Zepp Life 的邮箱、登录密码和备注（如「主号」），提交后系统先校验账密是否正确。绑定一个 Zepp Life 账号扣 5 积分；新注册赠送 10 积分试用；一个 Zepp Life 账号只能绑定在一个 Demu 账户下。")
-
-                GuideSectionTitle("三、绑定第三方平台")
-                GuideBody("若希望步数出现在微信运动、支付宝运动等平台，需先在 Zepp Life 里完成授权绑定。")
-                GuideBody("1. 打开 Zepp Life，进入「我的 → 第三方接入」，选择要同步的平台：微信在扫码后按提示关注「华米科技」公众号并完成绑定；支付宝跳转后点「确认授权」。")
-                GuideBody("2. 首次绑定后刷步数据有延迟，直接到对应平台的运动页面查看即可。")
-                GuideNote("QQ 运动暂不支持同步；部分用户的微信/支付宝账号可能被平台风控，可能步数不同步、被平台暂时封禁步数排名等功能，届时请暂停使用本工具至功能恢复。")
-
-                GuideSectionTitle("四、手动刷步")
-                GuideBody("可在安卓 App 或网页上操作。")
-                GuideBody("1. 在账号卡片点「刷步」，可选固定步数，或在随机区间内自动取值。")
-                GuideBody("2. 提交后等待结果：成功后步数写入 Zepp Life，会同步到第三节已绑定的平台。")
-                GuideBody("3. 可在「执行记录」里查看每次刷步的步数、时间、来源和结果，其中失败的刷步会显示原因。")
-
-                GuideSectionTitle("五、自动化刷步")
-                GuideBody("1. 新建规则，选择生效账号、步数方式和执行时间（每天 / 每周指定日期 / 每月指定日期 / 其他自定义规则），保存后自动生效。")
-                GuideBody("2. 远端服务器将会按照自动化规则自动执行，可在记录里查看执行情况；规则随时可开关、编辑或删除。")
-
-                GuideSectionTitle("六、iOS 快捷指令")
-                GuideBody("除网页外，iPhone 还能用「快捷指令」调用服务：")
-                GuideBody("1. 根据指引前往网页注册 Demu 账户，并在快捷指令中输入 Demu 账号和密码以获取令牌（后期可在网页中管理用户令牌）。")
-                GuideBody("2. 在 iOS「快捷指令」里根据提示为指定 Zepp Life 账户按照自定义规则刷步。")
-                GuideBody("3. 可加到主屏幕或小组件，一键运行。")
-
-                GuideSectionTitle("七、常见问题")
-                GuideBody("提交成功但平台看不到步数：先确认 Zepp Life 第三方已绑定（若已绑定仍未同步，可能账号被第三方平台风控，建议过一段时间再使用本工具）；数据有延迟，稍后再看。")
-                GuideBody("提示「账号或密码错误」：确认 Zepp Life 是用账号密码登录，而不是微信 / 小米一键登录；可在 Zepp Life 内重置密码后再填。")
-                GuideBody("提示积分不足：进「积分中心」通过兑换码或爱发电订单充值；刷步失败不扣费。")
-                GuideBody("长期不同步：可在 Zepp Life 内注销后重新注册，重新完成第三方绑定，再回 Demu 绑定。")
-                GuideNote("服务规则按当前方案执行，平台保留调整权；具体积分与扣费以「积分中心」展示为准。")
             }
         }
         }
@@ -622,28 +582,27 @@ fun SettingsTab(
                 onClick = {},
             )
             ArrowPreference(
-                title = "作者",
-                summary = "酷安 @翰德姆",
-                onClick = { browse("https://www.coolapk.com/u/4112338") },
+                title = "检测更新",
+                summary = if (updateChecking) "正在检查…" else null,
+                onClick = { checkUpdate() },
             )
             ArrowPreference(
-                title = "查看源代码",
-                summary = "GitHub 私有仓库",
-                onClick = { browse("https://github.com/wjx2951874/DemuSteps") },
+                title = "使用教程",
+                summary = "Zepp 绑定 · 刷步 · 定时 · 快捷指令",
+                onClick = { onOpenGuide() },
             )
             ArrowPreference(
                 title = "隐私政策",
                 onClick = { browse("https://step.handemu.com/legal/privacy") },
             )
             ArrowPreference(
-                title = "使用教程",
-                summary = "Zepp 绑定 · 刷步 · 定时 · 快捷指令",
-                onClick = { guidePage = true },
+                title = "Demu 统一账户服务协议",
+                onClick = { browse("https://step.handemu.com/legal/account") },
             )
             if (crashText != null) {
                 ArrowPreference(
                     title = "崩溃日志",
-                    summary = "上次崩溃的堆栈，点开可复制发给作者",
+                    summary = "上次崩溃的堆栈，点开可复制反馈",
                     onClick = { crashPage = true },
                 )
             }
@@ -656,6 +615,33 @@ fun SettingsTab(
 
     // 昵称保存中：全屏加载（居中 64dp 大转圈）
     FullScreenLoading(show = savingNickname)
+
+    // 检测更新：有新版时弹更新弹窗
+    val latest = updateLatest
+    if (latest != null) {
+        val latestName = latest["version_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val downloadUrl = latest["download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val releaseNote = latest["release_note"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val force = latest["force"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
+        ConfirmDialog(
+            title = "发现新版本",
+            message = buildString {
+                if (latestName.isNotBlank()) append("版本 $latestName\n")
+                if (releaseNote.isNotBlank()) append(releaseNote)
+            }.trim(),
+            confirmText = "去下载",
+            cancelText = if (force) null else "稍后",
+            show = true,
+            onDismiss = { updateLatest = null },
+            onConfirm = {
+                if (downloadUrl.isNotBlank()) {
+                    PlatformHooks.openUrl(downloadUrl)
+                } else {
+                    PlatformHooks.toast("暂未提供下载地址，请稍后再试")
+                }
+            },
+        )
+    }
 
 }
 
@@ -682,51 +668,4 @@ private fun InfoRow(title: String, value: String) {
     }
 }
 
-/** 教程小节标题：body1 加粗 */
-@Composable
-private fun GuideSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.body1,
-        fontWeight = FontWeight.Bold,
-        color = MiuixTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
-    )
-}
-
-/** 教程小节标题：body2 加粗，次于章节标题 */
-@Composable
-private fun GuideSub(text: String) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.body2,
-        fontWeight = FontWeight.Bold,
-        color = MiuixTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-    )
-}
-
-/** 教程正文：body2 常规行距 */
-@Composable
-private fun GuideBody(text: String) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.body2,
-        color = MiuixTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(vertical = 3.dp),
-    )
-}
-
-/** 教程备注：浅灰卡片 + 次要色小字 */
-@Composable
-private fun GuideNote(text: String) {
-    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier.padding(12.dp),
-        )
-    }
-}
 

@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
 
     /** 把系统级能力注入共享 UI（Toast / 外链 / 返回键 / 崩溃日志 / 剪贴板） */
     private fun installPlatformHooks() {
+        // 版本号注入：设置页展示 + 更新检测比对都取 BuildConfig
+        PlatformHooks.versionName = com.demu.steps.BuildConfig.VERSION_NAME
+        PlatformHooks.versionCode = com.demu.steps.BuildConfig.VERSION_CODE
         // 设备标识：ANDROID_ID 哈希（重装不变、恢复出厂才变），只用于试用金防刷
         PlatformHooks.deviceId = runCatching {
             val raw = android.provider.Settings.Secure.getString(

@@ -58,6 +58,9 @@ DEFAULT_FLAGS: dict[str, Any] = {
 
 DEFAULT_TEXTS: dict[str, str] = {
     "home_notice": "",
+    # 最新安卓版本信息（JSON 字符串）：版本检查接口下发；后台改这里即可提示用户更新，无需发版
+    # {"version_code":48,"version_name":"0.6.44-beta","download_url":"","release_note":"","force":false}
+    "latest_app": "",
 }
 
 PARAM_LABELS = {

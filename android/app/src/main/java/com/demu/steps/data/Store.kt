@@ -15,6 +15,8 @@ object Store {
     private const val KEY_ME_CACHE = "me_cache"
     private const val KEY_POINTS_CACHE = "points_cache"
     private const val KEY_AVATAR = "avatar_b64"
+    private const val KEY_GUIDE_READ = "guide_read"
+    private const val KEY_GUIDE_BANNER_DISMISSED = "guide_banner_dismissed"
     const val DEFAULT_BASE_URL = "https://step.handemu.com"
 
     var token: String?
@@ -81,6 +83,20 @@ object Store {
         get() = Kv.store.getString(KEY_POINTS_CACHE, null)
         set(value) {
             Kv.store.putString(KEY_POINTS_CACHE, value)
+        }
+
+    /** 已看过教程：看完后首页引导条不再显示 */
+    var guideRead: Boolean
+        get() = Kv.store.getString(KEY_GUIDE_READ, null) == "1"
+        set(value) {
+            Kv.store.putString(KEY_GUIDE_READ, if (value) "1" else "0")
+        }
+
+    /** 首页教程引导条被手动叉掉：关闭后不再显示（看过教程也会自动隐藏） */
+    var guideBannerDismissed: Boolean
+        get() = Kv.store.getString(KEY_GUIDE_BANNER_DISMISSED, null) == "1"
+        set(value) {
+            Kv.store.putString(KEY_GUIDE_BANNER_DISMISSED, if (value) "1" else "0")
         }
 
     val isLoggedIn: Boolean

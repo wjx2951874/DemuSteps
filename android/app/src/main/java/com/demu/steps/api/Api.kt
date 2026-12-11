@@ -364,6 +364,10 @@ object Api {
             request("GET", "/api/app/config?ver=$ver", token = token)
         ).jsonObject
 
+    /** 版本检查：服务端记录的最新安卓版本（未登录也能拉） */
+    suspend fun appLatest(): JsonObject =
+        Json.parseToJsonElement(request("GET", "/api/app/latest")).jsonObject
+
     /** 后台读完整配置（含默认值与字段中文名） */
     suspend fun adminRemoteConfig(token: String): JsonObject =
         Json.parseToJsonElement(

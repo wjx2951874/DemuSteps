@@ -179,7 +179,7 @@ h1 {{ margin:0 0 8px; font-size:24px; line-height:1.3; letter-spacing:-.3px; }}
   <nav class="nav">{_nav(slug)}</nav>
   <article class="card">
     <h1>{title}</h1>
-    <div class="meta"><span>版本 {version}</span><span>生效日期 {effective}</span><span>Demu 个人项目</span></div>
+    <div class="meta"><span>版本 {version}</span><span>生效日期 {effective}</span><span>Demu 刷步服务</span></div>
     <div class="body">{body}</div>
   </article>
   <div class="notice">本页面为 Demu 统一法律文本的唯一发布入口。网页端与安卓端读取同一版本，更新后即时生效，不缓存旧版。</div>

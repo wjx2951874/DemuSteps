@@ -36,6 +36,7 @@ import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.demu.steps.data.Store
 import com.demu.steps.ui.hyperbar.LiquidNavBar
 
 /**
@@ -79,14 +80,16 @@ fun MainScreen(
     // 从某条自动化规则长按「执行记录」进入：按 rule_id 过滤，并在顶部显示规则名
     var recordRuleId by remember { mutableStateOf<Int?>(null) }
     var recordRuleName by remember { mutableStateOf("") }
-    // 任何二级页（含刷步记录）打开时，主页顶栏/底栏整体让位：记录页自己就是大标题页面，
+    // 使用教程二级页：首页引导条 / 设置页教程入口共用
+    var guideOpen by remember { mutableStateOf(false) }
+    // 任何二级页（含刷步记录、教程）打开时，主页顶栏/底栏整体让位：记录页自己就是大标题页面，
     // 不能再出现上面压着一个「刷步」小标题
-    val anySubPage = subPageVisible || recordOpen
+    val anySubPage = subPageVisible || recordOpen || guideOpen
     // 一级/二级页切换、切 Tab 后让玻璃 backdrop 重录一次。
     // 对照课程表发现：它是 onTabSelected 里同步 DemuScroll.tick++，没有任何等待帧。
     // 原来这里盖遮罩 3 帧 + 推两次 tick；等帧期间胶囊还在采样旧 content，就会闪一帧旧画面。
     // 现在照课程表：同步推一次 tick，立即按新内容重录。
-    LaunchedEffect(subPageVisible, recordOpen, selected) {
+    LaunchedEffect(subPageVisible, recordOpen, guideOpen, selected) {
         ScrollTick.value++
     }
     // 自动化执行记录二级页开关（自动化 Tab 右上角「i」圆圈进入）
@@ -241,6 +244,7 @@ fun MainScreen(
                             onSessionExpired = onSessionExpired,
                             onError = onError,
                             onSubPageChange = { subPageVisible = it },
+                            onOpenGuide = { guideOpen = true },
                             onOpenRecord = { recordInitialSource = "all"; recordAccountId = null; recordRuleId = null; recordRuleName = ""; recordOpen = true },
                             onOpenRecordForAccount = { id ->
                                 recordInitialSource = "all"
@@ -282,6 +286,7 @@ fun MainScreen(
                             onLogout = onLogout,
                             onSessionExpired = onSessionExpired,
                             onError = onError,
+                            onOpenGuide = { guideOpen = true },
                             onSubPageChange = { subPageVisible = it },
                         )
                     }
@@ -301,6 +306,14 @@ fun MainScreen(
                             initialRuleId = recordRuleId,
                             initialRuleName = recordRuleName,
                         )
+                    }
+                }
+
+                // 使用教程二级页：首页引导条 / 设置页教程入口共用；打开即标记已读，首页引导条随之消失
+                if (guideOpen) {
+                    SubPageWindow(show = true, onDismiss = { guideOpen = false }) {
+                        Store.guideRead = true
+                        GuideScreen(onBack = { guideOpen = false })
                     }
                 }
             }
