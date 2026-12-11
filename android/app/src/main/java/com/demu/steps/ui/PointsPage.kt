@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.TabRow
@@ -153,6 +154,65 @@ fun PointsPage(
                 if (!hasCache) onError("网络错误", "无法连接服务器，请检查网络后重试")
             }
             loading = false
+        }
+    }
+
+    /** 对未超时的原单重新拉起支付宝收银台继续付款，不新建订单；付款后轮询到账 */
+    fun repayOrder(orderNo: String) {
+        if (buying) return
+        buying = true
+        waiting = true
+        cancelWait = false
+        scope.launch {
+            try {
+                val st = Api.demupayQueryOrder(token, orderNo)
+                if (st.alipays.isBlank()) {
+                    tip("下单失败", "没有拿到支付链接，请稍后再试")
+                    buying = false; waiting = false; return@launch
+                }
+                val opened = runCatching { openUrl(st.alipays) }.isSuccess
+                if (!opened) {
+                    tip(
+                        "没找到支付宝",
+                        if (st.qrUrl.isNotBlank()) "订单已创建，可复制链接用浏览器扫码支付：\n${st.qrUrl}"
+                        else "手机上没装支付宝，装好后再试一次"
+                    )
+                    waiting = false; buying = false; return@launch
+                }
+                var finished = false
+                var tries = 0
+                while (!finished && tries < 150 && !cancelWait) {
+                    tries++
+                    delay(if (tries == 1) 800 else 2000)
+                    val q = runCatching { Api.demupayQueryOrder(token, orderNo) }.getOrNull() ?: continue
+                    when (q.status) {
+                        "delivered" -> {
+                            finished = true
+                            tip("充值成功", "+${q.points} 积分已到账，当前余额 ${q.balance} 积分")
+                            refresh()
+                        }
+                        "closed" -> {
+                            finished = true
+                            tip("订单已关闭", "超过 30 分钟未支付，订单已自动关闭，可重新下单")
+                        }
+                    }
+                }
+                waiting = false
+                val cancelled = cancelWait
+                cancelWait = false
+                buying = false
+                if (!finished) {
+                    if (cancelled) tip("已停止等待", "如果已经付款，积分仍会自动到账，可在下方「积分记录」查看")
+                    else tip("等待超时", "付完款积分会自动到账，可在下方「积分记录」里查看")
+                }
+            } catch (e: ApiException) {
+                if (e.unauthorized) onSessionExpired() else tip("下单失败", e.message ?: "请稍后重试")
+            } catch (_: Exception) {
+                tip("网络错误", "无法连接服务器，请稍后重试")
+            }
+            waiting = false
+            cancelWait = false
+            buying = false
         }
     }
 
@@ -615,12 +675,19 @@ fun PointsPage(
                         RecordRow(
                             title = "${orderPlatformLabel(o)} · ${yuan((o.amountCny * 100).toInt())} 元",
                             sub = o.orderNo,
-                            right = if (o.platform == "demupay") "待付款" else "待核销",
+                            right = when {
+                                o.expired -> "已超时"
+                                o.platform == "demupay" -> "待付款"
+                                else -> "待核销"
+                            },
                             positive = false,
                             neutral = true,
                             time = fmtTime(o.createdAt),
                             kind = 1,
                             ts = o.createdAt.orEmpty(),
+                            expired = o.expired,
+                            canRepay = !o.expired && o.platform == "demupay",
+                            orderNo = o.orderNo,
                         )
                     )
                 }
@@ -682,6 +749,7 @@ fun PointsPage(
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = when {
+                                            r.expired -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f)
                                             r.neutral -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                                             r.positive -> MiuixTheme.colorScheme.primary
                                             else -> MiuixTheme.colorScheme.error
@@ -693,6 +761,13 @@ fun PointsPage(
                                         fontSize = 10.sp,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
                                     )
+                                    if (r.canRepay) {
+                                        Spacer(Modifier.height(4.dp))
+                                        TextButton(
+                                            text = "重新付款",
+                                            onClick = { repayOrder(r.orderNo) },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -760,6 +835,9 @@ private data class RecordRow(
     val time: String,
     val kind: Int, // 1 = 充值（进项），2 = 消费（出项）
     val ts: String,
+    val expired: Boolean = false,
+    val canRepay: Boolean = false,
+    val orderNo: String = "",
 )
 
 @Composable

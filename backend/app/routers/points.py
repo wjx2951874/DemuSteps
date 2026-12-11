@@ -350,6 +350,10 @@ def my_orders(
                 "points": r.points,
                 "status": r.status,
                 "remark": r.remark,
+                # 30 分钟未支付即死单，前端直接标「已超时」，不解析时区
+                "expired": r.status == "pending" and (
+                    datetime.now(timezone.utc).replace(tzinfo=None) - r.created_at
+                ).total_seconds() >= 30 * 60,
                 "created_at": bj_iso(r.created_at),
             }
             for r in rows

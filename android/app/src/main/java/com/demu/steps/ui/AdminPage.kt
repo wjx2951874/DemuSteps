@@ -98,6 +98,18 @@ fun AdminPage(
     var rulesSaving by remember { mutableStateOf(false) }
     var afdianDraft by remember { mutableStateOf("") }
 
+    // 二级页系统返回：先退回到平台管理列表，不直接退出后台；子页全关后才由外层返回退出
+    val subPageOpen = usersPage || remotePage || execTodayPage || execAllPage || trialPage
+    DemuBackHandler(enabled = subPageOpen) {
+        when {
+            usersPage -> usersPage = false
+            remotePage -> remotePage = false
+            execTodayPage -> execTodayPage = false
+            execAllPage -> execAllPage = false
+            trialPage -> trialPage = false
+        }
+    }
+
     // 「用户管理」拆成独立二级页：搜索 + 逐个用户操作，不再和积分、执行记录挤在一页
     if (usersPage) {
         AdminUsersScreen(
@@ -388,27 +400,34 @@ fun AdminPage(
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
                                     )
                                 }
-                                if (o.status == "pending") {
-                                    TextButton(
-                                        text = "核销",
-                                        onClick = {
-                                            runCatch {
-                                                Api.adminVerifyOrder(token, o.id, true, o.points.takeIf { it > 0 } ?: 10)
-                                                orders = Api.adminOrders(token).items
-                                            }
-                                        },
+                                when {
+                                    // 超时死单：不再给管理员操作，直接标已超时
+                                    o.expired -> Text(
+                                        text = "已超时",
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
                                     )
-                                    TextButton(
-                                        text = "驳回",
-                                        onClick = {
-                                            runCatch {
-                                                Api.adminVerifyOrder(token, o.id, false, null)
-                                                orders = Api.adminOrders(token).items
-                                            }
-                                        },
-                                    )
-                                } else {
-                                    Text(
+                                    o.status == "pending" -> {
+                                        TextButton(
+                                            text = "核销",
+                                            onClick = {
+                                                runCatch {
+                                                    Api.adminVerifyOrder(token, o.id, true, o.points.takeIf { it > 0 } ?: 10)
+                                                    orders = Api.adminOrders(token).items
+                                                }
+                                            },
+                                        )
+                                        TextButton(
+                                            text = "驳回",
+                                            onClick = {
+                                                runCatch {
+                                                    Api.adminVerifyOrder(token, o.id, false, null)
+                                                    orders = Api.adminOrders(token).items
+                                                }
+                                            },
+                                        )
+                                    }
+                                    else -> Text(
                                         text = if (o.status == "verified") "已核销" else "已驳回",
                                         style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme.primary,

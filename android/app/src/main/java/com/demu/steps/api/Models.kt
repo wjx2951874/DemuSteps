@@ -400,6 +400,7 @@ data class MyOrder(
     @SerialName("amount_cny") val amountCny: Float = 0f,
     val points: Int = 0,
     val status: String = "pending",
+    val expired: Boolean = false,
     val remark: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -449,4 +450,7 @@ data class DemuPayStatus(
     val credited: Boolean = false,
     val message: String = "",
     val balance: Int = 0,
+    /** 原单未超时：alipays:// 深链，可重新拉起收银台继续付 */
+    val alipays: String = "",
+    @SerialName("qr_url") val qrUrl: String = "",
 )
