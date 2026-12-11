@@ -140,3 +140,37 @@ FREE_REQUESTS  = 25    # 每日免费请求次数
 - 收件人固定取 `.env` 的 `ADMIN_EMAIL`，**绝不取当前登录用户的邮箱**（否则攻击者用自己的号收码等于没加）。
 - 验证码只存 sha256（`DEMU_JWT_SECRET` 做盐），不落明文；用后即废；单枚码最多试 5 次。
 - 发信复用 `DEMU_SMTP_*`（阿里云企业邮箱 `smtp.qiye.aliyun.com:465`）。
+
+## 支付宝直购（DemuPay，2026-12-11）
+
+充值现在有三条路：兑换码、爱发电订单号登记、**支付宝直购**。
+
+直购走自建网关 DemuPay（`pay.handemu.com`，当面付），App 内直接拉起支付宝，
+付款成功后积分自动到账，用户不用填任何单号。
+
+```
+App 积分页 → POST /api/points/demupay/order
+           → 后端签名调 DemuPay 建单，返回 alipays:// 深链
+           → App 拉起支付宝，用户付款
+           → DemuPay 验签支付宝回调后，签名推 POST /api/points/demupay/notify
+           → 本服务按订单号幂等入账（PointLog.reason=order，ref="DemuPay 订单号"）
+           → App 回前台轮询 GET /api/points/demupay/order/{no}，看到 delivered 就刷新余额
+```
+
+接口一览：
+
+| 接口 | 鉴权 | 说明 |
+| --- | --- | --- |
+| `GET /api/points/demupay/skus` | 公开 | 套餐列表（从网关拉 kind=points 的商品，缓存 120s） |
+| `POST /api/points/demupay/order` | 登录 JWT | 建单，返回深链与二维码兜底地址 |
+| `GET /api/points/demupay/order/{no}` | 登录 JWT | 查单；已付款但推送丢失时在此补账 |
+| `POST /api/points/demupay/notify` | HMAC 签名 | 网关入账推送，验签失败直接 401 |
+
+安全约定：
+
+- 价格和积分数**只认服务端**拉到的套餐，客户端传什么都不采信。
+- 深链、密钥不出服务器：APK 里没有 `DEMUPAY_*_SECRET`，App 只跟自己的后端说话。
+- 幂等三层：网关 `push_status=ok` 不再推、本服务按 `PointLog.ref` 查重、App 轮询再兜一次。
+- 查单会校验订单 `attach.user_id == 当前用户`，防止拿别人订单号查余额/越权。
+
+记录：`recharge_orders.platform="demupay"`，状态 `pending → verified`，与兑换码、爱发电同表统计。

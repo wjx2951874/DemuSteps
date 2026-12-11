@@ -404,3 +404,45 @@ data class MyOrder(
 data class MyOrdersOut(
     val items: List<MyOrder> = emptyList(),
 )
+
+// ---------- 支付宝直购（自建 DemuPay 网关）----------
+
+@Serializable
+data class DemuPaySku(
+    val id: Int,
+    val name: String = "",
+    val description: String = "",
+    @SerialName("price_cents") val priceCents: Int = 0,
+    val points: Int = 0,
+    @SerialName("max_per_order") val maxPerOrder: Int = 1,
+)
+
+@Serializable
+data class DemuPaySkusOut(
+    val enabled: Boolean = false,
+    val items: List<DemuPaySku> = emptyList(),
+)
+
+@Serializable
+data class DemuPayCreated(
+    val ok: Boolean = false,
+    @SerialName("order_no") val orderNo: String = "",
+    @SerialName("amount_cents") val amountCents: Int = 0,
+    val points: Int = 0,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    /** alipays:// 深链，App 直接拉起支付宝收银台 */
+    val alipays: String = "",
+    @SerialName("qr_url") val qrUrl: String = "",
+)
+
+@Serializable
+data class DemuPayStatus(
+    @SerialName("order_no") val orderNo: String = "",
+    val status: String = "",
+    val points: Int = 0,
+    @SerialName("amount_cents") val amountCents: Int = 0,
+    @SerialName("push_status") val pushStatus: String = "",
+    val credited: Boolean = false,
+    val message: String = "",
+    val balance: Int = 0,
+)

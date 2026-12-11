@@ -38,8 +38,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Info
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
+import com.demu.steps.api.DemuPaySku
+import kotlinx.coroutines.delay
 import com.demu.steps.api.LegacyClaimItem
 import com.demu.steps.api.MyOrder
 import com.demu.steps.api.PointLogItem
@@ -100,6 +105,12 @@ fun PointsPage(
     // 爱发电主页（后端下发，后台可改；空串则按钮不显示）
     var afdianUrl by remember { mutableStateOf("") }
 
+    // 支付宝直购（DemuPay）：套餐从后端拉，价格以服务端为准
+    var skus by remember { mutableStateOf<List<DemuPaySku>>(emptyList()) }
+    var selectedSkuId by remember { mutableStateOf(0) }
+    var buying by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
     fun refresh() {
         scope.launch {
             // 有缓存时不再整页遮罩，只有「一张数据都没有」才显示页内轻提示
@@ -112,6 +123,14 @@ fun PointsPage(
                 logs = Api.pointsLogs(token).items
                 orders = Api.myPointsOrders(token).items
                 legacyItems = runCatching { Api.legacyMine(token).items }.getOrElse { legacyItems }
+                runCatching { Api.demupaySkus() }.getOrNull()?.let { out ->
+                    if (out.enabled && out.items.isNotEmpty()) {
+                        skus = out.items
+                        if (skus.none { it.id == selectedSkuId }) selectedSkuId = skus.first().id
+                    } else {
+                        skus = emptyList()
+                    }
+                }
                 runCatching { Api.pointsRules() }.getOrNull()?.let { r ->
                     r.rules.takeIf { it.isNotBlank() }?.let { rulesText = it }
                     afdianUrl = r.afdianUrl
@@ -248,6 +267,130 @@ fun PointsPage(
                 }
             }
             Spacer(Modifier.height(16.dp))
+
+            // ---------- 在线购买（支付宝直购） ----------
+            if (skus.isNotEmpty()) {
+                GroupTitle("在线购买")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        skus.forEach { sku ->
+                            val selected = selectedSkuId == sku.id
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(enabled = !buying) { selectedSkuId = sku.id }
+                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        sku.name,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    val desc = sku.description.ifBlank { "${sku.points} 积分" }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        desc,
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                    )
+                                }
+                                Text(
+                                    "¥" + yuan(sku.priceCents),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Box(
+                                    Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (selected) MiuixTheme.colorScheme.primary
+                                            else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.15f)
+                                        )
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        val current = skus.firstOrNull { it.id == selectedSkuId }
+                        Button(
+                            onClick = {
+                                val sku = current ?: return@Button
+                                keyboard?.hide()
+                                buying = true
+                                scope.launch {
+                                    try {
+                                        val created = Api.demupayCreateOrder(token, sku.id, 1)
+                                        if (created.alipays.isBlank()) {
+                                            tip("下单失败", "没有拿到支付链接，请稍后再试")
+                                            buying = false
+                                            return@launch
+                                        }
+                                        // 拉支付宝 App 收银台；没装支付宝就提示用二维码
+                                        val opened = runCatching {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(created.alipays))
+                                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            context.startActivity(intent)
+                                        }.isSuccess
+                                        if (!opened && created.qrUrl.isNotBlank()) {
+                                            tip("未找到支付宝", "已创建订单，可在浏览器打开二维码完成支付：\n${created.qrUrl}")
+                                        }
+                                        // 回前台轮询到账：付款成功后后端会自动加分，这里只负责把结果告诉用户
+                                        var finished = false
+                                        var tries = 0
+                                        while (!finished && tries < 45) {
+                                            tries++
+                                            delay(2000)
+                                            val st = runCatching { Api.demupayQueryOrder(token, created.orderNo) }
+                                                .getOrNull() ?: continue
+                                            when (st.status) {
+                                                "delivered" -> {
+                                                    finished = true
+                                                    tip("充值成功", "+${st.points} 积分已到账，当前余额 ${st.balance} 积分")
+                                                    refresh()
+                                                }
+                                                "closed" -> {
+                                                    finished = true
+                                                    tip("订单已关闭", "15 分钟内未支付，订单已自动关闭，可重新下单")
+                                                }
+                                            }
+                                        }
+                                        if (!finished) {
+                                            tip("等待支付结果", "付完款积分会自动到账，稍后可在下方「我的订单」里查看")
+                                        }
+                                    } catch (e: ApiException) {
+                                        if (e.unauthorized) onSessionExpired()
+                                        else tip("下单失败", e.message ?: "请稍后重试")
+                                    } catch (_: Exception) {
+                                        tip("网络错误", "无法连接服务器，请稍后重试")
+                                    }
+                                    buying = false
+                                }
+                            },
+                            enabled = !buying && current != null,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                if (buying) "正在拉起支付宝…"
+                                else "支付宝支付 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "付款后积分自动到账，无需填单号；订单 15 分钟内有效",
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
 
             // ---------- 兑换码 ----------
             GroupTitle("兑换码")
@@ -599,3 +742,6 @@ private val DEFAULT_POINTS_RULES = """
 · 「次」= 每小时增量写入请求（渐进式一天最多 24 次）
 · 平台保留调整权，规则变更会在应用内公布
 """.trimIndent()
+
+/** 分转元，固定两位小数（6.00 / 2.50） */
+private fun yuan(cents: Int): String = "%.2f".format(cents / 100.0)
