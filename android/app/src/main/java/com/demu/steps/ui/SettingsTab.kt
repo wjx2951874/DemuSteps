@@ -44,6 +44,7 @@ import com.demu.account.ui.DemuProfile
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.MeOut
+import com.demu.steps.api.StepsAccountApi
 import com.demu.steps.api.unauthorized
 import com.demu.steps.data.Store
 import kotlinx.serialization.json.Json
@@ -454,76 +455,34 @@ fun SettingsTab(
                 )
             },
         ) {
-        DemuAccountPage(
-            profile = DemuProfile(
-                nickname = me?.nickname ?: "",
-                username = me?.username ?: "",
-                email = me?.email ?: "",
-                avatarUrl = me?.avatar ?: "",
-                createdAt = me?.createdAt ?: "",
-            ),
-            onBack = { accountPage = false },
-            onLogout = { showLogoutConfirm = true },
-            onUpdateNickname = { newName ->
-                val name = newName.trim()
-                if (name.isBlank()) {
-                    onError("提示", "昵称不能为空")
-                } else {
-                    savingNickname = true
-                    scope.launch {
-                        try {
-                            me = Api.updateProfile(t, name)
-                            Store.meCache = runCatching {
-                                Json { ignoreUnknownKeys = true }
-                                    .encodeToString(MeOut.serializer(), me!!)
-                            }.getOrNull()
-                        } catch (e: ApiException) {
-                            if (e.unauthorized) onSessionExpired() else onError("保存失败", e.message ?: "昵称修改失败")
-                        } catch (_: Exception) {
-                            onError("保存失败", "网络错误，请稍后重试")
-                        }
-                        savingNickname = false
-                    }
-                }
-            },
-            onPickAvatar = { showAvatarMenu = true },
-            // 换绑邮箱：旧邮箱 + 新邮箱各一个验证码（服务端限制一个月一次）
-            onSendEmailCode = { target, newEmail ->
-                Api.sendChangeEmailCode(t, target, newEmail)
-            },
-            onChangeEmail = { oldCode, newCode, newEmail ->
-                val fresh = Api.changeEmail(t, oldCode, newCode, newEmail)
+        val pageApi = StepsAccountApi(
+            tokenProvider = { t },
+            onMeChanged = { fresh ->
                 me = fresh
                 Store.meCache = runCatching {
                     Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), fresh)
                 }.getOrNull()
-                DemuProfile(
-                    nickname = fresh.nickname ?: "",
-                    username = fresh.username ?: "",
-                    email = fresh.email,
-                    avatarUrl = fresh.avatar ?: "",
-                    createdAt = fresh.createdAt ?: "",
-                )
             },
-            // 修改密码：服务端让旧 token 全部失效并下发新 token，这里必须写回，否则后续请求全 401
-            onChangePassword = { oldPwd, newPwd ->
-                val r = Api.changePassword(t, oldPwd, newPwd)
-                Store.token = r.token
-                onTokenUpdate(r.token)
-                r.message.ifBlank { "密码已更新" }
+            onTokenUpdated = { nt -> Store.token = nt; onTokenUpdate(nt) },
+        )
+        DemuAccountPage(
+            api = pageApi,
+            profile = DemuProfile(
+                id = me?.id ?: 0,
+                nickname = me?.nickname ?: "",
+                username = me?.username ?: "",
+                email = me?.email ?: "",
+                avatarUrl = me?.avatar ?: "",
+                avatarPrevious = me?.avatarPrevious,
+                createdAt = me?.createdAt ?: "",
+            ),
+            onBack = { accountPage = false },
+            onLogout = { showLogoutConfirm = true },
+            onSessionExpired = onSessionExpired,
+            onSessionUpdated = { session ->
+                Store.token = session.token
+                onTokenUpdate(session.token)
             },
-            // 忘记密码：邮箱验证码重置（不需要旧密码），成功后同样写回新 token
-            onSendResetCode = {
-                Api.forgotCode(me?.email ?: "")
-                "验证码已发送到当前邮箱"
-            },
-            onResetPassword = { code, newPwd ->
-                val r = Api.resetPassword(me?.email ?: "", code, newPwd)
-                Store.token = r.token
-                onTokenUpdate(r.token)
-                r.token
-            },
-            savingNickname = savingNickname,
         )
         }
     } else {

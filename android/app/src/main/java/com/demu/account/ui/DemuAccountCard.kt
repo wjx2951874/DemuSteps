@@ -2,6 +2,8 @@ package com.demu.account.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -27,37 +28,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.demu.steps.ui.PlatformHooks
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 共享账户数据模型；各项目从自己的 session / `/api/auth/me` 映射过来。 */
-data class DemuProfile(
-    val id: Int = 0,
-    val username: String = "",
-    val nickname: String = "",
-    val email: String = "",
-    /** users.avatar：账号 Worker 存 data URL（base64），为空时回退首字母头像 */
-    val avatarUrl: String = "",
-    /** 上一次使用的头像（恢复上次头像用）；无历史为 null */
-    val avatarPrevious: String? = null,
-    val createdAt: String = "",
-) {
-    val displayName: String get() = nickname.ifBlank { username.ifBlank { email.ifBlank { "Demu 账户" } } }
-}
-
 /**
- * Steps 当前设置页/账户信息页同款账户卡。
- *
+ * 账户卡：
  * - 未登录：文字入口 + 右侧箭头，不放大头像；
  * - 已登录：头像 + 昵称 + 用户名，整卡可点；
- * - `large=true` 用于账户信息二级页：80dp 头像、24dp 内边距、24dp 圆角，
- *   昵称 22sp Bold，用户名/邮箱 14sp 55% 透明度；
- * - 头像走 `avatar` 插槽，Steps 传 `DemuAvatar`，没传的项目自动用主题色首字母头像。
+ * - `large=true` 用于账户信息二级页：80dp 头像、24dp 内边距、24dp 圆角。
+ * - 头像走 `avatar` 插槽，没传则自动用主题色首字母兜底。
  */
 @Composable
 fun DemuAccountCard(
@@ -66,7 +50,7 @@ fun DemuAccountCard(
     modifier: Modifier = Modifier,
     large: Boolean = false,
     loginTitle: String = "登录 / 注册 Demu 账户",
-    loginSubtitle: String = "登录后可跨设备同步账户与刷步配置",
+    loginSubtitle: String = "登录后可跨设备同步账户配置",
     avatar: (@Composable (Dp) -> Unit)? = null,
 ) {
     val cardModifier = modifier.fillMaxWidth()
@@ -127,9 +111,6 @@ private fun LoginRow(title: String, subtitle: String) {
     }
 }
 
-/** 头像解码：APK 用 BitmapFactory，网页用 skia；失败返回 null 走首字母兜底 */
-private fun demuDecodeAvatar(url: String): ImageBitmap? = PlatformHooks.decodeImage(url)
-
 @Composable
 private fun ProfileRow(
     profile: DemuProfile,
@@ -147,7 +128,7 @@ private fun ProfileRow(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val bitmap = remember(profile.avatarUrl) { demuDecodeAvatar(profile.avatarUrl) }
+        val bitmap = remember(profile.avatarUrl) { DemuAvatarDecoder.decode(profile.avatarUrl) }
         Box(
             modifier = Modifier
                 .size(avatarSize)
@@ -207,6 +188,51 @@ private fun ProfileRow(
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
                 modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 头像：有 avatar（data URL）就画图，没有就画 Miuix 默认人形图标。
+ * [onClick] 传入时点击只触发它（由调用方弹菜单），不再直接打开相册。
+ */
+@Composable
+fun DemuAccountAvatar(
+    avatarUrl: String,
+    name: String,
+    size: Int,
+    onClick: (() -> Unit)? = null,
+) {
+    val bitmap = remember(avatarUrl) { DemuAvatarDecoder.decode(avatarUrl) }
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(MiuixTheme.colorScheme.primary)
+            .then(
+                if (onClick == null) Modifier else Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onClick.invoke() }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(size.dp)
+                    .clip(CircleShape),
+            )
+        } else {
+            Icon(
+                imageVector = MiuixIcons.Contacts,
+                contentDescription = null,
+                tint = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.size((size * 0.55f).dp),
             )
         }
     }

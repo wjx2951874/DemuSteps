@@ -3,26 +3,23 @@ package com.demu.account.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -35,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.state.ToggleableState
@@ -45,17 +43,16 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.demu.steps.ui.ConfirmDialog
-import top.yukonga.miuix.kmp.layout.DialogDefaults
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -66,6 +63,7 @@ import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val EMAIL_RE = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
@@ -95,19 +93,20 @@ private fun evaluatePassword(pw: String, confirm: String): PasswordRules {
 }
 
 /**
- * 统一的 Demu 账户页。
+ * 统一的 Demu 登录/注册/忘记密码页（共享库基线）。
  *
  * 设计约束：
- * 1. 全屏二级页，Miuix TopAppBar + 大标题；表单直铺，不塞大卡片。
- * 2. 错误只显示在表单内，不再用弹窗，避免“重置页里出现忘记密码”的复用问题。
- * 3. “忘记密码”只在登录态出现；注册/重置态永远没有这个入口。
- * 4. 密码眼睛图标语义固定：明文时显示 Hide，密文时显示 Show。
- * 5. 注册分三步：① 用户名/邮箱/验证码 ② 设密码（双输 + 实时规则） ③ 头像昵称（可跳过）。
+ * 1. 全屏二级页，Miuix TopAppBar 大标题；表单按分组卡片直铺，不塞重复大标题。
+ * 2. 登录 / 注册用分段 TabRow 切换；重置由登录态「忘记密码」进入。
+ * 3. 错误只显示在表单内，不再用弹窗。
+ * 4. 协议行固定在主按钮上方；重置态不展示协议。
+ * 5. 密码眼睛图标语义固定：明文时显示 Hide，密文时显示 Show。
+ * 6. 副标题只描述当前服务，不点名其他项目；调用方可通过 [subtitle] 传入本服务名称。
  */
 @Composable
 fun DemuAccountScreen(
-    api: DemuAuthApi,
-    onLoggedIn: (DemuAuthSession) -> Unit,
+    api: DemuAccountApi,
+    onLoggedIn: (DemuSession) -> Unit,
     onClose: () -> Unit,
     subtitle: String = "登录 Demu 账户后即可畅享完整服务",
     initialMode: DemuAuthMode = DemuAuthMode.Login,
@@ -134,8 +133,9 @@ fun DemuAccountScreen(
     var showAgreePrompt by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var regStep by remember { mutableIntStateOf(1) }
+    var avatarDataUrl by remember { mutableStateOf<String?>(null) }
     var userCheck by remember { mutableStateOf(UserCheck.Idle) }
-    var createdSession by remember { mutableStateOf<DemuAuthSession?>(null) }
+    var createdSession by remember { mutableStateOf<DemuSession?>(null) }
     val scope = rememberCoroutineScope()
 
     fun resetError() { formError = null }
@@ -145,7 +145,7 @@ fun DemuAccountScreen(
         mode = target
         identifier = ""; email = ""; username = ""; nickname = ""
         password = ""; confirmPassword = ""; code = ""; agreed = false
-        regStep = 1; userCheck = UserCheck.Idle; createdSession = null
+        regStep = 1; avatarDataUrl = null; userCheck = UserCheck.Idle; createdSession = null
         showAgreePrompt = false; pendingAction = null
         formError = null
     }
@@ -235,7 +235,9 @@ fun DemuAccountScreen(
         }
     }
 
-    // ---------- 用户名占用实时检测（500ms 防抖） ----------
+    // ---------- 注册三步：① 用户名/邮箱/验证码 ② 设密码创建 ③ 头像昵称 ----------
+    val pickAvatar = rememberAvatarPicker { avatarDataUrl = it }
+
     LaunchedEffect(username) {
         val u = username.trim()
         if (u.isBlank()) { userCheck = UserCheck.Idle; return@LaunchedEffect }
@@ -305,6 +307,7 @@ fun DemuAccountScreen(
             try {
                 if (!skip) {
                     if (nickname.trim().isNotEmpty()) api.updateNickname(nickname.trim())
+                    avatarDataUrl?.let { api.updateAvatar(it) }
                 }
                 onLoggedIn(session)
             } catch (e: Exception) {
@@ -394,55 +397,34 @@ fun DemuAccountScreen(
                     .padding(top = 4.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(if (compactTitle) 26.dp else 12.dp))
-                if (!compactTitle && showBrandHeader) {
-                    BrandHeader(subtitle)
+                Spacer(Modifier.height(if (compactTitle) 20.dp else 8.dp))
+                if (showBrandHeader) {
+                    Text(
+                        text = subtitle,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(16.dp))
                 }
 
-                Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text(
-                            text = when (mode) {
-                                DemuAuthMode.Login -> "登录你的 Demu 账户"
-                                DemuAuthMode.Register -> "注册 Demu 账户"
-                                DemuAuthMode.Reset -> "重置密码"
-                            },
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MiuixTheme.colorScheme.onBackground,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = when (mode) {
-                                DemuAuthMode.Login -> "步数、自动化规则与设备配置随账户同步"
-                                DemuAuthMode.Register -> "使用邮箱注册，验证码 10 分钟内有效"
-                                DemuAuthMode.Reset -> "输入绑定邮箱或用户名获取验证码，重置后自动登录"
-                            },
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(20.dp))
+                if (mode != DemuAuthMode.Reset) {
+                    TabRow(
+                        tabs = listOf("登录", "注册"),
+                        selectedTabIndex = if (mode == DemuAuthMode.Register) 1 else 0,
+                        onTabSelected = { idx ->
+                            switchMode(if (idx == 1) DemuAuthMode.Register else DemuAuthMode.Login)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
 
-                        formError?.let { message ->
-                            Text(
-                                text = message,
-                                color = Color(0xFFE5484D),
-                                fontSize = 13.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 12.dp),
-                            )
-                        }
-
-                        when (mode) {
-                            DemuAuthMode.Login -> {
+                when (mode) {
+                    DemuAuthMode.Login -> {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                            Column(Modifier.padding(16.dp)) {
+                                FormError(formError)
                                 TextField(
                                     value = identifier,
                                     onValueChange = { identifier = it; resetError() },
@@ -471,11 +453,7 @@ fun DemuAccountScreen(
                                         color = MiuixTheme.colorScheme.primary,
                                         modifier = Modifier
                                             .padding(vertical = 8.dp)
-                                            .clickable {
-                                                mode = DemuAuthMode.Reset
-                                                password = ""
-                                                formError = null
-                                            },
+                                            .clickable { switchMode(DemuAuthMode.Reset) },
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
@@ -493,20 +471,17 @@ fun DemuAccountScreen(
                                 ) {
                                     Text("登录")
                                 }
-                                if (showRegister) {
-                                    Spacer(Modifier.height(10.dp))
-                                    TextButton(
-                                        text = "没有账户？注册一个",
-                                        onClick = { switchMode(DemuAuthMode.Register) },
-                                        colors = ButtonDefaults.textButtonColors(),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
                             }
+                        }
+                    }
 
-                            DemuAuthMode.Register -> {
-                                when (regStep) {
-                                    1 -> {
+                    DemuAuthMode.Register -> {
+                        when (regStep) {
+                            1 -> {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        GroupTitle("创建账户")
+                                        FormError(formError)
                                         TextField(
                                             value = username,
                                             onValueChange = { username = it; resetError() },
@@ -551,8 +526,14 @@ fun DemuAccountScreen(
                                             Text("下一步")
                                         }
                                     }
+                                }
+                            }
 
-                                    2 -> {
+                            2 -> {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        GroupTitle("设置密码")
+                                        FormError(formError)
                                         PasswordField(
                                             value = password,
                                             onValueChange = { password = it; resetError() },
@@ -587,8 +568,24 @@ fun DemuAccountScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
+                                }
+                            }
 
-                                    else -> {
+                            else -> {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                                    Column(
+                                        Modifier.padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        GroupTitle("完善资料")
+                                        FormError(formError)
+                                        DemuAccountAvatar(
+                                            avatarUrl = avatarDataUrl ?: "",
+                                            name = nickname.ifBlank { username },
+                                            size = 88,
+                                            onClick = pickAvatar,
+                                        )
+                                        Spacer(Modifier.height(16.dp))
                                         TextField(
                                             value = nickname,
                                             onValueChange = { nickname = it; resetError() },
@@ -615,8 +612,13 @@ fun DemuAccountScreen(
                                     }
                                 }
                             }
+                        }
+                    }
 
-                            DemuAuthMode.Reset -> {
+                    DemuAuthMode.Reset -> {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                            Column(Modifier.padding(16.dp)) {
+                                FormError(formError)
                                 TextField(
                                     value = identifier,
                                     onValueChange = { identifier = it; resetError() },
@@ -643,7 +645,7 @@ fun DemuAccountScreen(
                                     enabled = !loading,
                                     label = "新密码（6-16 位，至少两类）",
                                 )
-                                Spacer(Modifier.height(20.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = { reset() },
                                     enabled = !loading,
@@ -684,20 +686,136 @@ fun DemuAccountScreen(
         onAgree = { agreed = true; legalDoc = null },
     )
 
-    ConfirmDialog(
-        title = "服务协议与隐私政策",
-        message = "是否同意《Demu 统一账户服务协议》和《隐私政策》？同意后将自动勾选并继续。",
-        confirmText = "同意",
-        cancelText = "不同意",
-        show = showAgreePrompt,
+    AgreePromptDialog(
+        visible = showAgreePrompt,
+        onAgree = { agreeAndContinue() },
         onDismiss = { dismissAgreePrompt() },
-        onConfirm = { agreeAndContinue() },
     )
 }
 
 enum class LegalDoc(val title: String, val url: String) {
     Terms("Demu 统一账户服务协议", "https://step.handemu.com/legal/account"),
     Privacy("隐私政策", "https://step.handemu.com/legal/privacy"),
+}
+
+
+@Composable
+private fun AgreePromptDialog(
+    visible: Boolean,
+    onAgree: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
+    DemuSheetDialog(
+        title = "服务协议与隐私政策",
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = "不同意",
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.textButtonColors(),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = onAgree,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("同意")
+                }
+            }
+        },
+    ) {
+        Text(
+            text = "是否同意《Demu 统一账户服务协议》和《隐私政策》？同意后将自动勾选并继续。",
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+        )
+    }
+}
+
+@Composable
+private fun PasswordRulesList(rules: PasswordRules) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PasswordRuleRow(rules.lengthOk, "长度 6-16 位")
+        PasswordRuleRow(rules.kindsOk, "包含字母 / 数字 / 特殊字符至少两类")
+        PasswordRuleRow(rules.match, "两次输入一致")
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun PasswordRuleRow(ok: Boolean, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ok) {
+            Icon(
+                imageVector = MiuixIcons.Ok,
+                contentDescription = null,
+                tint = Color(0xFF34C759),
+                modifier = Modifier.size(14.dp),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .border(1.5.dp, MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f), CircleShape),
+            )
+        }
+        Text(
+            text,
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = if (ok) 0.75f else 0.45f),
+        )
+    }
+}
+
+@Composable
+private fun UserCheckIcon(state: UserCheck) {
+    when (state) {
+        UserCheck.Checking -> InfiniteProgressIndicator(size = 20.dp)
+        UserCheck.Available -> Icon(
+            imageVector = MiuixIcons.Ok,
+            contentDescription = "用户名可用",
+            tint = Color(0xFF34C759),
+        )
+        UserCheck.Taken -> Icon(
+            imageVector = MiuixIcons.Close,
+            contentDescription = "用户名不可用",
+            tint = Color(0xFFE5484D),
+        )
+        UserCheck.Idle -> Unit
+    }
+}
+
+@Composable
+private fun GroupTitle(text: String) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.subtitle,
+        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp),
+    )
+}
+
+@Composable
+private fun FormError(message: String?) {
+    message ?: return
+    Text(
+        text = message,
+        color = Color(0xFFE5484D),
+        fontSize = 13.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+    )
 }
 
 @Composable
@@ -764,43 +882,6 @@ private fun AgreementRow(
 }
 
 @Composable
-private fun BrandHeader(subtitle: String) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "D",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "Demu 账户",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onBackground,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-            )
-        }
-    }
-}
-
-@Composable
 private fun CodeRow(
     code: String,
     onCodeChange: (String) -> Unit,
@@ -825,11 +906,9 @@ private fun CodeRow(
             onClick = onSend,
             enabled = enabled && cooldown == 0,
             colors = ButtonDefaults.buttonColors(),
-            modifier = Modifier.height(48.dp),
         ) {
             Text(
                 text = if (cooldown > 0) "${cooldown}s" else "发送验证码",
-                fontSize = 13.sp,
                 maxLines = 1,
             )
         }
@@ -864,57 +943,4 @@ private fun PasswordField(
         },
         modifier = Modifier.fillMaxWidth(),
     )
-}
-
-@Composable
-private fun PasswordRulesList(rules: PasswordRules) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        PasswordRuleRow(rules.lengthOk, "长度 6-16 位")
-        PasswordRuleRow(rules.kindsOk, "包含字母 / 数字 / 特殊字符至少两类")
-        PasswordRuleRow(rules.match, "两次输入一致")
-    }
-    Spacer(Modifier.height(12.dp))
-}
-
-@Composable
-private fun PasswordRuleRow(ok: Boolean, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (ok) {
-            Icon(
-                imageVector = MiuixIcons.Ok,
-                contentDescription = null,
-                tint = Color(0xFF34C759),
-                modifier = Modifier.size(14.dp),
-            )
-        } else {
-            Box(
-                Modifier
-                    .size(14.dp)
-                    .border(1.5.dp, MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f), CircleShape),
-            )
-        }
-        Text(
-            text,
-            fontSize = 12.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = if (ok) 0.75f else 0.45f),
-        )
-    }
-}
-
-@Composable
-private fun UserCheckIcon(state: UserCheck) {
-    when (state) {
-        UserCheck.Checking -> InfiniteProgressIndicator(size = 20.dp)
-        UserCheck.Available -> Icon(
-            imageVector = MiuixIcons.Ok,
-            contentDescription = "用户名可用",
-            tint = Color(0xFF34C759),
-        )
-        UserCheck.Taken -> Icon(
-            imageVector = MiuixIcons.Close,
-            contentDescription = "用户名不可用",
-            tint = Color(0xFFE5484D),
-        )
-        UserCheck.Idle -> Unit
-    }
 }
