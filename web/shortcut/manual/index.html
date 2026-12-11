@@ -28,8 +28,9 @@
   ol,ul{margin:8px 0 8px 20px;color:#c8cfdb;font-size:14px}
   li{margin:6px 0}
   code,kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px}
-  .box{position:relative;background:#0b0d12;border:1px solid var(--line);border-radius:12px;
-       padding:12px 44px 12px 12px;margin:8px 0;white-space:pre-wrap;word-break:break-all;
+  .copybox{position:relative;margin:8px 0}
+  .box{background:#0b0d12;border:1px solid var(--line);border-radius:12px;
+       padding:12px 44px 12px 12px;white-space:pre-wrap;word-break:break-all;
        font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;color:#dfe6f2}
   .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
         font-size:11px;border-radius:8px;padding:5px 9px;cursor:pointer}
@@ -349,17 +350,19 @@
 (function(){
   // 一键复制
   document.querySelectorAll('[data-copy]').forEach(function(box){
+    var wrap = document.createElement('div'); wrap.className='copybox';
+    box.parentNode.insertBefore(wrap,box); wrap.appendChild(box);
+    var raw = box.innerText.trim();
     var btn = document.createElement('button');
     btn.className = 'copy'; btn.type = 'button'; btn.textContent = '复制';
     btn.onclick = function(){
-      var text = box.textContent;
       var done = function(){ btn.textContent='已复制'; btn.classList.add('ok');
         setTimeout(function(){ btn.textContent='复制'; btn.classList.remove('ok'); }, 1500); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(done, function(){ fallback(text, done); });
-      } else { fallback(text, done); }
+        navigator.clipboard.writeText(raw).then(done, function(){ fallback(raw, done); });
+      } else { fallback(raw, done); }
     };
-    box.appendChild(btn);
+    wrap.appendChild(btn);
   });
   function fallback(t, done){
     var ta = document.createElement('textarea'); ta.value = t; ta.style.position='fixed'; ta.style.opacity='0';
