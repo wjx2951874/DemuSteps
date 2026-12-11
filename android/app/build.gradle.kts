@@ -93,6 +93,9 @@ kotlin {
 }
 
 dependencies {
+    // 共享账户套件（登录 / 注册 / 协议 / 资料 / 卡片）：独立 :account-ui 模块
+    implementation(project(":account-ui"))
+
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")

@@ -194,7 +194,7 @@ fun DemuAccountScreen(
                     if (left == 0) break
                 }
             } catch (e: Exception) {
-                val ex = e as? com.demu.steps.api.ApiException
+                val ex = e as? DemuAccountException
                 if (!reset && (ex?.status == 409 || e.message?.contains("邮箱") == true)) {
                     emailTaken = true
                     fail("该邮箱已注册，可直接登录")
@@ -321,7 +321,7 @@ fun DemuAccountScreen(
                     )
                     regStep = 3
                 } catch (e: Exception) {
-                    val ex = e as? com.demu.steps.api.ApiException
+                    val ex = e as? DemuAccountException
                     if (ex?.code == "email_taken" || e.message?.contains("邮箱") == true) {
                         emailTaken = true
                         fail("该邮箱已注册，可直接登录")
