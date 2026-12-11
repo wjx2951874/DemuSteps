@@ -268,9 +268,9 @@ fun PointsPage(
             }
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 在线购买（支付宝直购） ----------
+            // ---------- 在线赞助（支付宝直购） ----------
             if (skus.isNotEmpty()) {
-                GroupTitle("在线购买")
+                GroupTitle("在线赞助（支付宝）")
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         skus.forEach { sku ->
@@ -381,7 +381,7 @@ fun PointsPage(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "付款后积分自动到账，无需填单号；订单 15 分钟内有效",
+                            "支付宝付款后积分自动到账，无需填单号；微信请用下方爱发电赞助；订单 15 分钟内有效",
                             fontSize = 11.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                             modifier = Modifier.fillMaxWidth(),
@@ -437,12 +437,12 @@ fun PointsPage(
             }
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 赞助 / 赞赏（爱发电 + 微信·支付宝 合并成一个入口） ----------
-            GroupTitle("赞助与领取")
+            // ---------- 微信赞助（爱发电）+ 历史赞赏单号领取 ----------
+            GroupTitle("微信赞助（爱发电）")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "爱发电赞助：留言里写 Demu 注册邮箱或账号，系统核对后自动到账；忘了写留言、或者写错了也没关系，付款后把订单号填在下面，照样能领。",
+                        text = "微信付款请走爱发电：留言里写 Demu 注册邮箱或账号，系统核对后自动到账；忘了写留言、或者写错了也没关系，付款后把订单号填在下面，照样能领。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
@@ -706,7 +706,7 @@ private fun StatCol(label: String, value: String, color: Color, modifier: Modifi
 
 /** 订单来源：DemuPay 是 App 内支付宝直购，afdian 是爱发电赞助 */
 private fun orderPlatformLabel(o: MyOrder): String = when (o.platform) {
-    "demupay" -> "在线支付"
+    "demupay" -> "支付宝赞助"
     "afdian", "" -> "爱发电"
     else -> o.platform
 }
