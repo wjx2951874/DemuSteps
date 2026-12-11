@@ -111,6 +111,9 @@ fun PointsPage(
     var skus by remember { mutableStateOf<List<DemuPaySku>>(emptyList()) }
     var selectedSkuId by remember { mutableStateOf(0) }
     var buying by remember { mutableStateOf(false) }
+    // waiting：已经拉起支付宝、正在等结果；这期间再点一次按钮 = 取消等待
+    var waiting by remember { mutableStateOf(false) }
+    var cancelWait by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     fun refresh() {
@@ -345,15 +348,23 @@ fun PointsPage(
                         val current = skus.firstOrNull { it.id == selectedSkuId }
                         Button(
                             onClick = {
+                                if (waiting) {
+                                    // 再点一下就不等了；付款若已成功，积分照样会到账
+                                    cancelWait = true
+                                    return@Button
+                                }
                                 val sku = current ?: return@Button
                                 keyboard?.hide()
                                 buying = true
+                                waiting = true
+                                cancelWait = false
                                 scope.launch {
                                     try {
                                         val created = Api.demupayCreateOrder(token, sku.id, 1)
                                         if (created.alipays.isBlank()) {
                                             tip("下单失败", "没有拿到支付链接，请稍后再试")
                                             buying = false
+                                            waiting = false
                                             return@launch
                                         }
                                         // 拉支付宝 App 收银台；没装支付宝就提示用二维码
@@ -362,15 +373,24 @@ fun PointsPage(
                                             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             context.startActivity(intent)
                                         }.isSuccess
-                                        if (!opened && created.qrUrl.isNotBlank()) {
-                                            tip("未找到支付宝", "已创建订单，可在浏览器打开二维码完成支付：\n${created.qrUrl}")
+                                        if (!opened) {
+                                            // 没拉起支付宝就别傻等，直接结束并给出二维码兜底
+                                            tip(
+                                                "没找到支付宝",
+                                                if (created.qrUrl.isNotBlank())
+                                                    "订单已创建，可复制链接用浏览器扫码支付：\n${created.qrUrl}"
+                                                else "手机上没装支付宝，装好后再试一次"
+                                            )
+                                            waiting = false
+                                            buying = false
+                                            return@launch
                                         }
                                         // 回前台轮询到账：付款成功后后端会自动加分，这里只负责把结果告诉用户
                                         var finished = false
                                         var tries = 0
-                                        while (!finished && tries < 45) {
+                                        while (!finished && tries < 150 && !cancelWait) {
                                             tries++
-                                            delay(2000)
+                                            delay(if (tries == 1) 800 else 2000)
                                             val st = runCatching { Api.demupayQueryOrder(token, created.orderNo) }
                                                 .getOrNull() ?: continue
                                             when (st.status) {
@@ -385,8 +405,15 @@ fun PointsPage(
                                                 }
                                             }
                                         }
+                                        waiting = false
+                                        val cancelled = cancelWait
+                                        cancelWait = false
                                         if (!finished) {
-                                            tip("等待支付结果", "付完款积分会自动到账，稍后可在下方「我的订单」里查看")
+                                            if (cancelled) {
+                                                tip("已停止等待", "如果已经付款，积分仍会自动到账，可在下方「我的订单」查看")
+                                            } else {
+                                                tip("等待超时", "付完款积分会自动到账，可在下方「我的订单」里查看")
+                                            }
                                         }
                                     } catch (e: ApiException) {
                                         if (e.unauthorized) onSessionExpired()
@@ -394,6 +421,8 @@ fun PointsPage(
                                     } catch (_: Exception) {
                                         tip("网络错误", "无法连接服务器，请稍后重试")
                                     }
+                                    waiting = false
+                                    cancelWait = false
                                     buying = false
                                 }
                             },
@@ -402,8 +431,11 @@ fun PointsPage(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                if (buying) "正在拉起支付宝…"
-                                else "支付宝赞助 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
+                                when {
+                                    waiting -> "等待支付结果…（点此取消）"
+                                    buying -> "正在拉起支付宝…"
+                                    else -> "支付宝赞助 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
+                                }
                             )
                         }
                         Spacer(Modifier.height(8.dp))
