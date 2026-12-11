@@ -93,12 +93,16 @@ def _fetch_skus() -> list[dict]:
     for p in data.get("products") or []:
         if (p.get("kind") or "card") != "points":
             continue
+        points = p.get("points_per_unit") or 0
+        # 描述用本地中性文案，避免网关商品名里残留旧措辞；保留网关原文做兜底替换
+        raw_desc = (p.get("description") or "").replace("赞助", "充值")
+        description = f"付款后 {points} 积分自动到账" if points > 0 else raw_desc
         items.append({
             "id": p["id"],
             "name": p["name"],
-            "description": p.get("description") or "",
+            "description": description,
             "price_cents": p["price_cents"],
-            "points": p.get("points_per_unit") or 0,
+            "points": points,
             "max_per_order": p.get("max_per_order") or 1,
         })
     _sku_cache.update({"at": now, "items": items})
