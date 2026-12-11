@@ -513,7 +513,7 @@ fun DemuAccountPage(
                                         busy = true
                                         scope.launch {
                                             try {
-                                                val msg = onResetPassword?.invoke(code.trim(), newPwd)
+                                                val msg = onResetPassword.invoke(code.trim(), newPwd)
                                                 if (!msg.isNullOrBlank()) emailOverride = currentEmail
                                                 toast = "密码已重置" to false
                                                 kotlinx.coroutines.delay(1800)
