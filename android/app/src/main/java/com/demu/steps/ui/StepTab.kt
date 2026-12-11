@@ -59,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -915,8 +914,9 @@ fun StepTab(
                             .fillMaxWidth()
                             .padding(bottom = 12.dp)
                             .clickable { onOpenGuide() },
-                        colors = CardDefaults.cardColors(
-                            containerColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.10f),
+                        colors = CardColors(
+                            color = MiuixTheme.colorScheme.primary.copy(alpha = 0.10f),
+                            contentColor = MiuixTheme.colorScheme.onBackground,
                         ),
                     ) {
                         Row(
