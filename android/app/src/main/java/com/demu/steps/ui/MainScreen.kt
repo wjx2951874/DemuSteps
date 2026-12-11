@@ -145,8 +145,8 @@ fun MainScreen(
                     largeTitleColor = MiuixTheme.colorScheme.onSurface,
                     scrollBehavior = topBarScroll,
                     actions = {
-                        // 首页右上角「i」圆圈：进刷步记录（替代原来列表底部那行入口）
-                        if (selected == 0) {
+                        // 首页右上角「i」圆圈：进刷步记录（未登录隐藏，登录后才显示）
+                        if (token != null && selected == 0) {
                             IconButton(onClick = { recordInitialSource = "all"; recordAccountId = null; recordRuleId = null; recordRuleName = ""; recordOpen = true }) {
                                 Icon(
                                     imageVector = MiuixIcons.Info,
@@ -155,8 +155,8 @@ fun MainScreen(
                                 )
                             }
                         }
-                        // 自动化页右上角「i」圆圈：进入自动化执行记录二级页
-                        if (selected == 1) {
+                        // 自动化页右上角「i」圆圈：进入自动化执行记录二级页（未登录隐藏）
+                        if (token != null && selected == 1) {
                             IconButton(onClick = { recordInitialSource = "rule"; recordAccountId = null; recordRuleId = null; recordRuleName = ""; recordOpen = true }) {
                                 Icon(
                                     imageVector = MiuixIcons.Info,
