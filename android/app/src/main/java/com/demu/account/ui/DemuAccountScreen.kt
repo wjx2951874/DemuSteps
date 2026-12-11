@@ -256,6 +256,8 @@ fun DemuAccountScreen(
     LaunchedEffect(username) {
         val u = username.trim()
         if (u.isBlank()) { userCheck = UserCheck.Idle; usernameHint = null; return@LaunchedEffect }
+        // 还没输够最短长度：保持静默，不出红叉、不弹红字，避免边打字边闪烁
+        if (u.length < 4) { userCheck = UserCheck.Idle; usernameHint = null; return@LaunchedEffect }
         if (!USERNAME_RE.matches(u)) {
             userCheck = UserCheck.Invalid
             usernameHint = "用户名需为 4-16 位小写字母、数字或下划线"
