@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -967,25 +966,26 @@ private fun AgreementRow(
             state = ToggleableState(checked),
             onClick = { onCheckedChange(!checked) },
         )
-        // 整句流式排版：放不下就自动折行，不强制两行；链接按整体片段排列
-        FlowRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text("我已阅读并同意", style = style.copy(color = muted))
-            Text(
-                "《${LegalDoc.Terms.title}》",
-                style = style.copy(color = primary),
-                modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
-            )
-            Text("和", style = style.copy(color = muted))
-            Text(
-                "《${LegalDoc.Privacy.title}》",
-                style = style.copy(color = primary),
-                modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
-            )
+        val annotated = buildAnnotatedString {
+            withStyle(SpanStyle(color = muted)) { append("我已阅读并同意") }
+            pushStringAnnotation("doc", LegalDoc.Terms.name)
+            withStyle(SpanStyle(color = primary)) { append("《${LegalDoc.Terms.title}》") }
+            pop()
+            withStyle(SpanStyle(color = muted)) { append("和") }
+            pushStringAnnotation("doc", LegalDoc.Privacy.name)
+            withStyle(SpanStyle(color = primary)) { append("《${LegalDoc.Privacy.title}》") }
+            pop()
         }
+        ClickableText(
+            text = annotated,
+            style = style.copy(color = muted),
+            modifier = Modifier.weight(1f),
+            onClick = { offset ->
+                annotated.getStringAnnotations("doc", offset, offset).firstOrNull()?.let {
+                    onOpen(LegalDoc.valueOf(it.item))
+                }
+            },
+        )
     }
 }
 
