@@ -253,6 +253,9 @@ def query_demupay_order(
         "credited": credited,
         "message": msg,
         "balance": balance(db, user.id),
+        # 原单未超时：透出支付深链，App 可对这张单重新拉起收银台继续付款，不新建订单
+        "alipays": data.get("deep_link") or "",
+        "qr_url": (DEMUPAY_BASE_URL_PUBLIC + data["qr_png_url"]) if data.get("qr_png_url") else "",
     }
 
 

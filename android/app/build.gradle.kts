@@ -48,8 +48,9 @@ android {
         // 42 = 0.6.38-beta：确认弹窗正文改 AnnotatedString 自然折行；头像弹窗按钮颜色归位；用户名不可用/格式错误改输入框下内联提示，不再弹窗打断
         // 43 = 0.6.39-beta：登录页协议行同样改单文本 AnnotatedString 自然折行，去掉 FlowRow 片段拆分
         // 44 = 0.6.40-beta：用户名格式不符本地即判红叉+内联提示；发送验证码按钮要求用户名已通过检测才置蓝
-        versionCode = 46
-        versionName = "0.6.42-beta"
+        // 47 = 0.6.43-beta：订单超时单标「已超时」不可操作；未超时支付宝单可重新付款；管理后台二级页系统返回先回列表不退出
+        versionCode = 47
+        versionName = "0.6.43-beta"
     }
 
     signingConfigs {
