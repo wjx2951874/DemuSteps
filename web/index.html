@@ -1853,6 +1853,9 @@ const Admin = {
     const records = ref([]);
     const recTotal = ref(0);
     const recPage = ref(1);
+    const recQ = ref("");
+    const recSuccess = ref("");
+    const recSource = ref("");
     // 老用户名单
     const lgStats = ref(null);
     const lgCode = ref("");
@@ -1862,11 +1865,16 @@ const Admin = {
 
     const roleText = (r) => (r === "super" ? "超级管理员" : (r === "admin" ? "管理员" : "普通用户"));
     const pad = (n) => String(n == null ? 0 : n).padStart(2, "0");
+    const acctName = (r) => r.nickname || (r.username ? "@" + r.username : "") || r.email || ("#" + r.user_id);
+    const sourceText = (s) => ({ manual: "手动", batch: "批量", cron: "定时" }[s] || s || "—");
 
     async function boot() {
       try { myRole.value = (await bizReq("get", "/api/admin/whoami")).role || "admin"; } catch (e) { }
       loadStats();
       loadUsers(1);
+      loadCodes(1);
+      loadOrders();
+      loadRecords(1);
       if (isSuper.value) loadRemote();
     }
 
@@ -2157,7 +2165,11 @@ const Admin = {
       catch (e) { toast(e.message); }
     }
     async function loadRecords(p) {
-      try { const d = await bizReq("get", "/api/admin/records?page=" + p + "&page_size=" + PAGE); records.value = d.items || []; recTotal.value = d.total || 0; recPage.value = p; }
+      const params = new URLSearchParams({ page: String(p), page_size: String(PAGE) });
+      if (recQ.value.trim()) params.set("q", recQ.value.trim());
+      if (recSuccess.value) params.set("success", recSuccess.value);
+      if (recSource.value) params.set("source", recSource.value);
+      try { const d = await bizReq("get", "/api/admin/records?" + params.toString()); records.value = d.items || []; recTotal.value = d.total || 0; recPage.value = p; }
       catch (e) { toast(e.message); }
     }
     async function loadLegacyPreview() { try { lgStats.value = await bizReq("get", "/api/admin/legacy/preview"); } catch (e) { toast(e.message); } }
@@ -2191,7 +2203,7 @@ const Admin = {
     onMounted(boot);
 
     return {
-      tab, PAGE, isSuper, myRole, roleText, pad,
+      tab, PAGE, isSuper, myRole, roleText, pad, acctName, sourceText,
       stats, users, userTotal, userQ, userStatus, userPage, loadUsers, openUser, setStatus,
       detailShow, detail, curUser, rulesList, busy, loadOverview, loadRules,
       emailDraft, passDraft, deltaDraft, deltaNote, zUser, zPass, zNote, zMin, zMax, zForce,
@@ -2199,7 +2211,7 @@ const Admin = {
       nuShow, nuEmail, nuUser, nuPass, nuNick, createUserBeforeClose,
       rc, packsText, loadRemote, saveRemote, resetRemote,
       codes, codeTotal, codeQuery, codeStatus, codePage, genPoints, genCount, genNote, genResult, loadCodes, loadOrders, gen,
-      orders, orderStatus, verifyOrder, revokeOrder, records, recTotal, recPage, loadRecords,
+      orders, orderStatus, verifyOrder, revokeOrder, records, recTotal, recPage, recQ, recSuccess, recSource, loadRecords,
       lgStats, lgCode, lgRows, lgSending, lgBusy, loadLegacyPreview, sendLegacyCode, exportLegacy, downloadLegacyCsv,
     };
   },
@@ -2212,6 +2224,7 @@ const Admin = {
             <div class="stats-grid">
               <div class="stat-box"><div class="stat-num">{{ stats.total_users }}</div><div class="stat-label">注册用户</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.today_exec }}</div><div class="stat-label">今日刷步</div></div>
+              <div class="stat-box"><div class="stat-num">{{ stats.today_success }}</div><div class="stat-label">今日成功</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.total_exec }}</div><div class="stat-label">累计执行</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.success_exec }}</div><div class="stat-label">成功次数</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.total_points }}</div><div class="stat-label">平台积分余额</div></div>
@@ -2311,11 +2324,11 @@ const Admin = {
             <van-button size="small" type="primary" plain style="margin-bottom:6px" @click="loadCodes(1)">搜索</van-button>
             <div v-if="!codes.length" class="empty" style="padding:24px 0">未找到激活码</div>
             <div class="code-item" v-for="c in codes" :key="c.id">
-              <div>
+              <div style="flex:1;min-width:0">
                 <div class="c">{{ c.code }}</div>
                 <div style="font-size:12px;color:var(--muted);margin-top:2px">
                   {{ c.points }} 积分 · {{ c.note || '无备注' }}
-                  <template v-if="c.status === 'used'"> · 激活时间 {{ fmtTime(c.used_at) }} · 用户 #{{ c.used_by }}</template>
+                  <template v-if="c.status === 'used'"> · 激活 {{ fmtTime(c.used_at) }} · {{ c.used_nickname || (c.used_username ? '@' + c.used_username : '') || c.used_email || '#' + c.used_by }}</template>
                 </div>
               </div>
               <span :class="'tag-' + (c.status === 'used' ? 'used' : (c.status === 'unused' ? 'unused' : 'disabled'))">{{ c.status === 'used' ? '已使用' : (c.status === 'unused' ? '未使用' : '停用') }}</span>
@@ -2337,9 +2350,10 @@ const Admin = {
             </div>
             <div v-if="!orders.length" class="empty" style="padding:24px 0">暂无订单</div>
             <div class="code-item" v-for="o in orders" :key="o.id">
-              <div>
-                <div style="font-weight:600">{{ o.order_no }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">用户 #{{ o.user_id }} · {{ o.platform }} · {{ o.amount_cny }} 元 · {{ fmtTime(o.created_at) }}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600">{{ acctName(o) }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">{{ o.order_no }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ o.platform }} · {{ o.amount_cny }} 元 · {{ fmtTime(o.created_at) }}</div>
               </div>
               <div v-if="o.status === 'pending'" style="display:flex;gap:6px;flex-shrink:0">
                 <van-button size="mini" type="success" @click="verifyOrder(o, true, o.points || 10)">核销</van-button>
@@ -2356,12 +2370,35 @@ const Admin = {
         <van-tab title="执行记录">
           <div class="admin-card">
             <h3>全局执行记录（{{ recTotal }}）</h3>
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <van-field v-model="recQ" placeholder="搜索账户邮箱 / 用户名 / 昵称" clearable style="flex:1" @keyup.enter="loadRecords(1)" />
+              <select v-model="recSuccess" @change="loadRecords(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+                <option value="">全部结果</option>
+                <option value="true">成功</option>
+                <option value="false">失败</option>
+              </select>
+              <select v-model="recSource" @change="loadRecords(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+                <option value="">全部来源</option>
+                <option value="manual">手动</option>
+                <option value="batch">批量</option>
+                <option value="cron">定时</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <van-button size="small" type="primary" plain @click="loadRecords(1)">搜索</van-button>
+            </div>
             <div v-if="!records.length" class="empty" style="padding:24px 0">暂无记录</div>
             <div class="code-item" v-for="r in records" :key="r.id">
               <div style="flex:1;min-width:0">
-                <div style="font-weight:600">{{ r.account_label || '—' }} <span :class="r.success ? 'tag-used' : 'tag-disabled'">{{ r.success ? '成功' : '失败' }}</span></div>
+                <div style="font-weight:600">
+                  {{ acctName(r) }}
+                  <span :class="r.success ? 'tag-used' : 'tag-disabled'">{{ r.success ? '成功' : '失败' }}</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">
+                  {{ r.email || '#' + r.user_id }}
+                </div>
                 <div style="font-size:12px;color:var(--muted);margin-top:2px">
-                  {{ r.email || '#' + r.user_id }} · {{ r.steps }} 步 · {{ r.source }}<template v-if="r.rule_name"> · {{ r.rule_name }}</template> · {{ fmtTime(r.created_at) }}
+                  {{ r.account_name || r.account_label || '—' }} · {{ r.steps }} 步 · {{ sourceText(r.source) }}<template v-if="r.rule_name"> · {{ r.rule_name }}</template> · {{ fmtTime(r.created_at) }}
                 </div>
                 <div v-if="!r.success && r.message" style="font-size:12px;color:#e34d59;margin-top:2px">{{ r.message }}</div>
               </div>

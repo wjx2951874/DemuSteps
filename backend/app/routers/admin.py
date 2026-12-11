@@ -160,6 +160,9 @@ def admin_stats(request: Request, db: Session = Depends(get_db)):
     today_start = day_start_utc()
     today_exec = db.query(func.count(StepLog.id)).filter(StepLog.created_at >= today_start).scalar() or 0
     success_exec = db.query(func.count(StepLog.id)).filter(StepLog.success.is_(True)).scalar() or 0
+    today_success = db.query(func.count(StepLog.id)).filter(
+        StepLog.success.is_(True), StepLog.created_at >= today_start
+    ).scalar() or 0
     total_points = db.query(func.coalesce(func.sum(PointAccount.points), 0)).scalar() or 0
     return {
         "total_users": total_users,
@@ -167,6 +170,7 @@ def admin_stats(request: Request, db: Session = Depends(get_db)):
         "total_exec": total_exec,
         "today_exec": today_exec,
         "success_exec": success_exec,
+        "today_success": today_success,
         "total_points": total_points,
     }
 
@@ -188,6 +192,9 @@ def _merge_local_counts(db: Session, uids: list[int]) -> tuple[dict, dict]:
         .all()
     }
     return pts, exe
+
+
+from app.routers.user_meta import load_user_meta as _load_user_meta, search_user_ids as _search_user_ids  # noqa: E402
 
 
 @router.get("/api/admin/users")
@@ -497,40 +504,41 @@ def admin_records(
     request: Request,
     page: int = 1,
     page_size: int = 30,
+    q: str = "",
+    user_id: int | None = None,
+    success: str = "",
+    source: str = "",
     db: Session = Depends(get_db),
 ):
     _require_admin(request, db)
     query = db.query(StepLog).order_by(StepLog.id.desc())
+
+    if user_id:
+        query = query.filter(StepLog.user_id == user_id)
+    if success in ("true", "false"):
+        query = query.filter(StepLog.success.is_(success == "true"))
+    if source:
+        query = query.filter(StepLog.source == source)
+    hit_ids = _search_user_ids(db, q)
+    if hit_ids is not None:
+        if not hit_ids:
+            return {"items": [], "total": 0, "page": page, "page_size": page_size}
+        query = query.filter(StepLog.user_id.in_(hit_ids))
+
     total = query.count()
     logs = query.offset((page - 1) * page_size).limit(page_size).all()
-    uids = {l.user_id for l in logs}
-
-    emails = {
-        r.id: r.email
-        for r in db.query(User.id, User.email).filter(User.id.in_(uids)).all()
-    } if uids else {}
-
-    # 本地没有的账号（D1 才是真相）：批量补邮箱/昵称
-    if uids and d1.enabled():
-        missing = [uid for uid in uids if not emails.get(uid)]
-        if missing:
-            try:
-                rows = d1.query(
-                    "SELECT id, email FROM users WHERE id IN (" + ",".join("?" * len(missing)) + ")",
-                    missing,
-                )
-                for r in rows:
-                    emails[int(r["id"])] = r.get("email") or ""
-            except Exception:
-                pass
+    meta = _load_user_meta(db, [l.user_id for l in logs])
 
     return {
         "items": [
             {
                 "id": l.id,
                 "user_id": l.user_id,
-                "email": emails.get(l.user_id, ""),
+                "email": meta.get(l.user_id, {}).get("email", ""),
+                "username": meta.get(l.user_id, {}).get("username"),
+                "nickname": meta.get(l.user_id, {}).get("nickname"),
                 "account_label": l.account_label,
+                "account_name": l.account_name,
                 "steps": l.steps,
                 "success": l.success,
                 "source": l.source,
