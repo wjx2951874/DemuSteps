@@ -463,6 +463,13 @@ fun PointsPage(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
+                        text = "微信 / 支付宝赞赏：曾赞赏过「运动刷步助手」快捷指令的老用户订单，在输入框中填写此前的交易单号可领取 30 积分至当前 Demu 账户。（微信在账单详情里找「交易单号」，支付宝找「订单号」）。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
                         text = "请勿泄露爱发电订单号以防止被误领；若留言区填写了一个存在的非你本人的 Demu 账户会导致积分到账至该 Demu 账户，请及时联系 Demu 客服处理。",
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
