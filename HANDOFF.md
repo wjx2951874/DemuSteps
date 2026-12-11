@@ -25,6 +25,7 @@ DemuSteps（Demu 刷步）= **自建的 Zepp Life（原小米运动）刷步服�
 | 3 | `backend/app/main.py` + `backend/app/routers/`（accounts/steps/automation） | 后端入口、路由注册顺序（StaticFiles 挂载坑见 §5）；现行契约见 §4.2 |
 | 4 | `demu-auth-worker/`（尤其 `README.md` + `src/index.js`） | 【当前账户体系】DemuAccount：接口契约、部署步骤、JWT 约定（新版未上线，见 §8） |
 | 5 | `android/app/src/main/java/com/demu/steps/`（MainActivity / MainScreen / StepTab / AutomationTab / SettingsTab / LoginScreen） | Miuix APK 工程；构建环境坑见 §5、§2 |
+| 5b | `android/account-ui/src/main/java/com/demu/account/ui/` | **独立共享账户套件模块**：登录/注册/协议/资料/账户卡片/头像/弹窗；app 以 `implementation(project(":account-ui"))` 接入。其它工程复用方式见 `docs/ACCOUNT_UI.md` |
 | 6 | `.env.example` | 全部环境变量及注释（真实密钥不入库） |
 
 ---
