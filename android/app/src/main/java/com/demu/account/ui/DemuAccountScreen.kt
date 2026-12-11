@@ -775,7 +775,11 @@ private fun AgreePromptDialog(
     if (!visible) return
     val primary = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f)
-    val bodyStyle = MiuixTheme.textStyles.body1.copy(fontSize = 16.sp, lineHeight = 22.sp)
+    val bodyStyle = MiuixTheme.textStyles.body1.copy(
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        textAlign = TextAlign.Center,
+    )
     DemuSheetDialog(
         title = "服务协议与隐私政策",
         onDismiss = onDismiss,
@@ -801,7 +805,7 @@ private fun AgreePromptDialog(
         },
     ) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("是否同意", style = bodyStyle.copy(color = muted))

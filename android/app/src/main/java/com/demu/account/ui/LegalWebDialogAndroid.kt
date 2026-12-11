@@ -89,7 +89,7 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             Box(
                 modifier = Modifier
