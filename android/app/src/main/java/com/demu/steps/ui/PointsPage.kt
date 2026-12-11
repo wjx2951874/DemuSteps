@@ -55,7 +55,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import androidx.compose.ui.state.ToggleableState
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -125,7 +127,8 @@ fun PointsPage(
                 legacyItems = runCatching { Api.legacyMine(token).items }.getOrElse { legacyItems }
                 runCatching { Api.demupaySkus() }.getOrNull()?.let { out ->
                     if (out.enabled && out.items.isNotEmpty()) {
-                        skus = out.items
+                        // 6 元 30 积分最划算，排第一当推荐档
+                        skus = out.items.sortedByDescending { it.points }
                         if (skus.none { it.id == selectedSkuId }) selectedSkuId = skus.first().id
                     } else {
                         skus = emptyList()
@@ -273,47 +276,71 @@ fun PointsPage(
                 GroupTitle("在线赞助（支付宝）")
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
+                        val topPoints = skus.firstOrNull()?.points ?: 0
                         skus.forEach { sku ->
                             val selected = selectedSkuId == sku.id
-                            Row(
+                            val recommend = sku.points == topPoints
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .clickable(enabled = !buying) { selectedSkuId = sku.id }
-                                    .padding(vertical = 10.dp, horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        sku.name,
-                                        fontSize = 15.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    .background(
+                                        if (recommend) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                                        else Color.Transparent
                                     )
-                                    val desc = sku.description.ifBlank { "${sku.points} 积分" }
-                                    Spacer(Modifier.height(2.dp))
+                                    .clickable(enabled = !buying) { selectedSkuId = sku.id }
+                                    .padding(vertical = 10.dp, horizontal = 10.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                sku.name,
+                                                fontSize = 15.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            )
+                                            if (recommend) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    "推荐",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MiuixTheme.colorScheme.primary,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                        val desc = sku.description.ifBlank { "${sku.points} 积分" }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            desc,
+                                            fontSize = 12.sp,
+                                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                        )
+                                    }
                                     Text(
-                                        desc,
-                                        fontSize = 12.sp,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                        "¥" + yuan(sku.priceCents),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Checkbox(
+                                        state = ToggleableState(selected),
+                                        onClick = { if (!buying) selectedSkuId = sku.id },
                                     )
                                 }
-                                Text(
-                                    "¥" + yuan(sku.priceCents),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Box(
-                                    Modifier
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (selected) MiuixTheme.colorScheme.primary
-                                            else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.15f)
-                                        )
-                                )
                             }
                         }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "积分怎么花：绑定一个 Zepp 号 5 积分，之后每个号每天 1 积分（含当天 25 次）。30 积分 ≈ 绑 1 个号刷 25 天，或同时绑 6 个号。",
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         Spacer(Modifier.height(12.dp))
                         val current = skus.firstOrNull { it.id == selectedSkuId }
                         Button(
@@ -376,7 +403,7 @@ fun PointsPage(
                         ) {
                             Text(
                                 if (buying) "正在拉起支付宝…"
-                                else "支付宝支付 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
+                                else "支付宝赞助 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
                             )
                         }
                         Spacer(Modifier.height(8.dp))
