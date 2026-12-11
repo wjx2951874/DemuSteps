@@ -75,7 +75,7 @@ private val CODE_RE = Regex("^\\d{6}$")
 
 enum class DemuAuthMode { Login, Register, Reset }
 
-private enum class UserCheck { Idle, Checking, Available, Taken }
+private enum class UserCheck { Idle, Checking, Available, Taken, Invalid }
 
 private data class PasswordRules(
     val lengthOk: Boolean,
@@ -256,6 +256,11 @@ fun DemuAccountScreen(
     LaunchedEffect(username) {
         val u = username.trim()
         if (u.isBlank()) { userCheck = UserCheck.Idle; usernameHint = null; return@LaunchedEffect }
+        if (!USERNAME_RE.matches(u)) {
+            userCheck = UserCheck.Invalid
+            usernameHint = "用户名需为 4-16 位小写字母、数字或下划线"
+            return@LaunchedEffect
+        }
         userCheck = UserCheck.Checking
         delay(500)
         try {
@@ -556,7 +561,7 @@ fun DemuAccountScreen(
                                             onCodeChange = { code = it.take(6); resetError() },
                                             enabled = !loading,
                                             cooldown = cooldown,
-                                            canSend = EMAIL_RE.matches(email.trim()),
+                                            canSend = EMAIL_RE.matches(email.trim()) && userCheck == UserCheck.Available,
                                             onSend = { sendCode(email, reset = false) },
                                         )
                                         if (emailTaken) {
@@ -897,7 +902,7 @@ private fun UserCheckIcon(state: UserCheck) {
             tint = Color(0xFF34C759),
             modifier = Modifier.padding(end = 16.dp),
         )
-        UserCheck.Taken -> Icon(
+        UserCheck.Taken, UserCheck.Invalid -> Icon(
             imageVector = MiuixIcons.Close,
             contentDescription = "用户名不可用",
             tint = Color(0xFFE5484D),
