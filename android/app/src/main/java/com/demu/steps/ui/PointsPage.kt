@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -106,6 +108,12 @@ fun PointsPage(
     var rulesText by remember { mutableStateOf(DEFAULT_POINTS_RULES) }
     // 爱发电主页（后端下发，后台可改；空串则按钮不显示）
     var afdianUrl by remember { mutableStateOf("") }
+
+    // C 版布局：获取积分三段切换 / 记录筛选 / 「积分记录 ›」跳转定位
+    var payTab by remember { mutableStateOf(0) }
+    var recordFilter by remember { mutableStateOf(0) }
+    var recordOffset by remember { mutableStateOf(0) }
+    val pageScroll = rememberScrollState()
 
     // 支付宝直购（DemuPay）：套餐从后端拉，价格以服务端为准
     var skus by remember { mutableStateOf<List<DemuPaySku>>(emptyList()) }
@@ -190,7 +198,7 @@ fun PointsPage(
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScroll)
                 .padding(paddingValues)
                 .padding(16.dp),
         ) {
@@ -270,407 +278,416 @@ fun PointsPage(
                             color = textColor.copy(alpha = 0.5f),
                         )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Text(
+                            text = "积分记录 ›",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = textColor.copy(alpha = 0.88f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val y = recordOffset.coerceAtLeast(0)
+                                    scope.launch { pageScroll.animateScrollTo(y) }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
 
-            // ---------- 在线赞助（支付宝直购） ----------
-            if (skus.isNotEmpty()) {
-                GroupTitle("在线赞助（支付宝）")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        val topPoints = skus.firstOrNull()?.points ?: 0
-                        skus.forEach { sku ->
-                            val selected = selectedSkuId == sku.id
-                            val recommend = sku.points == topPoints
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        if (recommend) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
-                                        else Color.Transparent
-                                    )
-                                    .clickable(enabled = !buying) { selectedSkuId = sku.id }
-                                    .padding(vertical = 10.dp, horizontal = 10.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                sku.name,
-                                                fontSize = 15.sp,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            )
-                                            if (recommend) {
-                                                Spacer(Modifier.width(8.dp))
+            // ---------- 获取积分：支付宝 / 爱发电 / 兑换码（分段切换，一次只显示一张） ----------
+            GroupTitle("获取积分")
+            TabRow(
+                tabs = listOf("支付宝", "爱发电", "兑换码"),
+                selectedTabIndex = payTab,
+                onTabSelected = { payTab = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+
+            if (payTab == 0) {
+                if (skus.isNotEmpty()) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            val topPoints = skus.firstOrNull()?.points ?: 0
+                            skus.forEach { sku ->
+                                val selected = selectedSkuId == sku.id
+                                val recommend = sku.points == topPoints
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (recommend) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                                            else Color.Transparent
+                                        )
+                                        .clickable(enabled = !buying) { selectedSkuId = sku.id }
+                                        .padding(vertical = 10.dp, horizontal = 10.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
-                                                    "推荐",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = MiuixTheme.colorScheme.primary,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    sku.name,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                                 )
+                                                if (recommend) {
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        "推荐",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MiuixTheme.colorScheme.primary,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    )
+                                                }
                                             }
+                                            val desc = sku.description.ifBlank { "${sku.points} 积分" }
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                desc,
+                                                fontSize = 12.sp,
+                                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                            )
                                         }
-                                        val desc = sku.description.ifBlank { "${sku.points} 积分" }
-                                        Spacer(Modifier.height(2.dp))
                                         Text(
-                                            desc,
-                                            fontSize = 12.sp,
-                                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                            "¥" + yuan(sku.priceCents),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Checkbox(
+                                            state = ToggleableState(selected),
+                                            onClick = { if (!buying) selectedSkuId = sku.id },
                                         )
                                     }
-                                    Text(
-                                        "¥" + yuan(sku.priceCents),
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Checkbox(
-                                        state = ToggleableState(selected),
-                                        onClick = { if (!buying) selectedSkuId = sku.id },
-                                    )
                                 }
                             }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "积分怎么花：绑定一个 Zepp 号 5 积分，之后每个号每天 1 积分（含当天 25 次）。30 积分 ≈ 绑 1 个号刷 25 天，或同时绑 6 个号。",
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            val current = skus.firstOrNull { it.id == selectedSkuId }
+                            Button(
+                                onClick = {
+                                    if (waiting) {
+                                        // 再点一下就不等了；付款若已成功，积分照样会到账
+                                        cancelWait = true
+                                        return@Button
+                                    }
+                                    val sku = current ?: return@Button
+                                    keyboard?.hide()
+                                    buying = true
+                                    waiting = true
+                                    cancelWait = false
+                                    scope.launch {
+                                        try {
+                                            val created = Api.demupayCreateOrder(token, sku.id, 1)
+                                            if (created.alipays.isBlank()) {
+                                                tip("下单失败", "没有拿到支付链接，请稍后再试")
+                                                buying = false
+                                                waiting = false
+                                                return@launch
+                                            }
+                                            // 拉支付宝 App 收银台；没装支付宝就提示用二维码
+                                            val opened = runCatching {
+                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(created.alipays))
+                                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                context.startActivity(intent)
+                                            }.isSuccess
+                                            if (!opened) {
+                                                // 没拉起支付宝就别傻等，直接结束并给出二维码兜底
+                                                tip(
+                                                    "没找到支付宝",
+                                                    if (created.qrUrl.isNotBlank())
+                                                        "订单已创建，可复制链接用浏览器扫码支付：\n${created.qrUrl}"
+                                                    else "手机上没装支付宝，装好后再试一次"
+                                                )
+                                                waiting = false
+                                                buying = false
+                                                return@launch
+                                            }
+                                            // 回前台轮询到账：付款成功后后端会自动加分，这里只负责把结果告诉用户
+                                            var finished = false
+                                            var tries = 0
+                                            while (!finished && tries < 150 && !cancelWait) {
+                                                tries++
+                                                delay(if (tries == 1) 800 else 2000)
+                                                val st = runCatching { Api.demupayQueryOrder(token, created.orderNo) }
+                                                    .getOrNull() ?: continue
+                                                when (st.status) {
+                                                    "delivered" -> {
+                                                        finished = true
+                                                        tip("充值成功", "+${st.points} 积分已到账，当前余额 ${st.balance} 积分")
+                                                        refresh()
+                                                    }
+                                                    "closed" -> {
+                                                        finished = true
+                                                        tip("订单已关闭", "超过 30 分钟未支付，订单已自动关闭，可重新下单")
+                                                    }
+                                                }
+                                            }
+                                            waiting = false
+                                            val cancelled = cancelWait
+                                            cancelWait = false
+                                            if (!finished) {
+                                                if (cancelled) {
+                                                    tip("已停止等待", "如果已经付款，积分仍会自动到账，可在下方「我的订单」查看")
+                                                } else {
+                                                    tip("等待超时", "付完款积分会自动到账，可在下方「我的订单」里查看")
+                                                }
+                                            }
+                                        } catch (e: ApiException) {
+                                            if (e.unauthorized) onSessionExpired()
+                                            else tip("下单失败", e.message ?: "请稍后重试")
+                                        } catch (_: Exception) {
+                                            tip("网络错误", "无法连接服务器，请稍后重试")
+                                        }
+                                        waiting = false
+                                        cancelWait = false
+                                        buying = false
+                                    }
+                                },
+                                enabled = !buying && current != null,
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    when {
+                                        waiting -> "等待支付结果…（点此取消）"
+                                        buying -> "正在拉起支付宝…"
+                                        else -> "支付宝赞助 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
+                                    }
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "支付宝赞助后积分自动到账，无需填单号；微信请用下方爱发电赞助；订单 30 分钟内有效",
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                            )
                         }
-                        Spacer(Modifier.height(10.dp))
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+            if (payTab == 1) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            "积分怎么花：绑定一个 Zepp 号 5 积分，之后每个号每天 1 积分（含当天 25 次）。30 积分 ≈ 绑 1 个号刷 25 天，或同时绑 6 个号。",
-                            fontSize = 11.sp,
+                            text = "爱发电赞助支持微信支付和支付宝，但需要注册爱发电账号才能完成赞助。爱发电订单留言里写 Demu 账户绑定的邮箱或用户名，系统核对后自动到账对应积分；若未填写留言则需要复制爱发电订单号（不是微信/支付宝订单号）至输入框中领取。",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "微信 / 支付宝赞赏：曾赞赏过「运动刷步助手」快捷指令的老用户订单，在输入框中填写此前的交易单号可领取 30 积分至当前 Demu 账户。（微信在账单详情里找「交易单号」，支付宝找「订单号」）。",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "请勿泄露爱发电订单号以防止被误领；若留言区填写了一个存在的非你本人的 Demu 账户会导致积分到账至该 Demu 账户，请及时联系 Demu 客服处理。",
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        )
+                        if (afdianUrl.isNotBlank()) {
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = { PlatformHooks.openUrl(afdianUrl) },
+                                colors = ButtonDefaults.buttonColorsPrimary(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("去爱发电主页赞助") }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        TextField(
+                            value = orderInput,
+                            onValueChange = { v -> orderInput = v.trim().take(64) },
+                            label = "订单号（爱发电 / 旧订单微信/支付宝）",
+                            useLabelAsPlaceholder = true,
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(12.dp))
-                        val current = skus.firstOrNull { it.id == selectedSkuId }
                         Button(
                             onClick = {
-                                if (waiting) {
-                                    // 再点一下就不等了；付款若已成功，积分照样会到账
-                                    cancelWait = true
+                                val no = orderInput.trim().replace(" ", "")
+                                if (no.length < 8) {
+                                    keyboard?.hide()
+                                    tip("订单号不对", "请把完整订单号填进来：爱发电订单号，微信用「交易单号」，支付宝用「订单号」")
                                     return@Button
                                 }
-                                val sku = current ?: return@Button
                                 keyboard?.hide()
-                                buying = true
-                                waiting = true
-                                cancelWait = false
+                                busy = true
                                 scope.launch {
                                     try {
-                                        val created = Api.demupayCreateOrder(token, sku.id, 1)
-                                        if (created.alipays.isBlank()) {
-                                            tip("下单失败", "没有拿到支付链接，请稍后再试")
-                                            buying = false
-                                            waiting = false
-                                            return@launch
-                                        }
-                                        // 拉支付宝 App 收银台；没装支付宝就提示用二维码
-                                        val opened = runCatching {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(created.alipays))
-                                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            context.startActivity(intent)
-                                        }.isSuccess
-                                        if (!opened) {
-                                            // 没拉起支付宝就别傻等，直接结束并给出二维码兜底
-                                            tip(
-                                                "没找到支付宝",
-                                                if (created.qrUrl.isNotBlank())
-                                                    "订单已创建，可复制链接用浏览器扫码支付：\n${created.qrUrl}"
-                                                else "手机上没装支付宝，装好后再试一次"
-                                            )
-                                            waiting = false
-                                            buying = false
-                                            return@launch
-                                        }
-                                        // 回前台轮询到账：付款成功后后端会自动加分，这里只负责把结果告诉用户
-                                        var finished = false
-                                        var tries = 0
-                                        while (!finished && tries < 150 && !cancelWait) {
-                                            tries++
-                                            delay(if (tries == 1) 800 else 2000)
-                                            val st = runCatching { Api.demupayQueryOrder(token, created.orderNo) }
-                                                .getOrNull() ?: continue
-                                            when (st.status) {
-                                                "delivered" -> {
-                                                    finished = true
-                                                    tip("充值成功", "+${st.points} 积分已到账，当前余额 ${st.balance} 积分")
-                                                    refresh()
-                                                }
-                                                "closed" -> {
-                                                    finished = true
-                                                    tip("订单已关闭", "超过 30 分钟未支付，订单已自动关闭，可重新下单")
-                                                }
-                                            }
-                                        }
-                                        waiting = false
-                                        val cancelled = cancelWait
-                                        cancelWait = false
-                                        if (!finished) {
-                                            if (cancelled) {
-                                                tip("已停止等待", "如果已经付款，积分仍会自动到账，可在下方「我的订单」查看")
-                                            } else {
-                                                tip("等待超时", "付完款积分会自动到账，可在下方「我的订单」里查看")
-                                            }
-                                        }
+                                        val r = Api.claimPoints(token, no)
+                                        orderInput = ""
+                                        val done = r.points > 0 || r.status == "verified"
+                                        tip(
+                                            if (done) "领取成功" else "已提交",
+                                            r.message.ifBlank {
+                                                if (done) "已到账 ${r.points} 积分" else "订单已提交，核对后到账"
+                                            },
+                                        )
+                                        refresh()
                                     } catch (e: ApiException) {
                                         if (e.unauthorized) onSessionExpired()
-                                        else tip("下单失败", e.message ?: "请稍后重试")
+                                        else tip("领取失败", e.message ?: "订单号不对或已被使用")
                                     } catch (_: Exception) {
                                         tip("网络错误", "无法连接服务器，请稍后重试")
                                     }
-                                    waiting = false
-                                    cancelWait = false
-                                    buying = false
+                                    busy = false
                                 }
                             },
-                            enabled = !buying && current != null,
+                            enabled = !busy && orderInput.trim().length >= 8,
                             colors = ButtonDefaults.buttonColorsPrimary(),
                             modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                when {
-                                    waiting -> "等待支付结果…（点此取消）"
-                                    buying -> "正在拉起支付宝…"
-                                    else -> "支付宝赞助 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
-                                }
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "支付宝赞助后积分自动到账，无需填单号；微信请用下方爱发电赞助；订单 30 分钟内有效",
-                            fontSize = 11.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        ) { Text(if (busy) "处理中…" else "领取积分") }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+            if (payTab == 2) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        TextField(
+                            value = codeInput,
+                            onValueChange = { codeInput = it.take(24) },
+                            label = "兑换码",
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center,
                         )
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                val code = codeInput.trim()
+                                // 本地先拦：比等后端 422 再弹英文 JSON 友好得多
+                                if (code.length != 16) {
+                                    keyboard?.hide()
+                                    tip("兑换失败", "兑换码是 16 位字母数字，请检查是否复制完整")
+                                    return@Button
+                                }
+                                keyboard?.hide()
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val r = Api.redeemPoints(token, code)
+                                        codeInput = ""
+                                        tip("兑换成功", r.message.ifBlank { "已到账 ${r.points} 积分" })
+                                        refresh()
+                                    } catch (e: ApiException) {
+                                        if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "兑换码无效")
+                                    } catch (_: Exception) {
+                                        tip("网络错误", "无法连接服务器，请稍后重试")
+                                    }
+                                    busy = false
+                                }
+                            },
+                            enabled = !busy && codeInput.trim().length >= 16,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (busy) "处理中…" else "兑换") }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
             }
 
-            // ---------- 爱发电赞助（可使用微信支付）+ 历史赞赏单号领取 ----------
-            GroupTitle("爱发电赞助（可使用微信支付）")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "爱发电赞助支持微信支付和支付宝，但需要注册爱发电账号才能完成赞助。爱发电订单留言里写 Demu 账户绑定的邮箱或用户名，系统核对后自动到账对应积分；若未填写留言则需要复制爱发电订单号（不是微信/支付宝订单号）至输入框中领取。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "微信 / 支付宝赞赏：曾赞赏过「运动刷步助手」快捷指令的老用户订单，在输入框中填写此前的交易单号可领取 30 积分至当前 Demu 账户。（微信在账单详情里找「交易单号」，支付宝找「订单号」）。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "请勿泄露爱发电订单号以防止被误领；若留言区填写了一个存在的非你本人的 Demu 账户会导致积分到账至该 Demu 账户，请及时联系 Demu 客服处理。",
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                    )
-                    if (afdianUrl.isNotBlank()) {
-                        Spacer(Modifier.height(14.dp))
-                        Button(
-                            onClick = { PlatformHooks.openUrl(afdianUrl) },
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("去爱发电主页赞助") }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    TextField(
-                        value = orderInput,
-                        onValueChange = { v -> orderInput = v.trim().take(64) },
-                        label = "订单号（爱发电 / 旧订单微信/支付宝）",
-                        useLabelAsPlaceholder = true,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val no = orderInput.trim().replace(" ", "")
-                            if (no.length < 8) {
-                                keyboard?.hide()
-                                tip("订单号不对", "请把完整订单号填进来：爱发电订单号，微信用「交易单号」，支付宝用「订单号」")
-                                return@Button
-                            }
-                            keyboard?.hide()
-                            busy = true
-                            scope.launch {
-                                try {
-                                    val r = Api.claimPoints(token, no)
-                                    orderInput = ""
-                                    val done = r.points > 0 || r.status == "verified"
-                                    tip(
-                                        if (done) "领取成功" else "已提交",
-                                        r.message.ifBlank {
-                                            if (done) "已到账 ${r.points} 积分" else "订单已提交，核对后到账"
-                                        },
-                                    )
-                                    refresh()
-                                } catch (e: ApiException) {
-                                    if (e.unauthorized) onSessionExpired()
-                                    else tip("领取失败", e.message ?: "订单号不对或已被使用")
-                                } catch (_: Exception) {
-                                    tip("网络错误", "无法连接服务器，请稍后重试")
-                                }
-                                busy = false
-                            }
-                        },
-                        enabled = !busy && orderInput.trim().length >= 8,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (busy) "处理中…" else "领取积分") }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
 
-            // ---------- 兑换码 ----------
-            GroupTitle("兑换码")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    TextField(
-                        value = codeInput,
-                        onValueChange = { codeInput = it.take(24) },
-                        label = "兑换码",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val code = codeInput.trim()
-                            // 本地先拦：比等后端 422 再弹英文 JSON 友好得多
-                            if (code.length != 16) {
-                                keyboard?.hide()
-                                tip("兑换失败", "兑换码是 16 位字母数字，请检查是否复制完整")
-                                return@Button
-                            }
-                            keyboard?.hide()
-                            busy = true
-                            scope.launch {
-                                try {
-                                    val r = Api.redeemPoints(token, code)
-                                    codeInput = ""
-                                    tip("兑换成功", r.message.ifBlank { "已到账 ${r.points} 积分" })
-                                    refresh()
-                                } catch (e: ApiException) {
-                                    if (e.unauthorized) onSessionExpired() else tip("兑换失败", e.message ?: "兑换码无效")
-                                } catch (_: Exception) {
-                                    tip("网络错误", "无法连接服务器，请稍后重试")
-                                }
-                                busy = false
-                            }
-                        },
-                        enabled = !busy && codeInput.trim().length >= 16,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (busy) "处理中…" else "兑换") }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
-            // ---------- 我的订单（爱发电 + 赞赏 合并成一张列表） ----------
-            val mergedOrders = buildList {
-                orders.forEach { o ->
+            // ---------- 积分记录：一条时间线（流水为干，未付款的单插在同一条线上） ----------
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { c -> recordOffset = c.positionInParent().y.toInt() },
+            ) { GroupTitle("积分记录") }
+            val timeline = buildList {
+                logs.forEach { l ->
                     add(
-                        MergedOrderView(
-                            no = o.orderNo,
-                            sub = buildString {
-                                append(orderPlatformLabel(o))
-                                if (o.amountCny > 0) append(" · ${o.amountCny}元")
-                                val t = o.createdAt?.replace("T", " ")?.take(16).orEmpty()
-                                if (t.isNotBlank()) append(" · $t")
-                            },
-                            status = orderStatusLabel(o),
-                            ok = o.status == "verified",
+                        RecordRow(
+                            title = reasonLabel(l.reason),
+                            sub = shortRef(l.ref),
+                            right = if (l.delta >= 0) "+${l.delta}" else "${l.delta}",
+                            positive = l.delta >= 0,
+                            neutral = l.delta == 0,
+                            time = fmtTime(l.createdAt),
+                            kind = if (l.delta >= 0) 1 else 2,
+                            ts = l.createdAt.orEmpty(),
+                        )
+                    )
+                }
+                orders.filter { it.status == "pending" }.forEach { o ->
+                    add(
+                        RecordRow(
+                            title = "${orderPlatformLabel(o)} · ${yuan((o.amountCny * 100).toInt())} 元",
+                            sub = o.orderNo,
+                            right = if (o.platform == "demupay") "待付款" else "待核销",
+                            positive = false,
+                            neutral = true,
+                            time = fmtTime(o.createdAt),
+                            kind = 1,
                             ts = o.createdAt.orEmpty(),
                         )
                     )
                 }
-                legacyItems.forEach { l ->
-                    add(
-                        MergedOrderView(
-                            no = l.orderNo,
-                            sub = "微信 / 支付宝赞赏 · ${formatLegacyTime(l.claimedAt)}",
-                            status = "已到账 ${l.points} 积分",
-                            ok = true,
-                            ts = l.claimedAt.orEmpty(),
-                        )
-                    )
-                }
             }.sortedByDescending { it.ts }
-            if (mergedOrders.isNotEmpty()) {
-                GroupTitle("我的订单")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        mergedOrders.take(6).forEach { o ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = o.no, fontSize = 13.sp)
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = o.sub,
-                                        fontSize = 11.sp,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                                    )
-                                }
-                                Text(
-                                    text = o.status,
-                                    fontSize = 12.sp,
-                                    color = if (o.ok) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
+            val shownRecords = when (recordFilter) {
+                1 -> timeline.filter { it.kind == 1 }
+                2 -> timeline.filter { it.kind == 2 }
+                else -> timeline
             }
-
-            // ---------- 积分流水 ----------
-            GroupTitle("积分流水")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    if (logs.isEmpty()) {
+                    TabRow(
+                        tabs = listOf("全部", "充值", "消费"),
+                        selectedTabIndex = recordFilter,
+                        onTabSelected = { recordFilter = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                    if (shownRecords.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
+                                .padding(24.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = "暂无积分流水",
+                                text = if (logsLoading) "加载中…" else "暂无记录",
                                 fontSize = 13.sp,
                                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                             )
                         }
                     } else {
-                        logs.take(20).forEach { l ->
+                        shownRecords.take(30).forEach { r ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = reasonLabel(l.reason), fontSize = 14.sp)
-                                    if (l.ref.isNotBlank()) {
+                                    Text(text = r.title, fontSize = 14.sp)
+                                    if (r.sub.isNotBlank()) {
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            text = l.ref,
+                                            text = r.sub,
                                             fontSize = 11.sp,
                                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                         )
@@ -678,14 +695,18 @@ fun PointsPage(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = if (l.delta >= 0) "+${l.delta}" else "${l.delta}",
+                                        text = r.right,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (l.delta >= 0) MiuixTheme.colorScheme.primary
-                                        else MiuixTheme.colorScheme.error,
+                                        color = when {
+                                            r.neutral -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                                            r.positive -> MiuixTheme.colorScheme.primary
+                                            else -> MiuixTheme.colorScheme.error
+                                        },
                                     )
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = l.createdAt?.replace("T", " ")?.take(16) ?: "",
+                                        text = r.time,
                                         fontSize = 10.sp,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
                                     )
@@ -695,6 +716,7 @@ fun PointsPage(
                     }
                 }
             }
+
 
             Spacer(Modifier.height(40.dp))
         }
@@ -745,12 +767,15 @@ fun PointsPage(
     }
 }
 
-/** 我的订单：爱发电 / 赞赏 合并成同一行的展示模型 */
-private data class MergedOrderView(
-    val no: String,
+/** 积分记录一条：流水与未付款订单共用同一套渲染 */
+private data class RecordRow(
+    val title: String,
     val sub: String,
-    val status: String,
-    val ok: Boolean,
+    val right: String,
+    val positive: Boolean,
+    val neutral: Boolean,
+    val time: String,
+    val kind: Int, // 1 = 充值（进项），2 = 消费（出项）
     val ts: String,
 )
 
@@ -778,7 +803,9 @@ private fun orderStatusLabel(o: MyOrder): String = when (o.status) {
     else -> o.status
 }
 
-private fun reasonLabel(reason: String): String = when (reason) {
+private fun reasonLabel(reason: String): String {
+    if (reason.startsWith("老用户补发")) return "老用户补发"
+    return when (reason) {
     "trial" -> "注册试用赠送"
     "bind" -> "绑定账号"
     "daily" -> "每日额度"
@@ -786,8 +813,19 @@ private fun reasonLabel(reason: String): String = when (reason) {
     "redeem" -> "兑换码兑换"
     "order" -> "订单充值"
     "admin" -> "管理员调整"
+    "refund" -> "退款扣回"
     else -> reason.ifBlank { "积分变动" }
+    }
 }
+
+/** 流水备注（订单号之类）太长会把行撑开，超过 30 字截断 */
+private fun shortRef(ref: String): String {
+    val v = ref.trim()
+    return if (v.length > 30) v.take(30) + "…" else v
+}
+
+/** 订单/流水时间：后端给 2026-12-11T12:49:48，只取到分钟 */
+private fun fmtTime(raw: String?): String = raw.orEmpty().replace("T", " ").take(16)
 
 /** 老用户补发改了时间格式：后端给 2026-11-14T04:42:55，只取到分钟 */
 private fun formatLegacyTime(raw: String?): String =
