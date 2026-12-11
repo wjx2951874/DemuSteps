@@ -21,7 +21,8 @@
   .goal{color:var(--dim);font-size:13px;margin:0 0 8px}
   .item{margin:10px 0}
   .meta{font-size:11px;color:#9ecbff;margin-bottom:4px}
-  .box{position:relative;background:#0b0d12;border:1px solid var(--line);border-radius:12px;
+  .copybox{position:relative}
+  .box{background:#0b0d12;border:1px solid var(--line);border-radius:12px;
        padding:11px 46px 11px 12px;white-space:pre-wrap;word-break:break-word;
        font-size:13px;line-height:1.65;color:#dfe6f2}
   .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
@@ -109,13 +110,16 @@ iCloud云盘中不存在刷步账户数据，需要按照步骤设置。设置�
 </div>
 <script>
 document.querySelectorAll('.box[data-copy]').forEach(function(b){
+  var wrap=document.createElement('div'); wrap.className='copybox';
+  b.parentNode.insertBefore(wrap,b); wrap.appendChild(b);
+  var raw=b.innerText.trim();
   var t=document.createElement('button'); t.className='copy'; t.textContent='复制';
-  t.onclick=function(){ var txt=b.textContent.trim();
+  t.onclick=function(){
     var ok=function(){ t.textContent='已复制'; t.className='copy ok'; setTimeout(function(){t.textContent='复制';t.className='copy';},1200); };
-    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(ok,fb);}else{fb();}
     function fb(){var r=document.createRange();r.selectNodeContents(b);var s=getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy')&&ok();}catch(e){t.textContent='长按选中';}};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(raw).then(ok,fb);}else{fb();}
   };
-  b.appendChild(t);
+  wrap.appendChild(t);
 });
 document.getElementById('all').onclick=function(){
   var t=Array.from(document.querySelectorAll('.box')).map(function(b){return b.textContent.trim();}).join('\n---\n');

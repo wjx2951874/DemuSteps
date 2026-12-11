@@ -22,8 +22,9 @@
   h2 .tag{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-weight:400}
   p{margin:8px 0;color:#c8cfdb;font-size:14px}
   code,kbd{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px}
-  .box{position:relative;background:#0b0d12;border:1px solid var(--line);border-radius:12px;
-       padding:12px 44px 12px 12px;margin:8px 0;white-space:pre-wrap;word-break:break-all;
+  .copybox{position:relative;margin:8px 0}
+  .box{background:#0b0d12;border:1px solid var(--line);border-radius:12px;
+       padding:12px 44px 12px 12px;white-space:pre-wrap;word-break:break-all;
        font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;color:#dfe6f2}
   .copy{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:#161a22;color:var(--dim);
         font-size:11px;border-radius:8px;padding:5px 9px;cursor:pointer}
@@ -623,14 +624,20 @@ Shortcuts/DemuNotice.txt</div>
 
 <script>
 document.querySelectorAll('.box[data-copy]').forEach(function(b){
+  var wrap=document.createElement('div'); wrap.className='copybox';
+  b.parentNode.insertBefore(wrap,b); wrap.appendChild(b);
+  var raw=b.innerText.trim();
   var t=document.createElement('button'); t.className='copy'; t.textContent='复制';
   t.onclick=function(){
-    var txt=b.textContent.trim();
     var ok=function(){ t.textContent='已复制'; t.className='copy ok'; setTimeout(function(){t.textContent='复制';t.className='copy';},1200); };
-    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,fb); } else { fb(); }
-    function fb(){ var r=document.createRange(); r.selectNodeContents(b); var s=getSelection(); s.removeAllRanges(); s.addRange(r); try{document.execCommand('copy')&&ok();}catch(e){t.textContent='长按选中';} }
+    function fb(){
+      var r=document.createRange(); r.selectNodeContents(b);
+      var s=getSelection(); s.removeAllRanges(); s.addRange(r);
+      try{ document.execCommand('copy')&&ok(); }catch(e){ t.textContent='长按选中'; }
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(raw).then(ok,fb); } else { fb(); }
   };
-  b.appendChild(t);
+  wrap.appendChild(t);
 });
 document.getElementById('copyAll').onclick=function(){
   var out=[];
