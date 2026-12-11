@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "DemuSteps"
 include(":app")
+include(":account-ui")

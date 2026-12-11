@@ -13,16 +13,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import com.demu.account.ui.DemuAccountException
 import kotlinx.coroutines.delay
 
 class ApiException(
     message: String,
-    val status: Int = 0,
+    status: Int = 0,
     /** 后端结构化错误码，例如 zepp_bound（Zepp 账号已绑在别的 Demu 账户下） */
-    val code: String? = null,
+    code: String? = null,
     /** 结构化错误的完整 detail 对象（含 owner / force_points 等） */
     val extra: JsonObject? = null,
-) : Exception(message)
+) : DemuAccountException(message, status, code)
 
 /** 401：token 失效/过期/缺失，需要重新登录 */
 val ApiException.unauthorized: Boolean get() = status == 401

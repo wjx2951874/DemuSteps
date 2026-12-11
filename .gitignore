@@ -17,6 +17,7 @@ __pycache__/
 android/.gradle/
 android/local.properties
 android/app/build/
+android/account-ui/build/
 android/build/
 *.apk
 *.aab

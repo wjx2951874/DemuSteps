@@ -6,6 +6,7 @@ plugins {
     // AGP 8.5.2 的旧 D8 不脱糖 → Miuix 的 typeSwitch invokedynamic 原样进 dex，
     // 真机 ART bootstrap 失败，任何触摸都抛 BootstrapMethodError（点加号/登录/切换全崩）。
     id("com.android.application") version "9.4.1" apply false
+    id("com.android.library") version "9.4.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.20" apply false
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.20" apply false
