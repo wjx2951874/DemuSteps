@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -34,7 +35,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -135,6 +140,7 @@ fun DemuAccountScreen(
     var regStep by remember { mutableIntStateOf(1) }
     var avatarDataUrl by remember { mutableStateOf<String?>(null) }
     var userCheck by remember { mutableStateOf(UserCheck.Idle) }
+    var usernameHint by remember { mutableStateOf<String?>(null) }
     var createdSession by remember { mutableStateOf<DemuSession?>(null) }
     var emailTaken by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -147,6 +153,7 @@ fun DemuAccountScreen(
         identifier = ""; email = ""; username = ""; nickname = ""
         password = ""; confirmPassword = ""; code = ""; agreed = false
         regStep = 1; avatarDataUrl = null; userCheck = UserCheck.Idle; createdSession = null
+        usernameHint = null
         showAgreePrompt = false; pendingAction = null; emailTaken = false
         formError = null
     }
@@ -249,24 +256,29 @@ fun DemuAccountScreen(
 
     LaunchedEffect(username) {
         val u = username.trim()
-        if (u.isBlank()) { userCheck = UserCheck.Idle; return@LaunchedEffect }
+        if (u.isBlank()) { userCheck = UserCheck.Idle; usernameHint = null; return@LaunchedEffect }
         userCheck = UserCheck.Checking
         delay(500)
         try {
-            userCheck = if (api.checkUsername(u)) UserCheck.Available else UserCheck.Taken
+            if (api.checkUsername(u)) {
+                userCheck = UserCheck.Available
+                usernameHint = null
+            } else {
+                userCheck = UserCheck.Taken
+                usernameHint = "该用户名已被占用，换一个试试"
+            }
         } catch (e: Exception) {
             userCheck = UserCheck.Idle
-            fail(e.message ?: "用户名检测失败")
         }
     }
 
     fun stepOneNext() {
         if (!USERNAME_RE.matches(username.trim())) {
-            fail("用户名需为 4-16 位小写字母、数字或下划线")
+            usernameHint = "用户名需为 4-16 位小写字母、数字或下划线"
             return
         }
         if (userCheck != UserCheck.Available) {
-            fail("该用户名不可用，请更换")
+            usernameHint = if (userCheck == UserCheck.Taken) "该用户名已被占用，换一个试试" else "该用户名不可用，请更换"
             return
         }
         if (!EMAIL_RE.matches(email.trim())) {
@@ -512,7 +524,7 @@ fun DemuAccountScreen(
                                     Column(Modifier.padding(16.dp)) {
                                         TextField(
                                             value = username,
-                                            onValueChange = { username = it; resetError() },
+                                            onValueChange = { username = it; resetError(); usernameHint = null },
                                             label = "用户名（4-16 位小写字母/数字/下划线）",
                                             singleLine = true,
                                             enabled = !loading,
@@ -520,6 +532,15 @@ fun DemuAccountScreen(
                                             trailingIcon = { UserCheckIcon(userCheck) },
                                             modifier = Modifier.fillMaxWidth(),
                                         )
+                                        if (usernameHint != null) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(
+                                                text = usernameHint!!,
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.error,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
                                         Spacer(Modifier.height(12.dp))
                                         TextField(
                                             value = email,
@@ -804,24 +825,27 @@ private fun AgreePromptDialog(
             }
         },
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.Center,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("是否同意", style = bodyStyle.copy(color = muted))
-            Text(
-                "《${LegalDoc.Terms.title}》",
-                style = bodyStyle.copy(color = primary),
-                modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
-            )
-            Text("和", style = bodyStyle.copy(color = muted))
-            Text(
-                "《${LegalDoc.Privacy.title}》",
-                style = bodyStyle.copy(color = primary),
-                modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
-            )
-            Text("？同意后将自动勾选并继续。", style = bodyStyle.copy(color = muted))
+        val annotated = buildAnnotatedString {
+            withStyle(SpanStyle(color = muted)) { append("是否同意") }
+            pushStringAnnotation("doc", LegalDoc.Terms.name)
+            withStyle(SpanStyle(color = primary)) { append("《${LegalDoc.Terms.title}》") }
+            pop()
+            withStyle(SpanStyle(color = muted)) { append("和") }
+            pushStringAnnotation("doc", LegalDoc.Privacy.name)
+            withStyle(SpanStyle(color = primary)) { append("《${LegalDoc.Privacy.title}》") }
+            pop()
+            withStyle(SpanStyle(color = muted)) { append("？同意后将自动勾选并继续。") }
         }
+        ClickableText(
+            text = annotated,
+            style = bodyStyle,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { offset ->
+                annotated.getStringAnnotations("doc", offset, offset).firstOrNull()?.let {
+                    onOpen(LegalDoc.valueOf(it.item))
+                }
+            },
+        )
     }
 }
 

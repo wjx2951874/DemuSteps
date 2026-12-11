@@ -221,7 +221,6 @@ fun DemuAccountPage(
                 text = "恢复上一次头像",
                 onClick = { restoreAvatar() },
                 enabled = me.avatarPrevious != null,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -229,7 +228,6 @@ fun DemuAccountPage(
                 text = "清除头像",
                 onClick = { clearAvatar() },
                 colors = ButtonDefaults.textButtonColors(
-                    color = MiuixTheme.colorScheme.error,
                     textColor = MiuixTheme.colorScheme.error,
                 ),
                 modifier = Modifier.fillMaxWidth(),
