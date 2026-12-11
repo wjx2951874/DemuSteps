@@ -959,9 +959,9 @@ private fun buildUserReport(root: JsonObject): String {
         val a = e as? JsonObject ?: return@forEach
         sb.append("#").append(_p(a, "id")).append(" ").append(_p(a, "note").ifBlank { "未命名" })
             .append(" · ").append(_p(a, "zepp")).append(" · 指纹 ").append(_p(a, "fp").ifBlank { "-" }).append("\n")
-        sb.append("   范围 ").append(_p(a, "rand")).append(" · 已付日费 ").append(_p(a, "paid_days")).append(" 天")
+        sb.append("   范围 ").append(_p(a, "rand")).append(" · 已收首刷费 ").append(_p(a, "paid_days")).append(" 次")
             .append(" · 今日 ").append(_p(a, "today_count")).append(" 次")
-            .append(if (_p(a, "today_charged") == "true") "（已扣日费）" else "").append("\n")
+            .append(if (_p(a, "today_charged") == "true") "（今日已收首刷费）" else "").append("\n")
         sb.append("   累计成功 ").append(_p(a, "total_success")).append(" 次 · 绑定 ").append(_p(a, "created_at")).append("\n")
     }
 
