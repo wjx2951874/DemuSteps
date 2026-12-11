@@ -676,12 +676,23 @@ fun DemuAccountScreen(
 
             if (loading) {
                 Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)),
+                    Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    InfiniteProgressIndicator(size = 28.dp, color = MiuixTheme.colorScheme.onSurface)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        InfiniteProgressIndicator(
+                            size = 20.dp,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            text = "加载中…",
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        )
+                    }
                 }
             }
         }
@@ -784,7 +795,7 @@ private fun PasswordRuleRow(ok: Boolean, text: String) {
 @Composable
 private fun UserCheckIcon(state: UserCheck) {
     when (state) {
-        UserCheck.Checking -> InfiniteProgressIndicator(size = 20.dp)
+        UserCheck.Checking -> InfiniteProgressIndicator(size = 20.dp, color = MiuixTheme.colorScheme.onSurface)
         UserCheck.Available -> Icon(
             imageVector = MiuixIcons.Ok,
             contentDescription = "用户名可用",
