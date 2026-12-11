@@ -89,32 +89,51 @@ fun DialogActionRow(
     onSecondary: () -> Unit = {},
     danger: Boolean = false,
 ) {
-    val primaryColors = if (danger) {
-        ButtonDefaults.textButtonColors(
-            color = MiuixTheme.colorScheme.errorContainer,
-            textColor = MiuixTheme.colorScheme.error,
-        )
-    } else {
-        ButtonDefaults.textButtonColorsPrimary()
-    }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        if (secondaryText != null) {
+    // 系统弹窗的操作区：一条分割线 + 两个纯文字按钮，中间竖分割线。
+    // 之前用实心胶囊按钮，视觉上像「页面里的按钮」，和 HyperOS 弹窗不是一套东西。
+    val primaryColors = ButtonDefaults.textButtonColors(
+        color = Color.Transparent,
+        disabledColor = Color.Transparent,
+        textColor = if (danger) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+        disabledTextColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+    )
+    val secondaryColors = ButtonDefaults.textButtonColors(
+        color = Color.Transparent,
+        disabledColor = Color.Transparent,
+        textColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+        disabledTextColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+    )
+    val line = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (secondaryText != null) {
+                TextButton(
+                    text = secondaryText,
+                    onClick = onSecondary,
+                    colors = secondaryColors,
+                    minWidth = 0.dp,
+                    minHeight = 52.dp,
+                    cornerRadius = 0.dp,
+                    insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+                Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+            }
             TextButton(
-                text = secondaryText,
-                onClick = onSecondary,
-                modifier = Modifier.weight(1f),
+                text = primaryText,
+                onClick = onPrimary,
+                colors = primaryColors,
+                minWidth = 0.dp,
+                minHeight = 52.dp,
+                cornerRadius = 0.dp,
+                insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
-            Spacer(Modifier.width(20.dp))
         }
-        TextButton(
-            text = primaryText,
-            onClick = onPrimary,
-            colors = primaryColors,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
 
@@ -168,7 +187,10 @@ fun HyperDialog(
         cornerRadius = if (centered) DialogDefaults.CornerRadius else null,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                // 键盘弹起后窗口变矮：内容改为可滚动，不再把输入框挤成一条缝
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             titleAction?.let {
