@@ -89,51 +89,36 @@ fun DialogActionRow(
     onSecondary: () -> Unit = {},
     danger: Boolean = false,
 ) {
-    // 系统弹窗的操作区：一条分割线 + 两个纯文字按钮，中间竖分割线。
-    // 之前用实心胶囊按钮，视觉上像「页面里的按钮」，和 HyperOS 弹窗不是一套东西。
-    val primaryColors = ButtonDefaults.textButtonColors(
-        color = Color.Transparent,
-        disabledColor = Color.Transparent,
-        textColor = if (danger) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
-        disabledTextColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
-    )
-    val secondaryColors = ButtonDefaults.textButtonColors(
-        color = Color.Transparent,
-        disabledColor = Color.Transparent,
-        textColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.78f),
-        disabledTextColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
-    )
-    val line = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f)
-    Column(modifier = modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-        Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (secondaryText != null) {
-                TextButton(
-                    text = secondaryText,
-                    onClick = onSecondary,
-                    colors = secondaryColors,
-                    minWidth = 0.dp,
-                    minHeight = 52.dp,
-                    cornerRadius = 0.dp,
-                    insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-                Box(Modifier.width(1.dp).fillMaxHeight().background(line))
-            }
+    // 严格照官方示例：Row + SpaceBetween + 两个 weight(1f) 的 TextButton + 20dp 间隔。
+    // 不画分割线、不定死行高、不改圆角，这就是 HyperOS 弹窗原生操作区的样子。
+    val primaryColors = if (danger) {
+        ButtonDefaults.textButtonColors(
+            color = MiuixTheme.colorScheme.error,
+            textColor = Color.White,
+        )
+    } else {
+        ButtonDefaults.textButtonColorsPrimary()
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (secondaryText != null) {
             TextButton(
-                text = primaryText,
-                onClick = onPrimary,
-                colors = primaryColors,
-                minWidth = 0.dp,
-                minHeight = 52.dp,
-                cornerRadius = 0.dp,
-                insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                modifier = Modifier.weight(1f).fillMaxHeight(),
+                text = secondaryText,
+                onClick = onSecondary,
+                modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(20.dp))
         }
+        TextButton(
+            text = primaryText,
+            onClick = onPrimary,
+            modifier = Modifier.weight(1f),
+            colors = primaryColors,
+        )
     }
 }
 

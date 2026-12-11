@@ -680,7 +680,8 @@ def admin_adjust_points(user_id: int, body: PointsAdjustIn, request: Request, db
             user_id=user_id,
             delta=body.delta,
             reason="admin",
-            ref=(body.note.strip() or f"管理员调整（#{admin.id}）"),
+            # 备注优先；没有备注就写「管理员手动调整」，不再暴露内部编号
+            ref=(body.note.strip() or f"管理员 {getattr(admin, 'nickname', '') or getattr(admin, 'username', '') or '手动调整'}"),
         )
     )
     db.commit()

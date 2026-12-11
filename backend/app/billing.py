@@ -187,6 +187,35 @@ def _usage(db: Session, account_id: int, today: str) -> AccountDailyUsage:
     return u
 
 
+def _acct_label(acct) -> str:
+    """流水里的账号标识：备注名 + 脱敏后的 Zepp 账号（138****8888 / zh***@qq.com）。"""
+    note = (getattr(acct, "note", None) or "").strip()
+    masked = ""
+    try:
+        from app.security import decrypt_zepp_secret
+        raw = decrypt_zepp_secret(acct.zepp_user) or ""
+        masked = _mask_account(raw)
+    except Exception:
+        masked = ""
+    if note and masked:
+        return f"{note}（{masked}）"
+    return note or masked or f"账号 {acct.id}"
+
+
+def _mask_account(raw: str) -> str:
+    """手机号/邮箱脱敏：13812345678 → 138****5678；abc@x.com → a***@x.com"""
+    v = (raw or "").strip()
+    if not v:
+        return ""
+    if "@" in v:
+        name, _, domain = v.partition("@")
+        keep = name[:1]
+        return f"{keep}***@{domain}"
+    if len(v) >= 7:
+        return f"{v[:3]}****{v[-4:]}"
+    return v[:2] + "***"
+
+
 def account_usage(db: Session, user_id: int) -> list[dict]:
     """每个 Zepp Life 账号今天的计次情况 + 下一次请求的费用，供前端给「今日第 N 次」提示。"""
     today = today_cst_str()
@@ -308,7 +337,7 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
             u.count -= 1
             db.commit()
             return False, f"本次需要 {due} 积分，当前余额 {pa.points} 积分，请先充值", 0
-        ref = f"账号 {account_id} 当日第 {u.count} 次请求"
+        ref = f"{_acct_label(acct)} · 当日第 {u.count} 次"
         if daily_due:
             charge(db, user_id, daily_due, DAILY_REASON, ref)
             u.daily_charged = True
@@ -329,7 +358,7 @@ def release_request(db: Session, user_id: int, account_id: int, due: int) -> Non
         pa = get_point_account(db, user_id)
         pa.points += due
         db.add(PointLog(user_id=user_id, delta=due, reason="refund",
-                        ref=f"账号 {account_id} 刷步失败退款"))
+                        ref=f"{_acct_label(db.get(ZeppAccount, account_id)) if db.get(ZeppAccount, account_id) else f'账号 {account_id}'} · 刷步失败退款"))
         # 退款流水计入累计净扣，累计满额判定会自动回退，无需额外处理
     db.commit()
 
@@ -342,7 +371,8 @@ def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None
     today = today_cst_str()
     u = _usage(db, account_id, today)
     u.count += 1
-    ref = f"账号 {account_id} 当日第 {u.count} 次请求"
+    _acct = db.get(ZeppAccount, account_id)
+    ref = f"{_acct_label(_acct) if _acct else f'账号 {account_id}'} · 当日第 {u.count} 次"
     daily_due = 0 if u.daily_charged else _daily_due(db, account_id)
     if daily_due and due >= daily_due:
         charge(db, user_id, DAILY_FEE, DAILY_REASON, ref)
