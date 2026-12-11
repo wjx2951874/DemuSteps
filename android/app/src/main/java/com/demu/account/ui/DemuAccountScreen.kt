@@ -178,6 +178,8 @@ fun DemuAccountScreen(
         scope.launch {
             try {
                 if (reset) api.forgotCode(addr) else api.sendCode(addr)
+                // 发码请求返回即结束加载态；倒计时只置灰按钮、不再占用全屏加载
+                loading = false
                 cooldown = 60
                 for (left in 59 downTo 0) {
                     delay(1000)
@@ -722,8 +724,10 @@ fun DemuAccountScreen(
 
             if (loading) {
                 Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = 88.dp),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
