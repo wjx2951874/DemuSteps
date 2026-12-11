@@ -29,8 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -110,12 +108,10 @@ fun PointsPage(
     // 爱发电主页（后端下发，后台可改；空串则按钮不显示）
     var afdianUrl by remember { mutableStateOf("") }
 
-    // C 版布局：获取积分三段切换 / 记录筛选 / 「积分记录 ›」跳转定位
+    // C 版布局：获取积分三段切换 / 记录筛选
     var payTab by remember { mutableStateOf(0) }
     var recordFilter by remember { mutableStateOf(0) }
     val pageScroll = rememberScrollState()
-    // 让「积分记录 ›」把记录区滚进视野，由 Compose 自己算偏移，不手搓坐标
-    val recordBring = remember { BringIntoViewRequester() }
 
     // 支付宝直购（DemuPay）：套餐从后端拉，价格以服务端为准
     var skus by remember { mutableStateOf<List<DemuPaySku>>(emptyList()) }
@@ -278,21 +274,6 @@ fun PointsPage(
                             "额度按每个 Zepp 号单独算，互不占用",
                             fontSize = 11.sp,
                             color = textColor.copy(alpha = 0.5f),
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Text(
-                            text = "积分记录 ›",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = textColor.copy(alpha = 0.88f),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    scope.launch { recordBring.bringIntoView() }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
                 }
@@ -612,11 +593,7 @@ fun PointsPage(
 
 
             // ---------- 积分记录：一条时间线（流水为干，未付款的单插在同一条线上） ----------
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .bringIntoViewRequester(recordBring),
-            ) { GroupTitle("积分记录") }
+            GroupTitle("积分记录")
             val timeline = buildList {
                 logs.forEach { l ->
                     add(
