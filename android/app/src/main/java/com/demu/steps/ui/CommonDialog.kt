@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -39,7 +38,6 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -47,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.layout.DialogDefaults
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -66,7 +63,7 @@ internal fun String.toUserMessage(): String {
 
 /**
  * 弹窗底部间距。悬浮胶囊场景由 MainScreen 写成 88dp，固定导航栏写 20dp。
- * 官方 OverlayDialog 默认 outsideMargin 是 12dp，这里只覆盖底部，左右仍用官方 12dp。
+ * 卡片左右固定 12dp 外距；底部由 bottomInset 控制，避开胶囊/导航栏。
  */
 var smartInset: Dp = 20.dp
 
@@ -123,14 +120,14 @@ fun DialogActionRow(
 }
 
 /**
- * 统一弹窗容器：直接使用 Miuix 官方 `OverlayDialog`，不再手写 Popup 近似样式。
+ * 统一弹窗容器：**Compose Popup 宿主**（Root/KernelSU 安全）+ 官方视觉参数。
  *
  * 参数对齐官方 `DialogDefaults`：
  * - 背景 `DialogDefaults.backgroundColor()`（theme.background，而不是硬编码 #262626）
  * - 标题 `title4` 字号 + Medium，正文 `body1` + `DialogDefaults.summaryColor()`
  * - 左右外距 12dp，内距 24dp，最大宽 420dp
  * - 圆角 32dp（官方居中默认；底部贴边也落在官方 32..48dp 区间）
- * - 遮罩、动画、返回手势、输入法 inset 全部交给官方 OverlayDialog
+ * - 遮罩自己画（官方 windowDimming 同量级），返回键由 Popup focusable 接管
  *
  * 仍保留 `centered` / `bottomInset` 两个项目内语义参数：
  * - `centered=true` 映射为官方 `largeScreen=true`，走居中缩放淡入
@@ -156,34 +153,80 @@ fun HyperDialog(
         }
     }
 
-    OverlayDialog(
-        show = show,
-        title = title,
-        summary = summary?.toUserMessage(),
+    // 宿主必须是 Compose Popup，不能用 Miuix OverlayDialog：
+    // 后者是系统级宿主，Root/KernelSU 环境会闪退（见 docs/PROGRESS.md「弹窗体系换血」）。
+    // 观感参数仍取官方 DialogDefaults，保证和 HyperOS 弹窗一致。
+    Popup(
         onDismissRequest = onDismiss,
-        outsideMargin = DpSize(
-            DialogDefaults.outsideMargin.width,
-            if (centered) DialogDefaults.outsideMargin.height else bottomInset,
-        ),
-        insideMargin = DialogDefaults.insideMargin,
-        maxWidth = DialogDefaults.MaxWidth,
-        largeScreen = centered,
-        // 居中用官方默认圆角；底部贴边让官方按屏幕圆角推导（32..48dp）
-        cornerRadius = if (centered) DialogDefaults.CornerRadius else null,
+        properties = PopupProperties(focusable = true),
     ) {
-        Column(
+        // Popup 内容默认 wrap 测量，fillMaxSize 不生效；必须用窗口尺寸 requiredSize 撑满，
+        // 否则遮罩与卡片只在锚点附近显示（历史 bug）
+        val windowInfo = LocalWindowInfo.current
+        val density = LocalDensity.current
+        val screenW = with(density) { windowInfo.containerSize.width.toDp() }
+        val screenH = with(density) { windowInfo.containerSize.height.toDp() }
+        val maxWidth = DialogDefaults.MaxWidth
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                // 键盘弹起后窗口变矮：内容改为可滚动，不再把输入框挤成一条缝
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxSize()
+                .requiredSize(screenW, screenH)
+                // 官方 windowDimming 同量级：够压住底层，又不至于整屏发灰
+                .background(Color.Black.copy(alpha = 0.2f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onDismiss() },
+            contentAlignment = if (centered) Alignment.Center else Alignment.BottomCenter,
         ) {
-            titleAction?.let {
-                Box(Modifier.fillMaxWidth()) {
-                    Box(Modifier.align(Alignment.CenterEnd)) { it() }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = maxWidth)
+                    .imePadding()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = if (centered) 0.dp else bottomInset)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(DialogDefaults.backgroundColor())
+                    // 消费卡片内点击，避免冒泡到遮罩把弹窗关掉
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {}
+                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    // 键盘弹起 / 长内容时不撑破屏幕
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (title != null) {
+                    Box(Modifier.fillMaxWidth()) {
+                        Text(
+                            text = title,
+                            style = MiuixTheme.textStyles.title4,
+                            fontWeight = FontWeight.Medium,
+                            color = DialogDefaults.titleColor(),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        titleAction?.let {
+                            Box(Modifier.align(Alignment.CenterEnd)) { it() }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
+                titleAction?.let { if (title == null) it() }
+                if (!summary.isNullOrBlank()) {
+                    Text(
+                        text = summary.toUserMessage(),
+                        style = MiuixTheme.textStyles.body1,
+                        color = DialogDefaults.summaryColor(),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+                content()
             }
-            content()
         }
     }
 }
