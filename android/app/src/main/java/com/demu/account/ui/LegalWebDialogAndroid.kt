@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -118,9 +120,17 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -
                         factory = { webView },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(440.dp)
+                            .height(360.dp)
                             .clip(RoundedCornerShape(14.dp)),
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("我知道了")
+                    }
                 }
             }
         }
