@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.demu.account.ui.DemuHooks
 import com.demu.steps.api.Http
 import com.demu.steps.api.OkHttpEngine
 import com.demu.steps.data.CrashLog
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
         PlatformHooks.toast = { msg ->
             android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
         }
+        DemuHooks.toast = { msg -> PlatformHooks.toast(msg) }
         PlatformHooks.openUrl = { url ->
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
         }
