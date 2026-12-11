@@ -157,6 +157,13 @@ fun PointsPage(
         }
     }
 
+    fun tip(title: String, body: String) {
+        keyboard?.hide()
+        tipTitle = title
+        tipBody = body
+        tipShow = true
+    }
+
     /** 对未超时的原单重新拉起支付宝收银台继续付款，不新建订单；付款后轮询到账 */
     fun repayOrder(orderNo: String) {
         if (buying) return
@@ -217,13 +224,6 @@ fun PointsPage(
     }
 
     LaunchedEffect(token) { refresh() }
-
-    fun tip(title: String, body: String) {
-        keyboard?.hide()
-        tipTitle = title
-        tipBody = body
-        tipShow = true
-    }
 
     // 标题走 Miuix 大标题：滚动时自动折叠收起（与主界面三 Tab 一致，二级页也不例外）
     val titleScroll = MiuixScrollBehavior()
