@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.rememberBringIntoViewRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -116,7 +115,7 @@ fun PointsPage(
     var recordFilter by remember { mutableStateOf(0) }
     val pageScroll = rememberScrollState()
     // 让「积分记录 ›」把记录区滚进视野，由 Compose 自己算偏移，不手搓坐标
-    val recordBring = rememberBringIntoViewRequester()
+    val recordBring = remember { BringIntoViewRequester() }
 
     // 支付宝直购（DemuPay）：套餐从后端拉，价格以服务端为准
     var skus by remember { mutableStateOf<List<DemuPaySku>>(emptyList()) }
@@ -291,7 +290,7 @@ fun PointsPage(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
-                                    scope.launch { runCatching { recordBring.bringIntoView() } }
+                                    scope.launch { recordBring.bringIntoView() }
                                 }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
