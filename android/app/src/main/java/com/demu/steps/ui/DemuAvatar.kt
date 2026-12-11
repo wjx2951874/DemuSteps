@@ -31,31 +31,40 @@ fun DemuAvatar(
     modifier: Modifier = Modifier,
     editable: Boolean = false,
     onPicked: ((String) -> Unit)? = null,
+    /** 外部点击回调：传入后点击只触发它（由调用方弹菜单），不再直接打开相册 */
+    onClick: (() -> Unit)? = null,
 ) {
     // version 自增后这里重新取图（换头像立刻生效，不用退出重进）
     val bmp = remember(AvatarRevision.version) { AvatarStore.bitmap() }
+
+    val clickModifier = when {
+        onClick != null -> Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+        ) { onClick() }
+        editable -> Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+        ) {
+            PlatformHooks.pickImage { dataUrl ->
+                if (dataUrl != null) {
+                    if (AvatarStore.save(dataUrl)) {
+                        onPicked?.invoke(dataUrl)
+                    } else {
+                        PlatformHooks.toast("图片太大，请换一张小一点的")
+                    }
+                }
+            }
+        }
+        else -> Modifier
+    }
 
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(MiuixTheme.colorScheme.primary)
-            .then(
-                if (!editable) Modifier else Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    PlatformHooks.pickImage { dataUrl ->
-                        if (dataUrl != null) {
-                            if (AvatarStore.save(dataUrl)) {
-                                onPicked?.invoke(dataUrl)
-                            } else {
-                                PlatformHooks.toast("图片太大，请换一张小一点的")
-                            }
-                        }
-                    }
-                }
-            ),
+            .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) {
