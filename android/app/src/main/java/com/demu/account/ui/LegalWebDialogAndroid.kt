@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -60,6 +60,8 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -
             settings.javaScriptEnabled = false
             settings.domStorageEnabled = false
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            // 协议正文整体放大一档，避免内嵌 WebView 字号偏小
+            settings.textZoom = 120
             setBackgroundColor(cardBg.toArgb())
             loadUrl("${doc.url}?embedded=1&fg=$fgHex&bg=$bgHex&t=" + System.currentTimeMillis())
         }
@@ -81,20 +83,21 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding()
-                .background(Color.Black.copy(alpha = 0.42f))
+                .background(Color.Black.copy(alpha = 0.2f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                    .widthIn(max = DialogDefaults.MaxWidth)
+                    .padding(12.dp)
                     .heightIn(max = 620.dp)
-                    .clip(RoundedCornerShape(32.dp))
+                    .clip(RoundedCornerShape(DialogDefaults.CornerRadius))
                     .background(cardBg)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -104,18 +107,18 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         text = doc.title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MiuixTheme.textStyles.title4,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
-                        color = onSurface,
+                        color = DialogDefaults.titleColor(),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     AndroidView(
                         factory = { webView },
                         modifier = Modifier
@@ -123,7 +126,7 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -
                             .height(360.dp)
                             .clip(RoundedCornerShape(14.dp)),
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = onDismiss,
                         colors = ButtonDefaults.buttonColorsPrimary(),
