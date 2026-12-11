@@ -21,7 +21,7 @@ fun LoginScreen(
     DemuBackHandler(enabled = true) { onClose() }
     DemuAccountScreen(
         api = StepsAuthApi,
-        subtitle = "登录后才能同步 Zepp Life 步数与使用自动化",
+        subtitle = "Demu 刷步 · 登录后同步 Zepp Life 步数与自动化",
         onLoggedIn = { session -> onLoggedIn(session.token) },
         onClose = onClose,
         showBrandHeader = false,
