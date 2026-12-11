@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ import com.demu.account.ui.DemuProfile
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.MeOut
+import com.demu.steps.api.PointsOut
 import com.demu.steps.api.StepsAccountApi
 import com.demu.steps.api.unauthorized
 import com.demu.steps.data.Store
@@ -67,6 +69,9 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 前台存活期同步云端头像 / 资料 / 积分的间隔：15 分钟 */
+private const val ACCOUNT_SYNC_INTERVAL_MS = 15 * 60 * 1000L
 
 /**
  * 设置 Tab，分四组（HyperFlow beta 风格：全部用 ArrowPreference 循环切换 / SwitchPreference，
@@ -161,7 +166,35 @@ fun SettingsTab(
         Store.meCache = runCatching {
             Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), fresh)
         }.getOrNull()
-        fresh.avatar?.let { Store.avatar = it }
+        // 头像以云端为准：有图回写本地私有文件覆盖旧图，清空则一并清本地，
+        // 否则本地旧图会一直盖住云端新头像（换设备 / 网页端改过都看不到）。
+        val av = fresh.avatar
+        if (av.isNullOrBlank()) AvatarStore.clear() else AvatarStore.save(av)
+    }
+
+    /** 静默刷新积分余额与今日用量；失败不打扰 */
+    suspend fun refreshPoints() {
+        val t = token ?: return
+        runCatching {
+            val p = Api.pointsBalance(t)
+            pointsBalance = p.points
+            pointsUsedToday = p.usedToday
+            Store.pointsCache = kotlinx.serialization.json.Json { encodeDefaults = true }
+                .encodeToString(PointsOut.serializer(), p)
+        }
+    }
+
+    /** 定时同步云端：拉最新资料 + 积分，刷新头像 / 昵称 / 邮箱 / 积分缓存；失败静默 */
+    suspend fun refreshMe() {
+        val t = token ?: return
+        try {
+            applyMe(Api.me(t))
+            refreshPoints()
+        } catch (e: ApiException) {
+            if (e.unauthorized) onSessionExpired()
+        } catch (e: Exception) {
+            // 有缓存继续用，不弹网错打扰
+        }
     }
 
     /** 修改头像：打开系统相册；取消（dataUrl 为空）不上传、不清空、不弹提示 */
@@ -214,27 +247,20 @@ fun SettingsTab(
             me = null
             return@LaunchedEffect
         }
+        // 首进拉取：有缓存先秒显，无缓存且失败才提示
         try {
-            me = Api.me(token)
-            // 头像以账户为准（换设备 / 网页端上传过的都能显示）
-            me?.avatar?.let { Store.avatar = it }
-            // 成功即写缓存：下次进设置页秒显
-            Store.meCache = runCatching {
-                Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), me!!)
-            }.getOrNull()
-            // 顺带拉积分余额（入口 summary 展示；失败静默，不影响设置页）
-            runCatching {
-                val p = Api.pointsBalance(token)
-                pointsBalance = p.points
-                pointsUsedToday = p.usedToday
-                Store.pointsCache = kotlinx.serialization.json.Json { encodeDefaults = true }
-                    .encodeToString(com.demu.steps.api.PointsOut.serializer(), p)
-            }
+            applyMe(Api.me(token))
+            refreshPoints()
         } catch (e: ApiException) {
             if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "无法获取账户信息")
         } catch (e: Exception) {
             // 有缓存时静默失败（用户要求不弹网错打扰），无缓存才提示
             if (Store.meCache == null) onError("网络错误", "无法连接服务器，请检查网络后重试")
+        }
+        // 前台存活期定时同步云端头像 / 资料 / 积分；离开本页或退出登录协程自动取消
+        while (true) {
+            delay(ACCOUNT_SYNC_INTERVAL_MS)
+            refreshMe()
         }
     }
 
