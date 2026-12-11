@@ -211,6 +211,32 @@ object Api {
             put("password", password)
         }, base = AUTH_BASE_URL))
 
+    /** 用户名占用检测：true=可注册；被占用 / 格式非法由 request 抛带可读文案的 ApiException */
+    suspend fun checkUsername(username: String): Boolean {
+        val text = request("POST", "/api/auth/check-username", buildJsonObject {
+            put("username", username)
+        }, base = AUTH_BASE_URL)
+        val available = runCatching {
+            Json.parseToJsonElement(text).jsonObject["available"]?.jsonPrimitive?.booleanOrNull
+        }.getOrNull()
+        return available == true
+    }
+
+    /** 已登录：给当前绑定邮箱发重置验证码，返回提示文案 */
+    suspend fun sendResetCode(token: String): String {
+        val text = request("POST", "/api/auth/send-reset-code", token = token, base = AUTH_BASE_URL)
+        return runCatching {
+            Json.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull() ?: "验证码已发送"
+    }
+
+    /** 已登录：邮箱验证码重置密码，返回带新 token 的登录态（旧会话全部失效） */
+    suspend fun resetPasswordByCode(token: String, code: String, password: String): TokenOut =
+        decode(request("POST", "/api/auth/reset-password-by-code", buildJsonObject {
+            put("code", code)
+            put("password", password)
+        }, token = token, base = AUTH_BASE_URL))
+
     // ---------- 平台管理（管理员） ----------
     suspend fun adminStats(token: String): AdminStats =
         decode(request("GET", "/api/admin/stats", token = token))

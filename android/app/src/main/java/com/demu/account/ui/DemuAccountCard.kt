@@ -37,11 +37,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 共享账户数据模型；各项目从自己的 session / `/api/auth/me` 映射过来。 */
 data class DemuProfile(
+    val id: Int = 0,
     val username: String = "",
     val nickname: String = "",
     val email: String = "",
     /** users.avatar：账号 Worker 存 data URL（base64），为空时回退首字母头像 */
     val avatarUrl: String = "",
+    /** 上一次使用的头像（恢复上次头像用）；无历史为 null */
+    val avatarPrevious: String? = null,
     val createdAt: String = "",
     val vip: Boolean = false,
     val vipExpire: Long = 0L,
