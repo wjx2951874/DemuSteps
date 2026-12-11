@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -109,6 +108,7 @@ fun DemuAccountScreen(
     onLoggedIn: (DemuSession) -> Unit,
     onClose: () -> Unit,
     subtitle: String = "登录 Demu 账户后即可畅享完整服务",
+    title: String = "Demu 账户",
     initialMode: DemuAuthMode = DemuAuthMode.Login,
     showRegister: Boolean = true,
     showReset: Boolean = true,
@@ -366,8 +366,8 @@ fun DemuAccountScreen(
                 }
             } else {
                 TopAppBar(
-                    title = "Demu 账户",
-                    largeTitle = "Demu 账户",
+                    title = title,
+                    largeTitle = title,
                     scrollBehavior = scroll,
                     navigationIcon = {
                         IconButton(onClick = onClose) {
@@ -409,12 +409,19 @@ fun DemuAccountScreen(
                 }
 
                 if (mode != DemuAuthMode.Reset) {
+                    val segColors = TabRowDefaults.tabRowColors(
+                        backgroundColor = Color.Transparent,
+                        contentColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        selectedBackgroundColor = MiuixTheme.colorScheme.primary,
+                        selectedContentColor = Color.White,
+                    )
                     TabRow(
                         tabs = listOf("登录", "注册"),
                         selectedTabIndex = if (mode == DemuAuthMode.Register) 1 else 0,
                         onTabSelected = { idx ->
                             switchMode(if (idx == 1) DemuAuthMode.Register else DemuAuthMode.Login)
                         },
+                        colors = segColors,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(16.dp))
@@ -827,12 +834,6 @@ private fun AgreementRow(
     val primary = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
     val body2 = MiuixTheme.textStyles.body2
-    val linkColors = ButtonDefaults.textButtonColors(
-        color = Color.Transparent,
-        disabledColor = Color.Transparent,
-        textColor = primary,
-        disabledTextColor = muted,
-    )
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -843,39 +844,26 @@ private fun AgreementRow(
         )
         FlowRow(
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = "我已阅读并同意",
                 style = body2.copy(color = muted),
             )
-            Spacer(Modifier.width(2.dp))
-            TextButton(
+            Text(
                 text = "《Demu 统一账户服务协议》",
-                onClick = { onOpen(LegalDoc.Terms) },
-                colors = linkColors,
-                insideMargin = PaddingValues(0.dp),
-                minWidth = 0.dp,
-                minHeight = 0.dp,
-                cornerRadius = 0.dp,
-                textStyle = body2.copy(color = primary),
+                style = body2.copy(color = primary),
+                modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
             )
-            Spacer(Modifier.width(4.dp))
             Text(
                 text = "和",
                 style = body2.copy(color = muted),
             )
-            Spacer(Modifier.width(4.dp))
-            TextButton(
+            Text(
                 text = "《隐私政策》",
-                onClick = { onOpen(LegalDoc.Privacy) },
-                colors = linkColors,
-                insideMargin = PaddingValues(0.dp),
-                minWidth = 0.dp,
-                minHeight = 0.dp,
-                cornerRadius = 0.dp,
-                textStyle = body2.copy(color = primary),
+                style = body2.copy(color = primary),
+                modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
             )
         }
     }
