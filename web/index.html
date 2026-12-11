@@ -1016,7 +1016,7 @@ const Home = {
       <div v-show="active === 0">
         <div class="top-bar">
           <div class="top-title">刷步</div>
-          <button class="top-add" @click="newAcctDlg = true"><van-icon name="plus" /></button>
+          <button v-if="me" class="top-add" @click="newAcctDlg = true"><van-icon name="plus" /></button>
         </div>
 
         <div class="hero">
