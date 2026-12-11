@@ -599,7 +599,10 @@ fun PointsPage(
                         RecordRow(
                             title = reasonLabel(l.reason),
                             sub = when (l.reason) {
-                                "order" -> "支付宝赞助 · " + l.ref.removePrefix("DemuPay ").trim()
+                                // 只有 DemuPay 单才换成「支付宝赞助」，爱发电/老订单的备注后端已经是人话
+                                "order" -> if (l.ref.startsWith("DemuPay ")) {
+                                    "支付宝赞助 · " + l.ref.removePrefix("DemuPay ").trim()
+                                } else l.ref
                                 "refund" -> if (l.ref.startsWith("DemuPay-revoke ")) {
                                     "退款冲正 · " + l.ref.removePrefix("DemuPay-revoke ").trim()
                                 } else l.ref
