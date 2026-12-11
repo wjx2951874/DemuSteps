@@ -401,7 +401,7 @@ fun PointsPage(
                                                 }
                                                 "closed" -> {
                                                     finished = true
-                                                    tip("订单已关闭", "15 分钟内未支付，订单已自动关闭，可重新下单")
+                                                    tip("订单已关闭", "超过 30 分钟未支付，订单已自动关闭，可重新下单")
                                                 }
                                             }
                                         }
@@ -440,7 +440,7 @@ fun PointsPage(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "支付宝付款后积分自动到账，无需填单号；微信请用下方爱发电赞助；订单 15 分钟内有效",
+                            "支付宝赞助后积分自动到账，无需填单号；微信请用下方爱发电赞助；订单 30 分钟内有效",
                             fontSize = 11.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                             modifier = Modifier.fillMaxWidth(),
