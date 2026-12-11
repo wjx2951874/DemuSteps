@@ -202,6 +202,10 @@ fun PointsPage(
                             finished = true
                             tip("订单已关闭", "超过 30 分钟未支付，订单已自动关闭，可重新下单")
                         }
+                        "canceled", "timeout", "expired" -> {
+                            finished = true
+                            tip("订单已超时", "订单已超时，请重新下单")
+                        }
                     }
                 }
                 waiting = false
@@ -470,6 +474,10 @@ fun PointsPage(
                                                         finished = true
                                                         tip("订单已关闭", "超过 30 分钟未支付，订单已自动关闭，可重新下单")
                                                     }
+                                                    "canceled", "timeout", "expired" -> {
+                                                        finished = true
+                                                        tip("订单已超时", "订单已超时，请重新下单")
+                                                    }
                                                 }
                                             }
                                             waiting = false
@@ -501,13 +509,13 @@ fun PointsPage(
                                     when {
                                         waiting -> "等待支付结果…（点此取消）"
                                         buying -> "正在拉起支付宝…"
-                                        else -> "支付宝赞助 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
+                                        else -> "支付宝充值 " + (current?.let { "¥" + yuan(it.priceCents) } ?: "")
                                     }
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "支付宝赞助后积分自动到账，无需填单号；微信请用下方爱发电赞助；订单 30 分钟内有效",
+                                "支付宝支付后积分自动到账，无需填单号；微信可通过下方爱发电支付；订单 30 分钟内有效",
                                 fontSize = 11.sp,
                                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                 modifier = Modifier.fillMaxWidth(),
@@ -522,14 +530,14 @@ fun PointsPage(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "爱发电赞助支持微信支付和支付宝，但需要注册爱发电账号才能完成赞助。爱发电订单留言里写 Demu 账户绑定的邮箱或用户名，系统核对后自动到账对应积分；若未填写留言则需要复制爱发电订单号（不是微信/支付宝订单号）至输入框中领取。",
+                            text = "爱发电支持微信支付和支付宝，但需要注册爱发电账号才能完成下单。爱发电订单留言里写 Demu 账户绑定的邮箱或用户名，系统核对后自动到账对应积分；若未填写留言则需要复制爱发电订单号（不是微信/支付宝订单号）至输入框中领取。",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "微信 / 支付宝赞赏：曾赞赏过「运动刷步助手」快捷指令的老用户订单，在输入框中填写此前的交易单号可领取 30 积分至当前 Demu 账户。（微信在账单详情里找「交易单号」，支付宝找「订单号」）。",
+                            text = "历史订单认领：曾通过微信 / 支付宝支付过的老用户订单，在输入框中填写此前的交易单号可领取 30 积分至当前 Demu 账户。（微信在账单详情里找「交易单号」，支付宝找「订单号」）。",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
@@ -547,7 +555,7 @@ fun PointsPage(
                                 onClick = { PlatformHooks.openUrl(afdianUrl) },
                                 colors = ButtonDefaults.buttonColorsPrimary(),
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("去爱发电主页赞助") }
+                            ) { Text("去爱发电主页") }
                         }
                         Spacer(Modifier.height(14.dp))
                         TextField(
@@ -652,9 +660,9 @@ fun PointsPage(
                         RecordRow(
                             title = reasonLabel(l.reason),
                             sub = when (l.reason) {
-                                // 只有 DemuPay 单才换成「支付宝赞助」，爱发电/老订单的备注后端已经是人话
+                                // 只有 DemuPay 单才换成「支付宝充值」，爱发电/老订单的备注后端已经是人话
                                 "order" -> if (l.ref.startsWith("DemuPay ")) {
-                                    "支付宝赞助 · " + l.ref.removePrefix("DemuPay ").trim()
+                                    "支付宝充值 · " + l.ref.removePrefix("DemuPay ").trim()
                                 } else l.ref
                                 "refund" -> if (l.ref.startsWith("DemuPay-revoke ")) {
                                     "退款冲正 · " + l.ref.removePrefix("DemuPay-revoke ").trim()
@@ -849,9 +857,9 @@ private fun StatCol(label: String, value: String, color: Color, modifier: Modifi
     }
 }
 
-/** 订单来源：DemuPay 是 App 内支付宝直购，afdian 是爱发电赞助 */
+/** 订单来源：DemuPay 是 App 内支付宝直购，afdian 是爱发电 */
 private fun orderPlatformLabel(o: MyOrder): String = when (o.platform) {
-    "demupay" -> "支付宝赞助"
+    "demupay" -> "支付宝充值"
     "afdian", "" -> "爱发电"
     else -> o.platform
 }
