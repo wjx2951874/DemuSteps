@@ -256,13 +256,8 @@ fun DemuAccountScreen(
     LaunchedEffect(username) {
         val u = username.trim()
         if (u.isBlank()) { userCheck = UserCheck.Idle; usernameHint = null; return@LaunchedEffect }
-        // 还没输够最短长度：保持静默，不出红叉、不弹红字，避免边打字边闪烁
-        if (u.length < 4) { userCheck = UserCheck.Idle; usernameHint = null; return@LaunchedEffect }
-        if (!USERNAME_RE.matches(u)) {
-            userCheck = UserCheck.Invalid
-            usernameHint = "用户名需为 4-16 位小写字母、数字或下划线"
-            return@LaunchedEffect
-        }
+        // 还没填成合规格式：保持转圈等待，不发后端、不弹红字、不出红叉
+        if (!USERNAME_RE.matches(u)) { userCheck = UserCheck.Checking; usernameHint = null; return@LaunchedEffect }
         userCheck = UserCheck.Checking
         delay(500)
         try {
@@ -284,7 +279,11 @@ fun DemuAccountScreen(
             return
         }
         if (userCheck != UserCheck.Available) {
-            usernameHint = if (userCheck == UserCheck.Taken) "该用户名已被占用，换一个试试" else "该用户名不可用，请更换"
+            usernameHint = when (userCheck) {
+                UserCheck.Taken -> "该用户名已被占用，换一个试试"
+                UserCheck.Checking -> "用户名校验中，请稍候"
+                else -> "该用户名不可用，请更换"
+            }
             return
         }
         if (!EMAIL_RE.matches(email.trim())) {
@@ -893,7 +892,7 @@ private fun PasswordRuleRow(ok: Boolean, text: String) {
 @Composable
 private fun UserCheckIcon(state: UserCheck) {
     when (state) {
-        UserCheck.Checking -> InfiniteProgressIndicator(
+        UserCheck.Checking, UserCheck.Invalid -> InfiniteProgressIndicator(
             modifier = Modifier.padding(end = 16.dp),
             size = 20.dp,
             color = MiuixTheme.colorScheme.onSurface,
@@ -904,9 +903,9 @@ private fun UserCheckIcon(state: UserCheck) {
             tint = Color(0xFF34C759),
             modifier = Modifier.padding(end = 16.dp),
         )
-        UserCheck.Taken, UserCheck.Invalid -> Icon(
+        UserCheck.Taken -> Icon(
             imageVector = MiuixIcons.Close,
-            contentDescription = "用户名不可用",
+            contentDescription = "用户名已被占用",
             tint = Color(0xFFE5484D),
             modifier = Modifier.padding(end = 16.dp),
         )
