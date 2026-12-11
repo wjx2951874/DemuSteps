@@ -283,9 +283,10 @@ fun PointsPage(
 
             // ---------- 获取积分：支付宝 / 爱发电 / 兑换码（分段切换，一次只显示一张） ----------
             GroupTitle("获取积分")
+            // 容器背景透明：只留「选中=主色胶囊」一层，避免灰条带 + 三个灰胶囊叠在一起
             val segColors = TabRowDefaults.tabRowColors(
-                backgroundColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.06f),
-                contentColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.72f),
+                backgroundColor = Color.Transparent,
+                contentColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 selectedBackgroundColor = MiuixTheme.colorScheme.primary,
                 selectedContentColor = Color.White,
             )
