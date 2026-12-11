@@ -161,6 +161,7 @@ data class AdminOrder(
     val id: Int,
     @SerialName("order_no") val orderNo: String,
     @SerialName("user_id") val userId: Int,
+    val email: String = "",
     val platform: String = "afdian",
     @SerialName("amount_cny") val amountCny: Float = 0f,
     val points: Int = 0,

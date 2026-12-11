@@ -381,7 +381,7 @@ fun AdminUserOverviewScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = ovP(o, "at").take(10),
+                            text = adminTime(ovP(o, "at")),
                             fontSize = 11.sp,
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
                         )
@@ -399,8 +399,8 @@ fun AdminUserOverviewScreen(
                         ovP(k, "label").ifBlank { "令牌" },
                         buildString {
                             append(if (ovP(k, "revoked") == "true") "已吊销" else "有效")
-                            append(" · 建 ").append(ovP(k, "created").take(10))
-                            if (ovP(k, "last_used").isNotBlank()) append(" · 最近 ").append(ovP(k, "last_used").take(10))
+                            append(" · 建 ").append(adminTime(ovP(k, "created")))
+                            if (ovP(k, "last_used").isNotBlank()) append(" · 最近 ").append(adminTime(ovP(k, "last_used")))
                         },
                     )
                 }
