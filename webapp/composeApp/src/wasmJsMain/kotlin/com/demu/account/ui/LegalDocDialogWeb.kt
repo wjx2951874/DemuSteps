@@ -12,7 +12,7 @@ import kotlinx.browser.window
  * 而 Android 专有的 WebView 实现被 webapp 的 exclude 名单挡在编译外。
  */
 @Composable
-internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
+internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -> Unit = {}) {
     if (doc == null) return
     LaunchedEffect(doc) {
         runCatching { window.open(doc.url, "_blank") }

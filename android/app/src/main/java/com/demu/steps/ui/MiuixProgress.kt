@@ -55,16 +55,12 @@ fun InfiniteProgressIndicator(
     modifier: Modifier = Modifier,
     color: Color = Color.Gray,
     size: Dp = 20.dp,
-    strokeWidth: Dp = 2.dp,
-    orbitingDotSize: Dp = 2.dp,
 ) {
-    // 统一走共享账户 UI 里的官方等价实现，避免各页面自己画一套。
+    // 统一走共享账户 UI 里的官方委托实现，避免各页面自己画一套。
     com.demu.account.ui.InfiniteProgressIndicator(
         modifier = modifier,
         color = color,
         size = size,
-        strokeWidth = strokeWidth,
-        orbitingDotSize = orbitingDotSize,
     )
 }
 

@@ -1,6 +1,7 @@
 package com.demu.account.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -19,11 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +45,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.demu.steps.ui.DialogActionRow
+import com.demu.steps.ui.ConfirmDialog
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,6 +62,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Show
@@ -70,6 +74,26 @@ private val CODE_RE = Regex("^\\d{6}$")
 
 enum class DemuAuthMode { Login, Register, Reset }
 
+private enum class UserCheck { Idle, Checking, Available, Taken }
+
+private data class PasswordRules(
+    val lengthOk: Boolean,
+    val kindsOk: Boolean,
+    val match: Boolean,
+)
+
+private fun evaluatePassword(pw: String, confirm: String): PasswordRules {
+    val lengthOk = pw.length in 6..16
+    var kinds = 0
+    if (Regex("[a-z]").containsMatchIn(pw)) kinds++
+    if (Regex("[A-Z]").containsMatchIn(pw)) kinds++
+    if (Regex("[0-9]").containsMatchIn(pw)) kinds++
+    if (Regex("[^A-Za-z0-9]").containsMatchIn(pw)) kinds++
+    val kindsOk = kinds >= 2
+    val match = confirm.isNotEmpty() && confirm == pw
+    return PasswordRules(lengthOk, kindsOk, match)
+}
+
 /**
  * 统一的 Demu 账户页。
  *
@@ -78,6 +102,7 @@ enum class DemuAuthMode { Login, Register, Reset }
  * 2. 错误只显示在表单内，不再用弹窗，避免“重置页里出现忘记密码”的复用问题。
  * 3. “忘记密码”只在登录态出现；注册/重置态永远没有这个入口。
  * 4. 密码眼睛图标语义固定：明文时显示 Hide，密文时显示 Show。
+ * 5. 注册分三步：① 用户名/邮箱/验证码 ② 设密码（双输 + 实时规则） ③ 头像昵称（可跳过）。
  */
 @Composable
 fun DemuAccountScreen(
@@ -98,6 +123,7 @@ fun DemuAccountScreen(
     var username by remember { mutableStateOf("") }
     var nickname by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -105,19 +131,33 @@ fun DemuAccountScreen(
     var formError by remember { mutableStateOf<String?>(null) }
     var agreed by remember { mutableStateOf(false) }
     var legalDoc by remember { mutableStateOf<LegalDoc?>(null) }
+    var showAgreePrompt by remember { mutableStateOf(false) }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var regStep by remember { mutableIntStateOf(1) }
+    var userCheck by remember { mutableStateOf(UserCheck.Idle) }
+    var createdSession by remember { mutableStateOf<DemuAuthSession?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun resetError() {
+    fun resetError() { formError = null }
+    fun fail(message: String) { formError = message }
+
+    fun switchMode(target: DemuAuthMode) {
+        mode = target
+        identifier = ""; email = ""; username = ""; nickname = ""
+        password = ""; confirmPassword = ""; code = ""; agreed = false
+        regStep = 1; userCheck = UserCheck.Idle; createdSession = null
+        showAgreePrompt = false; pendingAction = null
         formError = null
     }
 
-    fun fail(message: String) {
-        formError = message
-    }
-
     fun checkPassword(): Boolean {
-        if (password.length !in 6..64) {
-            fail("密码长度需为 6-64 位")
+        val r = evaluatePassword(password, confirmPassword)
+        if (!r.lengthOk) {
+            fail("密码长度需为 6-16 位")
+            return false
+        }
+        if (!r.kindsOk) {
+            fail("密码需包含大小写字母、数字、特殊字符中的至少两类")
             return false
         }
         return true
@@ -152,66 +192,123 @@ fun DemuAccountScreen(
         }
     }
 
+    fun requireAgreed(action: () -> Unit) {
+        if (agreed) {
+            action()
+        } else {
+            pendingAction = action
+            showAgreePrompt = true
+        }
+    }
+
+    fun agreeAndContinue() {
+        agreed = true
+        showAgreePrompt = false
+        val action = pendingAction
+        pendingAction = null
+        action?.invoke()
+    }
+
+    fun dismissAgreePrompt() {
+        showAgreePrompt = false
+        pendingAction = null
+    }
+
     fun login() {
         if (identifier.isBlank()) {
             fail("请输入邮箱或用户名")
             return
         }
         if (!checkPassword()) return
-        if (!agreed) {
-            fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
-            return
-        }
-        loading = true
-        formError = null
-        scope.launch {
-            try {
-                onLoggedIn(api.login(identifier.trim(), password))
-            } catch (e: Exception) {
-                fail(e.message ?: "登录失败，请检查账号密码")
-            } finally {
-                loading = false
+        requireAgreed {
+            loading = true
+            formError = null
+            scope.launch {
+                try {
+                    onLoggedIn(api.login(identifier.trim(), password))
+                } catch (e: Exception) {
+                    fail(e.message ?: "登录失败，请检查账号密码")
+                } finally {
+                    loading = false
+                }
             }
         }
     }
 
-    fun register() {
-        if (!EMAIL_RE.matches(email.trim())) {
-            fail("请输入正确的邮箱格式")
-            return
+    // ---------- 用户名占用实时检测（500ms 防抖） ----------
+    LaunchedEffect(username) {
+        val u = username.trim()
+        if (u.isBlank()) { userCheck = UserCheck.Idle; return@LaunchedEffect }
+        userCheck = UserCheck.Checking
+        delay(500)
+        try {
+            userCheck = if (api.checkUsername(u)) UserCheck.Available else UserCheck.Taken
+        } catch (e: Exception) {
+            userCheck = UserCheck.Idle
+            fail(e.message ?: "用户名检测失败")
         }
+    }
+
+    fun stepOneNext() {
         if (!USERNAME_RE.matches(username.trim())) {
             fail("用户名需为 4-16 位小写字母、数字或下划线")
             return
         }
-        if (!checkPassword()) return
+        if (userCheck != UserCheck.Available) {
+            fail("该用户名不可用，请更换")
+            return
+        }
+        if (!EMAIL_RE.matches(email.trim())) {
+            fail("请输入正确的邮箱格式")
+            return
+        }
         if (!CODE_RE.matches(code.trim())) {
             fail("请输入 6 位数字验证码")
             return
         }
-        if (nickname.trim().length > 32) {
-            fail("昵称最长 32 字符")
+        requireAgreed { regStep = 2 }
+    }
+
+    fun submitCreate() {
+        if (!checkPassword()) return
+        if (!evaluatePassword(password, confirmPassword).match) {
+            fail("两次输入的密码不一致")
             return
         }
-        if (!agreed) {
-            fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
-            return
-        }
-        loading = true
-        formError = null
-        scope.launch {
-            try {
-                onLoggedIn(
-                    api.register(
+        requireAgreed {
+            loading = true
+            formError = null
+            scope.launch {
+                try {
+                    createdSession = api.register(
                         email = email.trim(),
                         password = password,
                         username = username.trim(),
                         code = code.trim(),
-                        nickname = nickname.trim(),
+                        nickname = "",
                     )
-                )
+                    regStep = 3
+                } catch (e: Exception) {
+                    fail(e.message ?: "注册失败，请稍后重试")
+                } finally {
+                    loading = false
+                }
+            }
+        }
+    }
+
+    fun finishProfile(skip: Boolean) {
+        val session = createdSession ?: return
+        loading = true
+        formError = null
+        scope.launch {
+            try {
+                if (!skip) {
+                    if (nickname.trim().isNotEmpty()) api.updateNickname(nickname.trim())
+                }
+                onLoggedIn(session)
             } catch (e: Exception) {
-                fail(e.message ?: "注册失败，请稍后重试")
+                fail(e.message ?: "资料保存失败")
             } finally {
                 loading = false
             }
@@ -305,242 +402,267 @@ fun DemuAccountScreen(
 
                 Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                     Column(Modifier.padding(20.dp)) {
-                Text(
-                    text = when (mode) {
-                        DemuAuthMode.Login -> "登录你的 Demu 账户"
-                        DemuAuthMode.Register -> "注册Demu账户"
-                        DemuAuthMode.Reset -> "重置密码"
-                    },
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MiuixTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = when (mode) {
-                        DemuAuthMode.Login -> "步数、自动化规则与设备配置随账户同步"
-                        DemuAuthMode.Register -> "使用邮箱注册，验证码 10 分钟内有效"
-                        DemuAuthMode.Reset -> "输入绑定邮箱或用户名获取验证码，重置后自动登录"
-                    },
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(20.dp))
-
-                formError?.let { message ->
-                    Text(
-                        text = message,
-                        color = Color(0xFFE5484D),
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                    )
-                }
-
-                when (mode) {
-                    DemuAuthMode.Login -> {
-                        TextField(
-                            value = identifier,
-                            onValueChange = { identifier = it; resetError() },
-                            label = "邮箱或用户名",
-                            singleLine = true,
-                            enabled = !loading,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        PasswordField(
-                            value = password,
-                            onValueChange = { password = it; resetError() },
-                            visible = passwordVisible,
-                            onVisibleChange = { passwordVisible = it },
-                            enabled = !loading,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        if (showReset) Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            Text(
-                                text = "忘记密码？",
-                                fontSize = 13.sp,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .padding(vertical = 8.dp)
-                                    .clickable {
-                                        mode = DemuAuthMode.Reset
-                                        password = ""
-                                        formError = null
-                                    },
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        AgreementRow(
-                            checked = agreed,
-                            onCheckedChange = { agreed = it },
-                            onOpen = { legalDoc = it },
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Button(
-                            onClick = { login() },
-                            enabled = !loading,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("登录")
-                        }
-                        if (showRegister) {
-                            Spacer(Modifier.height(10.dp))
-                            TextButton(
-                                text = "没有账户？注册一个",
-                                onClick = {
-                                    mode = DemuAuthMode.Register
-                                    formError = null
-                                },
-                                colors = ButtonDefaults.textButtonColors(),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-
-                    DemuAuthMode.Register -> {
-                        TextField(
-                            value = email,
-                            onValueChange = { email = it; resetError() },
-                            label = "邮箱",
-                            singleLine = true,
-                            enabled = !loading,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        TextField(
-                            value = username,
-                            onValueChange = { username = it; resetError() },
-                            label = "用户名（4-16 位小写字母/数字/下划线）",
-                            singleLine = true,
-                            enabled = !loading,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        PasswordField(
-                            value = password,
-                            onValueChange = { password = it; resetError() },
-                            visible = passwordVisible,
-                            onVisibleChange = { passwordVisible = it },
-                            enabled = !loading,
-                            label = "密码（6-64 位）",
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        CodeRow(
-                            code = code,
-                            onCodeChange = { code = it.take(6); resetError() },
-                            enabled = !loading,
-                            cooldown = cooldown,
-                            onSend = { sendCode(email, reset = false) },
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        TextField(
-                            value = nickname,
-                            onValueChange = { nickname = it; resetError() },
-                            label = "昵称（可选）",
-                            singleLine = true,
-                            enabled = !loading,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "昵称只用于展示，留空会使用邮箱前缀。",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        AgreementRow(
-                            checked = agreed,
-                            onCheckedChange = { agreed = it },
-                            onOpen = { legalDoc = it },
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Button(
-                            onClick = { register() },
-                            enabled = !loading,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("注册并登录")
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        TextButton(
-                            text = "已有账户？直接登录",
-                            onClick = {
-                                mode = DemuAuthMode.Login
-                                formError = null
+                            text = when (mode) {
+                                DemuAuthMode.Login -> "登录你的 Demu 账户"
+                                DemuAuthMode.Register -> "注册 Demu 账户"
+                                DemuAuthMode.Reset -> "重置密码"
                             },
-                            colors = ButtonDefaults.textButtonColors(),
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                    }
-
-                    DemuAuthMode.Reset -> {
-                        TextField(
-                            value = identifier,
-                            onValueChange = { identifier = it; resetError() },
-                            label = "邮箱或用户名",
-                            singleLine = true,
-                            enabled = !loading,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = when (mode) {
+                                DemuAuthMode.Login -> "步数、自动化规则与设备配置随账户同步"
+                                DemuAuthMode.Register -> "使用邮箱注册，验证码 10 分钟内有效"
+                                DemuAuthMode.Reset -> "输入绑定邮箱或用户名获取验证码，重置后自动登录"
+                            },
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        CodeRow(
-                            code = code,
-                            onCodeChange = { code = it.take(6); resetError() },
-                            enabled = !loading,
-                            cooldown = cooldown,
-                            onSend = { sendCode(identifier, reset = true) },
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        PasswordField(
-                            value = password,
-                            onValueChange = { password = it; resetError() },
-                            visible = passwordVisible,
-                            onVisibleChange = { passwordVisible = it },
-                            enabled = !loading,
-                            label = "新密码（6-64 位）",
                         )
                         Spacer(Modifier.height(20.dp))
-                        Button(
-                            onClick = { reset() },
-                            enabled = !loading,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("重置并登录")
+
+                        formError?.let { message ->
+                            Text(
+                                text = message,
+                                color = Color(0xFFE5484D),
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp),
+                            )
                         }
-                        Spacer(Modifier.height(10.dp))
-                        TextButton(
-                            text = "返回登录",
-                            onClick = {
-                                mode = DemuAuthMode.Login
-                                formError = null
-                            },
-                            colors = ButtonDefaults.textButtonColors(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+
+                        when (mode) {
+                            DemuAuthMode.Login -> {
+                                TextField(
+                                    value = identifier,
+                                    onValueChange = { identifier = it; resetError() },
+                                    label = "邮箱或用户名",
+                                    singleLine = true,
+                                    enabled = !loading,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                PasswordField(
+                                    value = password,
+                                    onValueChange = { password = it; resetError() },
+                                    visible = passwordVisible,
+                                    onVisibleChange = { passwordVisible = it },
+                                    enabled = !loading,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                if (showReset) Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    Text(
+                                        text = "忘记密码？",
+                                        fontSize = 13.sp,
+                                        color = MiuixTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .padding(vertical = 8.dp)
+                                            .clickable {
+                                                mode = DemuAuthMode.Reset
+                                                password = ""
+                                                formError = null
+                                            },
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                AgreementRow(
+                                    checked = agreed,
+                                    onCheckedChange = { agreed = it },
+                                    onOpen = { legalDoc = it },
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Button(
+                                    onClick = { login() },
+                                    enabled = !loading,
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("登录")
+                                }
+                                if (showRegister) {
+                                    Spacer(Modifier.height(10.dp))
+                                    TextButton(
+                                        text = "没有账户？注册一个",
+                                        onClick = { switchMode(DemuAuthMode.Register) },
+                                        colors = ButtonDefaults.textButtonColors(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+
+                            DemuAuthMode.Register -> {
+                                when (regStep) {
+                                    1 -> {
+                                        TextField(
+                                            value = username,
+                                            onValueChange = { username = it; resetError() },
+                                            label = "用户名（4-16 位小写字母/数字/下划线）",
+                                            singleLine = true,
+                                            enabled = !loading,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                                            trailingIcon = { UserCheckIcon(userCheck) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        TextField(
+                                            value = email,
+                                            onValueChange = { email = it; resetError() },
+                                            label = "邮箱",
+                                            singleLine = true,
+                                            enabled = !loading,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        CodeRow(
+                                            code = code,
+                                            onCodeChange = { code = it.take(6); resetError() },
+                                            enabled = !loading,
+                                            cooldown = cooldown,
+                                            onSend = { sendCode(email, reset = false) },
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        AgreementRow(
+                                            checked = agreed,
+                                            onCheckedChange = { agreed = it },
+                                            onOpen = { legalDoc = it },
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Button(
+                                            onClick = { stepOneNext() },
+                                            enabled = !loading,
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("下一步")
+                                        }
+                                    }
+
+                                    2 -> {
+                                        PasswordField(
+                                            value = password,
+                                            onValueChange = { password = it; resetError() },
+                                            visible = passwordVisible,
+                                            onVisibleChange = { passwordVisible = it },
+                                            enabled = !loading,
+                                            label = "密码",
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        PasswordField(
+                                            value = confirmPassword,
+                                            onValueChange = { confirmPassword = it; resetError() },
+                                            visible = passwordVisible,
+                                            onVisibleChange = { passwordVisible = it },
+                                            enabled = !loading,
+                                            label = "确认密码",
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        PasswordRulesList(evaluatePassword(password, confirmPassword))
+                                        Button(
+                                            onClick = { submitCreate() },
+                                            enabled = !loading,
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("创建账户")
+                                        }
+                                        TextButton(
+                                            text = "返回上一步",
+                                            onClick = { regStep = 1 },
+                                            colors = ButtonDefaults.textButtonColors(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+
+                                    else -> {
+                                        TextField(
+                                            value = nickname,
+                                            onValueChange = { nickname = it; resetError() },
+                                            label = "昵称",
+                                            singleLine = true,
+                                            enabled = !loading,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Button(
+                                            onClick = { finishProfile(skip = false) },
+                                            enabled = !loading,
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("完成")
+                                        }
+                                        TextButton(
+                                            text = "跳过",
+                                            onClick = { finishProfile(skip = true) },
+                                            colors = ButtonDefaults.textButtonColors(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            DemuAuthMode.Reset -> {
+                                TextField(
+                                    value = identifier,
+                                    onValueChange = { identifier = it; resetError() },
+                                    label = "邮箱或用户名",
+                                    singleLine = true,
+                                    enabled = !loading,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                CodeRow(
+                                    code = code,
+                                    onCodeChange = { code = it.take(6); resetError() },
+                                    enabled = !loading,
+                                    cooldown = cooldown,
+                                    onSend = { sendCode(identifier, reset = true) },
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                PasswordField(
+                                    value = password,
+                                    onValueChange = { password = it; resetError() },
+                                    visible = passwordVisible,
+                                    onVisibleChange = { passwordVisible = it },
+                                    enabled = !loading,
+                                    label = "新密码（6-16 位，至少两类）",
+                                )
+                                Spacer(Modifier.height(20.dp))
+                                Button(
+                                    onClick = { reset() },
+                                    enabled = !loading,
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("重置并登录")
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                TextButton(
+                                    text = "返回登录",
+                                    onClick = { switchMode(DemuAuthMode.Login) },
+                                    colors = ButtonDefaults.textButtonColors(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
                 }
-
-                }
-            }
             }
 
             if (loading) {
@@ -556,7 +678,21 @@ fun DemuAccountScreen(
         }
     }
 
-    LegalDocDialog(legalDoc, onDismiss = { legalDoc = null })
+    LegalDocDialog(
+        legalDoc,
+        onDismiss = { legalDoc = null },
+        onAgree = { agreed = true; legalDoc = null },
+    )
+
+    ConfirmDialog(
+        title = "服务协议与隐私政策",
+        message = "是否同意《Demu 统一账户服务协议》和《隐私政策》？同意后将自动勾选并继续。",
+        confirmText = "同意",
+        cancelText = "不同意",
+        show = showAgreePrompt,
+        onDismiss = { dismissAgreePrompt() },
+        onConfirm = { agreeAndContinue() },
+    )
 }
 
 enum class LegalDoc(val title: String, val url: String) {
@@ -728,4 +864,57 @@ private fun PasswordField(
         },
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+@Composable
+private fun PasswordRulesList(rules: PasswordRules) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PasswordRuleRow(rules.lengthOk, "长度 6-16 位")
+        PasswordRuleRow(rules.kindsOk, "包含字母 / 数字 / 特殊字符至少两类")
+        PasswordRuleRow(rules.match, "两次输入一致")
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun PasswordRuleRow(ok: Boolean, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ok) {
+            Icon(
+                imageVector = MiuixIcons.Ok,
+                contentDescription = null,
+                tint = Color(0xFF34C759),
+                modifier = Modifier.size(14.dp),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .border(1.5.dp, MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f), CircleShape),
+            )
+        }
+        Text(
+            text,
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = if (ok) 0.75f else 0.45f),
+        )
+    }
+}
+
+@Composable
+private fun UserCheckIcon(state: UserCheck) {
+    when (state) {
+        UserCheck.Checking -> InfiniteProgressIndicator(size = 20.dp)
+        UserCheck.Available -> Icon(
+            imageVector = MiuixIcons.Ok,
+            contentDescription = "用户名可用",
+            tint = Color(0xFF34C759),
+        )
+        UserCheck.Taken -> Icon(
+            imageVector = MiuixIcons.Close,
+            contentDescription = "用户名不可用",
+            tint = Color(0xFFE5484D),
+        )
+        UserCheck.Idle -> Unit
+    }
 }

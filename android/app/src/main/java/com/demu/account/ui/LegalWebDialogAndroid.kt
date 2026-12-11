@@ -45,7 +45,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 网页端有一份同签名的 `LegalDocDialog`（webapp/composeApp/src/wasmJsMain），打开新标签页即可。
  */
 @Composable
-internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
+internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -> Unit = {}) {
     if (doc == null) return
     val context = LocalContext.current
     // WebView 与弹窗卡片共用 Miuix 官方背景 / 前景色，避免深色模式下出现黑底突兀感。
@@ -124,8 +124,10 @@ internal fun LegalDocDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
                     )
                     Spacer(Modifier.height(14.dp))
                     DialogActionRow(
-                        primaryText = "关闭",
-                        onPrimary = onDismiss,
+                        secondaryText = "不同意",
+                        onSecondary = onDismiss,
+                        primaryText = "同意",
+                        onPrimary = onAgree,
                     )
                 }
             }
