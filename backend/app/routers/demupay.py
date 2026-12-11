@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.billing import ORDER_REASON, balance, credit, get_point_account
+from app.billing import ORDER_REASON, balance, charge, credit, get_point_account
 from app.database import PointLog, RechargeOrder
 from app.deps import CurrentUser, get_current_user, get_db
 
@@ -296,3 +296,60 @@ async def demupay_notify(request: Request, db: Session = Depends(get_db)):
 def demupay_config():
     """给 App 判断「在线购买」按钮是否该显示。"""
     return {"enabled": _enabled()}
+
+@router.post("/api/points/demupay/revoke")
+async def demupay_revoke(request: Request, db: Session = Depends(get_db)):
+    """退款冲正：把已经入账的积分扣回去（服务间回调）。
+
+    和入账用同一把 PUSH_SECRET 验签；幂等键是 "DemuPay-revoke {订单号}"，
+    同一张单重复回调只会扣一次，重试安全。
+    余额不够时扣到 0 为止（不产生负数），差额在返回里说明。
+    """
+    raw = await request.body()
+    sig = request.headers.get("x-demupay-signature") or ""
+    if not DEMUPAY_PUSH_SECRET:
+        raise HTTPException(status_code=503, detail="未配置推送密钥")
+    want = hmac.new(DEMUPAY_PUSH_SECRET.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(want, sig.lower()):
+        raise HTTPException(status_code=401, detail="验签失败")
+
+    try:
+        body = json.loads(raw.decode("utf-8"))
+        attach = _attach_dict(body.get("attach"))
+        user_id = int(attach.get("user_id") or 0)
+        points = int(body.get("points") or 0)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="报文格式错误")
+    if user_id <= 0:
+        raise HTTPException(status_code=400, detail="缺少 user_id")
+    order_no = str(body.get("out_trade_no") or "")
+    if not order_no or points <= 0:
+        raise HTTPException(status_code=400, detail="订单号或积分数不合法")
+
+    ref = f"DemuPay-revoke {order_no}"
+    dup = db.query(PointLog).filter(PointLog.user_id == user_id, PointLog.ref == ref).first()
+    if dup is not None:
+        return {"ok": True, "revoked": False, "message": "该订单已冲正",
+                "balance": balance(db, user_id)}
+
+    pa = get_point_account(db, user_id)
+    cut = min(points, max(0, pa.points))
+    if cut > 0:
+        charge(db, user_id, cut, "refund", ref)
+    else:
+        # 余额已经是 0：也要留一条流水占位，否则下次回调会重复尝试
+        db.add(PointLog(user_id=user_id, delta=0, reason="refund", ref=ref))
+        db.flush()
+
+    row = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no).first()
+    if row is not None:
+        row.status = "void"
+
+    db.commit()
+    msg = f"已扣回 {cut} 积分" if cut > 0 else "余额为 0，无可扣积分"
+    if cut < points:
+        msg += f"（应扣 {points}，余额不足）"
+    return {"ok": True, "revoked": cut > 0, "points": cut, "message": msg,
+            "balance": balance(db, user_id)}
