@@ -36,8 +36,9 @@ android {
         // 30 = 0.6.26-beta：套件对齐主线新版骨架（TopAppBar 大标题 + TabRow 分段切换 + 分组卡片直铺）
         // 31 = 0.6.27-beta：登录屏大标题恢复、协议链接上蓝并压两行、Tab 配色对齐积分页、加载用 Miuix 原生 spinner
         // 32 = 0.6.28-beta：加载态改页面中部原生 spinner +「加载中…」，去掉全屏压暗遮罩，圈色跟随主题
-        versionCode = 32
-        versionName = "0.6.28-beta"
+        // 33 = 0.6.29-beta：删副标题/创建账户标题、协议两行、检测图标左移、邮箱格式正确发送验证码变蓝、邮箱已注册引导登录
+        versionCode = 33
+        versionName = "0.6.29-beta"
     }
 
     signingConfigs {

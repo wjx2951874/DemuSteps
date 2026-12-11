@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -136,6 +135,7 @@ fun DemuAccountScreen(
     var avatarDataUrl by remember { mutableStateOf<String?>(null) }
     var userCheck by remember { mutableStateOf(UserCheck.Idle) }
     var createdSession by remember { mutableStateOf<DemuSession?>(null) }
+    var emailTaken by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun resetError() { formError = null }
@@ -146,7 +146,7 @@ fun DemuAccountScreen(
         identifier = ""; email = ""; username = ""; nickname = ""
         password = ""; confirmPassword = ""; code = ""; agreed = false
         regStep = 1; avatarDataUrl = null; userCheck = UserCheck.Idle; createdSession = null
-        showAgreePrompt = false; pendingAction = null
+        showAgreePrompt = false; pendingAction = null; emailTaken = false
         formError = null
     }
 
@@ -291,7 +291,14 @@ fun DemuAccountScreen(
                     )
                     regStep = 3
                 } catch (e: Exception) {
-                    fail(e.message ?: "注册失败，请稍后重试")
+                    val ex = e as? com.demu.steps.api.ApiException
+                    if (ex?.code == "email_taken" || e.message?.contains("邮箱") == true) {
+                        emailTaken = true
+                        fail("该邮箱已注册，可直接登录")
+                    } else {
+                        emailTaken = false
+                        fail(e.message ?: "注册失败，请稍后重试")
+                    }
                 } finally {
                     loading = false
                 }
@@ -487,7 +494,6 @@ fun DemuAccountScreen(
                             1 -> {
                                 Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                                     Column(Modifier.padding(16.dp)) {
-                                        GroupTitle("创建账户")
                                         FormError(formError)
                                         TextField(
                                             value = username,
@@ -515,6 +521,7 @@ fun DemuAccountScreen(
                                             onCodeChange = { code = it.take(6); resetError() },
                                             enabled = !loading,
                                             cooldown = cooldown,
+                                            canSend = EMAIL_RE.matches(email.trim()),
                                             onSend = { sendCode(email, reset = false) },
                                         )
                                         Spacer(Modifier.height(12.dp))
@@ -574,6 +581,20 @@ fun DemuAccountScreen(
                                             colors = ButtonDefaults.textButtonColors(),
                                             modifier = Modifier.fillMaxWidth(),
                                         )
+                                        if (emailTaken) {
+                                            Spacer(Modifier.height(8.dp))
+                                            TextButton(
+                                                text = "使用该邮箱直接登录",
+                                                onClick = {
+                                                    identifier = email.trim()
+                                                    switchMode(DemuAuthMode.Login)
+                                                },
+                                                colors = ButtonDefaults.textButtonColors(
+                                                    textColor = MiuixTheme.colorScheme.primary,
+                                                ),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -641,6 +662,7 @@ fun DemuAccountScreen(
                                     onCodeChange = { code = it.take(6); resetError() },
                                     enabled = !loading,
                                     cooldown = cooldown,
+                                    canSend = identifier.trim().isNotBlank(),
                                     onSend = { sendCode(identifier, reset = true) },
                                 )
                                 Spacer(Modifier.height(12.dp))
@@ -795,16 +817,22 @@ private fun PasswordRuleRow(ok: Boolean, text: String) {
 @Composable
 private fun UserCheckIcon(state: UserCheck) {
     when (state) {
-        UserCheck.Checking -> InfiniteProgressIndicator(size = 20.dp, color = MiuixTheme.colorScheme.onSurface)
+        UserCheck.Checking -> InfiniteProgressIndicator(
+            modifier = Modifier.padding(end = 6.dp),
+            size = 20.dp,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
         UserCheck.Available -> Icon(
             imageVector = MiuixIcons.Ok,
             contentDescription = "用户名可用",
             tint = Color(0xFF34C759),
+            modifier = Modifier.padding(end = 6.dp),
         )
         UserCheck.Taken -> Icon(
             imageVector = MiuixIcons.Close,
             contentDescription = "用户名不可用",
             tint = Color(0xFFE5484D),
+            modifier = Modifier.padding(end = 6.dp),
         )
         UserCheck.Idle -> Unit
     }
@@ -844,7 +872,7 @@ private fun AgreementRow(
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-    val body2 = MiuixTheme.textStyles.body2
+    val style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp)
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -853,29 +881,33 @@ private fun AgreementRow(
             state = ToggleableState(checked),
             onClick = { onCheckedChange(!checked) },
         )
-        FlowRow(
+        Column(
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = "我已阅读并同意",
-                style = body2.copy(color = muted),
+                style = style.copy(color = muted),
             )
-            Text(
-                text = "《Demu 统一账户服务协议》",
-                style = body2.copy(color = primary),
-                modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
-            )
-            Text(
-                text = "和",
-                style = body2.copy(color = muted),
-            )
-            Text(
-                text = "《隐私政策》",
-                style = body2.copy(color = primary),
-                modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "《服务协议》",
+                    style = style.copy(color = primary),
+                    modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
+                )
+                Text(
+                    text = "和",
+                    style = style.copy(color = muted),
+                )
+                Text(
+                    text = "《隐私政策》",
+                    style = style.copy(color = primary),
+                    modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
+                )
+            }
         }
     }
 }
@@ -886,6 +918,7 @@ private fun CodeRow(
     onCodeChange: (String) -> Unit,
     enabled: Boolean,
     cooldown: Int,
+    canSend: Boolean,
     onSend: () -> Unit,
 ) {
     Row(
@@ -903,8 +936,8 @@ private fun CodeRow(
         )
         Button(
             onClick = onSend,
-            enabled = enabled && cooldown == 0,
-            colors = ButtonDefaults.buttonColors(),
+            enabled = enabled && canSend && cooldown == 0,
+            colors = if (canSend) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
         ) {
             Text(
                 text = if (cooldown > 0) "${cooldown}s" else "发送验证码",
