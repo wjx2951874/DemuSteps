@@ -184,10 +184,16 @@ object Api {
             put("nickname", nickname)
         }, token = token, base = AUTH_BASE_URL))
 
-    /** 头像写回 Demu 账户（data URL，传 null 清空）；换设备 / 网页端共享同一张 */
+    /** 头像写回 Demu 账户（data URL，传 null 清空，旧图入历史）；换设备 / 网页端共享同一张 */
     suspend fun updateAvatar(token: String, dataUrl: String?): MeOut =
         decode(request("PATCH", "/api/auth/profile", buildJsonObject {
             put("avatar", dataUrl)
+        }, token = token, base = AUTH_BASE_URL))
+
+    /** 恢复上一次头像：后端把 avatar_previous 回填为当前头像，恢复后清空历史 */
+    suspend fun restoreAvatar(token: String): MeOut =
+        decode(request("PATCH", "/api/auth/profile", buildJsonObject {
+            put("avatar", "__restore__")
         }, token = token, base = AUTH_BASE_URL))
 
     /** 忘记密码：发送重置验证码（接口防枚举，账号不存在也返回成功提示） */

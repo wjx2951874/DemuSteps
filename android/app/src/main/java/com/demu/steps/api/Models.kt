@@ -95,6 +95,8 @@ data class MeOut(
     @SerialName("created_at") val createdAt: String? = null,
     /** 需求：头像属于 Demu 账户，随 /me 一起下发，换设备也一样 */
     val avatar: String? = null,
+    /** 上一次使用的头像（恢复上次头像用）；无历史为 null */
+    @SerialName("avatar_previous") val avatarPrevious: String? = null,
 )
 
 // ---------- 平台管理（管理员） ----------

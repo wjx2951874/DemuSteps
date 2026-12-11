@@ -106,6 +106,8 @@ fun SettingsTab(
     var adminPage by remember { mutableStateOf(false) }
     var pointsPage by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    // 头像操作菜单：修改 / 清除 / 恢复上一次
+    var showAvatarMenu by remember { mutableStateOf(false) }
     // 积分余额（设置页入口 summary 展示）：先读本地缓存秒显，再静默刷新
     var pointsBalance by remember {
         mutableStateOf(
@@ -154,6 +156,51 @@ fun SettingsTab(
 
     val sScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+
+    /** 用最新账户资料刷新本地状态与缓存，头像以账户为准 */
+    fun applyMe(fresh: MeOut) {
+        me = fresh
+        Store.meCache = runCatching {
+            Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), fresh)
+        }.getOrNull()
+        fresh.avatar?.let { Store.avatar = it }
+    }
+
+    /** 修改头像：打开系统相册；取消（dataUrl 为空）不上传、不清空、不弹提示 */
+    fun pickNewAvatar() {
+        showAvatarMenu = false
+        PlatformHooks.pickImage { dataUrl ->
+            val t = token ?: return@pickImage
+            if (dataUrl == null) return@pickImage
+            scope.launch {
+                runCatching { Api.updateAvatar(t, dataUrl) }
+                    .onSuccess { applyMe(it); PlatformHooks.toast("头像已同步到 Demu 账户") }
+                    .onFailure { PlatformHooks.toast("同步失败：${it.message?.toUserMessage() ?: "网络异常"}") }
+            }
+        }
+    }
+
+    /** 清除头像：主动操作才清空，旧图入历史可恢复 */
+    fun clearCurrentAvatar() {
+        val t = token ?: return
+        showAvatarMenu = false
+        scope.launch {
+            runCatching { Api.updateAvatar(t, null) }
+                .onSuccess { applyMe(it); PlatformHooks.toast("头像已清除") }
+                .onFailure { PlatformHooks.toast("操作失败：${it.message?.toUserMessage() ?: "网络异常"}") }
+        }
+    }
+
+    /** 恢复上一次头像 */
+    fun restorePreviousAvatar() {
+        val t = token ?: return
+        showAvatarMenu = false
+        scope.launch {
+            runCatching { Api.restoreAvatar(t) }
+                .onSuccess { applyMe(it); PlatformHooks.toast("已恢复上一次头像") }
+                .onFailure { PlatformHooks.toast("恢复失败：${it.message?.toUserMessage() ?: "网络异常"}") }
+        }
+    }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val crashScroll = MiuixScrollBehavior()
     val accountScroll = MiuixScrollBehavior()
@@ -191,6 +238,44 @@ fun SettingsTab(
             // 有缓存时静默失败（用户要求不弹网错打扰），无缓存才提示
             if (Store.meCache == null) onError("网络错误", "无法连接服务器，请检查网络后重试")
         }
+    }
+
+    // ---------- 头像操作菜单（修改 / 清除 / 恢复上一次） ----------
+    HyperDialog(
+        show = showAvatarMenu,
+        title = "头像",
+        onDismiss = { showAvatarMenu = false },
+    ) {
+        TextButton(
+            text = "修改头像",
+            onClick = { pickNewAvatar() },
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            text = "恢复上一次头像",
+            onClick = { restorePreviousAvatar() },
+            enabled = me?.avatarPrevious != null,
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            text = "清除头像",
+            onClick = { clearCurrentAvatar() },
+            colors = ButtonDefaults.textButtonColors(
+                color = MiuixTheme.colorScheme.error,
+                textColor = MiuixTheme.colorScheme.error,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(20.dp))
+        TextButton(
+            text = "取消",
+            onClick = { showAvatarMenu = false },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     fun browse(url: String) {
@@ -404,24 +489,7 @@ fun SettingsTab(
                     }
                 }
             },
-            onPickAvatar = {
-                PlatformHooks.pickImage { dataUrl ->
-                    scope.launch {
-                        runCatching { Api.updateAvatar(t, dataUrl) }
-                            .onSuccess {
-                                me = it
-                                Store.meCache = runCatching {
-                                    Json { ignoreUnknownKeys = true }
-                                        .encodeToString(MeOut.serializer(), it)
-                                }.getOrNull()
-                                PlatformHooks.toast("头像已同步到 Demu 账户")
-                            }
-                            .onFailure {
-                                PlatformHooks.toast("同步失败：${it.message ?: "网络异常"}")
-                            }
-                    }
-                }
-            },
+            onPickAvatar = { showAvatarMenu = true },
             // 换绑邮箱：旧邮箱 + 新邮箱各一个验证码（服务端限制一个月一次）
             onSendEmailCode = { target, newEmail ->
                 Api.sendChangeEmailCode(t, target, newEmail)
@@ -479,23 +547,6 @@ fun SettingsTab(
                 createdAt = me?.createdAt ?: "",
             )
         } else null
-        val uploadAvatar: (String) -> Unit = { dataUrl ->
-            if (token != null) {
-                scope.launch {
-                    runCatching { Api.updateAvatar(token, dataUrl) }
-                        .onSuccess {
-                            Store.meCache = runCatching {
-                                Json { ignoreUnknownKeys = true }
-                                    .encodeToString(MeOut.serializer(), it)
-                            }.getOrNull()
-                            PlatformHooks.toast("头像已同步到 Demu 账户")
-                        }
-                        .onFailure {
-                            PlatformHooks.toast("已保存在本机，同步失败：${it.message ?: "网络异常"}")
-                        }
-                }
-            }
-        }
         DemuAccountCard(
             profile = accountProfile,
             onClick = {
@@ -505,8 +556,8 @@ fun SettingsTab(
                 { size ->
                     DemuAvatar(
                         size = size,
-                        editable = true,
-                        onPicked = uploadAvatar,
+                        editable = false,
+                        onClick = { showAvatarMenu = true },
                     )
                 }
             } else null,
