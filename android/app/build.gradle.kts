@@ -35,8 +35,9 @@ android {
         // 29 = 0.6.25-beta：接入 demu-account-ui 共享账户套件（三步注册/用户名检测/密码双输/协议续接）
         // 30 = 0.6.26-beta：套件对齐主线新版骨架（TopAppBar 大标题 + TabRow 分段切换 + 分组卡片直铺）
         // 31 = 0.6.27-beta：登录屏大标题恢复、协议链接上蓝并压两行、Tab 配色对齐积分页、加载用 Miuix 原生 spinner
-        versionCode = 31
-        versionName = "0.6.27-beta"
+        // 32 = 0.6.28-beta：加载态改页面中部原生 spinner +「加载中…」，去掉全屏压暗遮罩，圈色跟随主题
+        versionCode = 32
+        versionName = "0.6.28-beta"
     }
 
     signingConfigs {
