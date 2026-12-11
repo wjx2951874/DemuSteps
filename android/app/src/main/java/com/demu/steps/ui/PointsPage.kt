@@ -525,7 +525,7 @@ fun PointsPage(
                         MergedOrderView(
                             no = o.orderNo,
                             sub = buildString {
-                                append("爱发电")
+                                append(orderPlatformLabel(o))
                                 if (o.amountCny > 0) append(" · ${o.amountCny}元")
                                 val t = o.createdAt?.replace("T", " ")?.take(16).orEmpty()
                                 if (t.isNotBlank()) append(" · $t")
@@ -704,10 +704,18 @@ private fun StatCol(label: String, value: String, color: Color, modifier: Modifi
     }
 }
 
+/** 订单来源：DemuPay 是 App 内支付宝直购，afdian 是爱发电赞助 */
+private fun orderPlatformLabel(o: MyOrder): String = when (o.platform) {
+    "demupay" -> "在线支付"
+    "afdian", "" -> "爱发电"
+    else -> o.platform
+}
+
 private fun orderStatusLabel(o: MyOrder): String = when (o.status) {
-    "pending" -> "待核销"
+    "pending" -> if (o.platform == "demupay") "待付款" else "待核销"
     "verified" -> "已到账 ${o.points} 积分"
-    "void" -> "已驳回"
+    // 在线支付单的 void 是退款冲正，不是审核驳回
+    "void" -> if (o.platform == "demupay") "已退款" else "已驳回"
     else -> o.status
 }
 
