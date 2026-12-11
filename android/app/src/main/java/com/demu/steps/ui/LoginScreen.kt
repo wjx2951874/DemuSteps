@@ -18,10 +18,9 @@ fun LoginScreen(
     DemuBackHandler(enabled = true) { onClose() }
     DemuAccountScreen(
         api = StepsAccountApi(tokenProvider = { null }),
+        title = "登录 Demu 账户",
         subtitle = "Demu 刷步 · 登录后同步 Zepp Life 步数与自动化",
         onLoggedIn = { session -> onLoggedIn(session.token) },
         onClose = onClose,
-        showBrandHeader = false,
-        compactTitle = true,
     )
 }
