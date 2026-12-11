@@ -377,7 +377,7 @@ fun StepTab(
         }
         val dueText = when {
             // 日费未满额：当日首刷 1 积分，累计已付满 10 积分（日费+阶梯）后免
-            u.withinFreeDays -> "本次扣 ${u.nextDue} 积分（累计已付 ${u.dailyFeePaid}/10 积分，满分后免日费）"
+            u.withinFreeDays -> "本次扣 ${u.nextDue} 积分（累计已付 ${u.dailyFeePaid}/10 积分，满 10 分后免首刷费）"
             u.nextNo <= u.freeRequests -> "25 次内免费，本次不扣积分"
             u.nextDue <= 0 -> "本档费用已扣过，本次不扣积分"
             else -> "本次扣 ${u.nextDue} 积分"
