@@ -521,8 +521,9 @@ const Register = {
       try {
         const d = await authReq("post", "/api/auth/register", { email: form.email, code: form.code, username: form.username, nickname: form.nickname || form.username, password: form.password });
         localStorage.setItem("demu_token", d.token);
-        localStorage.setItem("demu_me", JSON.stringify(await authReq("get", "/api/auth/me")));
+        // 先跳令牌页；用户信息异步补写，/me 失败也不挡跳转。
         location.href = "/shortcut/";
+        authReq("get", "/api/auth/me").then((m) => localStorage.setItem("demu_me", JSON.stringify(m))).catch(() => {});
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
     return { form, agreed, loading, sending, countdown, sendCode, submit };
