@@ -41,8 +41,9 @@ android {
         // 35 = 0.6.31-beta：修复发码后加载态不取消（加载不再包住倒计时）；加载指示器上移到内容区上中部
         // 36 = 0.6.32-beta：协议行改 FlowRow 流式自动折行，不再强制两行，链接按整体排列、保留全称
         // 37 = 0.6.33-beta：协议正文弹窗底部加蓝色「我知道了」关闭按钮，不再底部留白
-        versionCode = 37
-        versionName = "0.6.33-beta"
+        // 38 = 0.6.34-beta：协议行字号回到 miuix 原生 body2(14sp)；综合确认弹窗协议名改蓝字可点直达
+        versionCode = 38
+        versionName = "0.6.34-beta"
     }
 
     signingConfigs {

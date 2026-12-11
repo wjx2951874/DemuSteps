@@ -758,6 +758,7 @@ fun DemuAccountScreen(
         visible = showAgreePrompt,
         onAgree = { agreeAndContinue() },
         onDismiss = { dismissAgreePrompt() },
+        onOpen = { legalDoc = it },
     )
 }
 
@@ -772,8 +773,12 @@ private fun AgreePromptDialog(
     visible: Boolean,
     onAgree: () -> Unit,
     onDismiss: () -> Unit,
+    onOpen: (LegalDoc) -> Unit,
 ) {
     if (!visible) return
+    val primary = MiuixTheme.colorScheme.primary
+    val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f)
+    val bodyStyle = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp, lineHeight = 20.sp)
     DemuSheetDialog(
         title = "服务协议与隐私政策",
         onDismiss = onDismiss,
@@ -798,12 +803,24 @@ private fun AgreePromptDialog(
             }
         },
     ) {
-        Text(
-            text = "是否同意《Demu 统一账户服务协议》和《隐私政策》？同意后将自动勾选并继续。",
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f),
-        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("是否同意", style = bodyStyle.copy(color = muted))
+            Text(
+                "《${LegalDoc.Terms.title}》",
+                style = bodyStyle.copy(color = primary),
+                modifier = Modifier.clickable { onOpen(LegalDoc.Terms) },
+            )
+            Text("和", style = bodyStyle.copy(color = muted))
+            Text(
+                "《${LegalDoc.Privacy.title}》",
+                style = bodyStyle.copy(color = primary),
+                modifier = Modifier.clickable { onOpen(LegalDoc.Privacy) },
+            )
+            Text("？同意后将自动勾选并继续。", style = bodyStyle.copy(color = muted))
+        }
     }
 }
 
@@ -900,7 +917,7 @@ private fun AgreementRow(
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-    val style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp)
+    val style = MiuixTheme.textStyles.body2
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
