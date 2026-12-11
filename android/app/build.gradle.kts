@@ -44,8 +44,9 @@ android {
         // 38 = 0.6.34-beta：协议行字号回到 miuix 原生 body2(14sp)；综合确认弹窗协议名改蓝字可点直达
         // 39 = 0.6.35-beta：去掉悬浮加载圈改主按钮内联转圈；表单错误提示由内联红字改为 miuix 原生弹窗
         // 40 = 0.6.36-beta：弹窗改垂直水平居中，参数对齐官方 DialogDefaults（外距12/内距24/圆角32/宽420/标题title4/正文body1）；协议 WebView 字号放大
-        versionCode = 40
-        versionName = "0.6.36-beta"
+        // 41 = 0.6.37-beta：面板回滚官方底部贴边形态；弹窗内标题/正文/提示文案改为居中，综合确认整段居中排列
+        versionCode = 41
+        versionName = "0.6.37-beta"
     }
 
     signingConfigs {

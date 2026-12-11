@@ -56,7 +56,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 居中弹窗：系统 Dialog + 遮罩 + 官方 DialogDefaults 圆角面板，垂直水平居中。 */
+/** 底部弹窗：系统 Dialog + 遮罩 + 官方 DialogDefaults 圆角面板，面板贴底、文案居中。 */
 @Composable
 internal fun DemuSheetDialog(
     title: String,
@@ -80,10 +80,10 @@ internal fun DemuSheetDialog(
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             val density = LocalDensity.current
-            val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 24.dp
+            val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 12.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
