@@ -1624,6 +1624,8 @@ const Points = {
     const payOrderNo = ref("");
     const payPoll = ref(null);
     const payTip = ref("请使用支付宝扫码完成支付");
+    const payCurrentSku = ref(null);
+    const payExpired = ref(false);
 
     async function loadSkus() {
       try {
@@ -1633,12 +1635,14 @@ const Points = {
       } catch (e) { payEnabled.value = false; paySkus.value = []; }
     }
     function stopPoll() { if (payPoll.value) { clearInterval(payPoll.value); payPoll.value = null; } }
-    function closePay() { stopPoll(); payDlg.value = false; payOrder.value = null; payQr.value = ""; payAlipays.value = ""; payOrderNo.value = ""; payTip.value = "请使用支付宝扫码完成支付"; }
+    function closePay() { stopPoll(); payDlg.value = false; payOrder.value = null; payQr.value = ""; payAlipays.value = ""; payOrderNo.value = ""; payTip.value = "请使用支付宝扫码完成支付"; payCurrentSku.value = null; payExpired.value = false; }
 
     async function startPay(sku) {
       payBusy.value = true;
       try {
         const d = await bizReq("post", "/api/points/demupay/order", { product_id: sku.id, qty: 1 });
+        payCurrentSku.value = sku;
+        payExpired.value = false;
         payOrderNo.value = d.order_no;
         payQr.value = d.qr_url || "";
         payAlipays.value = d.alipays || "";
@@ -1661,6 +1665,7 @@ const Points = {
           load();
         } else if (["closed", "canceled", "timeout", "expired"].includes(d.status)) {
           stopPoll();
+          payExpired.value = true;
           payTip.value = "订单已超时，请重新发起支付";
         } else {
           payTip.value = "等待支付完成…";
@@ -1740,7 +1745,7 @@ const Points = {
 
     return { balance, logs, orders, rulesText, afdianUrl, codeInput, busy, rulesDlg, legacyNo, legacyItems, legacyBusy,
       packs, afdianOrderNo, orderBusy, claimOrder,
-      paySkus, payEnabled, payDlg, payBusy, payOrder, payQr, payAlipays, payTip, startPay, openAlipay, closePay,
+      paySkus, payEnabled, payDlg, payBusy, payOrder, payQr, payAlipays, payTip, payCurrentSku, payExpired, startPay, openAlipay, closePay,
       load, redeem, claimLegacy, openAfdian, reasonLabel, orderLabel, fmtTime };
   },
   template: `
@@ -1882,11 +1887,12 @@ const Points = {
           <div v-if="payOrder" style="font-size:13px;color:var(--muted);margin-bottom:12px">
             应付 <b style="color:var(--text)">{{ (payOrder.amount_cents / 100).toFixed(2) }} 元</b> · 到账 {{ payOrder.points }} 积分
           </div>
-          <img v-if="payQr" :src="payQr" alt="支付宝收款二维码" style="width:170px;height:170px;border-radius:14px;margin:0 auto;display:block" />
+          <img v-if="payQr && !payExpired" :src="payQr" alt="支付宝收款二维码" style="width:170px;height:170px;border-radius:14px;margin:0 auto;display:block" />
           <div style="font-size:13px;color:var(--text);margin-top:14px">{{ payTip }}</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:4px">支付成功后自动到账，无需手动领取</div>
-          <van-button v-if="payAlipays" block type="primary" round style="margin-top:16px" @click="openAlipay">打开支付宝付款</van-button>
-          <div v-if="payAlipays" style="font-size:11px;color:var(--muted);margin-top:8px">手机端也可点上方按钮直接拉起支付宝</div>
+          <div v-if="!payExpired" style="font-size:11px;color:var(--muted);margin-top:4px">支付成功后自动到账，无需手动领取</div>
+          <van-button v-if="payAlipays && !payExpired" block type="primary" round style="margin-top:16px" @click="openAlipay">打开支付宝付款</van-button>
+          <div v-if="payAlipays && !payExpired" style="font-size:11px;color:var(--muted);margin-top:8px">手机端也可点上方按钮直接拉起支付宝</div>
+          <van-button v-if="payExpired" block type="primary" round style="margin-top:16px" :loading="payBusy" @click="startPay(payCurrentSku)">重新发起支付</van-button>
         </div>
       </van-popup>
     </div>
@@ -2428,7 +2434,7 @@ const Admin = {
             <van-field v-model="rc.texts.home_notice" type="textarea" rows="2" placeholder="首页公告，留空即不显示" />
             <h3 style="margin-top:14px">积分规则文案</h3>
             <van-field v-model="rulesDraft" type="textarea" rows="5" placeholder="展示给用户的积分规则说明，留空恢复默认" />
-            <van-field v-model="afdianDraft" placeholder="赞助页面地址，留空用默认" style="margin-top:8px" />
+            <van-field v-model="afdianDraft" placeholder="爱发电页面地址，留空用默认" style="margin-top:8px" />
             <van-button size="small" type="primary" :loading="rulesSaving" @click="saveRules" style="margin-top:8px">保存规则文案</van-button>
             <div style="font-size:12px;color:var(--muted);margin-top:8px">服务端立刻生效；App 端最多 6 小时拉一次，重开 App 也会刷新</div>
             <div style="display:flex;gap:8px;margin-top:10px">
