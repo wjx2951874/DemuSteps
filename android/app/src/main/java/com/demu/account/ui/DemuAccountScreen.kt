@@ -451,7 +451,6 @@ fun DemuAccountScreen(
                     DemuAuthMode.Login -> {
                         Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                             Column(Modifier.padding(16.dp)) {
-                                FormError(formError)
                                 TextField(
                                     value = identifier,
                                     onValueChange = { identifier = it; resetError() },
@@ -496,7 +495,11 @@ fun DemuAccountScreen(
                                     colors = ButtonDefaults.buttonColorsPrimary(),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("登录")
+                                    if (loading) {
+                                        InfiniteProgressIndicator(size = 18.dp, color = Color.White)
+                                        Spacer(Modifier.size(8.dp))
+                                    }
+                                    Text(if (loading) "正在登录" else "登录")
                                 }
                             }
                         }
@@ -507,7 +510,6 @@ fun DemuAccountScreen(
                             1 -> {
                                 Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                                     Column(Modifier.padding(16.dp)) {
-                                        FormError(formError)
                                         TextField(
                                             value = username,
                                             onValueChange = { username = it; resetError() },
@@ -564,7 +566,11 @@ fun DemuAccountScreen(
                                             colors = ButtonDefaults.buttonColorsPrimary(),
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
-                                            Text("下一步")
+                                            if (loading) {
+                                                InfiniteProgressIndicator(size = 18.dp, color = Color.White)
+                                                Spacer(Modifier.size(8.dp))
+                                            }
+                                            Text(if (loading) "校验中…" else "下一步")
                                         }
                                     }
                                 }
@@ -574,7 +580,6 @@ fun DemuAccountScreen(
                                 Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                                     Column(Modifier.padding(16.dp)) {
                                         GroupTitle("设置密码")
-                                        FormError(formError)
                                         PasswordField(
                                             value = password,
                                             onValueChange = { password = it; resetError() },
@@ -600,7 +605,11 @@ fun DemuAccountScreen(
                                             colors = ButtonDefaults.buttonColorsPrimary(),
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
-                                            Text("创建账户")
+                                            if (loading) {
+                                                InfiniteProgressIndicator(size = 18.dp, color = Color.White)
+                                                Spacer(Modifier.size(8.dp))
+                                            }
+                                            Text(if (loading) "注册中…" else "创建账户")
                                         }
                                         TextButton(
                                             text = "返回上一步",
@@ -633,7 +642,6 @@ fun DemuAccountScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
                                         GroupTitle("完善资料")
-                                        FormError(formError)
                                         DemuAccountAvatar(
                                             avatarUrl = avatarDataUrl ?: "",
                                             name = nickname.ifBlank { username },
@@ -656,7 +664,11 @@ fun DemuAccountScreen(
                                             colors = ButtonDefaults.buttonColorsPrimary(),
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
-                                            Text("完成")
+                                            if (loading) {
+                                                InfiniteProgressIndicator(size = 18.dp, color = Color.White)
+                                                Spacer(Modifier.size(8.dp))
+                                            }
+                                            Text(if (loading) "提交中…" else "完成")
                                         }
                                         TextButton(
                                             text = "跳过",
@@ -673,7 +685,6 @@ fun DemuAccountScreen(
                     DemuAuthMode.Reset -> {
                         Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                             Column(Modifier.padding(16.dp)) {
-                                FormError(formError)
                                 TextField(
                                     value = identifier,
                                     onValueChange = { identifier = it; resetError() },
@@ -708,7 +719,11 @@ fun DemuAccountScreen(
                                     colors = ButtonDefaults.buttonColorsPrimary(),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("重置并登录")
+                                    if (loading) {
+                                        InfiniteProgressIndicator(size = 18.dp, color = Color.White)
+                                        Spacer(Modifier.size(8.dp))
+                                    }
+                                    Text(if (loading) "重置中…" else "重置并登录")
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 TextButton(
@@ -723,29 +738,6 @@ fun DemuAccountScreen(
                 }
             }
 
-            if (loading) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = 88.dp),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        InfiniteProgressIndicator(
-                            size = 20.dp,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            text = "加载中…",
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                        )
-                    }
-                }
-            }
         }
     }
 
@@ -759,6 +751,11 @@ fun DemuAccountScreen(
         onAgree = { agreeAndContinue() },
         onDismiss = { dismissAgreePrompt() },
         onOpen = { legalDoc = it },
+    )
+
+    ErrorPromptDialog(
+        message = formError,
+        onDismiss = { formError = null },
     )
 }
 
@@ -896,17 +893,31 @@ private fun GroupTitle(text: String) {
 }
 
 @Composable
-private fun FormError(message: String?) {
-    message ?: return
-    Text(
-        text = message,
-        color = Color(0xFFE5484D),
-        fontSize = 13.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp),
-    )
+private fun ErrorPromptDialog(
+    message: String?,
+    onDismiss: () -> Unit,
+) {
+    if (message == null) return
+    DemuSheetDialog(
+        title = "提示",
+        onDismiss = onDismiss,
+        footer = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("我知道了")
+            }
+        },
+    ) {
+        Text(
+            text = message,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+            lineHeight = 20.sp,
+        )
+    }
 }
 
 @Composable
