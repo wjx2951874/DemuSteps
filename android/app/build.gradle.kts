@@ -32,8 +32,9 @@ android {
         // 26 = 0.6.22-beta：教程第一节插入 Zepp 登录/注册两张裁剪截图与图注
         // 27 = 0.6.23-beta：教程按新大纲重排并润色文案
         // 28 = 0.6.24-beta：教程定稿，第二节拆分注册/绑号小节，同步网页/App/文档
-        versionCode = 28
-        versionName = "0.6.24-beta"
+        // 29 = 0.6.25-beta：接入 demu-account-ui 共享账户套件（三步注册/用户名检测/密码双输/协议续接）
+        versionCode = 29
+        versionName = "0.6.25-beta"
     }
 
     signingConfigs {
