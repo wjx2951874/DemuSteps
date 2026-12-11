@@ -165,11 +165,14 @@ def get_balance(
     db.commit()
     pa = get_point_account(db, user.id)
     today_start = day_start_utc()
-    # 今日积分 = 今天实际扣掉的积分（日费 + 超额阶梯，取正值）
+    # 今日消耗 = 今天实际扣掉的积分（日费 + 超额阶梯，取正值）
+    # 退款冲正（reason=refund）是把充值撤回来，不是用户消费，不能算进今日消耗，
+    # 否则退一笔 10 积分的单，页面就会显示「今日积分 −10」。
     today_spent = -(db.query(sa_func.coalesce(sa_func.sum(PointLog.delta), 0)).filter(
         PointLog.user_id == user.id,
         PointLog.created_at >= today_start,
         PointLog.delta < 0,
+        PointLog.reason != "refund",
     ).scalar() or 0)
     used_today = db.query(sa_func.count(StepLog.id)).filter(
         StepLog.user_id == user.id, StepLog.created_at >= today_start
