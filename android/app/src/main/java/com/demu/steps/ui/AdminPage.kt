@@ -1,5 +1,6 @@
 package com.demu.steps.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,6 +81,10 @@ fun AdminPage(
     var loaded by remember { mutableStateOf(AdminCache.usersLoaded) }
     var usersPage by remember { mutableStateOf(false) }
     var remotePage by remember { mutableStateOf(false) }
+    // 概览数字点进去：今日执行 / 累计执行
+    var execTodayPage by remember { mutableStateOf(false) }
+    var execAllPage by remember { mutableStateOf(false) }
+    var trialPage by remember { mutableStateOf(false) }
     // 老用户补发名单（全量单号需邮箱验证码）
     var legacyPreview by remember { mutableStateOf<LegacyPreviewOut?>(null) }
     var legacyCode by remember { mutableStateOf("") }
@@ -92,9 +97,6 @@ fun AdminPage(
     var rulesDraft by remember { mutableStateOf("") }
     var rulesSaving by remember { mutableStateOf(false) }
     var afdianDraft by remember { mutableStateOf("") }
-    // 试用风控观察（新用户政策）：分层统计 + 最近判定记录
-    var trialOpen by remember { mutableStateOf(false) }
-    var trialText by remember { mutableStateOf("") }
 
     // 「用户管理」拆成独立二级页：搜索 + 逐个用户操作，不再和积分、执行记录挤在一页
     if (usersPage) {
@@ -103,6 +105,22 @@ fun AdminPage(
             onBack = { usersPage = false },
             onError = onError,
         )
+        return
+    }
+
+    // 「今日执行 / 累计执行」二级页：从概览数字直接进
+    if (execTodayPage) {
+        AdminExecScreen(token = token, todayOnly = true, onBack = { execTodayPage = false }, onError = onError)
+        return
+    }
+    if (execAllPage) {
+        AdminExecScreen(token = token, todayOnly = false, onBack = { execAllPage = false }, onError = onError)
+        return
+    }
+
+    // 「新用户风控」二级页：结构化判定记录，不再拼一段文字塞弹窗
+    if (trialPage) {
+        AdminTrialScreen(token = token, onBack = { trialPage = false }, onError = onError)
         return
     }
 
@@ -214,48 +232,31 @@ fun AdminPage(
                 .padding(paddingValues)
                 .padding(16.dp),
         ) {
-            // ---------- 概览 ----------
+            // ---------- 概览：数字本身就是入口，不另设「全部用户」卡 ----------
             stats?.let { st ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    StatBox("注册用户", st.totalUsers.toString(), Modifier.weight(1f))
-                    StatBox("今日执行", st.todayExec.toString(), Modifier.weight(1f))
-                    StatBox("累计执行", st.totalExec.toString(), Modifier.weight(1f))
-                    StatBox("积分余额", st.totalPoints.toString(), Modifier.weight(1f))
+                    StatBox("注册用户", st.totalUsers.toString(), Modifier.weight(1f), onClick = { usersPage = true })
+                    StatBox("今日执行", st.todayExec.toString(), Modifier.weight(1f), onClick = { execTodayPage = true })
+                    StatBox("累计执行", st.totalExec.toString(), Modifier.weight(1f), onClick = { execAllPage = true })
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "点数字看明细",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                    modifier = Modifier.padding(start = 4.dp),
+                )
                 Spacer(Modifier.height(14.dp))
             }
 
-            // ---------- 新用户风控：试用发放观察 ----------
-            SectionTitle("新用户风控")
+            // ---------- 新用户风控：独立页 ----------
             AdminEntryCard(
-                title = "试用发放观察",
-                subtitle = "近 30 天：正常 / 延迟补发 / 拒绝 的分布，以及最近判定记录",
-                onClick = {
-                    scope.launch {
-                        try {
-                            val obj = Api.adminTrialStats(token)
-                            trialText = buildTrialReport(obj)
-                            trialOpen = true
-                        } catch (e: ApiException) {
-                            if (e.unauthorized) onError("登录已过期", "请重新登录")
-                            else onError("加载失败", e.message ?: "请稍后重试")
-                        } catch (e: Exception) {
-                            onError("网络错误", e.message ?: "无法连接服务器，请检查网络后重试")
-                        }
-                    }
-                },
-            )
-            Spacer(Modifier.height(14.dp))
-
-            // ---------- 用户管理（入口，进二级页） ----------
-            SectionTitle("用户管理")
-            AdminEntryCard(
-                title = "全部用户",
-                subtitle = "共 ${users.size} 个账户 · 搜索 · 改邮箱 / 重置密码 / 积分与兑换记录",
-                onClick = { usersPage = true },
+                title = "新用户风控",
+                subtitle = "",
+                onClick = { trialPage = true },
             )
             Spacer(Modifier.height(14.dp))
 
@@ -513,63 +514,7 @@ fun AdminPage(
             }
             Spacer(Modifier.height(14.dp))
 
-            // ---------- 执行记录 ----------
-            SectionTitle("执行记录")
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
-                    if (!loaded) {
-                        LoadingRow("读取中", compact = true)
-                    } else if (records.isEmpty()) {
-                        Text(
-                            text = "暂无执行记录",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    } else {
-                        records.sortedByDescending { it.createdAt.orEmpty() }.forEach { r ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 10.dp, horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = r.accountLabel ?: "—",
-                                            style = MiuixTheme.textStyles.body1,
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (r.success) "成功" else "失败",
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = if (r.success) MiuixTheme.colorScheme.primary
-                                            else MiuixTheme.colorScheme.error,
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "${r.email} · ${r.steps} 步 · ${sourceLabel(r.source)}" +
-                                            (r.ruleName?.let { " · $it" } ?: "") +
-                                            " · ${adminTime(r.createdAt)}",
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                                    )
-                                    if (!r.success && r.message.isNotBlank()) {
-                                        Text(
-                                            text = r.message,
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.error,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -642,17 +587,6 @@ fun AdminPage(
             }
         }
     }
-        HyperDialog(
-        show = trialOpen,
-        title = "试用风控观察",
-        summary = trialText,
-        onDismiss = { trialOpen = false },
-    ) {
-        DialogActionRow(
-            primaryText = "关闭",
-            onPrimary = { trialOpen = false },
-        )
-    }
 }
 
 /** 后台列表的时间统一成「MM-dd HH:mm」——只显示日期看不出先后，用户会以为顺序是乱的 */
@@ -673,8 +607,21 @@ internal fun adminPlatformLabel(platform: String): String = when (platform.lower
 }
 
 @Composable
-private fun StatBox(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
+private fun StatBox(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    Card(
+        modifier = modifier.then(
+            if (onClick == null) Modifier else Modifier.clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+        )
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -696,41 +643,6 @@ private fun StatBox(label: String, value: String, modifier: Modifier = Modifier)
     }
 }
 
-
-/** 把 /api/admin/trial/stats 的 JSON 拼成一段可读报告 */
-private fun buildTrialReport(obj: JsonObject): String {
-    val counts = obj["counts"]?.jsonObject
-    fun n(k: String): String = counts?.get(k)?.jsonPrimitive?.contentOrNull ?: "0"
-    val ratio = obj["blocked_ratio"]?.jsonPrimitive?.contentOrNull ?: "0"
-    val sb = StringBuilder()
-    sb.append("正常发放：").append(n("full")).append(" 人\n")
-    sb.append("延迟补发（先 6 后 4）：").append(n("defer")).append(" 人\n")
-    sb.append("拒绝发放：").append(n("denied")).append(" 人\n")
-    sb.append("触发风控比例：").append(ratio)
-    val items = obj["items"] as? JsonArray
-    if (items != null && items.isNotEmpty()) {
-        sb.append("\n\n最近判定：")
-        items.take(15).forEach { el ->
-            val o = el as? JsonObject ?: return@forEach
-            val email = o["email"]?.jsonPrimitive?.contentOrNull ?: "-"
-            val score = o["score"]?.jsonPrimitive?.contentOrNull ?: "0"
-            val tier = o["tier"]?.jsonPrimitive?.contentOrNull ?: "-"
-            val reasons = o["reasons"]?.jsonPrimitive?.contentOrNull ?: ""
-            val time = o["created_at"]?.jsonPrimitive?.contentOrNull ?: ""
-            val label = when (tier) {
-                "full" -> "放行"
-                "defer" -> "延迟"
-                else -> "拒绝"
-            }
-            sb.append("\n· ").append(time.take(16)).append("  ")
-            sb.append(email).append("  ").append(label).append("(").append(score).append("分)")
-            if (reasons.isNotBlank()) sb.append("\n  ").append(reasons)
-        }
-    } else {
-        sb.append("\n\n暂无判定记录")
-    }
-    return sb.toString()
-}
 
 @Composable
 private fun SectionTitle(title: String) {
