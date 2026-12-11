@@ -908,7 +908,7 @@ fun StepTab(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GroupTitle("Zepp Life 账户（${accounts.size}）")
+                    GroupTitle("Zepp Life 账户")
                     Spacer(Modifier.weight(1f))
                     if (accounts.size > 1) {
                         TextButton(
