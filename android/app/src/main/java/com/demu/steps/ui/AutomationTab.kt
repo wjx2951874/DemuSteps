@@ -291,7 +291,7 @@ fun AutomationTab(
         stagger = 0
         skipDone = false
         everyN = 2
-        anchorDate = java.time.LocalDate.now().toString()
+        anchorDate = todayDateString()
         monthlyText = ""
         targetIds.clear()
         stepMode = "fixed"
@@ -319,7 +319,7 @@ fun AutomationTab(
         hour = rule.hour
         minute = rule.minute
         slots.clear()
-        val loadedSlots = rule.slots.ifEmpty { listOf(RuleSlot(t = "%02d:%02d".format(rule.hour, rule.minute))) }
+        val loadedSlots = rule.slots.ifEmpty { listOf(RuleSlot(t = pad2(rule.hour) + ":" + pad2(rule.minute))) }
         slots.addAll(loadedSlots)
         slotWindow = loadedSlots.first().window
         slotStages = loadedSlots.first().stages
@@ -329,7 +329,7 @@ fun AutomationTab(
         stagger = rule.staggerSeconds
         skipDone = rule.skipDone
         everyN = rule.everyNDays
-        anchorDate = rule.anchorDate ?: java.time.LocalDate.now().toString()
+        anchorDate = rule.anchorDate ?: todayDateString()
         monthlyText = rule.monthlyDays.joinToString(",")
         targetIds.clear()
         targetIds.addAll(rule.accountIds)
@@ -1315,7 +1315,7 @@ fun AutomationTab(
                             PlatformHooks.toast("时间不合法，小时 00-23、分钟 00-59")
                             return@onPrimary
                         }
-                        val t = "%02d:%02d".format(h, mi)
+                        val t = pad2(h) + ":" + pad2(mi)
                         if (slots.withIndex().any { it.index != editSlotIndex && it.value.t == t }) {
                             PlatformHooks.toast("该时段已存在")
                             return@onPrimary

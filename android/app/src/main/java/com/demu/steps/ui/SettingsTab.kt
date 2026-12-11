@@ -33,14 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.launch
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.annotation.DrawableRes
-import com.demu.steps.R
+import com.demu.steps.platform.TutorialImage
 import com.demu.account.ui.DemuAccountCard
 import com.demu.account.ui.DemuAccountPage
 import com.demu.account.ui.DemuProfile
@@ -367,8 +364,8 @@ fun SettingsTab(
                 GuideBody("1. 在应用商店下载「Zepp Life（原小米运动）」，打开后在登录页点底部「注册」，地区选「中国大陆」（注册后不能再改）。")
                 GuideBody("2. 用邮箱注册并设置登录密码；邮箱和密码一定要记牢，后面在 Demu 刷步绑定账号时要填。")
                 GuideBody("3. 勾选「我已阅读并同意」相关协议后提交。不要用 Apple、小米、微信等第三方账号一键登录，否则 Demu 没法用账号密码绑定。")
-                GuideImage(R.drawable.guide_login, "① Zepp Life 登录页：点底部「注册」进入注册")
-                GuideImage(R.drawable.guide_register, "② 注册页：选中国大陆，用邮箱注册、设密码并牢记，勾选协议后提交")
+                TutorialImage("guide_login", "① Zepp Life 登录页：点底部「注册」进入注册")
+                TutorialImage("guide_register", "② 注册页：选中国大陆，用邮箱注册、设密码并牢记，勾选协议后提交")
                 GuideSub("绑定到 Demu 刷步")
                 GuideBody("回到 Demu 新增账号：填写 Zepp Life 的邮箱、登录密码和备注（如「主号」），提交后系统先校验账密是否正确。绑定一个 Zepp Life 账号扣 5 积分；新注册赠送 10 积分试用；一个 Zepp Life 账号只能绑定在一个 Demu 账户下。")
 
@@ -748,23 +745,3 @@ private fun GuideNote(text: String) {
     }
 }
 
-/** 教程配图：圆角截图 + 次要色图注 */
-@Composable
-private fun GuideImage(@DrawableRes resId: Int, caption: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Image(
-            painter = painterResource(resId),
-            contentDescription = caption,
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp)),
-        )
-        Text(
-            text = caption,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier.padding(top = 6.dp),
-        )
-    }
-}

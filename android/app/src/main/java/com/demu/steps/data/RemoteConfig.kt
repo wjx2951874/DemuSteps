@@ -1,6 +1,7 @@
 package com.demu.steps.data
 
-import com.demu.steps.BuildConfig
+import com.demu.steps.platform.clientVersionCode
+import com.demu.steps.platform.nowMillis
 import com.demu.steps.api.Api
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -54,7 +55,7 @@ object RemoteConfig {
 
     private val DEFAULT_TEXTS = mapOf("home_notice" to "")
 
-    @Volatile
+    // 注：原来标了 @Volatile（JVM 专有注解），网页端无法编译；这里只是一次性对象引用赋值，去掉不影响正确性
     private var doc: JsonObject? = null
 
     private fun load() {
@@ -110,7 +111,7 @@ object RemoteConfig {
 
     private fun fresh(): Boolean {
         val ts = Kv.store.getString(KEY_TS, "0")?.toLongOrNull() ?: 0L
-        return System.currentTimeMillis() - ts < TTL_MS
+        return nowMillis() - ts < TTL_MS
     }
 
     /** 拉取并落盘；失败静默（继续用缓存）。force=true 忽略 TTL */
@@ -120,9 +121,9 @@ object RemoteConfig {
             return false
         }
         return runCatching {
-            val obj = Api.appConfig(token, BuildConfig.VERSION_CODE)
+            val obj = Api.appConfig(token, clientVersionCode())
             Kv.store.putString(KEY_CACHE, obj.toString())
-            Kv.store.putString(KEY_TS, System.currentTimeMillis().toString())
+            Kv.store.putString(KEY_TS, nowMillis().toString())
             doc = obj
             true
         }.getOrDefault(false)

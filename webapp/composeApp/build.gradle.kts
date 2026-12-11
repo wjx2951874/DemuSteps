@@ -35,6 +35,8 @@ kotlin {
                 "**/ui/StepsRecordScreen.kt",
                 // 协议弹窗的 WebView 实现：浏览器端改用 LegalDocDialogWeb.kt 新标签打开
                 "**/account/ui/LegalWebDialogAndroid.kt",
+                // 平台差异层：Android 实现在此挡掉，改用 wasmJsMain 的 PlatformWeb.kt
+                "**/platform/Platform.kt",
             )
             dependencies {
                 implementation("org.jetbrains.compose.runtime:runtime:1.12.0")

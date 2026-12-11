@@ -39,9 +39,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Info
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.ui.platform.LocalContext
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
 import com.demu.steps.api.DemuPaySku
@@ -122,7 +119,7 @@ fun PointsPage(
     // waiting：已经拉起支付宝、正在等结果；这期间再点一次按钮 = 取消等待
     var waiting by remember { mutableStateOf(false) }
     var cancelWait by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val openUrl = com.demu.steps.platform.rememberUrlOpener()
 
     fun refresh() {
         scope.launch {
@@ -382,11 +379,7 @@ fun PointsPage(
                                                 return@launch
                                             }
                                             // 拉支付宝 App 收银台；没装支付宝就提示用二维码
-                                            val opened = runCatching {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(created.alipays))
-                                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                context.startActivity(intent)
-                                            }.isSuccess
+                                            val opened = runCatching { openUrl(created.alipays) }.isSuccess
                                             if (!opened) {
                                                 // 没拉起支付宝就别傻等，直接结束并给出二维码兜底
                                                 tip(
@@ -839,4 +832,8 @@ private val DEFAULT_POINTS_RULES = """
 """.trimIndent()
 
 /** 分转元，固定两位小数（6.00 / 2.50） */
-private fun yuan(cents: Int): String = "%.2f".format(cents / 100.0)
+private fun yuan(cents: Int): String {
+    // 手写两位小数：String.format 是 JVM 专有扩展，网页端编译不过
+    val fen = (cents % 100 + 100) % 100
+    return "${cents / 100}.${if (fen < 10) "0$fen" else "$fen"}"
+}
