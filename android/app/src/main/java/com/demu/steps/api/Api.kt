@@ -575,6 +575,20 @@ object Api {
     suspend fun deleteRule(token: String, ruleId: Int) {
         request("DELETE", "/api/automation/rules/$ruleId", token = token)
     }
+// ---------- 支付宝直购（自建 DemuPay 网关）----------
+// App 只跟自己的业务后端说话，签名密钥在服务器之间流转，APK 里不落任何 secret。
+
+suspend fun demupaySkus(): DemuPaySkusOut =
+    decode(request("GET", "/api/points/demupay/skus"))
+
+suspend fun demupayCreateOrder(token: String, productId: Int, qty: Int = 1): DemuPayCreated =
+    decode(request("POST", "/api/points/demupay/order", buildJsonObject {
+        put("product_id", productId)
+        put("qty", qty)
+    }, token))
+
+suspend fun demupayQueryOrder(token: String, orderNo: String): DemuPayStatus =
+    decode(request("GET", "/api/points/demupay/order/$orderNo", token = token))
 }
 
 

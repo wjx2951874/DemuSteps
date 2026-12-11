@@ -1,0 +1,281 @@
+# -*- coding: utf-8 -*-
+"""Demu 刷步 - 支付宝直购积分（对接自建 DemuPay 网关）
+
+链路：
+  1. App 调 POST /api/points/demupay/order（带登录态）
+     → 本服务用 DEMUPAY_SERVER_SECRET 签名，调 DemuPay /api/server/orders 建单
+     → 把二维码内容包成 alipays:// 深链返回给 App，App 直接拉起支付宝
+  2. 用户付款后，DemuPay 验签回调支付宝、确认到账，
+     再用 DEMUPAY_PUSH_SECRET 签名推到 POST /api/points/demupay/notify
+  3. 本接口验签 + 按订单号幂等入账（同一个订单号永远只会加一次积分）
+
+为什么不让 App 直接调 DemuPay：
+  密钥一旦打进 APK 就等于公开，任何人拿到就能免费给自己加分。
+  所以 App 只认自己的登录态，服务器之间才用签名对话。
+"""
+import hashlib
+import hmac
+import json
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.billing import ORDER_REASON, balance, credit, get_point_account
+from app.database import PointLog, RechargeOrder
+from app.deps import CurrentUser, get_current_user, get_db
+
+router = APIRouter(tags=["points"])
+
+# ---- 配置（全部走环境变量，缺省即关闭该能力，不会半残运行） ----
+import os
+
+DEMUPAY_BASE_URL = (os.getenv("DEMUPAY_BASE_URL") or "").rstrip("/")
+DEMUPAY_SERVER_SECRET = os.getenv("DEMUPAY_SERVER_SECRET") or ""
+DEMUPAY_PUSH_SECRET = os.getenv("DEMUPAY_PUSH_SECRET") or ""
+# 深链里的二维码图给 App 兜底显示用；公开地址（浏览器能打开的）
+DEMUPAY_BASE_URL_PUBLIC = (os.getenv("DEMUPAY_PUBLIC_URL") or "https://pay.handemu.com").rstrip("/")
+
+SKU_CACHE_TTL = 120
+_sku_cache: dict = {"at": 0.0, "items": []}
+
+
+def _enabled() -> bool:
+    return bool(DEMUPAY_BASE_URL and DEMUPAY_SERVER_SECRET)
+
+
+def _sign_call(method: str, path: str, body: dict | None = None, timeout: int = 15):
+    """按 DemuPay 的约定签名：HMAC-SHA256(METHOD\\nPATH\\nTIMESTAMP\\nBODY)。
+
+    body 必须与线上发出的字节完全一致，所以先序列化成字符串再发，
+    不能交给 requests 自己 re-encode（顺序一变签名就对不上）。
+    """
+    raw = "" if body is None else json.dumps(body, separators=(",", ":"), ensure_ascii=False)
+    ts = str(int(time.time()))
+    msg = f"{method}\n{path}\n{ts}\n{raw}".encode("utf-8")
+    sig = hmac.new(DEMUPAY_SERVER_SECRET.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+
+    req = urllib.request.Request(
+        DEMUPAY_BASE_URL + path,
+        data=(raw.encode("utf-8") if body is not None else None),
+        method=method,
+        headers={
+            "Content-Type": "application/json",
+            "X-Demupay-Timestamp": ts,
+            "X-Demupay-Signature": sig,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "ignore")
+        except Exception:
+            pass
+        raise HTTPException(status_code=502, detail=f"支付网关返回 {e.code}：{detail[:200]}")
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"支付网关连接失败：{e}")
+
+
+def _fetch_skus() -> list[dict]:
+    """从 DemuPay 拉「积分类」商品，短缓存，避免每次进积分页都打网关。"""
+    now = time.time()
+    if now - _sku_cache["at"] < SKU_CACHE_TTL and _sku_cache["items"]:
+        return _sku_cache["items"]
+    data = _sign_call("GET", "/api/products")
+    items = []
+    for p in data.get("products") or []:
+        if (p.get("kind") or "card") != "points":
+            continue
+        items.append({
+            "id": p["id"],
+            "name": p["name"],
+            "description": p.get("description") or "",
+            "price_cents": p["price_cents"],
+            "points": p.get("points_per_unit") or 0,
+            "max_per_order": p.get("max_per_order") or 1,
+        })
+    _sku_cache.update({"at": now, "items": items})
+    return items
+
+
+@router.get("/api/points/demupay/skus")
+def list_skus():
+    """积分套餐列表（公开，未登录也能看价）。"""
+    if not _enabled():
+        return {"enabled": False, "items": []}
+    try:
+        return {"enabled": True, "items": _fetch_skus()}
+    except HTTPException:
+        return {"enabled": True, "items": []}
+
+
+class DemuPayOrderIn(BaseModel):
+    product_id: int = Field(gt=0)
+    qty: int = Field(default=1, ge=1, le=10)
+
+
+@router.post("/api/points/demupay/order")
+def create_demupay_order(
+    data: DemuPayOrderIn,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """建单：金额与积分数以服务端拉到的商品为准，绝不信客户端传的价格。"""
+    if not _enabled():
+        raise HTTPException(status_code=400, detail="在线支付暂未开放")
+    sku = next((s for s in _fetch_skus() if s["id"] == data.product_id), None)
+    if sku is None:
+        raise HTTPException(status_code=400, detail="套餐不存在或已下架")
+    if data.qty > sku["max_per_order"]:
+        raise HTTPException(status_code=400, detail=f"单笔最多 {sku['max_per_order']} 份")
+
+    points = sku["points"] * data.qty
+    order = _sign_call("POST", "/api/server/orders", {
+        "product_id": data.product_id,
+        "qty": data.qty,
+        "attach": json.dumps({"user_id": user.id, "points": points}, separators=(",", ":")),
+        "buyer_ref": f"demu-{user.id}",
+    })
+
+    # 先落地一条待入账记录：网关出问题、推送丢失时，用户和管理员都能查得到这笔单。
+    exist = db.query(RechargeOrder).filter(RechargeOrder.order_no == order["out_trade_no"]).first()
+    if exist is None:
+        db.add(RechargeOrder(
+            order_no=order["out_trade_no"],
+            user_id=user.id,
+            platform="demupay",
+            amount_cny=round(order["amount_cents"] / 100, 2),
+            points=points,
+            status="pending",
+            remark=f"{sku['name']} x{data.qty}",
+        ))
+        db.commit()
+
+    return {
+        "ok": True,
+        "order_no": order["out_trade_no"],
+        "amount_cents": order["amount_cents"],
+        "points": points,
+        "expires_at": order.get("expires_at"),
+        "alipays": order.get("deep_link") or "",
+        "qr_url": (DEMUPAY_BASE_URL_PUBLIC + order["qr_png_url"]) if order.get("qr_png_url") else "",
+    }
+
+
+def _credit_once(db: Session, user_id: int, order_no: str, points: int,
+                 amount_cny: float, remark: str) -> tuple[bool, str]:
+    """按订单号幂等入账：同一个 out_trade_no 只加一次积分。
+
+    幂等判据用积分流水的 ref（"DemuPay 订单号"），不依赖内存状态，
+    服务重启、回调重投都不会重复加。
+    """
+    ref = f"DemuPay {order_no}"
+    dup = db.query(PointLog).filter(PointLog.user_id == user_id, PointLog.ref == ref).first()
+    if dup is not None:
+        return False, "该订单已入账"
+
+    credit(db, user_id, points, ORDER_REASON, ref)
+
+    row = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no).first()
+    if row is None:
+        row = RechargeOrder(order_no=order_no, user_id=user_id, platform="demupay",
+                            amount_cny=amount_cny, points=points)
+        db.add(row)
+    row.status = "verified"
+    row.points = points
+    row.amount_cny = amount_cny
+    row.remark = remark or row.remark
+    row.verified_at = datetime.utcnow()
+    db.commit()
+    return True, f"到账 {points} 积分"
+
+
+@router.get("/api/points/demupay/order/{order_no}")
+def query_demupay_order(
+    order_no: str,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """App 回前台后轮询这张单。
+
+    三件事：查网关状态 → 确认这单是本人的（防越权看别人订单）→
+    已付款但没收到推送时，这里直接补账（回调丢失的自愈路径）。
+    """
+    if not _enabled():
+        raise HTTPException(status_code=400, detail="在线支付暂未开放")
+
+    data = _sign_call("GET", f"/api/server/orders/{order_no}")
+    attach = {}
+    try:
+        attach = json.loads(data.get("attach") or "{}")
+    except Exception:
+        attach = {}
+    if int(attach.get("user_id") or 0) != user.id:
+        raise HTTPException(status_code=403, detail="订单不属于当前账户")
+
+    points = int(data.get("points") or attach.get("points") or 0)
+    amount_cny = round(int(data.get("amount_cents") or 0) / 100, 2)
+    credited = False
+    msg = ""
+
+    if data.get("status") == "delivered":
+        credited, msg = _credit_once(db, user.id, order_no, points, amount_cny,
+                                     data.get("product_name") or "")
+
+    return {
+        "order_no": order_no,
+        "status": data.get("status"),
+        "points": points,
+        "amount_cents": data.get("amount_cents"),
+        "push_status": data.get("push_status") or "",
+        "credited": credited,
+        "message": msg,
+        "balance": balance(db, user.id),
+    }
+
+
+@router.post("/api/points/demupay/notify")
+async def demupay_notify(request: Request, db: Session = Depends(get_db)):
+    """DemuPay 入账推送（服务间回调）。
+
+    验签失败一律 401：这条链路能动用户余额，宁可拒掉也不能放过伪造请求。
+    """
+    raw = await request.body()
+    sig = request.headers.get("x-demupay-signature") or ""
+    if not DEMUPAY_PUSH_SECRET:
+        raise HTTPException(status_code=503, detail="未配置推送密钥")
+    want = hmac.new(DEMUPAY_PUSH_SECRET.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(want, sig.lower()):
+        raise HTTPException(status_code=401, detail="验签失败")
+
+    try:
+        body = json.loads(raw.decode("utf-8"))
+        attach = json.loads(body.get("attach") or "{}")
+        user_id = int(attach.get("user_id") or 0)
+    except Exception:
+        raise HTTPException(status_code=400, detail="报文格式错误")
+    if user_id <= 0:
+        raise HTTPException(status_code=400, detail="缺少 user_id")
+
+    order_no = str(body.get("out_trade_no") or "")
+    points = int(body.get("points") or 0)
+    if not order_no or points <= 0:
+        raise HTTPException(status_code=400, detail="订单号或积分数不合法")
+
+    ok, msg = _credit_once(db, user_id, order_no, points,
+                           round(int(body.get("amount_cents") or 0) / 100, 2),
+                           body.get("product_name") or "")
+    return {"ok": True, "credited": ok, "message": msg, "balance": balance(db, user_id)}
+
+
+@router.get("/api/points/demupay/config")
+def demupay_config():
+    """给 App 判断「在线购买」按钮是否该显示。"""
+    return {"enabled": _enabled()}
