@@ -487,7 +487,7 @@ fun PointsPage(
                     TextField(
                         value = orderInput,
                         onValueChange = { v -> orderInput = v.trim().take(64) },
-                        label = "订单号（爱发电 / 微信·支付宝）",
+                        label = "订单号（爱发电 / 旧订单微信/支付宝）",
                         useLabelAsPlaceholder = true,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
