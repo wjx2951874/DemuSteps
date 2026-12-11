@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.rememberBringIntoViewRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -112,8 +114,9 @@ fun PointsPage(
     // C 版布局：获取积分三段切换 / 记录筛选 / 「积分记录 ›」跳转定位
     var payTab by remember { mutableStateOf(0) }
     var recordFilter by remember { mutableStateOf(0) }
-    var recordOffset by remember { mutableStateOf(0) }
     val pageScroll = rememberScrollState()
+    // 让「积分记录 ›」把记录区滚进视野，由 Compose 自己算偏移，不手搓坐标
+    val recordBring = rememberBringIntoViewRequester()
 
     // 支付宝直购（DemuPay）：套餐从后端拉，价格以服务端为准
     var skus by remember { mutableStateOf<List<DemuPaySku>>(emptyList()) }
@@ -288,8 +291,7 @@ fun PointsPage(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
-                                    val y = recordOffset.coerceAtLeast(0)
-                                    scope.launch { pageScroll.animateScrollTo(y) }
+                                    scope.launch { runCatching { recordBring.bringIntoView() } }
                                 }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
@@ -614,7 +616,7 @@ fun PointsPage(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onGloballyPositioned { c -> recordOffset = c.positionInParent().y.toInt() },
+                    .bringIntoViewRequester(recordBring),
             ) { GroupTitle("积分记录") }
             val timeline = buildList {
                 logs.forEach { l ->
