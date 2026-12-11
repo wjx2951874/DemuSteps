@@ -39,8 +39,8 @@ fun nowMillis(): Long = System.currentTimeMillis()
 /** 客户端版本号，服务端按它决定下发哪套配置 */
 fun clientVersionCode(): Int = BuildConfig.VERSION_CODE
 
-/** 今日日期 yyyy-MM-dd（自动化规则的锚点日期默认值） */
-fun todayDateString(): String = LocalDate.now().toString()
+/** 今日日期 yyyy-MM-dd（按北京时间，与后端计费口径一致） */
+fun todayDateString(): String = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString()
 
 /**
  * 打开外部链接（支付宝收银台等）。返回是否成功拉起，调用方据此决定是否走二维码兜底。

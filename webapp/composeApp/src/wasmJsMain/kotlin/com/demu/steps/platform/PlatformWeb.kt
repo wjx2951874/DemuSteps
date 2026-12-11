@@ -7,6 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.browser.window
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -14,22 +17,17 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 平台差异层（网页端实现），与 `android/app/.../platform/Platform.kt` 同包同签名。
  *
  * BuildConfig / Intent / R 资源 / java.time 在 wasmJs 下都不存在，这里给出浏览器等价物：
- * 时间走 JS Date，外链直接新标签页，教程截图在网页端不展示（只留图注）。
+ * 时间走 kotlinx-datetime（不碰 JS 互操作），外链直接新标签页，教程截图在网页端不展示（只留图注）。
  */
 
-private fun jsNow(): Double = js("Date.now()").unsafeCast<Double>()
-
-private fun jsToday(): String = js(
-    "(() => { const d = new Date(); const p = n => String(n).padStart(2, '0');" +
-        " return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })()"
-).unsafeCast<String>()
-
-fun nowMillis(): Long = jsNow().toLong()
+fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
 /** 网页端没有 Android versionCode；服务端按 0 走默认配置即可 */
 fun clientVersionCode(): Int = 0
 
-fun todayDateString(): String = jsToday()
+/** 与 APK 端一致，按北京时间算「今天」（自动化规则的锚点日期） */
+fun todayDateString(): String =
+    Clock.System.now().toLocalDateTime(TimeZone.of("Asia/Shanghai")).date.toString()
 
 @Composable
 fun rememberUrlOpener(): (String) -> Boolean = { url ->
