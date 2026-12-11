@@ -479,12 +479,34 @@ def admin_orders(
     if status in ("pending", "verified", "void"):
         q = q.filter(RechargeOrder.status == status)
     rows = q.order_by(RechargeOrder.id.desc()).limit(200).all()
+
+    # 订单行要给管理员看「是谁」，不是内部 id：本地表查不到就去 D1（账号数据在那边）
+    emails: dict[int, str] = {}
+    uids = {r.user_id for r in rows}
+    if uids:
+        for uid, email in db.query(User.id, User.email).filter(User.id.in_(uids)).all():
+            if email:
+                emails[uid] = email
+        missing = [u for u in uids if u not in emails]
+        if missing:
+            try:
+                from app import d1
+
+                for row in d1.query(
+                    "SELECT id, email FROM users WHERE id IN (" + ",".join("?" * len(missing)) + ")",
+                    missing,
+                ):
+                    emails[int(row["id"])] = row["email"]
+            except Exception:
+                pass
+
     return {
         "items": [
             {
                 "id": r.id,
                 "order_no": r.order_no,
                 "user_id": r.user_id,
+                "email": emails.get(r.user_id, ""),
                 "platform": r.platform,
                 "amount_cny": r.amount_cny,
                 "points": r.points,

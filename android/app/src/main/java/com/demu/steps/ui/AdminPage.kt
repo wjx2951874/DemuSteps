@@ -220,10 +220,10 @@ fun AdminPage(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    StatBox("用户", st.totalUsers.toString(), Modifier.weight(1f))
+                    StatBox("注册用户", st.totalUsers.toString(), Modifier.weight(1f))
                     StatBox("今日执行", st.todayExec.toString(), Modifier.weight(1f))
                     StatBox("累计执行", st.totalExec.toString(), Modifier.weight(1f))
-                    StatBox("平台积分", st.totalPoints.toString(), Modifier.weight(1f))
+                    StatBox("积分余额", st.totalPoints.toString(), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(14.dp))
             }
@@ -284,6 +284,7 @@ fun AdminPage(
                 },
             )
             Spacer(Modifier.height(14.dp))
+            SectionTitle("生成兑换码")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
@@ -342,6 +343,7 @@ fun AdminPage(
             Spacer(Modifier.height(14.dp))
 
             // ---------- 积分管理：订单核销 ----------
+            SectionTitle("订单核销")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                     if (!loaded) {
@@ -369,9 +371,21 @@ fun AdminPage(
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "用户 #${o.userId} · ${o.amountCny} 元 · 应得 ${o.points} 积分 · ${o.createdAt?.take(10) ?: ""}",
+                                        text = buildString {
+                                            append(o.email.ifBlank { "未知用户" })
+                                            append(" · ")
+                                            append(adminPlatformLabel(o.platform))
+                                            append(" · ")
+                                            append("${o.amountCny} 元 / ${o.points} 积分")
+                                        },
                                         style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                    )
+                                    Text(
+                                        text = adminTime(o.createdAt) +
+                                            (if (o.status == "pending" && adminExpired(o.createdAt)) " · 已超时" else ""),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
                                     )
                                 }
                                 if (o.status == "pending") {
@@ -514,7 +528,7 @@ fun AdminPage(
                             modifier = Modifier.padding(12.dp),
                         )
                     } else {
-                        records.forEach { r ->
+                        records.sortedByDescending { it.createdAt.orEmpty() }.forEach { r ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -537,9 +551,9 @@ fun AdminPage(
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "${r.email} · ${r.steps}步 · ${sourceLabel(r.source)}" +
+                                        text = "${r.email} · ${r.steps} 步 · ${sourceLabel(r.source)}" +
                                             (r.ruleName?.let { " · $it" } ?: "") +
-                                            " · ${r.createdAt?.take(10) ?: ""}",
+                                            " · ${adminTime(r.createdAt)}",
                                         style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                     )
@@ -639,6 +653,40 @@ fun AdminPage(
             primaryText = "关闭",
             onPrimary = { trialOpen = false },
         )
+    }
+}
+
+/** 后台列表的时间统一成「MM-dd HH:mm」——只显示日期看不出先后，用户会以为顺序是乱的 */
+internal fun adminTime(raw: String?): String {
+    val v = raw.orEmpty().trim()
+    if (v.isBlank()) return "-"
+    val core = v.replace("T", " ")
+    return if (core.length >= 16) core.substring(5, 16) else core
+}
+
+/** 平台来源写成中文，别直接甩 demupay / afdian */
+internal fun adminPlatformLabel(platform: String): String = when (platform.lowercase()) {
+    "demupay" -> "支付宝"
+    "afdian" -> "爱发电"
+    "manual" -> "手动登记"
+    "legacy" -> "老订单"
+    else -> platform.ifBlank { "未知来源" }
+}
+
+/** pending 单超过 30 分钟就是支付超时了，后台不该继续当「待处理」看 */
+internal fun adminExpired(raw: String?): Boolean {
+    val v = raw.orEmpty().trim()
+    if (v.isBlank()) return false
+    return try {
+        val t = java.time.OffsetDateTime.parse(v)
+        java.time.Duration.between(t, java.time.OffsetDateTime.now()).toMinutes() >= 30
+    } catch (_: Exception) {
+        try {
+            val t = java.time.LocalDateTime.parse(v.replace(" ", "T").take(19))
+            java.time.Duration.between(t, java.time.LocalDateTime.now()).toMinutes() >= 30
+        } catch (_: Exception) {
+            false
+        }
     }
 }
 

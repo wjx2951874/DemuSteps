@@ -232,13 +232,13 @@ fun AdminUsersScreen(
                 LoadingRow("读取用户列表")
             } else {
                 Text(
-                    text = "共 ${users.size} 个用户" + if (loading) " · 刷新中" else "",
+                    text = "共 ${users.size} 个用户 · 最新注册在前" + if (loading) " · 刷新中" else "",
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                     modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                 )
             }
-            users.forEach { u ->
+            users.sortedByDescending { it.createdAt.orEmpty() }.forEach { u ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -292,7 +292,8 @@ fun AdminUsersScreen(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "${u.points} 积分 · 执行 ${u.execCount} 次",
+                                text = "${u.points} 积分 · 执行 ${u.execCount} 次" +
+                                    (u.createdAt?.takeIf { it.isNotBlank() }?.let { " · 注册 ${adminTime(it)}" } ?: ""),
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f),
                             )
