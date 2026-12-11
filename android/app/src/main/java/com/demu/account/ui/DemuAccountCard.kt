@@ -46,8 +46,6 @@ data class DemuProfile(
     /** 上一次使用的头像（恢复上次头像用）；无历史为 null */
     val avatarPrevious: String? = null,
     val createdAt: String = "",
-    val vip: Boolean = false,
-    val vipExpire: Long = 0L,
 ) {
     val displayName: String get() = nickname.ifBlank { username.ifBlank { email.ifBlank { "Demu 账户" } } }
 }

@@ -91,7 +91,6 @@ fun DemuAccountPage(
     onLogout: () -> Unit,
     onUpdateNickname: ((String) -> Unit)? = null,
     onPickAvatar: (() -> Unit)? = null,
-    onActivate: (() -> Unit)? = null,
     /** 发送换绑邮箱验证码：target="old" 发到当前邮箱、"new" 发到 newEmail；成功返回提示文案，失败抛异常 */
     onSendEmailCode: (suspend (target: String, newEmail: String) -> String)? = null,
     /** 提交换绑：oldCode 旧邮箱验证码 + newCode 新邮箱验证码 + newEmail；成功返回最新资料，失败抛异常 */
@@ -183,37 +182,6 @@ fun DemuAccountPage(
                     }
                     AccountInfoRow("用户名", profile.username.ifBlank { "-" })
                     AccountInfoRow("注册时间", profile.createdAt.replace("T", " ").take(16).ifBlank { "-" })
-                }
-            }
-
-            if (onActivate != null) {
-                Spacer(Modifier.height(12.dp))
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                        Text(
-                            text = if (profile.vip && profile.vipExpire > 0)
-                                "会员 · 有效期至 ${demuFormatDate(profile.vipExpire)}"
-                            else "会员 · 未开通",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (profile.vip) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (profile.vip && profile.vipExpire > 0)
-                                "剩余 ${demuDaysLeft(profile.vipExpire)}，续期在当前到期时间上叠加"
-                            else "激活后可用云端课表备份与换机恢复",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        TextButton(
-                            text = if (profile.vip) "续期 / 输入激活码" else "输入激活码激活",
-                            onClick = onActivate,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                 }
             }
 
@@ -935,30 +903,6 @@ fun DemuAccountAvatar(
 
 /** 头像解码：APK 用 BitmapFactory，网页用 skia；失败返回 null 走默认图标 */
 private fun demuDecodeAvatar(url: String): ImageBitmap? = PlatformHooks.decodeImage(url)
-
-internal fun demuFormatDate(epochSec: Long): String {
-    if (epochSec <= 0) return "—"
-    val days = epochSec / 86400L
-    val z = days + 719468L
-    val era = (if (z >= 0) z else z - 146096L) / 146097L
-    val doe = z - era * 146097L
-    val yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L
-    val y = yoe + era * 400L
-    val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
-    val mp = (5L * doy + 2L) / 153L
-    val d = doy - (153L * mp + 2L) / 5L + 1L
-    val m = mp + if (mp < 10L) 3L else -9L
-    val year = y + if (m <= 2L) 1L else 0L
-    return "$year-${demuPad2(m.toInt())}-${demuPad2(d.toInt())}"
-}
-
-internal fun demuDaysLeft(epochSec: Long): String {
-    val diff = epochSec - com.demu.steps.ui.PlatformHooks.nowMillis() / 1000L
-    if (diff <= 0) return "已到期"
-    return "${(diff / 86400L).toInt()} 天"
-}
-
-private fun demuPad2(value: Int): String = if (value < 10) "0$value" else "$value"
 
 /**
  * 设置页账户入口卡：Steps 当前样式（48dp 头像 + 昵称 17sp SemiBold +
