@@ -64,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -282,10 +283,17 @@ fun PointsPage(
 
             // ---------- 获取积分：支付宝 / 爱发电 / 兑换码（分段切换，一次只显示一张） ----------
             GroupTitle("获取积分")
+            val segColors = TabRowDefaults.tabRowColors(
+                backgroundColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.06f),
+                contentColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.72f),
+                selectedBackgroundColor = MiuixTheme.colorScheme.primary,
+                selectedContentColor = Color.White,
+            )
             TabRow(
                 tabs = listOf("支付宝", "爱发电", "兑换码"),
                 selectedTabIndex = payTab,
                 onTabSelected = { payTab = it },
+                colors = segColors,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
@@ -302,10 +310,6 @@ fun PointsPage(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (recommend) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
-                                            else Color.Transparent
-                                        )
                                         .clickable(enabled = !buying) { selectedSkuId = sku.id }
                                         .padding(vertical = 10.dp, horizontal = 10.dp),
                                 ) {
@@ -352,13 +356,6 @@ fun PointsPage(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                "积分怎么花：绑定一个 Zepp 号 5 积分，之后每个号每天 1 积分（含当天 25 次）。30 积分 ≈ 绑 1 个号刷 25 天，或同时绑 6 个号。",
-                                fontSize = 11.sp,
-                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                             Spacer(Modifier.height(12.dp))
                             val current = skus.firstOrNull { it.id == selectedSkuId }
                             Button(
@@ -635,6 +632,7 @@ fun PointsPage(
                         tabs = listOf("全部", "充值", "消费"),
                         selectedTabIndex = recordFilter,
                         onTabSelected = { recordFilter = it },
+                        colors = segColors,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp),
