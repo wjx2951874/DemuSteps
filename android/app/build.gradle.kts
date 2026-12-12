@@ -61,8 +61,9 @@ android {
         // 52 = 0.6.48-beta：设置页合并版本号与检测更新；交流群弹窗群号旁加「打开」一键跳转 QQ；移除崩溃日志入口
         // 53 = 0.6.49-beta：群「打开」改用后端返回的 HTTP 群链接，不再走 mqqapi scheme 闪退
         // 54 = 0.6.50-beta：修复外链打不开：resolveActivity 校验、无应用兜底复制链接、Manifest 补浏览器可见性
-        versionCode = 54
-        versionName = "0.6.50-beta"
+        // 55 = 0.6.51-beta：群弹窗按钮分层（打开主色/复制中性），复制按钮补「已复制」toast 反馈
+        versionCode = 55
+        versionName = "0.6.51-beta"
     }
 
     signingConfigs {
