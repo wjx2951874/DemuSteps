@@ -42,10 +42,6 @@ import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
 import com.demu.steps.data.RemoteConfig
 import com.demu.steps.api.ApiException
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import com.demu.steps.api.unauthorized
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -522,16 +518,6 @@ private fun UserActionSheet(
         }
     }
 
-    val roleLabel = when (currentRole) {
-        "super" -> "超级管理员"
-        "admin" -> "管理员"
-        else -> "普通用户"
-    }
-    val roleColor = when (currentRole) {
-        "super" -> Color(0xFFFF6B00)
-        "admin" -> MiuixTheme.colorScheme.primary
-        else -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-    }
     val displayName = user.nickname?.takeIf { it.isNotBlank() }
         ?: user.username?.takeIf { it.isNotBlank() }
         ?: user.email
@@ -567,14 +553,7 @@ private fun UserActionSheet(
                 )
             }
             Spacer(Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(roleColor.copy(alpha = 0.13f))
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
-            ) {
-                Text(text = roleLabel, fontSize = 11.sp, color = roleColor, maxLines = 1)
-            }
+            AdminRoleBadge(currentRole)
         }
         Spacer(Modifier.height(14.dp))
 
@@ -920,109 +899,6 @@ private fun RowDivider() {
     )
 }
 
-private fun _p(o: JsonObject?, k: String): String =
-    (o?.get(k) as? JsonPrimitive)?.contentOrNull ?: ""
-
-private fun _obj(o: JsonObject?, k: String): JsonObject? = o?.get(k) as? JsonObject
-private fun _arr(o: JsonObject?, k: String): JsonArray? = o?.get(k) as? JsonArray
-
-/** 把 overview JSON 拼成一段可读档案（纯文本，方便管理员一眼看全） */
-private fun buildUserReport(root: JsonObject): String {
-    val sb = StringBuilder()
-    val u = _obj(root, "user")
-    sb.append("【身份】\n")
-    sb.append("@").append(_p(u, "username").ifBlank { "-" }).append(" · ").append(_p(u, "email")).append("\n")
-    sb.append("昵称 ").append(_p(u, "nickname").ifBlank { "-" }).append("\n")
-    sb.append("角色 ").append(when (_p(u, "role")) {
-        "super" -> "超级管理员"; "admin" -> "管理员"; else -> "普通用户"
-    }).append(" · 状态 ").append(_p(u, "status"))
-        .append(" · 注册 ").append(_p(u, "created_at")).append("\n")
-
-    val pt = _obj(root, "points")
-    sb.append("\n【积分】\n余额 ").append(_p(pt, "balance"))
-        .append(" · 累计充值 ").append(_p(pt, "total_recharged"))
-        .append(" · 试用已发 ").append(if (_p(pt, "trial_granted") == "true") "是" else "否").append("\n")
-
-    _obj(root, "trial")?.let { t ->
-        sb.append("\n【风控试用】\n")
-        sb.append("评分 ").append(_p(t, "score")).append(" · 处置 ").append(_p(t, "tier"))
-            .append(" · 邮箱 ").append(_p(t, "email")).append("\n")
-        sb.append("设备 ").append(_p(t, "device").ifBlank { "-" })
-            .append(" · IP段 ").append(_p(t, "ip").ifBlank { "-" })
-            .append(" · Zepp指纹 ").append(_p(t, "zepp_fp").ifBlank { "-" }).append("\n")
-        sb.append("原因 ").append(_p(t, "reasons").ifBlank { "-" }).append("\n")
-        sb.append("待补发 ").append(_p(t, "deferred_points"))
-            .append(" · 已补 ").append(if (_p(t, "deferred_granted") == "true") "是" else "否")
-            .append(" · 判定时间 ").append(_p(t, "created_at")).append("\n")
-    }
-
-    sb.append("\n【绑定账号】\n")
-    val accs = _arr(root, "accounts")
-    if (accs == null || accs.isEmpty()) sb.append("无\n")
-    else accs.forEach { e ->
-        val a = e as? JsonObject ?: return@forEach
-        sb.append("#").append(_p(a, "id")).append(" ").append(_p(a, "note").ifBlank { "未命名" })
-            .append(" · ").append(_p(a, "zepp")).append(" · 指纹 ").append(_p(a, "fp").ifBlank { "-" }).append("\n")
-        sb.append("   范围 ").append(_p(a, "rand")).append(" · 已收首刷费 ").append(_p(a, "paid_days")).append(" 次")
-            .append(" · 今日 ").append(_p(a, "today_count")).append(" 次")
-            .append(if (_p(a, "today_charged") == "true") "（今日已收首刷费）" else "").append("\n")
-        sb.append("   累计成功 ").append(_p(a, "total_success")).append(" 次 · 绑定 ").append(_p(a, "created_at")).append("\n")
-    }
-
-    sb.append("\n【自动化】\n")
-    val rules = _arr(root, "rules")
-    if (rules == null || rules.isEmpty()) sb.append("无\n")
-    else rules.forEach { e ->
-        val r = e as? JsonObject ?: return@forEach
-        sb.append(_p(r, "name")).append(" · ").append(if (_p(r, "enabled") == "true") "启用" else "停用")
-            .append(" · ").append(_p(r, "at")).append(" · ").append(_p(r, "frequency"))
-            .append(" · 账号 ").append(_p(r, "accounts"))
-            .append(" · 上次 ").append(_p(r, "last_run").ifBlank { "-" }).append("\n")
-    }
-
-    sb.append("\n【最近执行】\n")
-    val steps = _arr(root, "steps")
-    if (steps == null || steps.isEmpty()) sb.append("无\n")
-    else steps.forEach { e ->
-        val l = e as? JsonObject ?: return@forEach
-        sb.append(_p(l, "at").takeLast(8)).append(" ").append(_p(l, "account"))
-            .append(" ").append(_p(l, "steps")).append(" 步 ")
-            .append(if (_p(l, "ok") == "true") "成功" else "失败")
-            .append(" · ").append(_p(l, "source"))
-            .append(" ").append(_p(l, "msg")).append("\n")
-    }
-
-    sb.append("\n【积分流水】\n")
-    val logs = _arr(root, "point_logs")
-    if (logs == null || logs.isEmpty()) sb.append("无\n")
-    else logs.forEach { e ->
-        val l = e as? JsonObject ?: return@forEach
-        val d = _p(l, "delta")
-        sb.append(if (d.startsWith("-")) d else "+$d").append(" ").append(_p(l, "reason"))
-            .append(" · ").append(_p(l, "ref")).append(" · ").append(_p(l, "at").takeLast(8)).append("\n")
-    }
-
-    sb.append("\n【充值订单】\n")
-    val orders = _arr(root, "orders")
-    if (orders == null || orders.isEmpty()) sb.append("无\n")
-    else orders.forEach { e ->
-        val o = e as? JsonObject ?: return@forEach
-        sb.append(_p(o, "amount")).append(" 元 → ").append(_p(o, "points")).append(" 分 · ")
-            .append(_p(o, "status")).append(" · ").append(_p(o, "order_no").take(12)).append("…\n")
-    }
-
-    sb.append("\n【快捷指令令牌】\n")
-    val tokens = _arr(root, "tokens")
-    if (tokens == null || tokens.isEmpty()) sb.append("无\n")
-    else tokens.forEach { e ->
-        val t = e as? JsonObject ?: return@forEach
-        sb.append(_p(t, "label")).append(if (_p(t, "revoked") == "true") "（已吊销）" else "")
-            .append(" · 最近使用 ").append(_p(t, "last_used").ifBlank { "-" }).append("\n")
-    }
-
-    _p(root, "d1_note").takeIf { it.isNotBlank() }?.let { sb.append("\n⚠ ").append(it).append("\n") }
-    return sb.toString().trim()
-}
 
 @Composable
 private fun InfoLine(left: String, right: String) {
@@ -1094,5 +970,23 @@ fun AdminEntryCard(title: String, subtitle: String = "", onClick: () -> Unit) {
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+/** 角色标签：super 橙、admin 品牌蓝、普通用户灰；面板与用户档案共用同一套配色 */
+@Composable
+fun AdminRoleBadge(role: String, modifier: Modifier = Modifier) {
+    val (label, color) = when (role) {
+        "super" -> "超级管理员" to Color(0xFFFF6B00)
+        "admin" -> "管理员" to MiuixTheme.colorScheme.primary
+        else -> "普通用户" to MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.13f))
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+    ) {
+        Text(label, fontSize = 11.sp, color = color, maxLines = 1)
     }
 }
