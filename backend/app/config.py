@@ -23,3 +23,9 @@ GROUP_CHAT_NO = os.getenv("DEMU_GROUP_CHAT_NO", "370266741")
 GROUP_BOT_TOKEN = os.getenv("DEMU_GROUP_BOT_TOKEN", "")
 # 群邀请链接（jq.qq.com/?k=... 短链）；空串时回退按群号拼官方加群落地页
 GROUP_JOIN_URL = os.getenv("DEMU_GROUP_JOIN_URL", "").strip()
+
+# QQ 机器人后端内部接口（服务间 HMAC 签名调用）；base/secret 为空表示未配置
+QQBOT_BASE_URL = os.getenv("DEMU_QQBOT_BASE_URL", "").strip()
+QQBOT_SERVICE_ID = os.getenv("DEMU_STEPS_SERVICE_ID", "demu-steps")
+QQBOT_KEY_ID = os.getenv("DEMU_STEPS_KEY_ID", "")
+QQBOT_SECRET = os.getenv("DEMU_STEPS_SECRET", "")

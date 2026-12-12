@@ -107,6 +107,25 @@ data class GroupJoinOut(
     val notice: String = "",
 )
 
+@Serializable
+data class GroupBindingItem(
+    val id: Int = 0,
+    @SerialName("masked_qq") val maskedQq: String = "",
+    val last4: String = "",
+    @SerialName("bound_at") val boundAt: String? = null,
+    @SerialName("group_id") val groupId: Int? = null,
+)
+
+@Serializable
+data class GroupBindingOut(
+    val binding: GroupBindingItem? = null,
+)
+
+@Serializable
+data class GroupUnbindOut(
+    val ok: Boolean = false,
+)
+
 // ---------- 平台管理（管理员） ----------
 
 @Serializable
