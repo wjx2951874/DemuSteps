@@ -1140,6 +1140,12 @@ const Home = {
         try { groupInfo.value = await bizReq("get", "/api/group/join"); } catch (e) { toast(e.message); }
       }
     }
+    function openQqGroup() {
+      const no = groupInfo.value.group_no || '370266741';
+      // 先尝试拉起 QQ 加群；未装/非移动端时延时回退浏览器加群页
+      window.location.href = 'mqqapi://joinChat/joinChat?groupUin=' + no;
+      setTimeout(() => { window.location.href = 'https://qm.qq.com/'; }, 600);
+    }
     function copyText(t) {
       if (!t) return;
       const done = () => toast("已复制");
@@ -1238,7 +1244,7 @@ const Home = {
       profileDlg, themeDlg, pwdDlg, emailDlg, guideDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail,
       showGuideBanner, dismissGuideBanner, openGuide,
-      groupDlg, groupInfo, openGroup, copyText };
+      groupDlg, groupInfo, openGroup, openQqGroup, copyText };
   },
   template: `
     <div class="page">
@@ -1498,6 +1504,7 @@ const Home = {
               <div class="menu-s" style="margin-bottom:6px">QQ 群号</div>
               <div style="display:flex;align-items:center;gap:10px">
                 <div style="flex:1;font-size:20px;font-weight:600;letter-spacing:1px">{{ groupInfo.group_no || '370266741' }}</div>
+                <van-button size="small" type="primary" @click="openQqGroup">打开</van-button>
                 <van-button size="small" plain type="primary" @click="copyText(groupInfo.group_no || '370266741')">复制</van-button>
               </div>
             </div>

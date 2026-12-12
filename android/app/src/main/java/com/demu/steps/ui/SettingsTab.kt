@@ -2,36 +2,27 @@ package com.demu.steps.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -54,7 +45,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -63,7 +53,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
@@ -144,11 +133,6 @@ fun SettingsTab(
     var nicknameInput by remember { mutableStateOf("") }
     var savingNickname by remember { mutableStateOf(false) }
 
-    // 崩溃日志（存在时设置页才显示入口）
-    var crashPage by remember { mutableStateOf(false) }
-    var crashText by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { crashText = PlatformHooks.readCrash() }
-
     // 官方交流群：群号 + 专属入群口令（登录后惰性生成）
     var groupDlg by remember { mutableStateOf(false) }
     var groupInfo by remember { mutableStateOf<GroupJoinOut?>(null) }
@@ -157,15 +141,14 @@ fun SettingsTab(
     var updateChecking by remember { mutableStateOf(false) }
     var updateLatest by remember { mutableStateOf<JsonObject?>(null) }
     // 二级页走独立窗口：主界面顶栏/底栏不再隐藏（隐藏即重排，退出时就是那一下闪）
-    LaunchedEffect(accountPage, adminPage, pointsPage, crashPage) {
-        onSubPageChange(accountPage || adminPage || pointsPage || crashPage)
+    LaunchedEffect(accountPage, adminPage, pointsPage) {
+        onSubPageChange(accountPage || adminPage || pointsPage)
     }
     // 系统返回：二级页返回列表，不直接退出应用
-    DemuBackHandler(enabled = accountPage || adminPage || pointsPage || crashPage) {
+    DemuBackHandler(enabled = accountPage || adminPage || pointsPage) {
         if (accountPage) accountPage = false
         if (adminPage) adminPage = false
         if (pointsPage) pointsPage = false
-        if (crashPage) crashPage = false
     }
 
     val sScroll = rememberScrollState()
@@ -257,7 +240,6 @@ fun SettingsTab(
         }
     }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val crashScroll = MiuixScrollBehavior()
     val accountScroll = MiuixScrollBehavior()
     // 滚动 tick：只服务液态玻璃 backdrop 重录；非液态模式短路，避免每帧整屏重绘
     LaunchedEffect(sScroll, barStyle) {
@@ -337,6 +319,7 @@ fun SettingsTab(
             label = "QQ 群号",
             value = groupNo,
             onCopy = { PlatformHooks.copyText(groupNo) },
+            onOpen = { openQqGroup() },
         )
         Spacer(Modifier.height(12.dp))
         if (token == null) {
@@ -374,6 +357,11 @@ fun SettingsTab(
         PlatformHooks.openUrl(url)
     }
 
+    /** 一键拉起 QQ 加群（QQ 未安装时由系统层回退浏览器） */
+    fun openQqGroup() {
+        PlatformHooks.openUrl("mqqapi://joinChat/joinChat?groupUin=370266741")
+    }
+
     /** 拉取服务端最新版本并与本地版本号比对，有新版弹更新提示 */
     fun checkUpdate() {
         if (updateChecking) return
@@ -395,62 +383,7 @@ fun SettingsTab(
         }
     }
 
-    // ---------- 崩溃日志页（真机闪退后无需 adb 即可看到堆栈） ----------
-    if (crashPage) {
-        // 二级页统一走独立窗口：主界面不隐藏顶栏/底栏，退出时不整页重排
-        SubPageWindow(show = true, onDismiss = { crashPage = false }) {
-        Scaffold(
-            containerColor = MiuixTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxSize().nestedScroll(crashScroll.nestedScrollConnection),
-            topBar = {
-                TopAppBar(
-                    largeTitle = "崩溃日志",
-                    scrollBehavior = crashScroll,
-                    title = "崩溃日志",
-                    navigationIcon = { MiuixBackButton(onClick = { crashPage = false }) },
-                )
-            },
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp),
-            ) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(360.dp)
-                            .verticalScroll(rememberScrollState())
-                            .horizontalScroll(rememberScrollState())
-                            .padding(12.dp),
-                    ) {
-                        Text(text = crashText ?: "暂无崩溃记录", fontSize = 11.sp)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = { PlatformHooks.copyText(crashText.orEmpty()) },
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.weight(1f),
-                    ) { Text("复制全部") }
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = {
-                            PlatformHooks.clearCrash()
-                            crashText = null
-                            crashPage = false
-                        },
-                        colors = ButtonDefaults.buttonColors(),
-                        modifier = Modifier.weight(1f),
-                    ) { Text("清除") }
-                }
-            }
-        }
-        }
-    } else if (adminPage && token != null && me?.isAdmin == true) {
+    if (adminPage && token != null && me?.isAdmin == true) {
         SubPageWindow(show = true, onDismiss = { adminPage = false }) {
         AdminPage(
             token = token,
@@ -640,13 +573,8 @@ fun SettingsTab(
         GroupTitle("关于")
         Card(modifier = Modifier.fillMaxWidth()) {
             ArrowPreference(
-                title = "版本号",
-                summary = PlatformHooks.versionName,
-                onClick = {},
-            )
-            ArrowPreference(
                 title = "检测更新",
-                summary = if (updateChecking) "正在检查…" else null,
+                summary = if (updateChecking) "正在检查…" else PlatformHooks.versionName,
                 onClick = { checkUpdate() },
             )
             ArrowPreference(
@@ -667,13 +595,6 @@ fun SettingsTab(
                 title = "Demu 统一账户服务协议",
                 onClick = { browse("https://step.handemu.com/legal/account") },
             )
-            if (crashText != null) {
-                ArrowPreference(
-                    title = "崩溃日志",
-                    summary = "上次崩溃的堆栈，点开可复制反馈",
-                    onClick = { crashPage = true },
-                )
-            }
         }
         Spacer(Modifier.height(24.dp))
 
@@ -736,13 +657,14 @@ private fun InfoRow(title: String, value: String) {
     }
 }
 
-/** 交流群弹窗里的一行：标签 + 值 + 复制按钮 */
+/** 交流群弹窗里的一行：标签 + 值 + 复制按钮（可选“打开”按钮一键跳转 QQ） */
 @Composable
 private fun GroupInfoRow(
     label: String,
     value: String,
     copyable: Boolean = true,
     onCopy: () -> Unit,
+    onOpen: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -758,6 +680,12 @@ private fun GroupInfoRow(
                 value,
                 style = MiuixTheme.textStyles.body1,
                 color = MiuixTheme.colorScheme.onBackground,
+            )
+        }
+        if (onOpen != null) {
+            TextButton(
+                text = "打开",
+                onClick = onOpen,
             )
         }
         TextButton(

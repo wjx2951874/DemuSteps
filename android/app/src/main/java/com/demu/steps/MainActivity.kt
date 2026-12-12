@@ -88,7 +88,16 @@ class MainActivity : ComponentActivity() {
         }
         DemuHooks.toast = { msg -> PlatformHooks.toast(msg) }
         PlatformHooks.openUrl = { url ->
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            val launched = runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                true
+            }.getOrDefault(false)
+            // 非 http(s) 的 scheme（如 mqqapi:// 拉起 QQ）拉不起来时，回退浏览器打开
+            if (!launched && !url.startsWith("http")) {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://qm.qq.com/")))
+                }
+            }
         }
         PlatformHooks.copyText = { text ->
             val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
