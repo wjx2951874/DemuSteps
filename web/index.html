@@ -219,13 +219,15 @@
   .detail-fail { margin-top: 6px; padding: 10px 12px; background: #fff3f4; color: var(--err);
     border-radius: 10px; font-size: 12px; line-height: 1.6; word-break: break-all; }
 
-  .admin-card { background: var(--card); margin: 0 16px 10px; border-radius: 16px; padding: 14px 16px;
-    box-shadow: 0 2px 10px rgba(23,43,90,.05); }
+  /* ===== 管理后台 ===== */
+  .admin-card { background: var(--card); margin: 0 16px 12px; border-radius: 18px; padding: 16px;
+    box-shadow: 0 2px 12px rgba(23,43,90,.06); }
   .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .stat-box { background: var(--bg); border-radius: 12px; padding: 14px 10px; text-align: center; }
-  .stat-num { font-size: 22px; font-weight: 700; color: var(--primary); }
+  .stat-box { background: var(--bg); border-radius: 14px; padding: 14px 10px; text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 700; color: var(--brand); }
   .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .admin-card h3 { margin: 0 0 12px; font-size: 15px; }
+  .admin-card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--text); }
+  .admin-card h3 + .empty, .admin-card > .empty { padding: 18px 0; }
   .notice-bar { margin: 10px 16px 0; background: rgba(27,126,247,.08); color: var(--brand);
     border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.5; display: flex; gap: 6px; align-items: flex-start; }
   .guide-banner { margin: 10px 16px 0; background: rgba(27,126,247,.10); border-radius: 14px; padding: 12px 12px;
@@ -253,13 +255,72 @@
   .bind-line { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.7; }
 
 
-  .gen-result { margin-top: 10px; padding: 10px; background: #f7f9fc; border-radius: 10px;
+  .gen-result { margin-top: 12px; padding: 12px; background: var(--bg); border-radius: 12px;
     font-size: 12px; color: var(--brand); word-break: break-all; line-height: 1.7; }
-  .code-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0;
-    border-bottom: 1px solid #f2f4f7; font-size: 13px; }
-  .code-item:last-child { border-bottom: none; }
+  .code-item, .adm-item { display: flex; align-items: center; gap: 10px; padding: 12px 0;
+    border-bottom: 1px solid rgba(0,0,0,.05); font-size: 13px; }
+  .code-item:last-child, .adm-item:last-child { border-bottom: none; }
   .code-item .c { font-family: ui-monospace, Menlo, monospace; font-weight: 600; letter-spacing: .5px; }
   .tag-unused { color: var(--ok); } .tag-used { color: var(--brand); } .tag-disabled { color: var(--muted); }
+  .adm-tag { display: inline-flex; align-items: center; font-size: 11px; line-height: 18px;
+    padding: 0 8px; border-radius: 9px; font-weight: 500; white-space: nowrap; }
+  .adm-tag--ok { color: var(--ok); background: rgba(7,193,96,.12); }
+  .adm-tag--brand { color: var(--brand); background: rgba(27,126,247,.12); }
+  .adm-tag--muted { color: var(--muted); background: rgba(0,0,0,.06); }
+  .adm-tag--err { color: var(--err); background: rgba(238,10,36,.10); }
+  .adm-select { appearance: none; -webkit-appearance: none; background-color: var(--bg);
+    border: 1px solid rgba(0,0,0,.06); border-radius: 10px; padding: 8px 28px 8px 12px;
+    font-size: 13px; color: var(--text); min-width: 96px; cursor: pointer;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M3 4.5 6 7.5 9 4.5' stroke='%238a8f99' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat: no-repeat; background-position: right 10px center; }
+  .adm-select option { background: var(--card); color: var(--text); }
+  .admin-card .van-button--small, .admin-card .van-button--mini { border-radius: 10px; }
+  .adm-filter { display: flex; gap: 8px; margin-bottom: 10px; }
+  .adm-filter .van-field { flex: 1; }
+  .adm-actions { display: flex; gap: 8px; margin-bottom: 10px; }
+  .adm-actions .van-button:last-child { margin-left: auto; }
+  .adm-info { margin-top: 10px; background: var(--bg); border-radius: 10px; padding: 8px 12px; font-size: 12px; color: var(--muted); }
+  .adm-more { text-align: center; margin-top: 8px; }
+  .code-item .main, .adm-item .main { flex: 1; min-width: 0; }
+  .code-item .title, .adm-item .title { font-size: 14px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .code-item .sub, .adm-item .sub { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+  .adm-popup-head { display: flex; align-items: flex-start; gap: 10px; padding: 16px 16px 8px; }
+  .adm-popup-head-main { flex: 1; min-width: 0; }
+  .adm-popup-title { font-size: 17px; font-weight: 700; color: var(--text); }
+  .adm-popup-sub { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+  .adm-popup-close { flex: none; margin-top: 2px; color: var(--muted); padding: 4px; }
+  .adm-role-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .adm-tip { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+  .adm-danger-btn { margin-top: 10px; }
+  .adm-points-head { display: flex; align-items: baseline; gap: 10px; }
+  .adm-points-balance { font-size: 26px; font-weight: 700; color: var(--brand); }
+  .adm-points-meta { font-size: 12px; color: var(--muted); }
+  .adm-line { display: flex; gap: 8px; align-items: center; }
+  .adm-line + .adm-line { margin-top: 8px; }
+  .adm-line .van-field { flex: 1; }
+  .adm-subform { border-top: 1px solid rgba(0,0,0,.06); margin-top: 12px; padding-top: 12px; }
+  .adm-subform .van-button { margin-top: 8px; }
+  .adm-checkbox { margin: 6px 14px 6px 0; font-size: 13px; }
+  .adm-check-group { margin-top: 6px; }
+  .adm-item-ops { display: flex; gap: 6px; flex-shrink: 0; }
+  .adm-delta { font-weight: 600; }
+  .adm-delta--pos { color: var(--ok); }
+  .adm-delta--neg { color: var(--err); }
+  .adm-param-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .adm-param-label { flex: 1; font-size: 13px; color: var(--text); }
+  .adm-param-field { max-width: 110px; }
+  .adm-param-field--wide { max-width: 200px; }
+  .adm-section-gap { margin-top: 14px; }
+  .adm-flag { margin-bottom: 12px; }
+  .adm-flag-row { display: flex; align-items: center; gap: 8px; }
+  .adm-flag-row + .adm-flag-row { margin-top: 4px; }
+  .adm-field-gap { margin-top: 8px; }
+  .adm-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .adm-card-head h3 { margin: 0; }
+  .stats-grid--2 { grid-template-columns: repeat(2, 1fr); }
+  .adm-block-btn { border-radius: 12px; margin-top: 10px; }
+  .adm-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .adm-msg-err { font-size: 12px; color: var(--err); margin-top: 2px; }
 
   @media (min-width: 820px) {
     .van-tabbar, .van-tabbar--fixed { max-width: 720px !important; left: 50% !important; right: auto !important;
@@ -2384,7 +2445,7 @@ const Admin = {
       catch (e) { toast(e.message); } finally { trialLoading.value = false; }
     }
     const tierText = (t) => ({ full: "放行", defer: "延迟补发", denied: "拒绝" }[t] || t || "—");
-    const tierClass = (t) => ({ full: "tag-used", defer: "tag-unused", denied: "tag-disabled" }[t] || "tag-disabled");
+    const tierClass = (t) => ({ full: "adm-tag--brand", defer: "adm-tag--ok", denied: "adm-tag--err" }[t] || "adm-tag--muted");
 
     // ---------- 积分规则文案 ----------
     async function loadRules() {
@@ -2495,42 +2556,42 @@ const Admin = {
               <div class="stat-box"><div class="stat-num">{{ stats.today_success }}</div><div class="stat-label">今日成功</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.total_exec }}</div><div class="stat-label">累计执行</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.success_exec }}</div><div class="stat-label">成功次数</div></div>
-              <div class="stat-box"><div class="stat-num">{{ stats.total_points }}</div><div class="stat-label">平台积分余额</div></div>
+              <div class="stat-box"><div class="stat-num">{{ stats.total_points }}</div><div class="stat-label">平台余额</div></div>
               <div class="stat-box"><div class="stat-num">{{ stats.admin_users }}</div><div class="stat-label">管理员数</div></div>
             </div>
-            <div style="font-size:12px;color:var(--muted);margin-top:10px">当前身份：{{ roleText(myRole) }}</div>
+            <div class="adm-info">当前身份：{{ roleText(myRole) }}</div>
           </div>
         </van-tab>
 
         <van-tab title="用户">
           <div class="admin-card">
-            <div style="display:flex;gap:8px;margin-bottom:10px">
-              <van-field v-model="userQ" placeholder="搜索邮箱 / 昵称 / 用户名" clearable style="flex:1" @keyup.enter="loadUsers(1)" />
-              <select v-model="userStatus" @change="loadUsers(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+            <div class="adm-filter">
+              <van-field v-model="userQ" placeholder="搜索邮箱 / 昵称 / 用户名" clearable @keyup.enter="loadUsers(1)" />
+              <select v-model="userStatus" class="adm-select" @change="loadUsers(1)">
                 <option value="">全部状态</option>
                 <option value="active">正常</option>
                 <option value="disabled">已禁用</option>
               </select>
             </div>
-            <div style="display:flex;gap:8px">
-              <van-button size="small" type="primary" plain @click="loadUsers(1)">搜索</van-button>
-              <van-button v-if="isSuper" size="small" type="primary" @click="nuShow = true">代建 Demu 账户</van-button>
+            <div class="adm-actions">
+              <van-button size="small" type="default" plain @click="loadUsers(1)">搜索</van-button>
+              <van-button v-if="isSuper" size="small" type="primary" @click="nuShow = true">代建账户</van-button>
             </div>
-            <div v-if="!users.length" class="empty" style="padding:24px 0">未找到用户</div>
+            <div v-if="!users.length" class="empty">未找到用户</div>
             <div class="code-item" v-for="u in users" :key="u.id" @click="openUser(u)">
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:600">
+              <div class="main">
+                <div class="title">
                   {{ u.nickname || u.email }}
-                  <span v-if="u.is_admin" class="tag-used" style="font-size:11px;padding:1px 6px;border-radius:8px;margin-left:4px">{{ roleText(u.role) }}</span>
-                  <span v-if="u.status !== 'active'" class="tag-disabled" style="font-size:11px;padding:1px 6px;border-radius:8px;margin-left:4px">已禁用</span>
+                  <span v-if="u.is_admin" class="adm-tag adm-tag--brand">{{ roleText(u.role) }}</span>
+                  <span v-if="u.status !== 'active'" class="adm-tag adm-tag--muted">已禁用</span>
                 </div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">
+                <div class="sub">
                   <template v-if="u.username">@{{ u.username }} · </template>{{ u.email }} · {{ u.points }} 积分 · {{ u.exec_count }} 次执行
                 </div>
               </div>
               <van-icon name="arrow" color="#c8cdd6" />
             </div>
-            <div style="text-align:center;margin-top:8px">
+            <div class="adm-more">
               <van-button v-if="users.length === PAGE" size="mini" plain type="primary" @click="loadUsers(userPage + 1)">加载更多</van-button>
             </div>
           </div>
@@ -2539,61 +2600,61 @@ const Admin = {
         <van-tab v-if="isSuper" title="远程规则">
           <div class="admin-card" v-if="rc">
             <h3>计费参数</h3>
-            <div v-for="(v, k) in rc.params" :key="k" style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-              <div style="flex:1;font-size:13px">{{ rc.labels[k] || k }}</div>
-              <van-field v-if="k !== 'packs'" v-model="rc.params[k]" type="number" input-align="right" style="max-width:110px" />
-              <van-field v-else v-model="packsText" input-align="right" style="max-width:200px" placeholder="6:30,3:12" />
+            <div v-for="(v, k) in rc.params" :key="k" class="adm-param-row">
+              <div class="adm-param-label">{{ rc.labels[k] || k }}</div>
+              <van-field v-if="k !== 'packs'" v-model="rc.params[k]" type="number" input-align="right" class="adm-param-field" />
+              <van-field v-else v-model="packsText" input-align="right" class="adm-param-field adm-param-field--wide" placeholder="6:30,3:12" />
             </div>
-            <h3 style="margin-top:14px">开关与灰度</h3>
-            <div v-for="(f, k) in rc.flags" :key="k" style="margin-bottom:12px">
-              <div style="display:flex;align-items:center">
-                <div style="flex:1;font-size:13px">{{ f.note || k }}</div>
+            <h3 class="adm-section-gap">开关与灰度</h3>
+            <div v-for="(f, k) in rc.flags" :key="k" class="adm-flag">
+              <div class="adm-flag-row">
+                <div class="adm-param-label">{{ f.note || k }}</div>
                 <van-switch v-model="f.on" size="22px" />
               </div>
-              <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
-                <div style="font-size:12px;color:var(--muted);flex:1">灰度百分比（0-100）</div>
-                <van-field v-model="f.percent" type="number" input-align="right" style="max-width:90px" />
+              <div class="adm-flag-row">
+                <div class="adm-tip" style="margin:0;flex:1">灰度百分比（0-100）</div>
+                <van-field v-model="f.percent" type="number" input-align="right" class="adm-param-field" />
               </div>
             </div>
             <h3>文案</h3>
             <van-field v-model="rc.texts.home_notice" type="textarea" rows="2" placeholder="首页公告，留空即不显示" />
-            <h3 style="margin-top:14px">积分规则文案</h3>
+            <h3 class="adm-section-gap">积分规则文案</h3>
             <van-field v-model="rulesDraft" type="textarea" rows="5" placeholder="展示给用户的积分规则说明，留空恢复默认" />
-            <van-field v-model="afdianDraft" placeholder="爱发电页面地址，留空用默认" style="margin-top:8px" />
-            <van-button size="small" type="primary" :loading="rulesSaving" @click="saveRules" style="margin-top:8px">保存规则文案</van-button>
-            <div style="font-size:12px;color:var(--muted);margin-top:8px">服务端立刻生效；App 端最多 6 小时拉一次，重开 App 也会刷新</div>
-            <div style="display:flex;gap:8px;margin-top:10px">
+            <van-field v-model="afdianDraft" placeholder="爱发电页面地址，留空用默认" class="adm-field-gap" />
+            <div class="adm-tip">服务端立刻生效；App 端最多 6 小时拉一次，重开 App 也会刷新</div>
+            <div class="adm-actions" style="margin-top:10px">
+              <van-button size="small" type="primary" :loading="rulesSaving" @click="saveRules">保存规则文案</van-button>
               <van-button size="small" type="primary" :loading="busy" @click="saveRemote">保存</van-button>
-              <van-button size="small" plain @click="resetRemote">恢复默认</van-button>
-              <van-button size="small" plain type="primary" @click="loadRemote">刷新</van-button>
+            </div>
+            <div class="adm-actions">
+              <van-button size="small" type="default" plain @click="resetRemote">恢复默认</van-button>
+              <van-button size="small" type="default" plain @click="loadRemote">刷新</van-button>
             </div>
           </div>
-          <div v-else class="admin-card"><div class="empty" style="padding:20px 0">读取中…</div></div>
+          <div v-else class="admin-card"><div class="empty">读取中…</div></div>
         </van-tab>
 
         <van-tab title="风控">
           <div class="admin-card" v-if="trial">
             <div class="stats-grid">
-              <div class="stat-box"><div class="stat-num" style="color:var(--primary,#3b82f6)">{{ trial.counts.full }}</div><div class="stat-label">正常发放</div></div>
+              <div class="stat-box"><div class="stat-num">{{ trial.counts.full }}</div><div class="stat-label">正常发放</div></div>
               <div class="stat-box"><div class="stat-num">{{ trial.counts.defer }}</div><div class="stat-label">延迟补发</div></div>
-              <div class="stat-box"><div class="stat-num" style="color:#e34d59">{{ trial.counts.denied }}</div><div class="stat-label">拒绝发放</div></div>
+              <div class="stat-box"><div class="stat-num" style="color:var(--err)">{{ trial.counts.denied }}</div><div class="stat-label">拒绝发放</div></div>
             </div>
-            <div style="font-size:12px;color:var(--muted);margin-top:10px">触发风控比例 {{ Math.round((trial.blocked_ratio || 0) * 100) }}% · 近 30 天判定，最新在上</div>
+            <div class="adm-tip">触发风控比例 {{ Math.round((trial.blocked_ratio || 0) * 100) }}% · 近 30 天判定，最新在上</div>
           </div>
           <div class="admin-card">
-            <div v-if="trialLoading" class="empty" style="padding:20px 0">读取中…</div>
-            <div v-else-if="!trial || !trial.items.length" class="empty" style="padding:20px 0">暂无判定记录</div>
+            <div v-if="trialLoading" class="empty">读取中…</div>
+            <div v-else-if="!trial || !trial.items.length" class="empty">暂无判定记录</div>
             <div class="code-item" v-for="(it, idx) in (trial && trial.items) || []" :key="idx">
-              <div style="flex:1;min-width:0">
-                <div style="display:flex;align-items:center;gap:6px">
-                  <div style="flex:1;font-weight:600;word-break:break-all">{{ it.email }}</div>
-                  <span :class="tierClass(it.tier)">{{ tierText(it.tier) }}</span>
-                  <div style="font-size:12px;color:var(--muted)">{{ it.score }} 分</div>
+              <div class="main">
+                <div class="title">
+                  <span class="adm-ellipsis">{{ it.email }}</span>
+                  <span class="adm-tag" :class="tierClass(it.tier)">{{ tierText(it.tier) }}</span>
+                  <span class="adm-tag adm-tag--muted">{{ it.score }} 分</span>
                 </div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">
-                  {{ fmtTime(it.created_at) }}<template v-if="it.device"> · 设备 {{ it.device }}</template><template v-if="it.ip && it.ip !== '-'"> · {{ it.ip }}</template>
-                </div>
-                <div v-if="it.reasons" style="font-size:12px;color:var(--muted);margin-top:2px">{{ it.reasons }}</div>
+                <div class="sub">{{ fmtTime(it.created_at) }}<template v-if="it.device"> · 设备 {{ it.device }}</template><template v-if="it.ip && it.ip !== '-'"> · {{ it.ip }}</template></div>
+                <div v-if="it.reasons" class="adm-tip">{{ it.reasons }}</div>
               </div>
             </div>
           </div>
@@ -2602,38 +2663,37 @@ const Admin = {
         <van-tab title="激活码">
           <div class="admin-card">
             <h3>生成激活码</h3>
-            <div style="display:flex;gap:10px">
+            <div class="adm-filter">
               <van-field v-model="genPoints" type="number" label="面额积分" placeholder="如 10" />
               <van-field v-model="genCount" type="number" label="数量" placeholder="1~100" />
             </div>
             <van-field v-model="genNote" label="备注" placeholder="选填，如「酷安活动」" />
-            <van-button block type="primary" round style="margin-top:12px" @click="gen">生成激活码</van-button>
+            <van-button block type="primary" class="adm-block-btn" @click="gen">生成激活码</van-button>
             <div class="gen-result" v-if="genResult" v-html="genResult"></div>
           </div>
           <div class="admin-card">
             <h3>激活码列表（{{ codeTotal }}）</h3>
-            <div style="display:flex;gap:8px;margin-bottom:10px">
-              <van-field v-model="codeQuery" placeholder="搜索码 / 备注" clearable style="flex:1" />
-              <select v-model="codeStatus" @change="loadCodes(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+            <div class="adm-filter">
+              <van-field v-model="codeQuery" placeholder="搜索码 / 备注" clearable />
+              <select v-model="codeStatus" class="adm-select" @change="loadCodes(1)">
                 <option value="">全部状态</option>
                 <option value="unused">未使用</option>
                 <option value="used">已使用</option>
                 <option value="disabled">已停用</option>
               </select>
             </div>
-            <van-button size="small" type="primary" plain style="margin-bottom:6px" @click="loadCodes(1)">搜索</van-button>
-            <div v-if="!codes.length" class="empty" style="padding:24px 0">未找到激活码</div>
-            <div class="code-item" v-for="c in codes" :key="c.id">
-              <div style="flex:1;min-width:0">
-                <div class="c">{{ c.code }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">
-                  {{ c.points }} 积分 · {{ c.note || '无备注' }}
-                  <template v-if="c.status === 'used'"> · 激活 {{ fmtTime(c.used_at) }} · {{ c.used_nickname || (c.used_username ? '@' + c.used_username : '') || c.used_email || '#' + c.used_by }}</template>
-                </div>
-              </div>
-              <span :class="'tag-' + (c.status === 'used' ? 'used' : (c.status === 'unused' ? 'unused' : 'disabled'))">{{ c.status === 'used' ? '已使用' : (c.status === 'unused' ? '未使用' : '停用') }}</span>
+            <div class="adm-actions">
+              <van-button size="small" type="default" plain @click="loadCodes(1)">搜索</van-button>
             </div>
-            <div style="text-align:center;margin-top:8px">
+            <div v-if="!codes.length" class="empty">未找到激活码</div>
+            <div class="code-item" v-for="c in codes" :key="c.id">
+              <div class="main">
+                <div class="title"><span class="c">{{ c.code }}</span></div>
+                <div class="sub">{{ c.points }} 积分 · {{ c.note || '无备注' }}<template v-if="c.status === 'used'"> · 激活 {{ fmtTime(c.used_at) }} · {{ c.used_nickname || (c.used_username ? '@' + c.used_username : '') || c.used_email || '#' + c.used_by }}</template></div>
+              </div>
+              <span class="adm-tag" :class="c.status === 'used' ? 'adm-tag--brand' : (c.status === 'unused' ? 'adm-tag--ok' : 'adm-tag--muted')">{{ c.status === 'used' ? '已使用' : (c.status === 'unused' ? '未使用' : '停用') }}</span>
+            </div>
+            <div class="adm-more">
               <van-button v-if="codes.length === PAGE" size="mini" plain type="primary" @click="loadCodes(codePage + 1)">加载更多</van-button>
             </div>
           </div>
@@ -2641,29 +2701,29 @@ const Admin = {
 
         <van-tab title="订单核销">
           <div class="admin-card">
-            <div style="display:flex;gap:8px;margin-bottom:10px">
-              <select v-model="orderStatus" @change="loadOrders" style="border:1px solid #e5e8ef;border-radius:8px;padding:6px 8px;font-size:13px;background:#fff">
+            <div class="adm-filter">
+              <select v-model="orderStatus" class="adm-select" @change="loadOrders">
                 <option value="pending">待核销</option>
                 <option value="verified">已核销</option>
                 <option value="void">已驳回</option>
               </select>
             </div>
-            <div v-if="!orders.length" class="empty" style="padding:24px 0">暂无订单</div>
+            <div v-if="!orders.length" class="empty">暂无订单</div>
             <div class="code-item" v-for="o in orders" :key="o.id">
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:600">{{ acctName(o) }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">{{ o.order_no }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ o.platform }} · {{ o.amount_cny }} 元 · {{ fmtTime(o.created_at) }}</div>
+              <div class="main">
+                <div class="title">{{ acctName(o) }}</div>
+                <div class="sub">{{ o.order_no }}</div>
+                <div class="sub">{{ o.platform }} · {{ o.amount_cny }} 元 · {{ fmtTime(o.created_at) }}</div>
               </div>
-              <div v-if="o.status === 'pending' && !o.expired" style="display:flex;gap:6px;flex-shrink:0">
+              <div v-if="o.status === 'pending' && !o.expired" class="adm-item-ops">
                 <van-button size="mini" type="success" @click="verifyOrder(o, true, o.points || 10)">核销</van-button>
-                <van-button size="mini" plain type="danger" @click="verifyOrder(o, false)">驳回</van-button>
+                <van-button size="mini" type="danger" plain @click="verifyOrder(o, false)">驳回</van-button>
               </div>
-              <div v-else style="display:flex;gap:8px;align-items:center;flex-shrink:0">
-                <span v-if="o.expired" class="tag-disabled">已超时</span>
-                <span v-else-if="o.status === 'verified'" class="tag-used">已到账 {{ o.points }} 积分</span>
-                <span v-else class="tag-disabled">已驳回</span>
-                <van-button v-if="o.status === 'verified'" size="mini" plain type="danger" @click="revokeOrder(o)">撤回</van-button>
+              <div v-else class="adm-item-ops">
+                <span v-if="o.expired" class="adm-tag adm-tag--muted">已超时</span>
+                <span v-else-if="o.status === 'verified'" class="adm-tag adm-tag--brand">已到账 {{ o.points }} 积分</span>
+                <span v-else class="adm-tag adm-tag--muted">已驳回</span>
+                <van-button v-if="o.status === 'verified'" size="mini" type="danger" plain @click="revokeOrder(o)">撤回</van-button>
               </div>
             </div>
           </div>
@@ -2672,40 +2732,36 @@ const Admin = {
         <van-tab title="执行记录">
           <div class="admin-card">
             <h3>全局执行记录（{{ recTotal }}）</h3>
-            <div style="display:flex;gap:8px;margin-bottom:10px">
-              <van-field v-model="recQ" placeholder="搜索账户邮箱 / 用户名 / 昵称" clearable style="flex:1" @keyup.enter="loadRecords(1)" />
-              <select v-model="recSuccess" @change="loadRecords(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+            <div class="adm-filter">
+              <van-field v-model="recQ" placeholder="搜索账户邮箱 / 用户名 / 昵称" clearable @keyup.enter="loadRecords(1)" />
+              <select v-model="recSuccess" class="adm-select" @change="loadRecords(1)">
                 <option value="">全部结果</option>
                 <option value="true">成功</option>
                 <option value="false">失败</option>
               </select>
-              <select v-model="recSource" @change="loadRecords(1)" style="border:1px solid #e5e8ef;border-radius:8px;padding:0 8px;font-size:13px;background:#fff">
+              <select v-model="recSource" class="adm-select" @change="loadRecords(1)">
                 <option value="">全部来源</option>
                 <option value="manual">手动</option>
                 <option value="batch">批量</option>
                 <option value="cron">定时</option>
               </select>
             </div>
-            <div style="display:flex;gap:8px;margin-bottom:10px">
-              <van-button size="small" type="primary" plain @click="loadRecords(1)">搜索</van-button>
+            <div class="adm-actions">
+              <van-button size="small" type="default" plain @click="loadRecords(1)">搜索</van-button>
             </div>
-            <div v-if="!records.length" class="empty" style="padding:24px 0">暂无记录</div>
+            <div v-if="!records.length" class="empty">暂无记录</div>
             <div class="code-item" v-for="r in records" :key="r.id">
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:600">
+              <div class="main">
+                <div class="title">
                   {{ acctName(r) }}
-                  <span :class="r.success ? 'tag-used' : 'tag-disabled'">{{ r.success ? '成功' : '失败' }}</span>
+                  <span class="adm-tag" :class="r.success ? 'adm-tag--brand' : 'adm-tag--muted'">{{ r.success ? '成功' : '失败' }}</span>
                 </div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">
-                  {{ r.email || '#' + r.user_id }}
-                </div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">
-                  {{ r.account_name || r.account_label || '—' }} · {{ r.steps }} 步 · {{ sourceText(r.source) }}<template v-if="r.rule_name"> · {{ r.rule_name }}</template> · {{ fmtTime(r.created_at) }}
-                </div>
-                <div v-if="!r.success && r.message" style="font-size:12px;color:#e34d59;margin-top:2px">{{ r.message }}</div>
+                <div class="sub">{{ r.email || '#' + r.user_id }}</div>
+                <div class="sub">{{ r.account_name || r.account_label || '—' }} · {{ r.steps }} 步 · {{ sourceText(r.source) }}<template v-if="r.rule_name"> · {{ r.rule_name }}</template> · {{ fmtTime(r.created_at) }}</div>
+                <div v-if="!r.success && r.message" class="adm-msg-err">{{ r.message }}</div>
               </div>
             </div>
-            <div style="text-align:center;margin-top:8px">
+            <div class="adm-more">
               <van-button v-if="records.length === PAGE" size="mini" plain type="primary" @click="loadRecords(recPage + 1)">加载更多</van-button>
             </div>
           </div>
@@ -2713,25 +2769,25 @@ const Admin = {
 
         <van-tab title="老用户名单">
           <div class="admin-card">
-            <div style="display:flex;align-items:center;justify-content:space-between">
-              <h3 style="margin:0">统计（免验证码）</h3>
-              <van-button size="mini" plain type="primary" @click="loadLegacyPreview">刷新</van-button>
+            <div class="adm-card-head">
+              <h3>统计（免验证码）</h3>
+              <van-button size="mini" type="default" plain @click="loadLegacyPreview">刷新</van-button>
             </div>
-            <div v-if="lgStats" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+            <div v-if="lgStats" class="stats-grid stats-grid--2">
               <div class="stat-box"><div class="stat-num">{{ lgStats.total }}</div><div class="stat-label">总单数</div></div>
               <div class="stat-box"><div class="stat-num">{{ lgStats.claimed }}</div><div class="stat-label">已兑换</div></div>
               <div class="stat-box"><div class="stat-num">{{ lgStats.unclaimed }}</div><div class="stat-label">待兑换</div></div>
               <div class="stat-box"><div class="stat-num">{{ lgStats.points_pending }}</div><div class="stat-label">待发积分</div></div>
             </div>
-            <div v-else class="empty" style="padding:16px 0">点「刷新」加载统计</div>
+            <div v-else class="empty">点「刷新」加载统计</div>
           </div>
           <div class="admin-card">
             <h3>导出全量单号（需邮箱验证码）</h3>
-            <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">验证码发到固定的管理员邮箱，10 分钟有效、只能用一次；每次导出都会记审计。</div>
-            <van-button block plain type="primary" :loading="lgSending" @click="sendLegacyCode">发送验证码到管理员邮箱</van-button>
-            <van-field v-model="lgCode" label="验证码" placeholder="6 位数字" type="digit" maxlength="6" style="margin-top:10px" />
-            <van-button block type="primary" round :loading="lgBusy" @click="exportLegacy">验证并导出</van-button>
-            <van-button v-if="lgRows.length" block plain round style="margin-top:10px" @click="downloadLegacyCsv">下载 CSV（{{ lgRows.length }} 条）</van-button>
+            <div class="adm-tip" style="margin-top:0">验证码发到固定的管理员邮箱，10 分钟有效、只能用一次；每次导出都会记审计。</div>
+            <van-button block type="default" plain class="adm-block-btn" :loading="lgSending" @click="sendLegacyCode">发送验证码到管理员邮箱</van-button>
+            <van-field v-model="lgCode" label="验证码" placeholder="6 位数字" type="digit" maxlength="6" class="adm-field-gap" />
+            <van-button block type="primary" class="adm-block-btn" :loading="lgBusy" @click="exportLegacy">验证并导出</van-button>
+            <van-button v-if="lgRows.length" block type="default" plain class="adm-block-btn" style="margin-top:10px" @click="downloadLegacyCsv">下载 CSV（{{ lgRows.length }} 条）</van-button>
           </div>
         </van-tab>
       </van-tabs>
@@ -2739,115 +2795,116 @@ const Admin = {
       <van-popup teleport="body" v-model:show="detailShow" position="bottom" round :style="{ height: '88%', maxWidth: '480px', left: '50%', transform: 'translateX(-50%)', overflowY: 'auto' }">
         <div v-if="!detail" class="empty" style="padding:36px 0">读取中…</div>
         <template v-else>
-          <div style="padding:14px 16px 6px">
-            <div style="display:flex;align-items:flex-start">
-              <div style="flex:1;min-width:0">
-                <div style="font-size:17px;font-weight:700">{{ detail.user.nickname || detail.user.username || detail.user.email }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all">@{{ detail.user.username }} · {{ detail.user.email }}</div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ detail.user.status === 'active' ? '正常' : '已禁用' }} · 注册 {{ fmtTime(detail.user.created_at) }}</div>
-              </div>
-              <span class="tag-used" style="flex-shrink:0">{{ roleText(detail.user.role) }}</span>
-              <van-icon name="cross" size="18" style="margin-left:10px;margin-top:2px" @click="detailShow = false" />
+          <div class="adm-popup-head">
+            <div class="adm-popup-head-main">
+              <div class="adm-popup-title">{{ detail.user.nickname || detail.user.username || detail.user.email }}</div>
+              <div class="adm-popup-sub">@{{ detail.user.username }} · {{ detail.user.email }}</div>
+              <div class="adm-popup-sub">{{ detail.user.status === 'active' ? '正常' : '已禁用' }} · 注册 {{ fmtTime(detail.user.created_at) }}</div>
             </div>
+            <span class="adm-tag adm-tag--brand">{{ roleText(detail.user.role) }}</span>
+            <van-icon name="cross" size="18" class="adm-popup-close" @click="detailShow = false" />
           </div>
 
           <div class="admin-card">
             <h3>角色权限</h3>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <van-button size="small" :type="detail.user.role === 'user' ? 'primary' : 'default'" plain :disabled="!isSuper || busy" @click="changeRole('user')">普通用户</van-button>
-              <van-button size="small" :type="detail.user.role === 'admin' ? 'primary' : 'default'" plain :disabled="!isSuper || busy" @click="changeRole('admin')">管理员</van-button>
-              <van-button size="small" :type="detail.user.role === 'super' ? 'primary' : 'default'" plain :disabled="!isSuper || busy" @click="changeRole('super')">超级管理员</van-button>
+            <div class="adm-role-row">
+              <van-button size="small" :type="detail.user.role === 'user' ? 'primary' : 'default'" :plain="detail.user.role !== 'user'" :disabled="!isSuper || busy" @click="changeRole('user')">普通用户</van-button>
+              <van-button size="small" :type="detail.user.role === 'admin' ? 'primary' : 'default'" :plain="detail.user.role !== 'admin'" :disabled="!isSuper || busy" @click="changeRole('admin')">管理员</van-button>
+              <van-button size="small" :type="detail.user.role === 'super' ? 'primary' : 'default'" :plain="detail.user.role !== 'super'" :disabled="!isSuper || busy" @click="changeRole('super')">超级管理员</van-button>
             </div>
-            <div style="font-size:12px;color:var(--muted);margin-top:8px">{{ isSuper ? '管理员能看数据、处理订单；只有超级管理员能任免角色' : '你没有任免角色的权限' }}</div>
-            <van-button size="small" :type="detail.user.status === 'active' ? 'danger' : 'success'" plain style="margin-top:10px" @click="setStatus(detail.user)">{{ detail.user.status === 'active' ? '禁用这个用户' : '恢复这个用户' }}</van-button>
+            <div class="adm-tip">{{ isSuper ? '管理员能看数据、处理订单；只有超级管理员能任免角色' : '你没有任免角色的权限' }}</div>
+            <van-button size="small" :type="detail.user.status === 'active' ? 'danger' : 'success'" plain class="adm-danger-btn" @click="setStatus(detail.user)">{{ detail.user.status === 'active' ? '禁用这个用户' : '恢复这个用户' }}</van-button>
           </div>
 
           <div class="admin-card">
             <h3>积分</h3>
-            <div style="font-size:14px">余额 {{ detail.points.balance }} · 累计充值 {{ detail.points.total_recharged }} · 试用已发 {{ detail.points.trial_granted ? '是' : '否' }}</div>
-            <div style="display:flex;gap:8px;margin-top:10px">
-              <van-field v-model="deltaDraft" type="number" placeholder="正数加 / 负数扣" style="flex:0 0 46%" />
-              <van-field v-model="deltaNote" placeholder="备注（记进流水）" style="flex:1" />
+            <div class="adm-points-head">
+              <div class="adm-points-balance">{{ detail.points.balance }}</div>
+              <div class="adm-points-meta">累计充值 {{ detail.points.total_recharged }} · 试用已发 {{ detail.points.trial_granted ? '是' : '否' }}</div>
             </div>
-            <div style="display:flex;gap:8px;margin-top:10px">
-              <van-button size="small" type="primary" plain @click="adjustPoints">调整积分</van-button>
-              <van-button size="small" plain @click="resetTrial">重置试用</van-button>
+            <div class="adm-filter" style="margin-top:12px">
+              <van-field v-model="deltaDraft" type="number" placeholder="正数加 / 负数扣" style="flex:0 0 46%" />
+              <van-field v-model="deltaNote" placeholder="备注（记进流水）" />
+            </div>
+            <div class="adm-actions">
+              <van-button size="small" type="primary" @click="adjustPoints">调整积分</van-button>
+              <van-button size="small" type="default" plain @click="resetTrial">重置试用</van-button>
             </div>
           </div>
 
           <div class="admin-card">
             <h3>登录账号</h3>
-            <div style="display:flex;gap:8px;align-items:center">
-              <van-field v-model="emailDraft" placeholder="邮箱" style="flex:1" />
-              <van-button size="small" plain type="primary" @click="changeEmail">换绑</van-button>
+            <div class="adm-line">
+              <van-field v-model="emailDraft" placeholder="邮箱" />
+              <van-button size="small" type="default" plain @click="changeEmail">换绑</van-button>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
-              <van-field v-model="passDraft" type="password" placeholder="新密码（至少 6 位）" style="flex:1" />
-              <van-button size="small" plain type="primary" @click="changePassword">重置</van-button>
+            <div class="adm-line">
+              <van-field v-model="passDraft" type="password" placeholder="新密码（至少 6 位）" />
+              <van-button size="small" type="default" plain @click="changePassword">重置</van-button>
             </div>
           </div>
 
           <div class="admin-card">
             <h3>绑定的 Zepp 账号（{{ (detail.accounts || []).length }}）</h3>
-            <div v-if="!(detail.accounts || []).length" class="empty" style="padding:10px 0">还没有绑定</div>
+            <div v-if="!(detail.accounts || []).length" class="empty">还没有绑定</div>
             <div class="code-item" v-for="a in (detail.accounts || [])" :key="a.id">
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:600">{{ a.note || '未命名账号' }} <span style="font-weight:400;color:var(--muted);font-size:12px">{{ a.zepp }}</span></div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ a.rand }} · 已付 {{ a.paid_days }} 天 · 成功 {{ a.total_success }} 次</div>
+              <div class="main">
+                <div class="title">{{ a.note || '未命名账号' }} <span class="adm-tag adm-tag--muted">{{ a.zepp }}</span></div>
+                <div class="sub">{{ a.rand }} · 已付 {{ a.paid_days }} 天 · 成功 {{ a.total_success }} 次</div>
               </div>
-              <van-button v-if="isSuper" size="mini" plain type="danger" @click="delZepp(a)">删除</van-button>
+              <van-button v-if="isSuper" size="mini" type="danger" plain @click="delZepp(a)">删除</van-button>
             </div>
-            <div v-if="isSuper" style="border-top:1px solid rgba(0,0,0,.06);margin-top:10px;padding-top:10px">
-              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">代绑：真实验证 Zepp 登录，不计积分、不走试用风控</div>
-              <div style="display:flex;gap:8px">
-                <van-field v-model="zUser" placeholder="Zepp 账号" style="flex:1" />
-                <van-field v-model="zPass" type="password" placeholder="密码" style="flex:1" />
+            <div v-if="isSuper" class="adm-subform">
+              <div class="adm-tip">代绑：真实验证 Zepp 登录，不计积分、不走试用风控</div>
+              <div class="adm-filter">
+                <van-field v-model="zUser" placeholder="Zepp 账号" />
+                <van-field v-model="zPass" type="password" placeholder="密码" />
               </div>
-              <div style="display:flex;gap:8px;margin-top:8px">
-                <van-field v-model="zNote" placeholder="备注（可选）" style="flex:1" />
+              <div class="adm-filter">
+                <van-field v-model="zNote" placeholder="备注（可选）" />
                 <van-field v-model="zMin" type="number" placeholder="步数下限" style="max-width:100px" />
                 <van-field v-model="zMax" type="number" placeholder="上限" style="max-width:90px" />
               </div>
-              <van-checkbox v-model="zForce" shape="square" style="margin-top:8px;font-size:13px">强制迁移（该号在别人名下时迁过来）</van-checkbox>
-              <van-button size="small" type="primary" :loading="busy" style="margin-top:8px" @click="addZepp(false)">添加账号</van-button>
+              <van-checkbox v-model="zForce" shape="square" class="adm-checkbox">强制迁移（该号在别人名下时迁过来）</van-checkbox>
+              <van-button size="small" type="primary" :loading="busy" @click="addZepp(false)">添加账号</van-button>
             </div>
           </div>
 
           <div class="admin-card">
             <h3>自动化规则（{{ rulesList.length }}）</h3>
-            <div v-if="!rulesList.length" class="empty" style="padding:10px 0">还没有规则</div>
+            <div v-if="!rulesList.length" class="empty">还没有规则</div>
             <div class="code-item" v-for="r in rulesList" :key="r.id">
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:600">{{ r.name }} <span :class="r.enabled ? 'tag-used' : 'tag-disabled'" style="font-size:11px">{{ r.enabled ? '启用' : '停用' }}</span></div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">每天 {{ pad(r.hour) }}:{{ pad(r.minute) }} · {{ r.fixed_steps }} 步 · {{ (r.account_ids || []).length }} 个账号</div>
-                <div v-if="r.last_run" style="font-size:12px;color:var(--muted)">上次执行 {{ r.last_run }}</div>
+              <div class="main">
+                <div class="title">{{ r.name }} <span class="adm-tag" :class="r.enabled ? 'adm-tag--brand' : 'adm-tag--muted'">{{ r.enabled ? '启用' : '停用' }}</span></div>
+                <div class="sub">每天 {{ pad(r.hour) }}:{{ pad(r.minute) }} · {{ r.fixed_steps }} 步 · {{ (r.account_ids || []).length }} 个账号</div>
+                <div v-if="r.last_run" class="adm-tip">上次执行 {{ r.last_run }}</div>
               </div>
-              <div v-if="isSuper" style="display:flex;gap:6px;flex-shrink:0">
-                <van-button size="mini" plain type="primary" @click="toggleRule(r)">{{ r.enabled ? '停用' : '启用' }}</van-button>
-                <van-button size="mini" plain type="danger" @click="delRule(r)">删除</van-button>
+              <div v-if="isSuper" class="adm-item-ops">
+                <van-button size="mini" type="default" plain @click="toggleRule(r)">{{ r.enabled ? '停用' : '启用' }}</van-button>
+                <van-button size="mini" type="danger" plain @click="delRule(r)">删除</van-button>
               </div>
             </div>
-            <div v-if="isSuper" style="border-top:1px solid rgba(0,0,0,.06);margin-top:10px;padding-top:10px">
-              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">新建：每天固定时间、固定步数；复杂调度请让用户自己在自动化页改</div>
-              <div style="display:flex;gap:8px">
-                <van-field v-model="rName" placeholder="规则名（可选）" style="flex:1" />
+            <div v-if="isSuper" class="adm-subform">
+              <div class="adm-tip">新建：每天固定时间、固定步数；复杂调度请让用户自己在自动化页改</div>
+              <div class="adm-filter">
+                <van-field v-model="rName" placeholder="规则名（可选）" />
                 <van-field v-model="rTime" placeholder="22:00" style="max-width:84px" />
                 <van-field v-model="rSteps" type="number" placeholder="步数" style="max-width:96px" />
               </div>
-              <div style="font-size:12px;color:var(--muted);margin-top:8px">执行账号</div>
-              <van-checkbox-group v-model="rPicked" direction="horizontal" style="margin-top:6px">
-                <van-checkbox v-for="a in (detail.accounts || [])" :key="a.id" :name="a.id" shape="square" style="margin:0 14px 6px 0;font-size:13px">{{ a.note || a.zepp }}</van-checkbox>
+              <div class="adm-tip" style="margin-top:8px">执行账号</div>
+              <van-checkbox-group v-model="rPicked" direction="horizontal" class="adm-check-group">
+                <van-checkbox v-for="a in (detail.accounts || [])" :key="a.id" :name="a.id" shape="square" class="adm-checkbox">{{ a.note || a.zepp }}</van-checkbox>
               </van-checkbox-group>
-              <van-button size="small" type="primary" :loading="busy" style="margin-top:6px" @click="addRule">新建规则</van-button>
+              <van-button size="small" type="primary" :loading="busy" @click="addRule">新建规则</van-button>
             </div>
           </div>
 
           <div class="admin-card" v-if="(detail.steps || []).length">
             <h3>最近执行</h3>
             <div class="code-item" v-for="(s, i) in (detail.steps || [])" :key="i">
-              <div style="flex:1;min-width:0">
-                <div>{{ s.account }} · {{ s.steps }} 步 <span :class="s.ok ? 'tag-used' : 'tag-disabled'" style="font-size:11px">{{ s.ok ? '成功' : '失败' }}</span></div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(s.at) }} · {{ s.source }}<template v-if="s.msg"> · {{ s.msg }}</template></div>
+              <div class="main">
+                <div class="title">{{ s.account }} · {{ s.steps }} 步 <span class="adm-tag" :class="s.ok ? 'adm-tag--brand' : 'adm-tag--muted'">{{ s.ok ? '成功' : '失败' }}</span></div>
+                <div class="sub">{{ fmtTime(s.at) }} · {{ s.source }}<template v-if="s.msg"> · {{ s.msg }}</template></div>
               </div>
             </div>
           </div>
@@ -2855,11 +2912,11 @@ const Admin = {
           <div class="admin-card" v-if="(detail.point_logs || []).length">
             <h3>积分流水</h3>
             <div class="code-item" v-for="(l, i) in (detail.point_logs || [])" :key="i">
-              <div style="flex:1;min-width:0">
-                <div style="font-size:13px">{{ l.reason }}<template v-if="l.ref"> · {{ l.ref }}</template></div>
-                <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ fmtTime(l.at) }}</div>
+              <div class="main">
+                <div class="title">{{ l.reason }}<template v-if="l.ref"> · {{ l.ref }}</template></div>
+                <div class="sub">{{ fmtTime(l.at) }}</div>
               </div>
-              <span :style="{ color: (l.delta || '').indexOf('-') === 0 ? '#e34d59' : '#07c160', fontWeight: 600 }">{{ l.delta }}</span>
+              <span :class="['adm-delta', (l.delta || '').indexOf('-') === 0 ? 'adm-delta--neg' : 'adm-delta--pos']">{{ l.delta }}</span>
             </div>
           </div>
 
