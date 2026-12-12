@@ -351,6 +351,10 @@ class GroupInvite(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True, nullable=False)
     join_code: Mapped[str] = mapped_column(String(24), unique=True, index=True, nullable=False)
+    # 入群状态：pending 待审批 / joined 已入群 / rejected 已拒绝
+    group_status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    joined_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 

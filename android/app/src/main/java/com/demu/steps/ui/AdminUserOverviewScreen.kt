@@ -1,6 +1,8 @@
 package com.demu.steps.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,14 +28,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
+import com.demu.steps.api.ApiException
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -52,11 +59,13 @@ fun AdminUserOverviewScreen(
     prefill: com.demu.steps.api.AdminUser? = null,
 ) {
     val scroll = MiuixScrollBehavior()
+    val scope = rememberCoroutineScope()
     // 上次看过的档案直接铺开，再静默刷新；首次进入用列表里的概要先撑住头部
     var doc by remember(userId) { mutableStateOf(AdminCache.overviews[userId]) }
     var loading by remember(userId) { mutableStateOf(doc == null) }
+    var busy by remember(userId) { mutableStateOf(false) }
 
-    LaunchedEffect(userId) {
+    fun reload() {
         doc = runCatching { Api.adminUserOverview(token, userId) }
             .onSuccess { AdminCache.overviews[userId] = it }
             .getOrElse { e ->
@@ -64,6 +73,26 @@ fun AdminUserOverviewScreen(
                 doc
             }
         loading = false
+    }
+
+    LaunchedEffect(userId) { reload() }
+
+    /** 管理员标记交流群入群状态：pending 待审批 / joined 已入群 / rejected 已拒绝 */
+    fun setGroup(status: String) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                Api.adminSetGroupStatus(token, userId, status)
+                reload()
+            } catch (e: ApiException) {
+                if (e.unauthorized) onError("登录已过期", "请重新登录")
+                else onError("操作失败", e.message ?: "请稍后重试")
+            } catch (e: Exception) {
+                onError("网络错误", "无法连接服务器，请检查网络后重试")
+            }
+            busy = false
+        }
     }
 
     DemuBackHandler(enabled = true) { onBack() }
@@ -386,6 +415,53 @@ fun AdminUserOverviewScreen(
                             if (ovP(k, "last_used").isNotBlank()) append(" · 最近 ").append(adminTime(ovP(k, "last_used")))
                         },
                     )
+                }
+            }
+
+            // ---------- 官方交流群 ----------
+            val grp = ovObj(doc, "group")
+            if (grp != null) {
+                val grpStatus = ovP(grp, "group_status")
+                OvSection("官方交流群") {
+                    OvKeyRow("QQ 群号", ovP(grp, "group_no").ifBlank { "-" })
+                    OvKeyRow("专属口令", ovP(grp, "join_code").ifBlank { "-" })
+                    OvKeyRow("入群状态", when (grpStatus) {
+                        "joined" -> "已入群"
+                        "rejected" -> "已拒绝"
+                        else -> "待审批"
+                    })
+                    if (ovP(grp, "joined_at").isNotBlank()) OvKeyRow("入群时间", adminTime(ovP(grp, "joined_at")))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
+                        TextButton(
+                            text = "已入群",
+                            enabled = !busy,
+                            colors = if (grpStatus == "joined") ButtonDefaults.textButtonColorsPrimary()
+                                else ButtonDefaults.textButtonColors(),
+                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                            onClick = { setGroup("joined") },
+                        )
+                        TextButton(
+                            text = "待审批",
+                            enabled = !busy,
+                            colors = if (grpStatus == "pending") ButtonDefaults.textButtonColorsPrimary()
+                                else ButtonDefaults.textButtonColors(),
+                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                            onClick = { setGroup("pending") },
+                        )
+                        TextButton(
+                            text = "已拒绝",
+                            enabled = !busy,
+                            colors = ButtonDefaults.textButtonColors(
+                                color = MiuixTheme.colorScheme.error.copy(alpha = 0.12f),
+                                textColor = MiuixTheme.colorScheme.error,
+                            ),
+                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                            onClick = { setGroup("rejected") },
+                        )
+                    }
                 }
             }
 

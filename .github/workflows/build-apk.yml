@@ -78,12 +78,12 @@ jobs:
         if: ${{ inputs.create_release }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.6.22-beta.${{ github.run_number }}
-          name: DemuSteps 0.6.22-beta (build ${{ github.run_number }})
+          tag_name: v0.6.47-beta.${{ github.run_number }}
+          name: DemuSteps 0.6.47-beta (build ${{ github.run_number }})
           body: |
             自动构建：GitHub Actions
-            - versionCode 26 / versionName 0.6.22-beta
-            - 教程第一节插入 Zepp 登录/注册两张裁剪截图与图注
+            - versionCode 51 / versionName 0.6.47-beta
+            - 官方交流群入口与专属入群口令；后台可查看口令与标记入群状态
           files: android/app/build/outputs/apk/release/app-release.apk
           prerelease: true
         env:
