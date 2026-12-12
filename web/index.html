@@ -3077,7 +3077,7 @@ const Admin = {
                 <div class="title">{{ l.reason }}<template v-if="l.ref"> · {{ l.ref }}</template></div>
                 <div class="sub">{{ fmtTime(l.at) }}</div>
               </div>
-              <span :class="['adm-delta', (l.delta || '').indexOf('-') === 0 ? 'adm-delta--neg' : 'adm-delta--pos']">{{ l.delta }}</span>
+              <span :class="['adm-delta', String(l.delta).indexOf('-') === 0 ? 'adm-delta--neg' : 'adm-delta--pos']">{{ l.delta }}</span>
             </div>
           </div>
 
