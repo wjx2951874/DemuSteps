@@ -593,10 +593,11 @@ const Register = {
       if (!AuthReg.agreed) return toast("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》");
       loading.value = true;
       try {
-        await authReq("post", "/api/auth/register", {
+        const d = await authReq("post", "/api/auth/register", {
           email: form.email.trim(), code: form.code.trim(),
           username: form.username.trim(), password: form.password,
         });
+        localStorage.setItem("demu_token", d.token);
         AuthReg.step = 3;
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
