@@ -1705,6 +1705,7 @@ const Points = {
       } catch (e) { /* 单次轮询失败不打断，下一轮再试 */ }
     }
     function openAlipay() { if (payAlipays.value) location.href = payAlipays.value; }
+    function openAfdian() { if (afdianUrl.value) location.href = afdianUrl.value; }
 
     async function load() {
       try {
@@ -1797,7 +1798,7 @@ const Points = {
 
     return { balance, logs, orders, rulesText, afdianUrl, codeInput, afdianOrderNo, busy, rulesDlg, payTab, recordFilter,
       paySkus, payEnabled, payDlg, payBusy, payOrder, payQr, payAlipays, payTip, payCurrentSku, payExpired, selectedSkuId,
-      startPay, openAlipay, closePay, redeem, claimOrder, repayOrder, shownRecords, orderPlatformLabel, reasonLabel, fmtTime };
+      startPay, openAlipay, openAfdian, closePay, redeem, claimOrder, repayOrder, shownRecords, orderPlatformLabel, reasonLabel, fmtTime };
   },
   template: `
     <div class="page">
