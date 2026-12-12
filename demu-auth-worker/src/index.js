@@ -10,7 +10,7 @@
 // 错误统一 {"detail": "..."}；CORS 全开。
 
 import { hashPassword, verifyPassword, createToken, decodeToken, JWT_EXPIRE_MINUTES } from "./security.js";
-import { canSend, issue, verifyCode, invalidate, checkRate, clientIp } from "./verify.js";
+import { canSend, issue, verifyCode, checkCode, invalidate, checkRate, clientIp } from "./verify.js";
 import { sendVerifyCode, MailError } from "./mailer.js";
 import {
   getUserByEmail,
@@ -97,6 +97,7 @@ export default {
     const path = url.pathname;
 
     if (path === "/api/auth/send-code" && request.method === "POST") return sendCode(request, env);
+    if (path === "/api/auth/check-code" && request.method === "POST") return checkCodeOnly(request, env);
     if (path === "/api/auth/register" && request.method === "POST") return register(request, env);
     if (path === "/api/auth/login" && request.method === "POST") return login(request, env);
     if (path === "/api/auth/forgot-code" && request.method === "POST") return forgotCode(request, env);
@@ -107,6 +108,18 @@ export default {
     return json(404, { detail: "Not Found" });
   },
 };
+
+// ---------- POST /api/auth/check-code（第一步预检：只读校验验证码，不消费） ----------
+async function checkCodeOnly(request, env) {
+  const body = await readBody(request);
+  const email = normEmail(body && body.email);
+  if (!email) return json(422, { detail: "邮箱格式不正确" });
+  const code = typeof body.code === "string" ? body.code.trim() : "";
+  const purpose = body.purpose === "reset" ? "reset" : "register";
+  const v = await checkCode(env, email, code, purpose);
+  if (!v.ok) return json(400, { detail: v.message });
+  return json(200, { ok: true });
+}
 
 // ---------- POST /api/auth/send-code（注册验证码） ----------
 async function sendCode(request, env) {

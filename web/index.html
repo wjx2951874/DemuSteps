@@ -561,7 +561,7 @@ const Login = {
 const Register = {
   setup() {
     const form = AuthForms.register;
-    const loading = ref(false); const sending = ref(false); const countdown = ref(0);
+    const loading = ref(false); const sending = ref(false); const checking = ref(false); const countdown = ref(0);
     let timer = null;
     function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
     onBeforeUnmount(stopTimer);
@@ -577,13 +577,17 @@ const Register = {
       } catch (e) { toast(e.message); } finally { sending.value = false; }
     }
 
-    // 第 1 步：用户名 / 邮箱 / 验证码
-    function step1Next() {
+    // 第 1 步：用户名 / 邮箱 / 验证码（提交前先向后端预检验证码，错误当场拦住，不必等到填完密码）
+    async function step1Next() {
       if (!USERNAME_RE.test(form.username.trim())) return toast("用户名需为 4-16 位小写字母、数字或下划线");
       if (!EMAIL_RE.test(form.email.trim())) return toast("请输入正确的邮箱格式");
       if (!CODE_RE.test(form.code.trim())) return toast("请输入 6 位数字验证码");
       if (!AuthReg.agreed) return toast("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》");
-      AuthReg.step = 2;
+      checking.value = true;
+      try {
+        await authReq("post", "/api/auth/check-code", { email: form.email.trim(), code: form.code.trim() });
+        AuthReg.step = 2;
+      } catch (e) { toast(e.message); } finally { checking.value = false; }
     }
 
     // 第 2 步：设密码创建账户，成功后进入第 3 步补资料
@@ -634,7 +638,7 @@ const Register = {
       reader.readAsDataURL(f);
     }
 
-    return { form, AuthReg, loading, sending, countdown, sendCode, step1Next, submitCreate, finishProfile, pickAvatar };
+    return { form, AuthReg, loading, sending, checking, countdown, sendCode, step1Next, submitCreate, finishProfile, pickAvatar };
   },
   template: `
     <div class="auth-wrap">
@@ -655,7 +659,7 @@ const Register = {
             <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
             <div class="send-code-btn" style="color:#bbb;border-color:#d9d9d9" v-else>{{ countdown }}s</div>
           </div>
-          <van-button block type="primary" :loading="loading" style="margin-top:16px;border-radius:10px" @click="step1Next">下一步</van-button>
+          <van-button block type="primary" :loading="checking" style="margin-top:16px;border-radius:10px" @click="step1Next">下一步</van-button>
         </template>
 
         <template v-else-if="AuthReg.step === 2">
