@@ -96,7 +96,7 @@ kotlin {
 
 dependencies {
     // 共享账户套件（登录 / 注册 / 协议 / 资料 / 卡片）：JitPack 发布的 demu-account-ui
-    implementation("com.github.wjx2951874:demu-account-ui:v1.0.0")
+    implementation("com.github.wjx2951874:demu-account-ui:v1.0.1")
 
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.core:core-ktx:1.13.1")
