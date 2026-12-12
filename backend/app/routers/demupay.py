@@ -23,6 +23,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.billing import ORDER_REASON, balance, charge, credit, get_point_account
@@ -265,28 +266,55 @@ def create_demupay_order(
 
 def _credit_once(db: Session, user_id: int, order_no: str, points: int,
                  amount_cny: float, remark: str) -> tuple[bool, str]:
-    """按订单号幂等入账：同一个 out_trade_no 只加一次积分。
+    """按订单号幂等入账，并且**只认本地建单记录**。
 
-    幂等判据用积分流水的 ref（"DemuPay 订单号"），不依赖内存状态，
-    服务重启、回调重投都不会重复加。
+    三道闸：
+    1. 本地必须存在这笔订单（建单时已落 pending），凭空推过来的订单号一律拒绝；
+    2. 订单归属必须与报文一致，积分数以本地记录为准，报文里的 points 不作数；
+    3. 已入账 / 已冲正的订单不再入账 —— 退款后网关重推也不会把积分加回去。
+
+    并发兜底交给 point_logs.idem_key 唯一索引：推送和 App 轮询同时到达时，
+    后到的那次插入冲突，回滚后返回「已入账」，不会加两次。
     """
-    ref = f"DemuPay {order_no}"
-    dup = db.query(PointLog).filter(PointLog.user_id == user_id, PointLog.ref == ref).first()
-    if dup is not None:
+    row = (db.query(RechargeOrder)
+           .filter(RechargeOrder.order_no == order_no)
+           .first())
+    if row is None:
+        return False, "查无此订单，拒绝入账"
+    if int(row.user_id) != int(user_id):
+        return False, "订单归属与报文不一致"
+    if row.status == "void":
+        return False, "该订单已冲正，不再入账"
+    if row.status == "verified":
         return False, "该订单已入账"
 
-    credit(db, user_id, points, ORDER_REASON, ref)
+    local_points = int(row.points or 0)
+    if local_points > 0 and points != local_points:
+        # 报文声称的点数和本地建单不一致：以本地为准，不报错也不多给
+        points = local_points
+    if points <= 0:
+        return False, "积分数异常，拒绝入账"
 
-    row = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no).first()
-    if row is None:
-        row = RechargeOrder(order_no=order_no, user_id=user_id, platform="demupay",
-                            amount_cny=amount_cny, points=points)
-        db.add(row)
-    row.status = "verified"
-    row.points = points
-    row.amount_cny = amount_cny
-    row.remark = remark or row.remark
-    row.verified_at = datetime.utcnow()
+    local_amount = float(row.amount_cny or 0)
+    if local_amount > 0 and abs(local_amount - amount_cny) > 0.01:
+        amount_cny = local_amount
+
+    ref = f"DemuPay {order_no}"
+    try:
+        credit(db, user_id, points, ORDER_REASON, ref, idem_key=f"pay:{order_no}")
+    except IntegrityError:
+        db.rollback()
+        return False, "该订单已入账"
+
+    row = (db.query(RechargeOrder)
+           .filter(RechargeOrder.order_no == order_no)
+           .first())
+    if row is not None:
+        row.status = "verified"
+        row.points = points
+        row.amount_cny = amount_cny
+        row.remark = remark or row.remark
+        row.verified_at = datetime.utcnow()
     db.commit()
     return True, f"到账 {points} 积分"
 
@@ -406,20 +434,35 @@ async def demupay_revoke(request: Request, db: Session = Depends(get_db)):
     if not order_no or points <= 0:
         raise HTTPException(status_code=400, detail="订单号或积分数不合法")
 
+    # 冲正也要先认本地订单：报文里的 user_id 不能覆盖真实归属，
+    # 否则拿到密钥的人可以拿别人的订单号去扣别人的积分。
+    row = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no).first()
+    if row is None:
+        return {"ok": False, "revoked": False, "message": "查无此订单",
+                "balance": balance(db, user_id)}
+    user_id = int(row.user_id)
+    points = int(row.points or points) or points
+
     ref = f"DemuPay-revoke {order_no}"
-    dup = db.query(PointLog).filter(PointLog.user_id == user_id, PointLog.ref == ref).first()
+    dup = db.query(PointLog).filter(PointLog.ref == ref).first()
     if dup is not None:
         return {"ok": True, "revoked": False, "message": "该订单已冲正",
                 "balance": balance(db, user_id)}
 
     pa = get_point_account(db, user_id)
     cut = min(points, max(0, pa.points))
-    if cut > 0:
-        charge(db, user_id, cut, "refund", ref)
-    else:
-        # 余额已经是 0：也要留一条流水占位，否则下次回调会重复尝试
-        db.add(PointLog(user_id=user_id, delta=0, reason="refund", ref=ref))
-        db.flush()
+    try:
+        if cut > 0:
+            charge(db, user_id, cut, "refund", ref, idem_key=f"revoke:{order_no}")
+        else:
+            # 余额已经是 0：也要留一条流水占位，否则下次回调会重复尝试
+            db.add(PointLog(user_id=user_id, delta=0, reason="refund", ref=ref,
+                            idem_key=f"revoke:{order_no}"))
+            db.flush()
+    except IntegrityError:
+        db.rollback()
+        return {"ok": True, "revoked": False, "message": "该订单已冲正",
+                "balance": balance(db, user_id)}
 
     row = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no).first()
     if row is not None:
