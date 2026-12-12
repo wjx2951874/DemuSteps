@@ -65,6 +65,21 @@ class MainActivity : ComponentActivity() {
         return "data:image/jpeg;base64,$b64"
     }
 
+    /** 外部链接打开：优先系统浏览器/QQ；无应用可处理时复制链接并提示，不再静默失败 */
+    private fun openExternalUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+        }
+        val matched = runCatching { packageManager.resolveActivity(intent, 0) }.getOrNull()
+        if (matched != null) {
+            runCatching { startActivity(intent) }
+        } else {
+            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("demu", url))
+            android.widget.Toast.makeText(this, "未找到可打开的应用，链接已复制到剪贴板", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     /** 把系统级能力注入共享 UI（Toast / 外链 / 返回键 / 崩溃日志 / 剪贴板） */
     private fun installPlatformHooks() {
         // 版本号注入：设置页展示 + 更新检测比对都取 BuildConfig
@@ -87,9 +102,7 @@ class MainActivity : ComponentActivity() {
             android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
         }
         DemuHooks.toast = { msg -> PlatformHooks.toast(msg) }
-        PlatformHooks.openUrl = { url ->
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-        }
+        PlatformHooks.openUrl = { url -> openExternalUrl(url) }
         PlatformHooks.copyText = { text ->
             val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText("demu", text))
