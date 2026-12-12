@@ -79,6 +79,18 @@
     background: #fff; cursor: pointer; flex-shrink: 0; }
   .send-code-btn:disabled { border-color: #d9d9d9; color: #bbb; }
 
+  /* 注册三步向导 */
+  .reg-dots { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+  .reg-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(77,149,255,.25); }
+  .reg-dot.on { background: var(--brand); }
+  .reg-step-btns { display: flex; gap: 10px; margin-top: 16px; }
+  .reg-step-btns > * { flex: 1; }
+  .reg-avatar-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 0 14px; }
+  .reg-avatar { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg,#2a63b8,#4d95ff); color: #fff; font-size: 26px; cursor: pointer; position: relative; }
+  .reg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .reg-avatar-hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
   /* 底栏：强制固定在视口底部（原来依赖 Vant 的 fixed，外层 max-width/transform 会把它带偏） */
   .van-tabbar, .van-tabbar--fixed {
     position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
@@ -494,6 +506,11 @@ const AuthForms = {
   register: reactive({ email: "", code: "", username: "", nickname: "", password: "", confirm: "" }),
   forgot: reactive({ identifier: "", code: "", password: "", confirm: "" }),
 };
+// 注册三步向导的临时态：步骤、协议勾选、头像 dataURL，协议页往返后不回退
+const AuthReg = reactive({ step: 1, agreed: false, avatar: null });
+const USERNAME_RE = /^[a-z0-9_]{4,16}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CODE_RE = /^\d{6}$/;
 
 // ================= 登录 =================
 const Login = {
@@ -540,59 +557,132 @@ const Login = {
   `,
 };
 
-// ================= 注册 =================
+// ================= 注册（三步向导，对齐安卓 DemuAccountScreen） =================
 const Register = {
   setup() {
     const form = AuthForms.register;
-    const agreed = ref(false);
     const loading = ref(false); const sending = ref(false); const countdown = ref(0);
     let timer = null;
+    function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+    onBeforeUnmount(stopTimer);
+
     async function sendCode() {
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return toast("请输入正确的邮箱");
+      if (!EMAIL_RE.test(form.email.trim())) return toast("请输入正确的邮箱");
       sending.value = true;
-      try { await authReq("post", "/api/auth/send-code", { email: form.email }); toast("验证码已发送"); countdown.value = 60;
-        timer = setInterval(() => { countdown.value--; if (countdown.value <= 0) clearInterval(timer); }, 1000);
+      try {
+        await authReq("post", "/api/auth/send-code", { email: form.email.trim() });
+        toast("验证码已发送"); countdown.value = 60;
+        stopTimer();
+        timer = setInterval(() => { countdown.value--; if (countdown.value <= 0) stopTimer(); }, 1000);
       } catch (e) { toast(e.message); } finally { sending.value = false; }
     }
-    async function submit() {
-      if (!form.email || !form.code || !form.username || !form.password) return toast("请填写完整信息");
-      const r = checkPwRule(form.password);
-      if (r) return toast(r);
+
+    // 第 1 步：用户名 / 邮箱 / 验证码
+    function step1Next() {
+      if (!USERNAME_RE.test(form.username.trim())) return toast("用户名需为 4-16 位小写字母、数字或下划线");
+      if (!EMAIL_RE.test(form.email.trim())) return toast("请输入正确的邮箱格式");
+      if (!CODE_RE.test(form.code.trim())) return toast("请输入 6 位数字验证码");
+      if (!AuthReg.agreed) return toast("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》");
+      AuthReg.step = 2;
+    }
+
+    // 第 2 步：设密码创建账户，成功后进入第 3 步补资料
+    async function submitCreate() {
+      const r = checkPwRule(form.password); if (r) return toast(r);
       if (form.password !== form.confirm) return toast("两次输入的密码不一致");
-      if (!agreed.value) return toast("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》");
+      if (!AuthReg.agreed) return toast("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》");
       loading.value = true;
       try {
-        const d = await authReq("post", "/api/auth/register", { email: form.email, code: form.code, username: form.username, nickname: form.nickname || form.username, password: form.password });
-        localStorage.setItem("demu_token", d.token);
-        // 先跳令牌页；用户信息异步补写，/me 失败也不挡跳转。
-        location.href = "/shortcut/";
-        authReq("get", "/api/auth/me").then((m) => localStorage.setItem("demu_me", JSON.stringify(m))).catch(() => {});
+        await authReq("post", "/api/auth/register", {
+          email: form.email.trim(), code: form.code.trim(),
+          username: form.username.trim(), password: form.password,
+        });
+        AuthReg.step = 3;
       } catch (e) { toast(e.message); } finally { loading.value = false; }
     }
-    return { form, agreed, loading, sending, countdown, sendCode, submit };
+
+    // 第 3 步：头像昵称，可跳过
+    async function finishProfile(skip) {
+      loading.value = true;
+      try {
+        if (!skip) {
+          if (form.nickname.trim()) await authReq("patch", "/api/auth/profile", { nickname: form.nickname.trim() });
+          if (AuthReg.avatar) await authReq("patch", "/api/auth/profile", { avatar: AuthReg.avatar });
+        }
+        const m = await authReq("get", "/api/auth/me").catch(() => null);
+        if (m) localStorage.setItem("demu_me", JSON.stringify(m));
+        location.href = "/shortcut/";
+      } catch (e) { toast(e.message); } finally { loading.value = false; }
+    }
+
+    function pickAvatar(ev) {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const img = new Image(); const reader = new FileReader();
+      reader.onload = () => {
+        img.onload = () => {
+          const side = Math.min(img.width, img.height);
+          const s = Math.min(256, side);
+          const cv = document.createElement("canvas"); cv.width = s; cv.height = s;
+          const ctx = cv.getContext("2d");
+          ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, s, s);
+          AuthReg.avatar = cv.toDataURL("image/jpeg", 0.82);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    }
+
+    return { form, AuthReg, loading, sending, countdown, sendCode, step1Next, submitCreate, finishProfile, pickAvatar };
   },
   template: `
     <div class="auth-wrap">
       <div class="auth-hero">
         <div class="logo">D</div>
         <h1>注册你的 Demu 账户</h1>
-        <p>两步注册，邮箱验证后即可使用</p>
+        <p>第 {{ AuthReg.step }} / 3 步 · 邮箱验证后即可使用</p>
+        <div class="reg-dots">
+          <span v-for="i in 3" :class="['reg-dot', { on: AuthReg.step >= i }]" :key="i"></span>
+        </div>
       </div>
       <div class="auth-card">
-        <van-form @submit="submit">
+        <template v-if="AuthReg.step === 1">
+          <van-field v-model="form.username" label="用户名" placeholder="4-16 位小写字母/数字/下划线" clearable />
           <van-field v-model="form.email" label="邮箱" placeholder="接收验证码" clearable />
           <div class="code-row" style="margin:6px 0 10px">
             <van-field v-model="form.code" label="验证码" label-width="3.6em" placeholder="6 位数字" clearable style="flex:1;min-width:0" />
             <div class="send-code-btn" @click="sendCode" v-if="countdown === 0">{{ sending ? '发送中…' : '发送验证码' }}</div>
             <div class="send-code-btn" style="color:#bbb;border-color:#d9d9d9" v-else>{{ countdown }}s</div>
           </div>
-          <van-field v-model="form.username" label="用户名" placeholder="4-16 位小写字母/数字/下划线" clearable />
-          <van-field v-model="form.nickname" label="昵称" placeholder="选填，默认同用户名" clearable />
+          <van-button block type="primary" :loading="loading" style="margin-top:16px;border-radius:10px" @click="step1Next">下一步</van-button>
+        </template>
+
+        <template v-else-if="AuthReg.step === 2">
           <van-field v-model="form.password" label="密码" type="password" placeholder="6-16 位，至少两类字符" clearable />
           <van-field v-model="form.confirm" label="确认密码" type="password" placeholder="再次输入密码" clearable />
-          <van-button block type="primary" native-type="submit" :loading="loading" style="margin-top:16px;border-radius:10px">注 册</van-button>
-        </van-form>
-        <van-checkbox v-model="agreed" shape="square" icon-size="15px" class="auth-agree">
+          <div class="reg-step-btns">
+            <van-button plain block @click="AuthReg.step = 1">上一步</van-button>
+            <van-button block type="primary" :loading="loading" @click="submitCreate">注 册</van-button>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="reg-avatar-wrap">
+            <div class="reg-avatar" @click="$refs.avatarInput.click()">
+              <img v-if="AuthReg.avatar" :src="AuthReg.avatar" alt="" />
+              <span v-else>D</span>
+            </div>
+            <input ref="avatarInput" type="file" accept="image/*" style="display:none" @change="pickAvatar" />
+            <div class="reg-avatar-hint">点击更换头像</div>
+          </div>
+          <van-field v-model="form.nickname" label="昵称" placeholder="选填，默认同用户名" clearable maxlength="20" />
+          <div class="reg-step-btns">
+            <van-button plain block @click="finishProfile(true)">跳过</van-button>
+            <van-button block type="primary" :loading="loading" @click="finishProfile(false)">完成</van-button>
+          </div>
+        </template>
+
+        <van-checkbox v-model="AuthReg.agreed" shape="square" icon-size="15px" class="auth-agree">
           我已阅读并同意<a href="#/terms" class="agree-link">《Demu 统一账户服务协议》</a>和<a href="#/privacy" class="agree-link">《隐私政策》</a>
         </van-checkbox>
         <div class="auth-link-row"><a href="#/login">已有账户？去登录</a></div>
