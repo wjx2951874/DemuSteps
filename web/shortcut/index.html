@@ -6,49 +6,58 @@
 <title>DemuSteps · 快捷指令令牌</title>
 <style>
   :root{
-    --bg:#0e0e0f; --card:#1c1c1e; --card2:#242427; --text:#f2f2f5;
-    --sub:rgba(242,242,245,.56); --line:rgba(255,255,255,.08); --accent:#4c9aff;
-    --ok:#3ecf8e; --warn:#ffb340; --radius:22px;
+    --brand:#1b7ef7; --brand-dark:#0f6ae0; --bg:#f4f6f9; --card:#ffffff;
+    --text:#1a1a1a; --muted:#8a8f99; --ok:#07c160; --err:#ee0a24;
+    --line:#e8ecf1; --radius:20px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:var(--bg);color:var(--text);
-    font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
-    padding:28px 18px 60px;display:flex;flex-direction:column;align-items:center}
+  body{margin:0;color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","MiSans",sans-serif;
+    background:linear-gradient(160deg,#eef4ff 0%,#ffffff 55%,#f4f8ff 100%);
+    padding:28px 18px 60px;display:flex;flex-direction:column;align-items:center;min-height:100vh}
   .wrap{width:100%;max-width:430px}
-  h1{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:.2px}
-  .lead{color:var(--sub);font-size:13px;margin:0 0 22px;line-height:1.6}
-  .card{background:var(--card);border-radius:var(--radius);padding:18px;margin-bottom:14px;
-    box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
-  label{display:block;font-size:12px;color:var(--sub);margin:0 0 6px}
-  input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:14px;
+  .hero{text-align:center;margin:6px 0 22px}
+  .logo{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;
+    background:linear-gradient(135deg,#1b7ef7,#5aa2ff);display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:30px;font-weight:800;box-shadow:0 8px 22px rgba(27,126,247,.28)}
+  h1{font-size:26px;font-weight:700;margin:0 0 6px;letter-spacing:.2px}
+  .lead{color:var(--muted);font-size:13px;margin:0;line-height:1.6}
+  .card{background:var(--card);border-radius:var(--radius);padding:20px 18px;margin-bottom:14px;
+    box-shadow:0 4px 14px rgba(23,43,90,.06)}
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
+  input{width:100%;background:#f7f9fc;border:1px solid var(--line);border-radius:14px;
     color:var(--text);padding:13px 14px;font-size:15px;outline:none;margin-bottom:12px}
-  input:focus{border-color:rgba(76,154,255,.55)}
-  button{width:100%;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:600;
-    background:var(--accent);color:#fff;margin-top:2px}
+  input::placeholder{color:var(--muted)}
+  input:focus{border-color:rgba(27,126,247,.55);background:#fff}
+  button{width:100%;border:0;border-radius:12px;padding:14px;font-size:15px;font-weight:600;
+    background:var(--brand);color:#fff;margin-top:2px;cursor:pointer}
   button:disabled{opacity:.5}
-  button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
   .token{font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;
-    background:var(--card2);border-radius:14px;padding:14px;border:1px solid var(--line);color:var(--ok)}
+    background:#f4f6f9;border-radius:14px;padding:14px;border:1px solid var(--line);color:var(--ok)}
   .row{display:flex;gap:10px;margin-top:10px}
   .row button{margin:0}
-  .hint{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.65}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.65}
   .hint b{color:var(--text);font-weight:600}
   .list{margin:0;padding:0;list-style:none}
   .list li{display:flex;align-items:center;justify-content:space-between;gap:10px;
-    padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+    padding:12px 0;border-bottom:1px solid #eef1f5;font-size:13px}
   .list li:last-child{border:0}
-  .list .meta{color:var(--sub);font-size:12px}
+  .list .meta{color:var(--muted);font-size:12px}
   .revoke{width:auto!important;padding:7px 12px!important;font-size:12px!important;
-    background:transparent!important;color:var(--warn)!important;border:1px solid var(--line)!important}
+    background:#fff!important;color:var(--err)!important;border:1px solid #f3d3d6!important;border-radius:10px!important}
   .msg{font-size:13px;margin-top:12px;min-height:18px}
-  .msg.err{color:#ff6b6b}.msg.ok{color:var(--ok)}
+  .msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
   .hidden{display:none}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>快捷指令令牌</h1>
-  <p class="lead">用 Demu 账户换取一条长期令牌，粘到 iOS 快捷指令里即可。<br>令牌长期有效、可随时吊销，快捷指令里不保存 Zepp Life 密码。</p>
+  <div class="hero">
+    <div class="logo">D</div>
+    <h1>快捷指令令牌</h1>
+    <p class="lead">用 Demu 账户换取一条长期令牌，粘到 iOS 快捷指令里即可。<br>令牌长期有效、可随时吊销，快捷指令里不保存 Zepp Life 密码。</p>
+  </div>
 
   <div class="card" id="loginCard">
     <label>Demu 账户（邮箱或用户名）</label>
