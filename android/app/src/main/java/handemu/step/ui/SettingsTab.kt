@@ -624,7 +624,7 @@ fun SettingsTab(
             onDismiss = { updateLatest = null },
             onConfirm = {
                 if (downloadUrl.isNotBlank()) {
-                    PlatformHooks.openUrl(downloadUrl)
+                    PlatformHooks.startAppUpdate(downloadUrl)
                 } else {
                     PlatformHooks.toast("暂未提供下载地址，请稍后再试")
                 }

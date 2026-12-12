@@ -2,12 +2,12 @@
 # 开启 isMinifyEnabled=true 后生效；原则：只 keep 反射/清单必需，其余交给 R8 压缩混淆。
 
 # —— Android 组件（清单引用，保险 keep）——
--keep class com.demu.steps.MainActivity { *; }
+-keep class com.handemu.step.MainActivity { *; }
 
 # —— API 数据模型（kotlinx.serialization 反射反序列化必需，全 keep 最稳）——
 -keepattributes *Annotation*, InnerClasses, Signature
--keep class com.demu.steps.api.** { *; }
--keep,includedescriptorclasses class com.demu.steps.api.**$$serializer { *; }
+-keep class com.handemu.step.api.** { *; }
+-keep,includedescriptorclasses class com.handemu.step.api.**$$serializer { *; }
 
 # —— kotlinx.serialization 通用（防误删 descriptor）——
 -dontwarn kotlinx.serialization.**
