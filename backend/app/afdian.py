@@ -136,7 +136,7 @@ def _order_amount(item: dict) -> float:
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
 
-SUPPORT_EMAIL_DEFAULT = "2864945262@qq.com"
+SUPPORT_EMAIL_DEFAULT = "support@handemu.com"
 
 
 def support_email(db=None) -> str:
