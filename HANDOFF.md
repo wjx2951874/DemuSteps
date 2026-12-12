@@ -840,6 +840,16 @@ fun GroupTitle(text: String, onTitleClick: (() -> Unit)? = null) {
 - 线上 `.env` 必须含 `ADMIN_EMAIL`（当前 `2864945262@qq.com`，内部管理验证码用；对外公开邮箱是 `support@handemu.com`），否则管理端验证码发不出。
 - 客服邮箱与自动转发见 `docs/MAIL_FORWARDING.md`：support@handemu.com 由 `demu-mail-forwarder` 容器 IMAP 轮询后转发到管理员 QQ。
 
+### 安卓应用内更新（2026-12-12，versionCode 60 / 0.6.56-beta，包名 `com.handemu.step`）
+
+- 不再跳浏览器下载：设置页「发现新版本」弹窗的「去下载」走 `PlatformHooks.startAppUpdate` 钩子（不再 `openUrl`）。
+- 权限串联（`MainActivity` 两个 Activity Result launcher）：先通知权限（33+ `POST_NOTIFICATIONS`）→ 再跳系统设置授予「安装未知应用来源」（`REQUEST_INSTALL_PACKAGES`），返回后复验权限，齐全才下载。
+- `update/AppUpdater.kt`：下载到私有目录 `filesDir/update/demu-update.apk`；通知栏实时进度（≥2% 或 600ms 节流）；完成后常驻通知可点安装，并自动拉起系统安装器；失败保留错误通知。安装经 `FileProvider`（authority `${applicationId}.fileprovider`）暴露只读 content Uri。
+- 下发配置：`GET /api/app/latest` 读 `remote_config.texts.latest_app`（JSON 字符串），字段 `version_code / version_name / download_url / release_note / force`；`download_url` 必须是完整 `https://` URL（客户端不拼接 host）。当前值指向 `https://step.handemu.com/apk/demu-steps-0.6.56-beta.apk`。
+- APK 托管：后端 `StaticFiles` 挂 `web/`，`web/apk/` 经 `COPY web/` 进镜像；旧调试包（13×48MB + 0.6.8 小包，780MB）已清理，清单存服务器 `backup/apk-manifest-20261212/list.txt`。当前直连约 4MB/s、4.2MB 包 1 秒多下完；若后续反馈慢再迁阿里云 OSS / 腾讯云 COS。
+- 注意：改库内 `remote_config` 后后端有 60s 内存缓存，需 `docker compose restart backend` 才立刻生效。
+- `proguard-rules.pro` keep 包名已从旧 `com.demu.steps` 同步到 `com.handemu.step`（MainActivity + api 序列化模型）；外部共享套件 `com.demu.account`（JitPack account-ui）保留不动。
+
 ### 客户端来源识别（2026-11-14）
 
 - 客户端统一发请求头 `X-Client: web | app`（`PlatformHooks.clientTag`，APK 默认 app，网页入口置 web）
