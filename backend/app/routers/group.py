@@ -59,6 +59,47 @@ def join_group(
     }
 
 
+@router.get("/binding")
+def group_binding(user: CurrentUser = Depends(get_current_user)):
+    """当前登录账户的 QQ 绑定快照（仅脱敏末四位）；未绑定返回 binding=null。"""
+    import requests
+    from app import qqbot_client
+    try:
+        binding = qqbot_client.get_binding(user.id)
+    except requests.RequestException:
+        raise HTTPException(status_code=503, detail="绑定服务暂不可用，请稍后重试")
+    if not binding:
+        return {"binding": None}
+    last4 = str(binding.get("last4") or "")
+    return {
+        "binding": {
+            "id": binding.get("id"),
+            "masked_qq": f"****{last4}" if last4 else "****",
+            "last4": last4,
+            "bound_at": binding.get("boundAt"),
+            "group_id": binding.get("groupId"),
+        }
+    }
+
+
+@router.delete("/binding")
+def group_unbind(payload: dict, user: CurrentUser = Depends(get_current_user)):
+    """解除当前账户与机器人 QQ 的绑定（用户主动解绑）。"""
+    import requests
+    from app import qqbot_client
+    binding_id = int(payload.get("binding_id") or 0)
+    if binding_id <= 0:
+        raise HTTPException(status_code=400, detail="绑定标识无效")
+    try:
+        qqbot_client.revoke_binding(binding_id, user.id, reason="用户主动解除 QQ 绑定")
+    except requests.RequestException as exc:
+        status = getattr(exc.response, "status_code", None) if exc.response is not None else None
+        if status == 404:
+            raise HTTPException(status_code=404, detail="绑定不存在或已解除")
+        raise HTTPException(status_code=503, detail="解绑服务暂不可用，请稍后重试")
+    return {"ok": True}
+
+
 @router.get("/resolve")
 def resolve_invite(
     code: str,

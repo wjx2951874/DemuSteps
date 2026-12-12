@@ -140,6 +140,11 @@ fun SettingsTab(
     // 口令默认脱敏；每次打开弹窗重置为隐藏，点「显示」展开后才允许复制
     var codeVisible by remember { mutableStateOf(false) }
     LaunchedEffect(groupDlg) { if (groupDlg) codeVisible = false }
+    // 机器人 QQ 绑定快照（脱敏末四位）与解绑状态
+    var groupBinding by remember { mutableStateOf<GroupBindingItem?>(null) }
+    var groupBindingLoading by remember { mutableStateOf(false) }
+    var groupUnbinding by remember { mutableStateOf(false) }
+    var showUnbindConfirm by remember { mutableStateOf(false) }
 
     // 检测更新：拉取服务端最新版本，有新版弹更新弹窗
     var updateChecking by remember { mutableStateOf(false) }
@@ -185,13 +190,37 @@ fun SettingsTab(
     /** 打开官方交流群弹窗；登录后拉取自己的专属入群口令 */
     fun openGroup() {
         groupDlg = true
-        val t = token
-        if (t != null && groupInfo == null) {
-            scope.launch {
+        val t = token ?: return
+        scope.launch {
+            if (groupInfo == null) {
                 try { groupInfo = Api.groupJoin(t) }
                 catch (e: ApiException) { if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "请稍后重试") }
                 catch (e: Exception) { onError("网络错误", "无法连接服务器，请检查网络后重试") }
             }
+            groupBindingLoading = true
+            try { groupBinding = Api.groupBinding(t).binding }
+            catch (e: ApiException) { if (e.unauthorized) onSessionExpired() }
+            catch (e: Exception) { /* 绑定状态拉取失败静默，不打扰加群流程 */ }
+            finally { groupBindingLoading = false }
+        }
+    }
+
+    /** 解除与机器人 QQ 的绑定；确认后调用，成功后清空本地绑定快照 */
+    fun unbindQq() {
+        val t = token ?: return
+        val item = groupBinding ?: return
+        scope.launch {
+            groupUnbinding = true
+            try {
+                Api.groupUnbind(t, item.id)
+                groupBinding = null
+                showUnbindConfirm = false
+                PlatformHooks.toast("已解除 QQ 绑定")
+            } catch (e: ApiException) {
+                if (e.unauthorized) onSessionExpired() else onError("解绑失败", e.message ?: "请稍后重试")
+            } catch (e: Exception) {
+                onError("解绑失败", "网络错误，请稍后重试")
+            } finally { groupUnbinding = false }
         }
     }
 
@@ -353,6 +382,52 @@ fun SettingsTab(
                 color = MiuixTheme.colorScheme.error,
             )
         }
+        if (token != null) {
+            Spacer(Modifier.height(12.dp))
+            when {
+                groupBindingLoading -> Text(
+                    "正在加载绑定状态…",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                )
+                groupBinding != null -> {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(
+                            "已绑定 QQ",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        )
+                        Text(
+                            groupBinding!!.maskedQq,
+                            style = MiuixTheme.textStyles.body1,
+                            color = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(
+                        text = if (groupUnbinding) "解绑中…" else "解除 QQ 绑定",
+                        onClick = { showUnbindConfirm = true },
+                        enabled = !groupUnbinding,
+                        colors = ButtonDefaults.textButtonColors(
+                            color = MiuixTheme.colorScheme.error,
+                            textColor = Color.White,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                else -> Text(
+                    "未绑定机器人 QQ；在群内通过口令核验后自动绑定。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                )
+            }
+        }
         groupInfo?.notice?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(12.dp))
             Text(
@@ -365,6 +440,36 @@ fun SettingsTab(
         TextButton(
             text = "关闭",
             onClick = { groupDlg = false },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    // 解除 QQ 绑定二次确认：写明后果，确认后才调用解绑
+    HyperDialog(
+        show = showUnbindConfirm,
+        title = "解除 QQ 绑定",
+        onDismiss = { showUnbindConfirm = false },
+    ) {
+        Text(
+            "解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。",
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+        )
+        Spacer(Modifier.height(20.dp))
+        TextButton(
+            text = if (groupUnbinding) "解绑中…" else "确认解除",
+            onClick = { unbindQq() },
+            enabled = !groupUnbinding,
+            colors = ButtonDefaults.textButtonColors(
+                color = MiuixTheme.colorScheme.error,
+                textColor = Color.White,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            text = "取消",
+            onClick = { showUnbindConfirm = false },
             modifier = Modifier.fillMaxWidth(),
         )
     }

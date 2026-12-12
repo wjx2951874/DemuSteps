@@ -250,6 +250,14 @@ object Api {
     suspend fun groupJoin(token: String): GroupJoinOut =
         decode(request("GET", "/api/group/join", token = token))
 
+    suspend fun groupBinding(token: String): GroupBindingOut =
+        decode(request("GET", "/api/group/binding", token = token))
+
+    suspend fun groupUnbind(token: String, bindingId: Int): GroupUnbindOut =
+        decode(request("DELETE", "/api/group/binding", buildJsonObject {
+            put("binding_id", bindingId)
+        }, token = token))
+
     suspend fun adminStats(token: String): AdminStats =
         decode(request("GET", "/api/admin/stats", token = token))
 

@@ -1182,6 +1182,11 @@ const Home = {
     const groupInfo = ref({ group_no: "", join_code: "", group_url: "" });
     // 口令默认脱敏；每次打开弹窗重置为隐藏，点「显示」展开后才允许复制
     const codeVisible = ref(false);
+    // 机器人 QQ 绑定快照（脱敏末四位）与解绑状态
+    const groupBinding = ref(null);
+    const groupBindingLoading = ref(false);
+    const groupUnbinding = ref(false);
+    const showUnbindConfirm = ref(false);
 
     // 首页教程引导条：看过教程 / 手动关闭后不再显示
     const guideRead = ref(localStorage.getItem("guide_read") === "1");
@@ -1193,7 +1198,22 @@ const Home = {
       codeVisible.value = false;
       if (me.value) {
         try { groupInfo.value = await bizReq("get", "/api/group/join"); } catch (e) { toast(e.message); }
+        groupBindingLoading.value = true;
+        try { groupBinding.value = (await bizReq("get", "/api/group/binding")).binding; } catch (e) { /* 绑定状态失败静默 */ }
+        finally { groupBindingLoading.value = false; }
       }
+    }
+    async function unbindQq() {
+      const item = groupBinding.value;
+      if (!item || groupUnbinding.value) return;
+      groupUnbinding.value = true;
+      try {
+        await bizReq("delete", "/api/group/binding", { binding_id: item.id });
+        groupBinding.value = null;
+        showUnbindConfirm.value = false;
+        toast("已解除 QQ 绑定");
+      } catch (e) { toast(e.message || "解绑失败"); }
+      finally { groupUnbinding.value = false; }
     }
     function openQqGroup() {
       const url = groupInfo.value.group_url || ('https://qm.qq.com/cgi-bin/qm/qr?group_code=' + (groupInfo.value.group_no || '370266741'));
@@ -1297,7 +1317,8 @@ const Home = {
       profileDlg, themeDlg, pwdDlg, emailDlg, guideDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail,
       showGuideBanner, dismissGuideBanner, openGuide,
-      groupDlg, groupInfo, openGroup, openQqGroup, copyText };
+      groupDlg, groupInfo, openGroup, openQqGroup, copyText,
+      groupBinding, groupBindingLoading, groupUnbinding, showUnbindConfirm, unbindQq };
   },
   template: `
     <div class="page">
@@ -1571,8 +1592,28 @@ const Home = {
               <div v-else class="menu-s">登录后自动生成专属口令</div>
               <div v-if="me" class="menu-s" style="line-height:1.6;margin-top:8px;color:#ee0a24">专属口令等同你的账户所有权凭证，请勿泄露给他人；一旦被他人获知，可能被冒用身份入群或进行操作。</div>
             </div>
+            <div v-if="me" class="form-sec">
+              <div v-if="groupBindingLoading" class="menu-s">正在加载绑定状态…</div>
+              <template v-else-if="groupBinding">
+                <div class="menu-s" style="margin-bottom:6px">已绑定 QQ</div>
+                <div style="font-size:16px;font-weight:600;letter-spacing:1px">{{ groupBinding.masked_qq }}</div>
+                <div class="menu-s" style="line-height:1.6;margin-top:8px">解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。</div>
+                <van-button block round plain type="danger" style="margin-top:10px" :disabled="groupUnbinding" @click="showUnbindConfirm = true">{{ groupUnbinding ? '解绑中…' : '解除 QQ 绑定' }}</van-button>
+              </template>
+              <div v-else class="menu-s">未绑定机器人 QQ；在群内通过口令核验后自动绑定。</div>
+            </div>
           </div>
           <div class="dlg-foot"><van-button block round plain @click="groupDlg = false">关闭</van-button></div>
+        </van-popup>
+        <van-popup teleport="body" v-model:show="showUnbindConfirm" round position="center" style="width:88%;max-width:400px;border-radius:20px">
+          <div class="dlg-head"><span class="dlg-title">解除 QQ 绑定</span></div>
+          <div class="dlg-body">
+            <div class="menu-s" style="line-height:1.6">解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。</div>
+          </div>
+          <div class="dlg-foot" style="display:flex;gap:10px">
+            <van-button block round plain @click="showUnbindConfirm = false">取消</van-button>
+            <van-button block round type="danger" :disabled="groupUnbinding" @click="unbindQq()">{{ groupUnbinding ? '解绑中…' : '确认解除' }}</van-button>
+          </div>
         </van-popup>
       </div>
 
