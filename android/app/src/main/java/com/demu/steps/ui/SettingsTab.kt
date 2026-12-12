@@ -319,7 +319,7 @@ fun SettingsTab(
             label = "QQ 群号",
             value = groupNo,
             onCopy = { PlatformHooks.copyText(groupNo) },
-            onOpen = { openQqGroup() },
+            onOpen = { PlatformHooks.openUrl("mqqapi://joinChat/joinChat?groupUin=370266741") },
         )
         Spacer(Modifier.height(12.dp))
         if (token == null) {
@@ -355,11 +355,6 @@ fun SettingsTab(
 
     fun browse(url: String) {
         PlatformHooks.openUrl(url)
-    }
-
-    /** 一键拉起 QQ 加群（QQ 未安装时由系统层回退浏览器） */
-    fun openQqGroup() {
-        PlatformHooks.openUrl("mqqapi://joinChat/joinChat?groupUin=370266741")
     }
 
     /** 拉取服务端最新版本并与本地版本号比对，有新版弹更新提示 */
