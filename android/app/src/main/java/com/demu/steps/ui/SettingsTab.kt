@@ -685,12 +685,20 @@ private fun GroupInfoRow(
             TextButton(
                 text = "打开",
                 onClick = onOpen,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
             )
         }
         TextButton(
             text = "复制",
             enabled = copyable,
-            onClick = onCopy,
+            colors = ButtonDefaults.textButtonColors(
+                color = MiuixTheme.colorScheme.background,
+                textColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+            ),
+            onClick = {
+                onCopy()
+                PlatformHooks.toast("已复制")
+            },
         )
     }
 }
