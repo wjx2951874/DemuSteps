@@ -422,6 +422,7 @@ fun StepTab(
         }
     }
     var batchSteps by remember { mutableFloatStateOf(15000f) }
+    var batchMode by remember { mutableStateOf("fixed") }
 
     // 滚动 tick：只服务液态玻璃 backdrop 重录。
     // 非液态模式（固定/悬浮）不需要重录，原来无条件收集滚动、每帧把整屏内容层重绘一次，
@@ -682,12 +683,15 @@ fun StepTab(
             batchInSheet = true
             busy = true
             try {
-                val res = Api.runBatch(t, batchSteps.toInt())
-                val steps = batchSteps.toInt()
-                batchDoneText = if (res.failCount == 0) {
-                    "${res.okCount} 个账号 · 各 $steps 步"
+                val fixedSteps = batchSteps.toInt()
+                val res = Api.runBatch(t, batchMode, if (batchMode == "fixed") fixedSteps else null)
+                batchDoneText = if (batchMode == "random") {
+                    if (res.failCount == 0) "${res.okCount} 个账号 · 各按自身范围随机"
+                    else "成功 ${res.okCount} · 失败 ${res.failCount} · 各按自身范围随机"
+                } else if (res.failCount == 0) {
+                    "${res.okCount} 个账号 · 各 $fixedSteps 步"
                 } else {
-                    "成功 ${res.okCount} · 失败 ${res.failCount} · 各 $steps 步"
+                    "成功 ${res.okCount} · 失败 ${res.failCount} · 各 $fixedSteps 步"
                 }
             } catch (e: ApiException) {
                 if (e.unauthorized) {
@@ -1359,20 +1363,22 @@ fun StepTab(
                     },
                 ) {
                     if (!batchInSheet && batchDoneText == null) {
-                    // 账号头像群
+                    // 账号头像群：首字头像，与主列表卡片一致
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         accounts.take(5).forEach { acc ->
+                            val displayName = acc.note?.takeIf { it.isNotBlank() } ?: acc.account
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                    .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.07f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = (acc.note?.takeIf { it.isNotBlank() } ?: acc.account).takeLast(4),
+                                    text = displayName.take(1).ifBlank { maskAccount(acc.account).takeLast(1) },
                                     style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                                 )
                             }
                             Spacer(Modifier.width(6.dp))
@@ -1391,15 +1397,35 @@ fun StepTab(
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    SliderPreference(
-                        value = batchSteps,
-                        onValueChange = { batchSteps = it },
-                        title = "目标步数",
-                        valueText = batchSteps.toInt().toString(),
-                        valueRange = 1000f..98800f,
-                        steps = 977,
-                    )
+                    Spacer(Modifier.height(14.dp))
+                    // 固定 / 随机步数切换
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MiuixModeChip("固定步数", batchMode == "fixed") { batchMode = "fixed" }
+                        MiuixModeChip("随机步数", batchMode == "random") { batchMode = "random" }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    if (batchMode == "fixed") {
+                        SliderPreference(
+                            value = batchSteps,
+                            onValueChange = { batchSteps = it },
+                            title = "目标步数",
+                            valueText = batchSteps.toInt().toString(),
+                            valueRange = 1000f..98800f,
+                            steps = 977,
+                        )
+                    } else {
+                        Text(
+                            text = "每个账号在自身步数范围内随机取一个",
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        )
+                    }
                     }
                 }
             }

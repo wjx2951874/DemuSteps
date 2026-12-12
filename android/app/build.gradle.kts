@@ -63,8 +63,8 @@ android {
         // 54 = 0.6.50-beta：修复外链打不开：resolveActivity 校验、无应用兜底复制链接、Manifest 补浏览器可见性
         // 55 = 0.6.51-beta：群弹窗按钮分层（打开主色/复制中性），复制按钮补「已复制」toast 反馈
         // 56 = 0.6.52-beta：积分规则页卡片化重做（获取积分·账号计费·超额阶梯分块），规则文案补爱发电下单与 1 元=3 积分零买
-        versionCode = 56
-        versionName = "0.6.52-beta"
+        versionCode = 57
+        versionName = "0.6.53-beta"
     }
 
     signingConfigs {
