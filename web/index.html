@@ -298,6 +298,24 @@
     background-repeat: no-repeat; background-position: right 10px center; }
   .adm-select option { background: var(--card); color: var(--text); }
   .admin-card .van-button--small, .admin-card .van-button--mini { border-radius: 10px; }
+  /* 后台次要按钮：不透明次背景，避免 plain 透明悬浮、文字发虚看不清 */
+  .admin-card .van-button--default,
+  .adm-actions .van-button--default,
+  .adm-line .van-button--default,
+  .adm-role-row .van-button--default {
+    background-color: var(--bg);
+    border-color: rgba(128,132,140,.25);
+    color: var(--text);
+  }
+  .admin-card .van-button--default.van-button--disabled,
+  .adm-actions .van-button--default.van-button--disabled,
+  .adm-line .van-button--default.van-button--disabled,
+  .adm-role-row .van-button--default.van-button--disabled {
+    background-color: var(--bg);
+    border-color: rgba(128,132,140,.16);
+    color: var(--muted);
+    opacity: 1;
+  }
   .adm-filter { display: flex; gap: 8px; margin-bottom: 10px; }
   .adm-filter .van-field { flex: 1; }
   .adm-actions { display: flex; gap: 8px; margin-bottom: 10px; }
