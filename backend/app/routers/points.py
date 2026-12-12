@@ -13,6 +13,8 @@
   GET  /api/admin/points/orders     待核销/全部订单
   POST /api/admin/points/orders/{order_id}/verify  核销或驳回
 """
+import json
+import logging
 import random
 import secrets
 import string
@@ -35,6 +37,8 @@ from app.billing import (
     revoke_order,
 )
 from app.database import PointLog, RedeemCode, RechargeOrder, ZeppAccount
+
+logger = logging.getLogger("demu.steps.points")
 from app import admin_auth
 from app.deps import CurrentUser, get_current_user, get_db
 from app.routers.user_meta import load_user_meta
@@ -545,6 +549,46 @@ def admin_revoke_order(order_id: int, request: Request, body: RevokeIn | None = 
         raise HTTPException(status_code=400, detail=msg)
     db.commit()
     return {"ok": True, "message": msg}
+
+
+@router.post("/api/points/afdian/webhook/{secret}")
+async def afdian_webhook(secret: str, request: Request, db: Session = Depends(get_db)):
+    """爱发电订单实时回调。
+
+    爱发电的 webhook 不带签名，所以把密钥放在 URL 路径里做能力校验；
+    但**路径密钥只是第一道门**：报文内容一概不采信，只用其中的订单号
+    回查爱发电官方接口，以官方数据决定金额、留言和归属。
+    因此地址泄露的最坏后果是「别人能触发一次真实订单核对」，拿不到积分。
+    """
+    import hmac as _hmac
+
+    from app import afdian
+
+    want = afdian.webhook_secret(db)
+    if not want:
+        # 理论上不会为空（会自动生成），兜底仍按未开通处理
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not _hmac.compare_digest(secret, want):
+        raise HTTPException(status_code=403, detail="forbidden")
+
+    raw = await request.body()
+    order_no = ""
+    try:
+        body = json.loads(raw.decode("utf-8") or "{}")
+        data = body.get("data") if isinstance(body.get("data"), dict) else body
+        order = data.get("order") if isinstance(data.get("order"), dict) else data
+        order_no = str(order.get("out_trade_no") or "").strip()
+    except Exception:
+        order_no = ""
+    if not order_no:
+        return {"ok": True, "handled": False, "message": "报文无订单号，已忽略"}
+
+    if not afdian.enabled():
+        return {"ok": True, "handled": False, "message": "爱发电通道未启用"}
+
+    ok, msg, pts = afdian.handle_paid_order(db, order_no)
+    logger.info("爱发电实时回调 %s -> %s（%s）", order_no[-8:], ok, msg)
+    return {"ok": True, "handled": ok, "points": pts, "message": msg}
 
 
 @router.post("/api/admin/afdian/sync")
