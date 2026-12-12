@@ -1654,18 +1654,25 @@ const Points = {
     const payCurrentSku = ref(null);
     const payExpired = ref(false);
     const selectedSkuId = ref(0);
+    const eligible = ref(false);
 
     async function loadSkus() {
       try {
-        const d = await bizReq("get", "/api/points/demupay/skus");
+        const [d, eg] = await Promise.all([
+          bizReq("get", "/api/points/demupay/skus"),
+          bizReq("get", "/api/points/demupay/upgrade-eligible").catch(() => null),
+        ]);
         payEnabled.value = !!(d && d.enabled);
         const items = (d && d.items) || [];
         paySkus.value = items.slice().sort((a, b) => b.points - a.points);
+        eligible.value = !!(eg && eg.eligible);
         if (paySkus.value.length && !paySkus.value.some((s) => s.id === selectedSkuId)) {
           selectedSkuId.value = paySkus.value[0].id;
         }
       } catch (e) { payEnabled.value = false; paySkus.value = []; }
     }
+    // 补差升级档：仅对买过 3 元档且没用过的账户可见，其余隐藏（后端下单仍有强制门禁）
+    const visibleSkus = computed(() => paySkus.value.filter((s) => !s.upgrade_only || eligible.value));
     function stopPoll() { if (payPoll.value) { clearInterval(payPoll.value); payPoll.value = null; } }
     function closePay() { stopPoll(); payDlg.value = false; payOrder.value = null; payQr.value = ""; payAlipays.value = ""; payOrderNo.value = ""; payTip.value = "请使用支付宝扫码完成支付"; payCurrentSku.value = null; payExpired.value = false; }
 
@@ -1798,7 +1805,7 @@ const Points = {
 
     return { balance, logs, orders, rulesText, afdianUrl, codeInput, afdianOrderNo, busy, rulesDlg, payTab, recordFilter,
       paySkus, payEnabled, payDlg, payBusy, payOrder, payQr, payAlipays, payTip, payCurrentSku, payExpired, selectedSkuId,
-      startPay, openAlipay, openAfdian, closePay, redeem, claimOrder, repayOrder, shownRecords, orderPlatformLabel, reasonLabel, fmtTime };
+      startPay, openAlipay, openAfdian, closePay, redeem, claimOrder, repayOrder, shownRecords, orderPlatformLabel, reasonLabel, fmtTime, eligible, visibleSkus };
   },
   template: `
     <div class="page">
@@ -1834,10 +1841,10 @@ const Points = {
       </div>
 
       <div class="admin-card" v-if="payTab === 0">
-        <template v-if="payEnabled && paySkus.length">
-          <div class="pack-row" v-for="sku in paySkus" :key="sku.id" :class="{ sel: selectedSkuId === sku.id }" @click="selectedSkuId = sku.id">
+        <template v-if="payEnabled && visibleSkus.length">
+          <div class="pack-row" v-for="sku in visibleSkus" :key="sku.id" :class="{ sel: selectedSkuId === sku.id }" @click="selectedSkuId = sku.id">
             <div class="pack-main">
-              <div class="pack-name">{{ sku.name }} <span class="recommend" v-if="sku.points === paySkus[0].points">推荐</span></div>
+              <div class="pack-name">{{ sku.name }} <span class="recommend" v-if="visibleSkus.length && sku.points === visibleSkus[0].points">推荐</span></div>
               <div class="pack-tip-line">{{ sku.description || (sku.points + ' 积分') }}</div>
             </div>
             <div class="pack-right">
@@ -1845,8 +1852,8 @@ const Points = {
               <van-checkbox :model-value="selectedSkuId === sku.id" />
             </div>
           </div>
-          <van-button block type="primary" round style="margin-top:14px" :loading="payBusy" :disabled="payBusy || !selectedSkuId" @click="startPay(paySkus.find(s => s.id === selectedSkuId))">
-            {{ payBusy ? '正在拉起支付宝…' : ('支付宝充值 ¥' + (paySkus.find(s => s.id === selectedSkuId) ? (paySkus.find(s => s.id === selectedSkuId).price_cents / 100).toFixed(2) : '')) }}
+          <van-button block type="primary" round style="margin-top:14px" :loading="payBusy" :disabled="payBusy || !selectedSkuId" @click="startPay(visibleSkus.find(s => s.id === selectedSkuId))">
+            {{ payBusy ? '正在拉起支付宝…' : ('支付宝充值 ¥' + (visibleSkus.find(s => s.id === selectedSkuId) ? (visibleSkus.find(s => s.id === selectedSkuId).price_cents / 100).toFixed(2) : '')) }}
           </van-button>
           <div class="pay-note">支付宝支付后积分自动到账，无需填单号；订单 30 分钟内有效</div>
         </template>
