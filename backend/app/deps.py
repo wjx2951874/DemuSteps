@@ -48,3 +48,23 @@ def get_current_user(request: Request) -> CurrentUser:
     if user_id <= 0:
         raise HTTPException(status_code=401, detail="无效凭证")
     return CurrentUser(id=user_id, nickname=payload.get("name"))
+
+def get_optional_user(request: Request) -> CurrentUser | None:
+    """可选登录：没带 token 或 token 失效都返回 None，不抛 401。
+
+    用于「页面公开能看，但内容按登录态裁剪」的接口（例如积分档位：
+    游客能看公开价，只有合资格的账户才看得到补差升级包）。
+    """
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        return None
+    payload = decode_token(auth.removeprefix("Bearer ").strip())
+    if not payload:
+        return None
+    try:
+        user_id = int(payload.get("sub", 0))
+    except (TypeError, ValueError):
+        return None
+    if user_id <= 0:
+        return None
+    return CurrentUser(id=user_id, nickname=payload.get("name"))
