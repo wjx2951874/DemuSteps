@@ -9,9 +9,19 @@ services:
       - "127.0.0.1:8080:8080"   # 只监听本机，公网走 nginx / caddy 反代
     volumes:
       - ./data:/app/data
+    networks:
+      - demupay_default
+      # 与 Caddy(demu-steps-caddy)、后端 demu-steps 同网，保证反代能按容器名解析
+      - steps
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+
+networks:
+  demupay_default:
+  steps:
+    external: true
+    name: demusteps_default

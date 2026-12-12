@@ -30,3 +30,70 @@ step.handemu.com {
 
     reverse_proxy demu-steps:3210
 }
+# ===== 追加到 /root/demusteps/Caddyfile 末尾（由 demu-steps-caddy 容器统一签发证书）=====
+# 修改后执行：docker exec demu-steps-caddy caddy reload --config /etc/caddy/Caddyfile
+# 若 reload 报错，回滚：cp /root/demusteps/Caddyfile.bak.<时间戳> /root/demusteps/Caddyfile
+
+pay.handemu.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# 订单轮询、后台 API、支付宝回调一律不许缓存
+	@dynamic path /api/* /admin/* /admin /pay.html /delivery.html
+	header @dynamic Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+
+	# 请求体上限：回调/导入卡密都不该很大，挡住无效大包
+	request_body {
+		max_size 8MB
+	}
+
+	redir /admin /admin.html 302
+
+	reverse_proxy demupay:8080
+}
+web.handemu.com {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	reverse_proxy 172.17.0.1:3020 {
+		flush_interval -1
+	}
+}
+
+# ===== 摄影社招新报名系统（挂在 /photoclub/ 下）=====
+school.handemu.com {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	redir /photoclub /photoclub/ 301
+	redir / /photoclub/ 302
+
+	handle_path /photoclub/* {
+		reverse_proxy 172.19.0.1:3000
+	}
+}
+
+# ===== iroh 自建中继（2026-12-12）=====
+# 客户端连 wss://relay.handemu.com/relay，TLS 由这里终止，转发到宿主机 docker0 上的 iroh-relay
+relay.handemu.com {
+	reverse_proxy 172.17.0.1:21180
+}
+
+# 明文入口：给受管网络/被 TLS 中间人的环境用，不做证书校验
+http://relay.handemu.com {
+	reverse_proxy 172.17.0.1:21180
+}
