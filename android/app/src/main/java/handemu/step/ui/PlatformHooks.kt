@@ -19,6 +19,9 @@ object PlatformHooks {
     /** 打开外部链接（爱发电、帮助文档等） */
     var openUrl: (String) -> Unit = {}
 
+    /** 应用内下载更新：Android 走下载器 + 通知进度 + 完成安装；网页端空实现 */
+    var startAppUpdate: (String) -> Unit = {}
+
     /** 复制文本到剪贴板 */
     var copyText: (String) -> Unit = {}
 

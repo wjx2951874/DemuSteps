@@ -66,8 +66,9 @@ android {
         // 57 = 0.6.53-beta：批量刷步头像首字 + 固定/随机步数；后台次要按钮不透明；头像清除按钮白字；教程/记录二级页返回拦截；规则弹窗限高半屏、次要计费折叠
         // 58 = 0.6.54-beta：机器人代刷记录标 robot；记录来源筛选补机器人
         // 59 = 0.6.55-beta：包名统一 com.handemu.step；记录来源胶囊补齐机器人（快捷前）
-        versionCode = 59
-        versionName = "0.6.55-beta"
+        // 60 = 0.6.56-beta：应用内下载更新：安装/通知权限校验，通知栏进度，完成自动拉起安装、可点通知安装
+        versionCode = 60
+        versionName = "0.6.56-beta"
     }
 
     signingConfigs {

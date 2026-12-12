@@ -3,6 +3,7 @@ package com.handemu.step
 import androidx.activity.compose.BackHandler
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +29,7 @@ import com.handemu.step.ui.PlatformHooks
 import com.handemu.step.data.RemoteConfig
 import com.handemu.step.data.Store
 import com.handemu.step.ui.MainScreen
+import com.handemu.step.update.AppUpdater
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -45,6 +47,52 @@ class MainActivity : ComponentActivity() {
         } else {
             cb?.invoke(runCatching { readScaledImage(uri) }.getOrNull())
         }
+    }
+
+    /** 待下载的更新包地址（权限串联过程中暂存） */
+    private var pendingUpdateUrl: String? = null
+
+    /** 通知权限（33+ 运行时授权）；回调后继续校验安装权限 */
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { continueAfterNotif() }
+
+    /** 未知应用来源设置页；返回后再次校验安装权限，已授权则开始下载 */
+    private val unknownSourceLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (AppUpdater.canInstall(this)) {
+            startDownload()
+        } else {
+            PlatformHooks.toast("未授予安装权限，无法更新")
+        }
+    }
+
+    /** 应用内更新入口：先通知权限、再安装权限，齐全后下载 */
+    private fun beginUpdate(url: String) {
+        pendingUpdateUrl = url
+        if (AppUpdater.hasNotificationPermission(this)) {
+            continueAfterNotif()
+        } else {
+            notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun continueAfterNotif() {
+        if (AppUpdater.canInstall(this)) {
+            startDownload()
+        } else {
+            val intent = Intent(
+                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:$packageName")
+            )
+            unknownSourceLauncher.launch(intent)
+        }
+    }
+
+    private fun startDownload() {
+        val url = pendingUpdateUrl ?: return
+        lifecycleScope.launch { AppUpdater.download(this@MainActivity, url) }
     }
 
     /** 读入图片并缩放到 320px 内，JPEG 质量 82，返回 data URL（直接可传账户接口） */
@@ -103,6 +151,7 @@ class MainActivity : ComponentActivity() {
         }
         DemuHooks.toast = { msg -> PlatformHooks.toast(msg) }
         PlatformHooks.openUrl = { url -> openExternalUrl(url) }
+        PlatformHooks.startAppUpdate = { url -> beginUpdate(url) }
         PlatformHooks.copyText = { text ->
             val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText("demu", text))
