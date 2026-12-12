@@ -127,7 +127,7 @@ def balance(db: Session, user_id: int) -> int:
 
 
 def credit(db: Session, user_id: int, points: int, reason: str, ref: str = "",
-           idem_key: str | None = None) -> None:
+           idem_key: str | None = None, account_id: int | None = None) -> None:
     """入账（兑换码/订单核销）
 
     idem_key 非空时由 point_logs 唯一索引兜底：同一笔支付无论被回调、
@@ -137,18 +137,20 @@ def credit(db: Session, user_id: int, points: int, reason: str, ref: str = "",
     pa = get_point_account(db, user_id)
     pa.points += points
     pa.total_recharged += points
-    db.add(PointLog(user_id=user_id, delta=points, reason=reason, ref=ref, idem_key=idem_key))
+    db.add(PointLog(user_id=user_id, delta=points, reason=reason, ref=ref,
+                    account_id=account_id, idem_key=idem_key))
     db.flush()
 
 
 def charge(db: Session, user_id: int, points: int, reason: str, ref: str = "",
-           idem_key: str | None = None) -> bool:
+           idem_key: str | None = None, account_id: int | None = None) -> bool:
     """扣费；余额不足返回 False（不扣）。idem_key 同 credit，用于冲正幂等。"""
     pa = get_point_account(db, user_id)
     if pa.points < points:
         return False
     pa.points -= points
-    db.add(PointLog(user_id=user_id, delta=-points, reason=reason, ref=ref, idem_key=idem_key))
+    db.add(PointLog(user_id=user_id, delta=-points, reason=reason, ref=ref,
+                    account_id=account_id, idem_key=idem_key))
     db.flush()
     return True
 
@@ -289,12 +291,18 @@ def paid_credit(db: Session, account_id: int) -> int:
 
     免日费的唯一判据：累计净扣满 FREE_CREDIT（10）分。
     阶梯费也算在内 —— 一天刷很多次、档位费叠加到 10 分，当天就付满。
+    新流水按 account_id 精确汇总；老流水（account_id 为空）按 ref 前缀兜底。
     """
-    total = db.query(func.coalesce(func.sum(PointLog.delta), 0)).filter(
+    new = db.query(func.coalesce(func.sum(PointLog.delta), 0)).filter(
         PointLog.reason.in_([DAILY_REASON, OVERUSE_REASON, "refund"]),
+        PointLog.account_id == account_id,
+    ).scalar() or 0
+    old = db.query(func.coalesce(func.sum(PointLog.delta), 0)).filter(
+        PointLog.reason.in_([DAILY_REASON, OVERUSE_REASON, "refund"]),
+        PointLog.account_id.is_(None),
         PointLog.ref.like(f"账号 {account_id} %"),
     ).scalar() or 0
-    return max(0, -int(total))
+    return max(0, -int(new + old))
 
 
 def _daily_due(db: Session, account_id: int) -> int:
@@ -346,10 +354,10 @@ def reserve_request(db: Session, user_id: int, account_id: int) -> tuple[bool, s
             return False, f"本次需要 {due} 积分，当前余额 {pa.points} 积分，请先充值", 0
         ref = f"{_acct_label(acct)} · 当日第 {u.count} 次"
         if daily_due:
-            charge(db, user_id, daily_due, DAILY_REASON, ref)
+            charge(db, user_id, daily_due, DAILY_REASON, ref, account_id=account_id)
             u.daily_charged = True
         if tier_due:
-            charge(db, user_id, tier_due, OVERUSE_REASON, ref)
+            charge(db, user_id, tier_due, OVERUSE_REASON, ref, account_id=account_id)
             u.last_tier = tier_index(u.count)
     db.commit()
     return True, "", due
@@ -364,7 +372,7 @@ def release_request(db: Session, user_id: int, account_id: int, due: int) -> Non
         # 退款只还余额，不能算「充值」（以前走 credit() 会把累计充值一起顶上去）
         pa = get_point_account(db, user_id)
         pa.points += due
-        db.add(PointLog(user_id=user_id, delta=due, reason="refund",
+        db.add(PointLog(user_id=user_id, delta=due, reason="refund", account_id=account_id,
                         ref=f"{_acct_label(db.get(ZeppAccount, account_id)) if db.get(ZeppAccount, account_id) else f'账号 {account_id}'} · 刷步失败退款"))
         # 退款流水计入累计净扣，累计满额判定会自动回退，无需额外处理
     db.commit()
@@ -382,11 +390,11 @@ def settle_request(db: Session, user_id: int, account_id: int, due: int) -> None
     ref = f"{_acct_label(_acct) if _acct else f'账号 {account_id}'} · 当日第 {u.count} 次"
     daily_due = 0 if u.daily_charged else _daily_due(db, account_id)
     if daily_due and due >= daily_due:
-        charge(db, user_id, DAILY_FEE, DAILY_REASON, ref)
+        charge(db, user_id, DAILY_FEE, DAILY_REASON, ref, account_id=account_id)
         u.daily_charged = True
         due -= DAILY_FEE
     if due > 0:
-        charge(db, user_id, due, OVERUSE_REASON, ref)
+        charge(db, user_id, due, OVERUSE_REASON, ref, account_id=account_id)
         u.last_tier = tier_index(u.count)
     db.flush()
 
