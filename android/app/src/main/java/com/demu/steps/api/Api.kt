@@ -618,6 +618,9 @@ object Api {
 suspend fun demupaySkus(): DemuPaySkusOut =
     decode(request("GET", "/api/points/demupay/skus"))
 
+suspend fun demupayUpgradeEligible(token: String): UpgradeEligibleOut =
+    decode(request("GET", "/api/points/demupay/upgrade-eligible", token = token))
+
 suspend fun demupayCreateOrder(token: String, productId: Int, qty: Int = 1): DemuPayCreated =
     decode(request("POST", "/api/points/demupay/order", buildJsonObject {
         put("product_id", productId)

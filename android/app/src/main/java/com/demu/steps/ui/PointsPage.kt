@@ -117,6 +117,8 @@ fun PointsPage(
     var skus by remember { mutableStateOf<List<DemuPaySku>>(emptyList()) }
     var selectedSkuId by remember { mutableStateOf(0) }
     var buying by remember { mutableStateOf(false) }
+    // 补差升级包资格：买过 3 元档且没用过，才把这个档位显示出来
+    var upgradeEligible by remember { mutableStateOf(false) }
     // waiting：已经拉起支付宝、正在等结果；这期间再点一次按钮 = 取消等待
     var waiting by remember { mutableStateOf(false) }
     var cancelWait by remember { mutableStateOf(false) }
@@ -134,11 +136,16 @@ fun PointsPage(
                 logs = Api.pointsLogs(token).items
                 orders = Api.myPointsOrders(token).items
                 legacyItems = runCatching { Api.legacyMine(token).items }.getOrElse { legacyItems }
+                val eligible = runCatching { Api.demupayUpgradeEligible(token) }
+                    .getOrNull()?.eligible == true
+                upgradeEligible = eligible
                 runCatching { Api.demupaySkus() }.getOrNull()?.let { out ->
                     if (out.enabled && out.items.isNotEmpty()) {
-                        // 6 元 30 积分最划算，排第一当推荐档
-                        skus = out.items.sortedByDescending { it.points }
-                        if (skus.none { it.id == selectedSkuId }) selectedSkuId = skus.first().id
+                        // 补差升级包只给「买过 3 元档且没用过」的账户看；后端下单还会再校验一次
+                        val visible = out.items.filter { !it.upgradeOnly || eligible }
+                        // 积分多的排前面；升级包 18 积分自然落在 30 之后、12 之前
+                        skus = visible.sortedByDescending { it.points }
+                        if (skus.none { it.id == selectedSkuId }) selectedSkuId = skus.firstOrNull()?.id ?: 0
                     } else {
                         skus = emptyList()
                     }
