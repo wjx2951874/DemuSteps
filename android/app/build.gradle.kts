@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.demu.steps"
+    namespace = "com.handemu.step"
     // compileSdk 必须 >= 37：Miuix 0.9.4 的 AAR 声明 minCompileSdk=37（其字节码为 Java 21）。
     // 低于 37 会被 AAR 元数据检查拦截；此前用 disable CheckAarMetadataTask 绕过，是错误做法。
     compileSdk = 37
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.demu.steps"
+        applicationId = "com.handemu.step"
         minSdk = 33
         targetSdk = 35
         // 10 = 大标题改 Miuix TopAppBar(largeTitle) + 分组小字改 HyperFlow GroupTitle
@@ -64,8 +64,10 @@ android {
         // 55 = 0.6.51-beta：群弹窗按钮分层（打开主色/复制中性），复制按钮补「已复制」toast 反馈
         // 56 = 0.6.52-beta：积分规则页卡片化重做（获取积分·账号计费·超额阶梯分块），规则文案补爱发电下单与 1 元=3 积分零买
         // 57 = 0.6.53-beta：批量刷步头像首字 + 固定/随机步数；后台次要按钮不透明；头像清除按钮白字；教程/记录二级页返回拦截；规则弹窗限高半屏、次要计费折叠
-        versionCode = 58
-        versionName = "0.6.54-beta"
+        // 58 = 0.6.54-beta：机器人代刷记录标 robot；记录来源筛选补机器人
+        // 59 = 0.6.55-beta：包名统一 com.handemu.step；记录来源胶囊补齐机器人（快捷前）
+        versionCode = 59
+        versionName = "0.6.55-beta"
     }
 
     signingConfigs {

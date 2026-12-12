@@ -1,0 +1,444 @@
+package com.handemu.step.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.layout.DialogDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 过滤技术异常文本。
+ * 用户看到「rememberCoroutineScope left the composition」这种话毫无意义（"这种网络提示有啥用"），
+ * 凡是框架/语言层异常一律换成一句人话；业务错误（后端 detail）原样保留。
+ */
+internal fun String.toUserMessage(): String {
+    val markers = listOf(
+        "Exception", "rememberCoroutineScope", "composition", "IllegalState",
+        "StackOverflow", "kotlin.", "java.io", "java.lang", "NullPointer",
+        "HTTP 500", "Internal Server Error", "Undefined",
+    )
+    return if (markers.any { this.contains(it, ignoreCase = true) }) "网络异常，请稍后重试" else this
+}
+
+/**
+ * 弹窗底部间距。悬浮胶囊场景由 MainScreen 写成 88dp，固定导航栏写 20dp。
+ * 卡片左右固定 12dp 外距；底部由 bottomInset 控制，避开胶囊/导航栏。
+ */
+var smartInset: Dp = 20.dp
+
+/** 覆盖层计数：弹窗显示期间 +1，MainScreen 据此收起悬浮胶囊。 */
+object OverlayLayer {
+    val active = androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/**
+ * 弹窗按钮条 —— 完全照搬 miuix 官方示例的写法：
+ * `Row + 两个 TextButton（weight 1f）+ 中间 20dp`，
+ * 确认用 `textButtonColorsPrimary()`，危险操作 errorContainer 底 + error 文字。
+ */
+@Composable
+fun DialogActionRow(
+    primaryText: String,
+    onPrimary: () -> Unit,
+    modifier: Modifier = Modifier,
+    secondaryText: String? = null,
+    onSecondary: () -> Unit = {},
+    danger: Boolean = false,
+) {
+    // 严格照官方示例：Row + SpaceBetween + 两个 weight(1f) 的 TextButton + 20dp 间隔。
+    // 不画分割线、不定死行高、不改圆角，这就是 HyperOS 弹窗原生操作区的样子。
+    val primaryColors = if (danger) {
+        ButtonDefaults.textButtonColors(
+            color = MiuixTheme.colorScheme.error,
+            textColor = Color.White,
+        )
+    } else {
+        ButtonDefaults.textButtonColorsPrimary()
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (secondaryText != null) {
+            TextButton(
+                text = secondaryText,
+                onClick = onSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(20.dp))
+        }
+        TextButton(
+            text = primaryText,
+            onClick = onPrimary,
+            modifier = Modifier.weight(1f),
+            colors = primaryColors,
+        )
+    }
+}
+
+/**
+ * 统一弹窗容器：**Compose Popup 宿主**（Root/KernelSU 安全）+ 官方视觉参数。
+ *
+ * 参数对齐官方 `DialogDefaults`：
+ * - 背景 `DialogDefaults.backgroundColor()`（theme.background，而不是硬编码 #262626）
+ * - 标题 `title4` 字号 + Medium，正文 `body1` + `DialogDefaults.summaryColor()`
+ * - 左右外距 12dp，内距 24dp，最大宽 420dp
+ * - 圆角 32dp（官方居中默认；底部贴边也落在官方 32..48dp 区间）
+ * - 遮罩自己画（官方 windowDimming 同量级），返回键由 Popup focusable 接管
+ *
+ * 仍保留 `centered` / `bottomInset` 两个项目内语义参数：
+ * - `centered=true` 映射为官方 `largeScreen=true`，走居中缩放淡入
+ * - `centered=false` 走官方底部贴边滑入，`bottomInset` 只改底部外距，避开胶囊/导航栏
+ */
+@Composable
+fun HyperDialog(
+    show: Boolean,
+    title: String? = null,
+    summary: String? = null,
+    titleAction: (@Composable () -> Unit)? = null,
+    onDismiss: () -> Unit,
+    bottomInset: Dp = 34.dp,
+    centered: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+    if (!show) return
+
+    DisposableEffect(Unit) {
+        OverlayLayer.active.intValue += 1
+        onDispose {
+            OverlayLayer.active.intValue = (OverlayLayer.active.intValue - 1).coerceAtLeast(0)
+        }
+    }
+
+    // 宿主必须是 Compose Popup，不能用 Miuix OverlayDialog：
+    // 后者是系统级宿主，Root/KernelSU 环境会闪退（见 docs/PROGRESS.md「弹窗体系换血」）。
+    // 观感参数仍取官方 DialogDefaults，保证和 HyperOS 弹窗一致。
+    Popup(
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        // Popup 内容默认 wrap 测量，fillMaxSize 不生效；必须用窗口尺寸 requiredSize 撑满，
+        // 否则遮罩与卡片只在锚点附近显示（历史 bug）
+        val windowInfo = LocalWindowInfo.current
+        val density = LocalDensity.current
+        val screenW = with(density) { windowInfo.containerSize.width.toDp() }
+        val screenH = with(density) { windowInfo.containerSize.height.toDp() }
+        val maxWidth = DialogDefaults.MaxWidth
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .requiredSize(screenW, screenH)
+                // 官方 windowDimming 同量级：够压住底层，又不至于整屏发灰
+                .background(Color.Black.copy(alpha = 0.2f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onDismiss() },
+            contentAlignment = if (centered) Alignment.Center else Alignment.BottomCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = maxWidth)
+                    .imePadding()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = if (centered) 0.dp else bottomInset)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(DialogDefaults.backgroundColor())
+                    // 消费卡片内点击，避免冒泡到遮罩把弹窗关掉
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {}
+                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    // 键盘弹起 / 长内容时不撑破屏幕
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (title != null) {
+                    Box(Modifier.fillMaxWidth()) {
+                        Text(
+                            text = title,
+                            style = MiuixTheme.textStyles.title4,
+                            fontWeight = FontWeight.Medium,
+                            color = DialogDefaults.titleColor(),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        titleAction?.let {
+                            Box(Modifier.align(Alignment.CenterEnd)) { it() }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                titleAction?.let { if (title == null) it() }
+                if (!summary.isNullOrBlank()) {
+                    Text(
+                        text = summary.toUserMessage(),
+                        style = MiuixTheme.textStyles.body1,
+                        color = DialogDefaults.summaryColor(),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+                content()
+            }
+        }
+    }
+}
+
+/** 单按钮提示弹窗：官方样式，全宽 TextButton。 */
+@Composable
+fun InfoDialog(
+    title: String,
+    message: String,
+    show: Boolean,
+    onDismiss: () -> Unit,
+) {
+    HyperDialog(
+        title = title,
+        summary = message,
+        show = show,
+        onDismiss = onDismiss,
+    ) {
+        DialogActionRow(
+            primaryText = "确定",
+            onPrimary = onDismiss,
+        )
+    }
+}
+
+/** 隐私说明：左对齐正文 + 全宽“知道了”，正文用官方 summary 色。 */
+@Composable
+fun PrivacyDialog(
+    show: Boolean,
+    text: String,
+    onDismiss: () -> Unit,
+) {
+    if (!show) return
+    HyperDialog(
+        show = show,
+        title = "隐私说明",
+        onDismiss = onDismiss,
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body1,
+            color = DialogDefaults.summaryColor(),
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
+        DialogActionRow(
+            primaryText = "知道了",
+            onPrimary = onDismiss,
+        )
+    }
+}
+
+/**
+ * 双按钮确认弹窗：官方 `TextButton` 样式，取消在左、确认在右。
+ *
+ * `cancelText` 默认 null —— 不再给所有调用方自动塞一个“取消”，
+ * 从 API 上杜绝把“忘记密码”之类的次要动作误复用到无关弹窗。
+ * 需要取消按钮的调用方显式传 `cancelText = "取消"`。
+ */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmText: String = "确定",
+    cancelText: String? = null,
+    confirmDanger: Boolean = false,
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit = onDismiss,
+) {
+    HyperDialog(
+        title = title,
+        summary = message,
+        show = show,
+        onDismiss = onDismiss,
+    ) {
+        DialogActionRow(
+            primaryText = confirmText,
+            onPrimary = {
+                onConfirm()
+                onDismiss()
+            },
+            secondaryText = cancelText,
+            onSecondary = onCancel,
+            danger = confirmDanger,
+        )
+    }
+}
+
+/**
+ * 独立窗口确认框：不依赖 Scaffold 的 overlay 宿主，自己开一个系统窗口，
+ * 因此能盖在任何二级页（本身也是 Dialog 窗口）之上。
+ * 用于「二级页里点退出，确认框必须当场弹出来」这种场景。
+ */
+@Composable
+fun WindowConfirmDialog(
+    title: String,
+    message: String,
+    confirmText: String = "确定",
+    cancelText: String? = null,
+    confirmDanger: Boolean = false,
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit = onDismiss,
+) {
+    if (!show) return
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(),
+    ) {
+        com.handemu.step.platform.DialogDimEffect(0.3f)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(MiuixTheme.colorScheme.surface),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                if (message.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = message,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                DialogActionRow(
+                    primaryText = confirmText,
+                    onPrimary = {
+                        onConfirm()
+                        onDismiss()
+                    },
+                    secondaryText = cancelText,
+                    onSecondary = onCancel,
+                    danger = confirmDanger,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 全屏加载遮罩（MIUI/InstallerX 加载对话框观感：遮罩 + 居中圆角卡片 + 原生转圈 + 「加载中」文字）。
+ *
+ * - 半透明遮罩盖满整页（下层可见但不可点）；
+ * - 居中圆角卡（浅色白 / 深色深灰），内放 Miuix InfiniteProgressIndicator（圆环 + 轨道旋转点）
+ *   + 下方「加载中…」文字 —— MIUI ProgressDialog 同款；
+ * - 复用 HyperDialog 的全屏定位修法：Popup 内容 requiredSize(窗口尺寸) 撑满，
+ *   否则 Popup 只在锚点附近小范围显示，转圈不会盖住整个屏幕。
+ */
+@Composable
+fun FullScreenLoading(
+    show: Boolean,
+    /** 圆环尺寸：默认 38dp；登录页等轻量场景传 20dp（InstallerX 原尺寸） */
+    indicatorSize: Dp = 38.dp,
+    /** 是否带居中卡片底 + 遮罩；false 时只有圆环和文字浮在页面上 */
+    boxed: Boolean = true,
+) {
+    if (!show) return
+    val windowInfo = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val screenW = with(density) { windowInfo.containerSize.width.toDp() }
+    val screenH = with(density) { windowInfo.containerSize.height.toDp() }
+    Popup(
+        onDismissRequest = {},
+        properties = PopupProperties(focusable = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .requiredSize(screenW, screenH)
+                // 半透明遮罩：加载时能看到下层，但不可点（boxed=false 时只留很淡的一层）
+                .background(Color.Black.copy(alpha = if (boxed) 0.35f else 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .then(
+                        if (!boxed) Modifier else Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                if (MiuixTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF2A2A2A)
+                                else Color.White
+                            )
+                            .padding(horizontal = 30.dp, vertical = 26.dp)
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                InfiniteProgressIndicator(
+                    size = indicatorSize,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(if (boxed) 14.dp else 10.dp))
+                Text(
+                    text = "加载中…",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                )
+            }
+        }
+    }
+}
