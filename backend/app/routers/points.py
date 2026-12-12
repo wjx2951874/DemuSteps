@@ -14,6 +14,7 @@
   POST /api/admin/points/orders/{order_id}/verify  核销或驳回
 """
 import random
+import secrets
 import string
 from datetime import datetime, timedelta, timezone
 
@@ -424,9 +425,11 @@ def gen_codes(
     _require_admin(request, db)
     created = []
     for _ in range(data.count):
-        # 兑换码：16 位大写字母数字（去易混字符）
+        # 兑换码：16 位大写字母数字（去易混字符）。
+        # 必须用 secrets（CSPRNG）：random 是梅森旋转，观测到足够输出后可被预测，
+        # 兑换码一旦能预测就等于送积分。
         alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        code = "".join(random.choices(alphabet, k=16))
+        code = "".join(secrets.choice(alphabet) for _ in range(16))
         db.add(RedeemCode(code=code, points=data.points, status="unused", note=data.note))
         created.append(code)
     db.commit()
