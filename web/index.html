@@ -124,6 +124,37 @@
   .points-card .acct-ct { color: var(--muted); }
   .points-card .acct-ct b { font-weight:700; }
   .points-card .acct-hint { font-size:11px; color: var(--muted); margin-top:4px; }
+
+  /* 分段胶囊（获取积分 / 记录筛选） */
+  .seg-wrap { display: flex; gap: 8px; margin: 4px 16px 12px; background: var(--bg); border-radius: 14px; padding: 4px; }
+  .seg-item { flex: 1; text-align: center; font-size: 13px; padding: 8px 0; border-radius: 10px; color: var(--muted); cursor: pointer; transition: all .15s; }
+  .seg-item.on { background: var(--brand); color: #fff; font-weight: 600; }
+
+  /* 套餐行（支付宝档位） */
+  .pack-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid rgba(127,127,127,.12); }
+  .pack-row:last-of-type { border-bottom: none; }
+  .pack-main { flex: 1; min-width: 0; }
+  .pack-name { font-size: 15px; font-weight: 600; }
+  .pack-tip-line { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .pack-right { display: flex; align-items: center; gap: 10px; }
+  .pack-amt { font-size: 16px; font-weight: 700; }
+  .recommend { font-size: 10px; font-weight: 600; color: var(--brand); background: rgba(43,108,255,.14); border-radius: 6px; padding: 2px 6px; margin-left: 6px; }
+  .pay-note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 10px; }
+  .afd-note { font-size: 12.5px; line-height: 1.7; color: var(--muted); margin-bottom: 10px; }
+
+  /* 积分记录行 */
+  .rec-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(127,127,127,.1); }
+  .rec-row:last-of-type { border-bottom: none; }
+  .rec-row.expired .rec-title, .rec-row.expired .rec-right { opacity: .4; }
+  .rec-main { flex: 1; min-width: 0; }
+  .rec-title { font-size: 14px; }
+  .rec-sub { font-size: 11px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec-side { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .rec-right { font-size: 15px; font-weight: 600; }
+  .rec-right.plus { color: var(--brand); }
+  .rec-right.minus { color: var(--err); }
+  .rec-right.muted { color: var(--muted); }
+  .rec-time { font-size: 10px; color: var(--muted); }
   .hr { height: 1px; background: var(--bg); margin: 16px 0; }
   html[data-theme="dark"] .hr { background: rgba(255,255,255,.1); }
 
@@ -639,7 +670,8 @@ const Home = {
     try { _meRaw = JSON.parse(localStorage.getItem("demu_me") || "null"); } catch (e) { localStorage.removeItem("demu_me"); }
     const me = ref(_meRaw);
     const points = ref(HomeCache.points || null);
-    const active = ref(HomeTab.active);
+    // 分区直接绑定全局 HomeTab：底栏切换时实时联动，避免组件挂载后 ref 不再同步导致点了不切
+    const active = computed(() => HomeTab.active);
     const loading = ref(false);
     const announcement = ref("");
     // 刷步
@@ -1586,15 +1618,13 @@ const RULES_FALLBACK = `· 价目：6 元 = 30 积分（最划算，够两个号
 · 「次」= 每小时增量写入请求（渐进式一天最多 24 次）
 · 平台保留调整权，规则变更会在应用内公布`;
 
-const reasonLabel = (r) => ({
-  trial: "注册试用赠送", bind: "绑定账号", daily: "每日额度", overuse: "超额请求",
-  redeem: "兑换码兑换", order: "订单充值", admin: "管理员调整", refund: "刷步失败退款",
-}[r] || (r || "积分变动"));
-
-const orderLabel = (o) => o.expired ? "已超时"
-  : o.status === "pending" ? "待核销"
-  : o.status === "verified" ? ("已到账 " + (o.points || 0) + " 积分")
-  : o.status === "void" ? "已驳回" : (o.status || "");
+const reasonLabel = (r) => {
+  if (r && r.startsWith("老用户补发")) return "老用户补发";
+  return ({
+    trial: "注册试用赠送", bind: "绑定账号", daily: "当日首刷", overuse: "超额档位",
+    redeem: "兑换码兑换", order: "充值到账", admin: "管理员调整", refund: "退款扣回",
+  }[r] || (r || "积分变动"));
+};
 
 const Points = {
   setup() {
@@ -1604,14 +1634,11 @@ const Points = {
     const rulesText = ref(RULES_FALLBACK);
     const afdianUrl = ref("");
     const codeInput = ref("");
+    const afdianOrderNo = ref("");
     const busy = ref(false);
     const rulesDlg = ref(false);
-    const legacyNo = ref("");
-    const legacyItems = ref([]);
-    const legacyBusy = ref(false);
-    const afdianOrderNo = ref("");
-    const orderBusy = ref(false);
-    const packs = ref([]);
+    const payTab = ref(0);        // 0 支付宝 / 1 爱发电 / 2 兑换码
+    const recordFilter = ref(0);  // 0 全部 / 1 充值 / 2 消费
 
     // 在线支付（DemuPay / 支付宝）：套餐 → 建单 → 二维码/深链 → 轮询到账
     const paySkus = ref([]);
@@ -1626,12 +1653,17 @@ const Points = {
     const payTip = ref("请使用支付宝扫码完成支付");
     const payCurrentSku = ref(null);
     const payExpired = ref(false);
+    const selectedSkuId = ref(0);
 
     async function loadSkus() {
       try {
         const d = await bizReq("get", "/api/points/demupay/skus");
         payEnabled.value = !!(d && d.enabled);
-        paySkus.value = (d && d.items) || [];
+        const items = (d && d.items) || [];
+        paySkus.value = items.slice().sort((a, b) => b.points - a.points);
+        if (paySkus.value.length && !paySkus.value.some((s) => s.id === selectedSkuId)) {
+          selectedSkuId.value = paySkus.value[0].id;
+        }
       } catch (e) { payEnabled.value = false; paySkus.value = []; }
     }
     function stopPoll() { if (payPoll.value) { clearInterval(payPoll.value); payPoll.value = null; } }
@@ -1676,29 +1708,23 @@ const Points = {
 
     async function load() {
       try {
-        const [b, l, o, lg, ru, cf] = await Promise.all([
+        const [b, l, o, ru] = await Promise.all([
           bizReq("get", "/api/points/balance"),
           bizReq("get", "/api/points/logs"),
           bizReq("get", "/api/points/orders"),
-          bizReq("get", "/api/points/legacy/mine").catch(() => null),
           bizReq("get", "/api/points/rules").catch(() => null),
-          bizReq("get", "/api/app/config?ver=0").catch(() => null),
         ]);
-        const pk = cf && cf.params && cf.params.packs;
-        packs.value = pk ? Object.keys(pk).map((k) => ({ amount: Number(k), points: Number(pk[k]) })).sort((x, y) => x.amount - y.amount) : [];
         balance.value = b; logs.value = l.items || []; orders.value = o.items || [];
-        legacyItems.value = (lg && lg.items) || [];
         if (ru) {
           if (ru.rules && ru.rules.trim()) rulesText.value = ru.rules.trim();
           afdianUrl.value = ru.afdian_url || "";
         }
       } catch (e) { toast(e.message); }
     }
-    onMounted(() => { load(); loadSkus(); });
+    onMounted(() => { loadSkus(); load(); });
 
     async function redeem() {
       const code = codeInput.value.trim().replace(/\s+/g, "");
-      // 本地先拦：比等后端 422 再弹英文 JSON 友好得多（与移动端一致）
       if (!/^[A-Za-z0-9]{16}$/.test(code)) return vant.showDialog({ title: "兑换失败", message: "兑换码是 16 位字母数字，请检查是否复制完整" });
       busy.value = true;
       try {
@@ -1709,44 +1735,69 @@ const Points = {
       } catch (e) { vant.showDialog({ title: "兑换失败", message: e.message || "兑换码无效" }); }
       finally { busy.value = false; }
     }
-    async function claimLegacy() {
-      const no = legacyNo.value.trim().replace(/\s+/g, "");
-      if (!no) return vant.showDialog({ title: "兑换失败", message: "请先填写原微信/支付宝订单号" });
-      legacyBusy.value = true;
-      try {
-        const d = await bizReq("post", "/api/points/legacy/claim", { order_no: no });
-        legacyNo.value = "";
-        vant.showDialog({ title: "兑换成功", message: (d && d.message) || ("30 积分已到账，当前余额 " + ((d && d.balance) || "—") + " 积分") });
-        load();
-      } catch (e) { vant.showDialog({ title: "兑换失败", message: e.message || "订单号不对" }); }
-      finally { legacyBusy.value = false; }
-    }
-    function openAfdian() { if (afdianUrl.value) location.href = afdianUrl.value; }
 
-    /* 爱发电订单号认领：前端只校验「订单号」，金额与积分由后端按真实订单换算，用户填不了 */
+    // 统一认领：27 位数字走爱发电，其它走老订单补发（与安卓 /api/points/claim 对齐）
     async function claimOrder() {
       const no = afdianOrderNo.value.trim().replace(/\s+/g, "");
-      if (!/^\d{27}$/.test(no)) return vant.showDialog({ title: "订单号不对", message: "请检查订单号是否复制完整" });
-      orderBusy.value = true;
+      if (no.length < 8) return vant.showDialog({ title: "订单号不对", message: "请把完整订单号填进来：爱发电订单号，微信用「交易单号」，支付宝用「订单号」" });
+      busy.value = true;
       try {
-        const d = await bizReq("post", "/api/points/order", { order_no: no, platform: "afdian" });
+        const d = await bizReq("post", "/api/points/claim", { order_no: no });
         afdianOrderNo.value = "";
-        const ok = d && d.status === "verified";
-        vant.showDialog({
-          title: ok ? "兑换成功" : "已提交",
-          message: ok
-            ? ((d.message || "积分已到账") + "，当前余额 " + ((balance.value && balance.value.points) || "—") + " 积分（刷新后更新）")
-            : "订单号已收到，查到这笔付款后会自动到账，不用再提交一次",
-        });
+        const ok = d && (d.points > 0 || d.status === "verified");
+        vant.showDialog({ title: ok ? "领取成功" : "已提交", message: (d && d.message) || (ok ? "已到账 " + (d.points || 0) + " 积分" : "订单已提交，核对后到账") });
         load();
-      } catch (e) { vant.showDialog({ title: "提交失败", message: e.message || "订单号不对或已被使用" }); }
-      finally { orderBusy.value = false; }
+      } catch (e) { vant.showDialog({ title: "领取失败", message: e.message || "订单号不对或已被使用" }); }
+      finally { busy.value = false; }
     }
 
-    return { balance, logs, orders, rulesText, afdianUrl, codeInput, busy, rulesDlg, legacyNo, legacyItems, legacyBusy,
-      packs, afdianOrderNo, orderBusy, claimOrder,
-      paySkus, payEnabled, payDlg, payBusy, payOrder, payQr, payAlipays, payTip, payCurrentSku, payExpired, startPay, openAlipay, closePay,
-      load, redeem, claimLegacy, openAfdian, reasonLabel, orderLabel, fmtTime };
+    function orderPlatformLabel(o) {
+      if (o.platform === "demupay") return "支付宝充值";
+      if (o.platform === "afdian" || o.platform === "") return "爱发电";
+      return o.platform;
+    }
+    function logRef(l) {
+      if (l.reason === "order") return l.ref && l.ref.startsWith("DemuPay ") ? "支付宝充值 · " + l.ref.slice(8).trim() : (l.ref || "");
+      if (l.reason === "refund") return l.ref && l.ref.startsWith("DemuPay-revoke ") ? "退款冲正 · " + l.ref.slice(15).trim() : (l.ref || "");
+      return l.ref || "";
+    }
+
+    // 记录时间线：流水 + 待付款订单合并，按时间倒序
+    const timeline = computed(() => {
+      const rows = [];
+      logs.value.forEach((l) => {
+        const kind = l.delta >= 0 ? 1 : 2;
+        rows.push({ kind, ts: l.created_at || "", title: reasonLabel(l.reason), sub: logRef(l), right: l.delta >= 0 ? "+" + l.delta : String(l.delta), positive: l.delta >= 0, neutral: l.delta === 0, time: fmtTime(l.created_at), expired: false, canRepay: false, orderNo: "" });
+      });
+      orders.value.filter((o) => o.status === "pending").forEach((o) => {
+        rows.push({ kind: 1, ts: o.created_at || "", title: orderPlatformLabel(o), sub: o.order_no, right: o.expired ? "已超时" : (o.platform === "demupay" ? "待付款" : "待核销"), positive: false, neutral: true, time: fmtTime(o.created_at), expired: !!o.expired, canRepay: !o.expired && o.platform === "demupay", orderNo: o.order_no });
+      });
+      return rows.sort((a, b) => b.ts.localeCompare(a.ts));
+    });
+    const shownRecords = computed(() => {
+      if (recordFilter.value === 1) return timeline.value.filter((r) => r.kind === 1);
+      if (recordFilter.value === 2) return timeline.value.filter((r) => r.kind === 2);
+      return timeline.value;
+    });
+
+    // 未超时的原单重新拉起支付宝收银台继续付款，不新建订单
+    async function repayOrder(orderNo) {
+      if (payBusy.value) return;
+      payBusy.value = true;
+      try {
+        const st = await bizReq("get", "/api/points/demupay/order/" + orderNo);
+        if (!st.alipays) { vant.showDialog({ title: "下单失败", message: "没有拿到支付链接，请稍后再试" }); return; }
+        payOrderNo.value = orderNo; payOrder.value = st;
+        payQr.value = st.qr_url || ""; payAlipays.value = st.alipays || "";
+        payExpired.value = false; payTip.value = "请使用支付宝扫码完成支付";
+        payDlg.value = true; stopPoll(); payPoll.value = setInterval(pollOrder, 3000);
+      } catch (e) { vant.showDialog({ title: "下单失败", message: e.message || "请稍后重试" }); }
+      finally { payBusy.value = false; }
+    }
+
+    return { balance, logs, orders, rulesText, afdianUrl, codeInput, afdianOrderNo, busy, rulesDlg, payTab, recordFilter,
+      paySkus, payEnabled, payDlg, payBusy, payOrder, payQr, payAlipays, payTip, payCurrentSku, payExpired, selectedSkuId,
+      startPay, openAlipay, closePay, redeem, claimOrder, repayOrder, shownRecords, orderPlatformLabel, reasonLabel, fmtTime };
   },
   template: `
     <div class="page">
@@ -1754,13 +1805,15 @@ const Points = {
         <template #right><van-icon name="info-o" size="20" @click="rulesDlg = true" /></template>
       </van-nav-bar>
 
-      <!-- 余额大卡 -->
       <div class="points-card">
         <div class="plabel">积分余额</div>
         <div class="num">{{ balance ? balance.points : '—' }}<span class="unit">积分</span></div>
         <div class="stat3">
+          <div><div class="v">{{ balance && balance.today_points ? '−' + balance.today_points : '0' }}</div><div class="k">今日消耗</div></div>
           <div><div class="v">{{ balance ? balance.used_today : '—' }} 次</div><div class="k">今日合计</div></div>
           <div><div class="v">{{ balance ? balance.total_used : '—' }} 次</div><div class="k">累计已用</div></div>
+        </div>
+        <div class="stat3" style="margin-top:10px">
           <div><div class="v">{{ balance ? (balance.total_recharged || 0) : '—' }} 积分</div><div class="k">累计充值</div></div>
         </div>
         <div class="acct-usage" v-if="balance && balance.account_usage && balance.account_usage.length">
@@ -1770,117 +1823,82 @@ const Points = {
           </div>
           <div class="acct-hint">额度按每个 Zepp 号单独算，互不占用</div>
         </div>
-        <div class="fee-tip"><span class="dot"></span><span>{{ balance && !balance.has_accounts ? '绑定账号后，每天首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分（含 25 次额度）'
-          : (balance && balance.daily_fee_pending ? ('今日首次刷步扣 ' + (balance.daily_fee || 1) + ' 积分，含当日 25 次额度，之后不再扣') : '今日日费已扣过，25 次内不再扣') }}</span></div>
       </div>
 
-      <!-- 兑换码 -->
-      <div class="section-title">兑换码</div>
-      <div class="admin-card">
+      <div class="section-title">获取积分</div>
+      <div class="seg-wrap">
+        <div class="seg-item" :class="{ on: payTab === 0 }" @click="payTab = 0">支付宝</div>
+        <div class="seg-item" :class="{ on: payTab === 1 }" @click="payTab = 1">爱发电</div>
+        <div class="seg-item" :class="{ on: payTab === 2 }" @click="payTab = 2">兑换码</div>
+      </div>
+
+      <div class="admin-card" v-if="payTab === 0">
+        <template v-if="payEnabled && paySkus.length">
+          <div class="pack-row" v-for="sku in paySkus" :key="sku.id" :class="{ sel: selectedSkuId === sku.id }" @click="selectedSkuId = sku.id">
+            <div class="pack-main">
+              <div class="pack-name">{{ sku.name }} <span class="recommend" v-if="sku.points === paySkus[0].points">推荐</span></div>
+              <div class="pack-tip-line">{{ sku.description || (sku.points + ' 积分') }}</div>
+            </div>
+            <div class="pack-right">
+              <div class="pack-amt">¥{{ (sku.price_cents / 100).toFixed(2) }}</div>
+              <van-checkbox :model-value="selectedSkuId === sku.id" />
+            </div>
+          </div>
+          <van-button block type="primary" round style="margin-top:14px" :loading="payBusy" :disabled="payBusy || !selectedSkuId" @click="startPay(paySkus.find(s => s.id === selectedSkuId))">
+            {{ payBusy ? '正在拉起支付宝…' : ('支付宝充值 ¥' + (paySkus.find(s => s.id === selectedSkuId) ? (paySkus.find(s => s.id === selectedSkuId).price_cents / 100).toFixed(2) : '')) }}
+          </van-button>
+          <div class="pay-note">支付宝支付后积分自动到账，无需填单号；订单 30 分钟内有效</div>
+        </template>
+        <div v-else class="empty" style="padding:20px 0"><div>暂无可购买的套餐</div></div>
+      </div>
+
+      <div class="admin-card" v-if="payTab === 1">
+        <div class="afd-note">爱发电支持微信支付和支付宝，但需要注册爱发电账号才能下单。订单留言里写 Demu 账户绑定的邮箱或用户名，系统核对后自动到账；若未填写留言，可复制爱发电订单号（不是微信/支付宝订单号）到下方领取。</div>
+        <div class="afd-note">历史订单认领：曾通过微信 / 支付宝支付过的老用户，在下方填写此前的交易单号可领取积分至当前账户（微信在账单详情找「交易单号」，支付宝找「订单号」）。</div>
+        <van-button v-if="afdianUrl" block type="primary" round style="margin-top:12px" @click="openAfdian">去爱发电主页</van-button>
+        <van-field v-model="afdianOrderNo" label="订单号" maxlength="64" inputmode="numeric" placeholder="爱发电订单号 / 微信交易单号 / 支付宝订单号" clearable style="margin-top:10px" />
+        <van-button block type="primary" round style="margin-top:12px" :loading="busy" :disabled="busy || afdianOrderNo.trim().length < 8" @click="claimOrder">
+          {{ busy ? '处理中…' : '领取积分' }}
+        </van-button>
+      </div>
+
+      <div class="admin-card" v-if="payTab === 2">
         <van-field v-model="codeInput" label="兑换码" maxlength="24" placeholder="16 位字母数字" clearable />
         <van-button block type="primary" round style="margin-top:14px" :loading="busy" :disabled="busy || codeInput.trim().length < 16" @click="redeem">
           {{ busy ? '处理中…' : '兑换' }}
         </van-button>
       </div>
 
-      <!-- 在线充值（支付宝） -->
-      <template v-if="payEnabled && paySkus.length">
-        <div class="section-title">在线充值</div>
-        <div class="admin-card">
-          <div class="pack-row" v-for="sku in paySkus" :key="sku.id">
-            <div class="pack-amt">{{ (sku.price_cents / 100).toFixed(1) }} 元</div>
-            <div class="pack-pt">→ {{ sku.points }} 积分</div>
-            <div class="pack-tip">{{ sku.description || '' }}</div>
-            <van-button size="mini" type="primary" round :loading="payBusy" @click="startPay(sku)">支付宝充值</van-button>
-          </div>
-        </div>
-      </template>
-
-      <!-- 历史套餐展示 -->
-      <template v-if="packs.length">
-        <div class="section-title">充值套餐</div>
-        <div class="admin-card">
-          <div class="pack-row" v-for="p in packs" :key="p.amount">
-            <div class="pack-amt">{{ p.amount }} 元</div>
-            <div class="pack-pt">→ {{ p.points }} 积分</div>
-            <div class="pack-tip">{{ p.amount === 6 ? '最划算' : (p.amount === 3 ? '一个号约 7 天' : '') }}</div>
-          </div>
-        </div>
-      </template>
-
-      <!-- 历史订单认领：填订单号核对到账，金额以真实订单为准 -->
-      <div class="section-title">历史订单认领</div>
+      <div class="section-title">积分记录</div>
+      <div class="seg-wrap">
+        <div class="seg-item" :class="{ on: recordFilter === 0 }" @click="recordFilter = 0">全部</div>
+        <div class="seg-item" :class="{ on: recordFilter === 1 }" @click="recordFilter = 1">充值</div>
+        <div class="seg-item" :class="{ on: recordFilter === 2 }" @click="recordFilter = 2">消费</div>
+      </div>
       <div class="admin-card">
-        <div style="font-size:13px;line-height:1.8;color:var(--muted)">
-          此前通过其他渠道充值的，把 <b style="color:var(--text)">订单号</b>填进来即可自动到账；留言里写过注册邮箱或账号能更快对上，凭订单号也能认领，一笔订单只能兑换一次。
+        <div v-if="shownRecords.length">
+          <div class="rec-row" v-for="(r, i) in shownRecords.slice(0, 30)" :key="i" :class="{ expired: r.expired }">
+            <div class="rec-main">
+              <div class="rec-title">{{ r.title }}</div>
+              <div class="rec-sub" v-if="r.sub">{{ r.sub }}</div>
+            </div>
+            <div class="rec-side">
+              <div class="rec-right" :class="{ plus: r.positive, minus: !r.positive && !r.neutral, muted: r.neutral }">{{ r.right }}</div>
+              <div class="rec-time">{{ r.time }}</div>
+              <van-button v-if="r.canRepay" size="mini" type="primary" plain round @click="repayOrder(r.orderNo)">重新付款</van-button>
+            </div>
+          </div>
         </div>
-        <div v-if="balance && balance.recharge_code" class="bind-line">
-          <div>绑定码 <b>{{ balance.recharge_code }}</b></div>
-          <div v-if="balance.bind_email">账户邮箱 {{ balance.bind_email }}</div>
-        </div>
-        <van-button v-if="afdianUrl" block type="primary" round style="margin-top:14px" @click="openAfdian">前往充值页面</van-button>
-        <van-field v-model="afdianOrderNo" label="订单号" maxlength="27" inputmode="numeric" placeholder="订单号" clearable style="margin-top:10px" />
-        <van-button block type="primary" round style="margin-top:12px" :loading="orderBusy" :disabled="orderBusy || afdianOrderNo.trim().length !== 27" @click="claimOrder">
-          {{ orderBusy ? '查询中…' : '查询并到账' }}
-        </van-button>
+        <div v-else class="empty" style="padding:20px 0"><div>暂无记录</div></div>
       </div>
 
-      <!-- 我的订单 -->
-      <template v-if="orders.length">
-        <div class="section-title">我的订单</div>
-        <div class="admin-card">
-          <div class="code-item" v-for="o in orders.slice(0, 5)" :key="o.id">
-            <div>
-              <div style="font-size:13px">{{ o.order_no }}</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px">{{ fmtTime(o.created_at) }}<span v-if="o.amount_cny > 0"> · {{ o.amount_cny }}元</span></div>
-            </div>
-            <span :style="{ color: o.status === 'verified' ? 'var(--brand)' : 'var(--muted)', fontSize: '12px' }">{{ orderLabel(o) }}</span>
-          </div>
-        </div>
-      </template>
-
-      <!-- 积分流水 -->
-      <div class="section-title">积分流水</div>
-      <div class="admin-card">
-        <div v-if="logs.length">
-          <div class="code-item" v-for="l in logs.slice(0, 20)" :key="l.id">
-            <div>
-              <div style="font-size:14px">{{ reasonLabel(l.reason) }}</div>
-              <div v-if="l.ref" style="font-size:11px;color:var(--muted);margin-top:2px">{{ l.ref }}</div>
-            </div>
-            <div style="text-align:right">
-              <div :style="{ color: l.delta >= 0 ? 'var(--brand)' : 'var(--err)', fontWeight: 600, fontSize: '15px' }">{{ l.delta >= 0 ? '+' + l.delta : l.delta }}</div>
-              <div style="font-size:10px;color:var(--muted)">{{ fmtTime(l.created_at) }}</div>
-            </div>
-          </div>
-        </div>
-        <div v-else class="empty" style="padding:20px 0"><div>暂无积分流水</div></div>
-      </div>
-
-      <!-- 积分规则弹窗（含老用户补发） -->
       <van-popup teleport="body" v-model:show="rulesDlg" round position="center" style="width:90%;border-radius:18px;max-height:82vh">
         <div class="dlg-head"><span class="dlg-title">积分规则</span><van-icon name="cross" class="dlg-close" @click="rulesDlg = false" /></div>
         <div class="dlg-body">
           <div style="font-size:13px;line-height:1.8;color:var(--text);white-space:pre-line">{{ rulesText }}</div>
-          <div class="hr"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <span style="font-weight:600">老用户补发</span><span style="font-size:12px;color:var(--brand)">补发 30 积分</span>
-          </div>
-          <van-field v-model="legacyNo" label="订单编号" placeholder="原微信/支付宝订单号" clearable />
-          <van-button block type="primary" round style="margin-top:12px" :loading="legacyBusy" @click="claimLegacy">兑换 30 积分</van-button>
-          <div v-if="legacyItems.length" style="margin-top:14px">
-            <div style="font-size:13px;color:var(--muted);margin-bottom:6px">已兑换记录</div>
-            <div class="code-item" v-for="it in legacyItems" :key="it.order_no">
-              <div>
-                <div style="font-size:13px">{{ it.order_no }}</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:2px">已兑换 {{ it.points }} 积分 · {{ fmtTime(it.claimed_at) }}</div>
-              </div>
-            </div>
-          </div>
         </div>
       </van-popup>
 
-      <!-- 支付宝支付弹窗：扫码 / 拉起支付宝，轮询到账 -->
       <van-popup teleport="body" v-model:show="payDlg" round position="center" style="width:88%;max-width:360px;border-radius:20px" @close="closePay">
         <div class="dlg-head"><span class="dlg-title">支付宝充值</span><van-icon name="cross" class="dlg-close" @click="closePay" /></div>
         <div class="dlg-body" style="text-align:center">
@@ -1891,15 +1909,14 @@ const Points = {
           <div style="font-size:13px;color:var(--text);margin-top:14px">{{ payTip }}</div>
           <div v-if="!payExpired" style="font-size:11px;color:var(--muted);margin-top:4px">支付成功后自动到账，无需手动领取</div>
           <van-button v-if="payAlipays && !payExpired" block type="primary" round style="margin-top:16px" @click="openAlipay">打开支付宝付款</van-button>
-          <div v-if="payAlipays && !payExpired" style="font-size:11px;color:var(--muted);margin-top:8px">手机端也可点上方按钮直接拉起支付宝</div>
-          <van-button v-if="payExpired" block type="primary" round style="margin-top:16px" :loading="payBusy" @click="startPay(payCurrentSku)">重新发起支付</van-button>
+          <van-button v-if="payExpired" block type="primary" round style="margin-top:16px" :loading="payBusy" @click="repayOrder(payOrderNo)">重新发起支付</van-button>
         </div>
       </van-popup>
     </div>
   `,
 };
 
-// ================= 管理后台（v2：角色 / 档案 / 代建账户 / 代管 Zepp 与规则 / 远程规则） =================
+
 const Admin = {
   setup() {
     const tab = ref(0);
