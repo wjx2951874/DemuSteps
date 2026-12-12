@@ -385,12 +385,12 @@ def webhook_secret(db: Session) -> str:
 
     from app.database import AppConfig
 
-    if WEBHOOK_SECRET:
-        return WEBHOOK_SECRET
+    # 数据库是唯一真源：环境变量只用来「首次播种」。
+    # 反过来（env 优先）会在容器被重建时悄悄换掉地址里的密钥，导致爱发电回调 403。
     row = db.get(AppConfig, WEBHOOK_SECRET_KEY)
     if row is not None and (row.value or "").strip():
         return row.value.strip()
-    val = _secrets.token_hex(24)
+    val = WEBHOOK_SECRET or _secrets.token_hex(24)
     if row is None:
         db.add(AppConfig(key=WEBHOOK_SECRET_KEY, value=val))
     else:

@@ -551,7 +551,7 @@ def admin_revoke_order(order_id: int, request: Request, body: RevokeIn | None = 
     return {"ok": True, "message": msg}
 
 
-@router.post("/api/points/afdian/webhook/{secret}")
+@router.api_route("/api/points/afdian/webhook/{secret}", methods=["GET", "POST"])
 async def afdian_webhook(secret: str, request: Request, db: Session = Depends(get_db)):
     """爱发电订单实时回调。
 
@@ -571,6 +571,11 @@ async def afdian_webhook(secret: str, request: Request, db: Session = Depends(ge
     if not _hmac.compare_digest(secret, want):
         raise HTTPException(status_code=403, detail="forbidden")
 
+    # 爱发电后台保存/测试时会先发 GET，不带报文，只校验地址可达：
+    # 必须回 2xx + JSON（至少 {"ec":200}），否则它判定「Webhook 返回非 2xx」不让保存。
+    if request.method == "GET":
+        return {"ec": 200, "em": "ok"}
+
     raw = await request.body()
     order_no = ""
     try:
@@ -581,14 +586,14 @@ async def afdian_webhook(secret: str, request: Request, db: Session = Depends(ge
     except Exception:
         order_no = ""
     if not order_no:
-        return {"ok": True, "handled": False, "message": "报文无订单号，已忽略"}
+        return {"ec": 200, "em": "ok", "handled": False, "message": "报文无订单号，已忽略"}
 
     if not afdian.enabled():
-        return {"ok": True, "handled": False, "message": "爱发电通道未启用"}
+        return {"ec": 200, "em": "ok", "handled": False, "message": "爱发电通道未启用"}
 
     ok, msg, pts = afdian.handle_paid_order(db, order_no)
     logger.info("爱发电实时回调 %s -> %s（%s）", order_no[-8:], ok, msg)
-    return {"ok": True, "handled": ok, "points": pts, "message": msg}
+    return {"ec": 200, "em": "ok", "handled": ok, "points": pts, "message": msg}
 
 
 @router.post("/api/admin/afdian/sync")
