@@ -430,6 +430,13 @@ object Api {
             put("status", status)
         }, token = token))
 
+    /** 管理员标记某用户交流群入群状态：pending / joined / rejected */
+    suspend fun adminSetGroupStatus(token: String, userId: Int, groupStatus: String) {
+        request("POST", "/api/admin/users/$userId/group", buildJsonObject {
+            put("group_status", groupStatus)
+        }, token = token)
+    }
+
     suspend fun adminRecords(token: String, page: Int = 1): AdminRecordsOut =
         decode(request("GET", "/api/admin/records?page=$page&page_size=30", token = token))
 

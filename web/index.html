@@ -2324,6 +2324,17 @@ const Admin = {
       catch (e) { toast(e.message); }
     }
 
+    function groupStatusText(s) { return { pending: "待审批", joined: "已入群", rejected: "已拒绝" }[s] || s; }
+    function groupTagClass(s) { return s === "joined" ? "adm-tag--ok" : s === "rejected" ? "adm-tag--err" : "adm-tag--brand"; }
+    async function changeGroupStatus(status) {
+      if (!curUser.value) return;
+      try {
+        const d = await bizReq("post", "/api/admin/users/" + curUser.value.id + "/group", { group_status: status });
+        if (detail.value && detail.value.group) detail.value.group.group_status = d.group_status;
+        toast("已标记：" + groupStatusText(d.group_status));
+      } catch (e) { toast(e.message); }
+    }
+
     async function setStatus(u) {
       const next = u.status === "active" ? "disabled" : "active";
       try {
@@ -2887,6 +2898,24 @@ const Admin = {
               <van-field v-model="passDraft" type="password" placeholder="新密码（至少 6 位）" />
               <van-button size="small" type="default" plain @click="changePassword">重置</van-button>
             </div>
+          </div>
+
+          <div class="admin-card" v-if="detail.group">
+            <h3>官方交流群</h3>
+            <div class="adm-line">
+              <span class="adm-tag" :class="groupTagClass(detail.group.group_status)">{{ groupStatusText(detail.group.group_status) }}</span>
+              <span class="adm-tip">QQ 群 {{ detail.group.group_no }}</span>
+            </div>
+            <div class="adm-line">
+              <van-field :model-value="detail.group.join_code" readonly placeholder="—" />
+              <van-button size="small" type="default" plain @click="copyText(detail.group.join_code)">复制</van-button>
+            </div>
+            <div class="adm-actions">
+              <van-button size="small" :type="detail.group.group_status === 'joined' ? 'primary' : 'default'" :plain="detail.group.group_status !== 'joined'" @click="changeGroupStatus('joined')">已入群</van-button>
+              <van-button size="small" :type="detail.group.group_status === 'pending' ? 'primary' : 'default'" :plain="detail.group.group_status !== 'pending'" @click="changeGroupStatus('pending')">待审批</van-button>
+              <van-button size="small" type="danger" plain @click="changeGroupStatus('rejected')">已拒绝</van-button>
+            </div>
+            <div class="adm-tip" v-if="detail.group.joined_at">入群时间：{{ fmtTime(detail.group.joined_at) }}</div>
           </div>
 
           <div class="admin-card">

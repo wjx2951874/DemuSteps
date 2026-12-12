@@ -23,10 +23,11 @@ import base64
 import hashlib
 import secrets
 
-from app import admin_auth, d1
+from app import admin_auth, config, d1
 from app.database import (
     AccountDailyUsage,
     AutomationRule,
+    GroupInvite,
     PointAccount,
     PointLog,
     RechargeOrder,
@@ -464,6 +465,22 @@ def admin_user_overview(user_id: int, request: Request, db: Session = Depends(ge
     } for t in (db.query(ShortcutToken).filter(ShortcutToken.user_id == user_id)
                 .order_by(ShortcutToken.id.desc()).limit(10).all())]
 
+    # 9) 交流群口令与入群状态（后台惰性生成口令，便于管理员查看与标记）
+    from app.routers.group import _generate_code
+    invite = db.query(GroupInvite).filter(GroupInvite.user_id == user_id).first()
+    if invite is None:
+        invite = GroupInvite(user_id=user_id, join_code=_generate_code(db))
+        db.add(invite)
+        db.commit()
+        db.refresh(invite)
+    group = {
+        "group_no": config.GROUP_CHAT_NO,
+        "join_code": invite.join_code,
+        "group_status": invite.group_status,
+        "joined_at": _bj(invite.joined_at) if invite.joined_at else "",
+        "joined_by": invite.joined_by,
+    }
+
     return {
         "user": {
             "id": user_row.get("id"), "email": user_row.get("email"),
@@ -482,8 +499,31 @@ def admin_user_overview(user_id: int, request: Request, db: Session = Depends(ge
         "point_logs": plogs,
         "orders": orders,
         "tokens": tokens,
+        "group": group,
         "d1_note": d1_note,
     }
+
+
+class GroupStatusIn(BaseModel):
+    group_status: str  # pending / joined / rejected
+
+
+@router.post("/api/admin/users/{user_id}/group")
+def admin_user_group(user_id: int, body: GroupStatusIn, request: Request, db: Session = Depends(get_db)):
+    """管理员标记某用户的交流群入群状态：pending 待审批 / joined 已入群 / rejected 已拒绝。"""
+    admin = _require_admin(request, db)
+    if body.group_status not in ("pending", "joined", "rejected"):
+        raise HTTPException(status_code=400, detail="入群状态不合法")
+    from app.routers.group import _generate_code
+    invite = db.query(GroupInvite).filter(GroupInvite.user_id == user_id).first()
+    if invite is None:
+        invite = GroupInvite(user_id=user_id, join_code=_generate_code(db))
+        db.add(invite)
+    invite.group_status = body.group_status
+    invite.joined_at = datetime.now() if body.group_status == "joined" else None
+    invite.joined_by = admin.id if body.group_status == "joined" else None
+    db.commit()
+    return {"ok": True, "group_status": invite.group_status}
 
 
 @router.post("/api/admin/users/{user_id}/reset-trial")
