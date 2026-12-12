@@ -85,6 +85,14 @@ fun MainScreen(
     // 任何二级页（含刷步记录、教程）打开时，主页顶栏/底栏整体让位：记录页自己就是大标题页面，
     // 不能再出现上面压着一个「刷步」小标题
     val anySubPage = subPageVisible || recordOpen || guideOpen
+    // 顶层承载的记录页 / 教程页：系统返回键要先关掉二级页，不能穿透直接退出 App。
+    // Tab 内部的编辑/账户等二级页由各自的 DemuBackHandler 处理，这里只兜底记录与教程。
+    DemuBackHandler(enabled = recordOpen || guideOpen) {
+        when {
+            guideOpen -> guideOpen = false
+            recordOpen -> recordOpen = false
+        }
+    }
     // 一级/二级页切换、切 Tab 后让玻璃 backdrop 重录一次。
     // 对照课程表发现：它是 onTabSelected 里同步 DemuScroll.tick++，没有任何等待帧。
     // 原来这里盖遮罩 3 帧 + 推两次 tick；等帧期间胶囊还在采样旧 content，就会闪一帧旧画面。

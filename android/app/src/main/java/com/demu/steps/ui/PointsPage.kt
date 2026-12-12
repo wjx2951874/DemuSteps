@@ -107,6 +107,7 @@ fun PointsPage(
     // 规则文案不写死在客户端：进页面时从后端取（后台随时能改），取不到才回本地兜底
     var rulesText by remember { mutableStateOf(DEFAULT_POINTS_RULES) }
     var rulesCustom by remember { mutableStateOf(false) }
+    var showMoreRules by remember { mutableStateOf(false) }
     // 爱发电主页（后端下发，后台可改；空串则按钮不显示）
     var afdianUrl by remember { mutableStateOf("") }
 
@@ -811,6 +812,7 @@ fun PointsPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 560.dp)
                 .padding(top = 4.dp, bottom = 24.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -842,9 +844,23 @@ fun PointsPage(
 
             RuleCard(title = "账号与计费") {
                 RuleRow("绑定账号", "一次性，每账号仅一次", "5 积分")
-                RuleRow("强制换绑", "账号被他人绑走时使用", "10 积分")
                 RuleRow("当日首刷", "当天第一次刷步，含 25 次额度，不刷不扣", "1 积分")
                 RuleRow("免日费门槛", "首刷 + 超额累计满 10 积分后永久免收", "满 10 积分", neutral = true)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth().clickable { showMoreRules = !showMoreRules },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (showMoreRules) "收起次要规则 ▲" else "更多计费规则 ▼",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    )
+                }
+                if (showMoreRules) {
+                    RuleRow("强制换绑", "账号被他人绑走时使用", "10 积分")
+                }
             }
 
             RuleCard(title = "超额阶梯（跨档才扣，不重复累积）") {
