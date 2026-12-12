@@ -496,6 +496,9 @@
   .van-overlay { background: rgba(12,18,28,.28) !important; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
   html[data-theme="dark"] .van-overlay { background: rgba(0,0,0,.52) !important; }
   .van-popup--bottom { border-radius: 22px 22px 0 0 !important; }
+  /* 真机兼容加固：面板背景不透明、层级高于遮罩、禁用进出场动画，避免部分安卓 WebView 停在初始透明/位移态导致面板看不见 */
+  .van-popup { background: var(--card) !important; z-index: 2002 !important; transition: none !important; animation: none !important; }
+  .van-overlay { z-index: 2001 !important; transition: none !important; animation: none !important; }
   .van-action-sheet__gap { height: 6px; }
   .rule-body { max-height: calc(92vh - 150px); overflow-y: auto; padding-bottom: 10px; }
   .sheet-sticky { position: sticky; top: 0; z-index: 2; background: var(--card); border-radius: 20px 20px 0 0; }
