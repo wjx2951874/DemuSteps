@@ -48,9 +48,13 @@ def join_group(
         db.add(invite)
         db.commit()
         db.refresh(invite)
+    group_url = config.GROUP_JOIN_URL or (
+        f"https://qm.qq.com/cgi-bin/qm/qr?group_code={config.GROUP_CHAT_NO}"
+    )
     return {
         "group_no": config.GROUP_CHAT_NO,
         "join_code": invite.join_code,
+        "group_url": group_url,
         "notice": "加群时在验证问题里填写你的专属口令，管理员/机器人核对通过后邀请入群。",
     }
 

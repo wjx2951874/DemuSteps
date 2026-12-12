@@ -59,8 +59,9 @@ android {
         // 48 = 0.6.44-beta：未登录隐藏右上角记录入口，登录后才显示；账户标题去掉账号数量括号
         // 49 = 0.6.45-beta：管理后台按钮分层（危险操作红色）、原生 Checkbox、入口卡与角色标签统一、清理死代码
         // 52 = 0.6.48-beta：设置页合并版本号与检测更新；交流群弹窗群号旁加「打开」一键跳转 QQ；移除崩溃日志入口
-        versionCode = 52
-        versionName = "0.6.48-beta"
+        // 53 = 0.6.49-beta：群「打开」改用后端返回的 HTTP 群链接，不再走 mqqapi scheme 闪退
+        versionCode = 53
+        versionName = "0.6.49-beta"
     }
 
     signingConfigs {
