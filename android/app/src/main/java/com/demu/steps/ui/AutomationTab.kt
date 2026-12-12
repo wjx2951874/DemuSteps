@@ -117,6 +117,7 @@ internal fun sourceLabel(source: String?): String = when (source) {
     "shortcut" -> "快捷指令"
     "cron" -> "自动化任务"
     "web" -> "网页刷步"
+    "robot" -> "机器人"
     else -> "App 刷步"
 }
 

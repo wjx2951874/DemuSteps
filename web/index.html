@@ -1764,7 +1764,7 @@ const Records = {
     const detailShow = ref(false);
     const page = ref(1);
     const total = ref(0);
-    const SOURCE = { cron: "定时", batch: "批量", manual: "手动", web: "网页", shortcut: "快捷指令" };
+    const SOURCE = { cron: "定时", batch: "批量", manual: "手动", web: "网页", shortcut: "快捷指令", robot: "机器人" };
     const sourceLabel = (s) => SOURCE[s] || "手动";
     let savedRule = null;
     try { savedRule = JSON.parse(sessionStorage.getItem("demu_rule_filter") || "null"); sessionStorage.removeItem("demu_rule_filter"); } catch (e) { savedRule = null; }
@@ -2325,7 +2325,7 @@ const Admin = {
     const roleText = (r) => (r === "super" ? "超级管理员" : (r === "admin" ? "管理员" : "普通用户"));
     const pad = (n) => String(n == null ? 0 : n).padStart(2, "0");
     const acctName = (r) => r.nickname || (r.username ? "@" + r.username : "") || r.email || ("#" + r.user_id);
-    const sourceText = (s) => ({ manual: "手动", batch: "批量", cron: "定时" }[s] || s || "—");
+    const sourceText = (s) => ({ manual: "手动", batch: "批量", cron: "定时", web: "网页", shortcut: "快捷指令", robot: "机器人" }[s] || s || "—");
 
     async function boot() {
       try { myRole.value = (await bizReq("get", "/api/admin/whoami")).role || "admin"; } catch (e) { }
