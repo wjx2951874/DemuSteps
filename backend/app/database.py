@@ -5,6 +5,7 @@ users 表由 demu-auth 统一账户包管理；业务表继承其 Base，
 与 users 同库同 metadata，通过 user_id 关联 Demu 账户。
 """
 import json
+import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, inspect, text
@@ -13,6 +14,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 import app.config  # noqa: F401  # 必须先执行：注册 demu-auth 到 sys.path
 from demu_auth.database import SessionLocal, engine, init_db  # noqa: F401  (re-export)
 from demu_auth.models import Base, User
+
+logger = logging.getLogger("demu.steps.db")
 
 
 def utcnow() -> datetime:
@@ -223,6 +226,20 @@ def ensure_schema() -> None:
     # 付费相关新表：create_all 幂等（已存在表跳过，新表创建）
     Base.metadata.create_all(bind=engine)
 
+    # point_logs.idem_key：支付入账幂等键。老库要补列 + 建唯一索引，
+    # 否则两个并发回调（推送 + App 轮询）可能都判定「未入账」而各加一次积分。
+    try:
+        with engine.begin() as conn:
+            cols = {r[1] for r in conn.execute(text("PRAGMA table_info(point_logs)"))}
+            if "idem_key" not in cols:
+                conn.execute(text("ALTER TABLE point_logs ADD COLUMN idem_key VARCHAR(64)"))
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_point_logs_idem_key "
+                "ON point_logs(idem_key)"
+            ))
+    except Exception as exc:  # 非 SQLite 或权限问题不阻断启动
+        logger.warning("point_logs.idem_key 迁移跳过：%s", exc)
+
 
 # ---------- 积分 / 付费（2026-11-01 新增） ----------
 
@@ -248,6 +265,9 @@ class PointLog(Base):
     delta: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str] = mapped_column(String(16), default="")  # trial/bind/daily/overuse/redeem/order/refund/admin
     ref: Mapped[str] = mapped_column(Text, default="")
+    # 支付入账幂等键（pay:<订单号> / revoke:<订单号>），唯一约束兜住并发重复回调。
+    # 普通流水留空；SQLite/MySQL 的唯一索引对多个 NULL 不冲突。
+    idem_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 

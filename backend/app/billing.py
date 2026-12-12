@@ -126,22 +126,29 @@ def balance(db: Session, user_id: int) -> int:
     return pa.points if pa else 0
 
 
-def credit(db: Session, user_id: int, points: int, reason: str, ref: str = "") -> None:
-    """入账（兑换码/订单核销）"""
+def credit(db: Session, user_id: int, points: int, reason: str, ref: str = "",
+           idem_key: str | None = None) -> None:
+    """入账（兑换码/订单核销）
+
+    idem_key 非空时由 point_logs 唯一索引兜底：同一笔支付无论被回调、
+    轮询自愈或人工补账触发多少次，第二次插入必然冲突（抛 IntegrityError），
+    调用方回滚即可，不会重复加积分。
+    """
     pa = get_point_account(db, user_id)
     pa.points += points
     pa.total_recharged += points
-    db.add(PointLog(user_id=user_id, delta=points, reason=reason, ref=ref))
+    db.add(PointLog(user_id=user_id, delta=points, reason=reason, ref=ref, idem_key=idem_key))
     db.flush()
 
 
-def charge(db: Session, user_id: int, points: int, reason: str, ref: str = "") -> bool:
-    """扣费；余额不足返回 False（不扣）"""
+def charge(db: Session, user_id: int, points: int, reason: str, ref: str = "",
+           idem_key: str | None = None) -> bool:
+    """扣费；余额不足返回 False（不扣）。idem_key 同 credit，用于冲正幂等。"""
     pa = get_point_account(db, user_id)
     if pa.points < points:
         return False
     pa.points -= points
-    db.add(PointLog(user_id=user_id, delta=-points, reason=reason, ref=ref))
+    db.add(PointLog(user_id=user_id, delta=-points, reason=reason, ref=ref, idem_key=idem_key))
     db.flush()
     return True
 
