@@ -103,6 +103,7 @@ data class MeOut(
 data class GroupJoinOut(
     @SerialName("group_no") val groupNo: String = "",
     @SerialName("join_code") val joinCode: String = "",
+    @SerialName("group_url") val groupUrl: String = "",
     val notice: String = "",
 )
 

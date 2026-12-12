@@ -21,3 +21,5 @@ MAX_STEPS = 98800
 # 官方交流群（QQ）；机器人审批口令用的共享令牌，空串表示未配置
 GROUP_CHAT_NO = os.getenv("DEMU_GROUP_CHAT_NO", "370266741")
 GROUP_BOT_TOKEN = os.getenv("DEMU_GROUP_BOT_TOKEN", "")
+# 群邀请链接（jq.qq.com/?k=... 短链）；空串时回退按群号拼官方加群落地页
+GROUP_JOIN_URL = os.getenv("DEMU_GROUP_JOIN_URL", "").strip()

@@ -319,7 +319,11 @@ fun SettingsTab(
             label = "QQ 群号",
             value = groupNo,
             onCopy = { PlatformHooks.copyText(groupNo) },
-            onOpen = { PlatformHooks.openUrl("mqqapi://joinChat/joinChat?groupUin=370266741") },
+            onOpen = {
+                val url = groupInfo?.groupUrl?.ifBlank { null }
+                    ?: "https://qm.qq.com/cgi-bin/qm/qr?group_code=370266741"
+                PlatformHooks.openUrl(url)
+            },
         )
         Spacer(Modifier.height(12.dp))
         if (token == null) {

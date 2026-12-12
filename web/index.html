@@ -1127,7 +1127,7 @@ const Home = {
     /* ---------- 账户资料 / 外观 / 密码 / 邮箱 ---------- */
     const profileDlg = ref(false), themeDlg = ref(false), pwdDlg = ref(false), emailDlg = ref(false), guideDlg = ref(false);
     const groupDlg = ref(false);
-    const groupInfo = ref({ group_no: "", join_code: "" });
+    const groupInfo = ref({ group_no: "", join_code: "", group_url: "" });
 
     // 首页教程引导条：看过教程 / 手动关闭后不再显示
     const guideRead = ref(localStorage.getItem("guide_read") === "1");
@@ -1141,10 +1141,8 @@ const Home = {
       }
     }
     function openQqGroup() {
-      const no = groupInfo.value.group_no || '370266741';
-      // 先尝试拉起 QQ 加群；未装/非移动端时延时回退浏览器加群页
-      window.location.href = 'mqqapi://joinChat/joinChat?groupUin=' + no;
-      setTimeout(() => { window.location.href = 'https://qm.qq.com/'; }, 600);
+      const url = groupInfo.value.group_url || ('https://qm.qq.com/cgi-bin/qm/qr?group_code=' + (groupInfo.value.group_no || '370266741'));
+      window.location.href = url;
     }
     function copyText(t) {
       if (!t) return;
