@@ -1,10 +1,8 @@
 package com.demu.steps.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +38,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -133,32 +133,12 @@ fun AdminUserAccountsScreen(
                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
             )
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        formHint = null
-                        showAdd = true
-                    },
+            AdminEntryCard(
+                title = "添加 Zepp Life 账号",
+                subtitle = "代用户绑定，不计积分；需真实登录验证",
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("添加 Zepp Life 账号", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            "代用户绑定，不计积分；需真实登录验证",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                        )
-                    }
-                    Text("添加", fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
-                }
+                formHint = null
+                showAdd = true
             }
             Spacer(Modifier.height(14.dp))
 
@@ -221,7 +201,10 @@ fun AdminUserAccountsScreen(
                                     }
                                 },
                                 enabled = !busy,
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                colors = ButtonDefaults.textButtonColors(
+                                    color = MiuixTheme.colorScheme.error.copy(alpha = 0.12f),
+                                    textColor = MiuixTheme.colorScheme.error,
+                                ),
                                 insideMargin = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                             )
                         }
@@ -411,33 +394,13 @@ fun AdminUserRulesScreen(
                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
             )
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        formHint = null
-                        picked = accounts.map { it.first }.toSet()
-                        showNew = true
-                    },
+            AdminEntryCard(
+                title = "新建规则",
+                subtitle = "每天固定时间、固定步数；更复杂的调度让用户自己在自动化页改",
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("新建规则", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            "每天固定时间、固定步数；更复杂的调度让用户自己在自动化页改",
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                        )
-                    }
-                    Text("新建", fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
-                }
+                formHint = null
+                picked = accounts.map { it.first }.toSet()
+                showNew = true
             }
             Spacer(Modifier.height(14.dp))
 
@@ -531,7 +494,10 @@ fun AdminUserRulesScreen(
                                     }
                                 },
                                 enabled = !busy,
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                colors = ButtonDefaults.textButtonColors(
+                                    color = MiuixTheme.colorScheme.error.copy(alpha = 0.12f),
+                                    textColor = MiuixTheme.colorScheme.error,
+                                ),
                                 insideMargin = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
                             )
                         }
@@ -634,7 +600,7 @@ fun AdminUserRulesScreen(
     }
 }
 
-/** 勾选式设置行（弹窗内用，比 Switch 更省空间） */
+/** 勾选式设置行（弹窗内用，比 Switch 更省空间）：原生 Checkbox 只显示，整行点击自管 */
 @Composable
 private fun MiniCheckRow(
     title: String,
@@ -663,21 +629,8 @@ private fun MiniCheckRow(
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .width(18.dp)
-                .height(18.dp)
-                .background(
-                    color = if (checked) MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    else MiuixTheme.colorScheme.onBackground.copy(alpha = 0.06f),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) {
-                Text("✓", fontSize = 11.sp, color = MiuixTheme.colorScheme.primary)
-            }
-        }
+        Spacer(Modifier.width(12.dp))
+        Checkbox(state = ToggleableState(checked), onClick = null)
     }
 }
 

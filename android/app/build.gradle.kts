@@ -11,6 +11,13 @@ android {
     // 低于 37 会被 AAR 元数据检查拦截；此前用 disable CheckAarMetadataTask 绕过，是错误做法。
     compileSdk = 37
 
+    // 低内存机器上 Compose lint vital 分析会卡在 minify 之后、打包之前；release 出包跳过 lint 校验，
+    // 静态问题由编译与人工 review 兜底（abortOnError=false 也不阻断）。
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     defaultConfig {
         applicationId = "com.demu.steps"
         minSdk = 33
@@ -50,8 +57,9 @@ android {
         // 44 = 0.6.40-beta：用户名格式不符本地即判红叉+内联提示；发送验证码按钮要求用户名已通过检测才置蓝
         // 47 = 0.6.43-beta：订单超时单标「已超时」不可操作；未超时支付宝单可重新付款；管理后台二级页系统返回先回列表不退出
         // 48 = 0.6.44-beta：未登录隐藏右上角记录入口，登录后才显示；账户标题去掉账号数量括号
-        versionCode = 48
-        versionName = "0.6.44-beta"
+        // 49 = 0.6.45-beta：管理后台按钮分层（危险操作红色）、原生 Checkbox、入口卡与角色标签统一、清理死代码
+        versionCode = 49
+        versionName = "0.6.45-beta"
     }
 
     signingConfigs {

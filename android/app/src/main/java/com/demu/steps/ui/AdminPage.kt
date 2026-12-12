@@ -425,6 +425,10 @@ fun AdminPage(
                                                     orders = Api.adminOrders(token).items
                                                 }
                                             },
+                                            colors = ButtonDefaults.textButtonColors(
+                                                color = MiuixTheme.colorScheme.error.copy(alpha = 0.12f),
+                                                textColor = MiuixTheme.colorScheme.error,
+                                            ),
                                         )
                                     }
                                     else -> Text(
