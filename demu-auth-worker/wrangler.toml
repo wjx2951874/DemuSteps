@@ -16,3 +16,9 @@ routes = [
 binding = "DB"
 database_name = "demu-auth-db"
 database_id = "facd34c4-a726-4a19-9e68-746469f150cf"
+
+# 历史残留 DO（AccountMessageHub / MESSAGE_HUB）：早期版本的实时消息 Hub，业务代码早已移除、
+# 线上绑定一直未清。这里以 deleted 墓碑告知 Cloudflare 解绑并删除该 namespace；本 Worker 不再绑定它。
+[exports.AccountMessageHub]
+type = "durable-object"
+state = "deleted"
