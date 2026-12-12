@@ -1769,6 +1769,16 @@ const Records = {
     let savedRule = null;
     try { savedRule = JSON.parse(sessionStorage.getItem("demu_rule_filter") || "null"); sessionStorage.removeItem("demu_rule_filter"); } catch (e) { savedRule = null; }
     const ruleFilter = ref(savedRule || null);
+    const sourceFilter = ref("all");  // all / app / rule / web / robot / shortcut
+    function matchSource(g) {
+      if (sourceFilter.value === "all") return true;
+      if (sourceFilter.value === "app") return g.source === "manual" || g.source === "batch";
+      if (sourceFilter.value === "rule") return g.source === "cron";
+      if (sourceFilter.value === "web") return g.source === "web";
+      if (sourceFilter.value === "robot") return g.source === "robot";
+      if (sourceFilter.value === "shortcut") return g.source === "shortcut";
+      return true;
+    }
     async function load(p, append) {
       loading.value = true;
       try {
@@ -1811,14 +1821,14 @@ const Records = {
       };
       const out = [];
       let cur = null;
-      logs.value.forEach((g) => {
+      logs.value.filter(matchSource).forEach((g) => {
         const k = day(g.created_at);
         if (!cur || cur.key !== k) { cur = { key: k, day: label(k), items: [] }; out.push(cur); }
         cur.items.push(g);
       });
       return out;
     });
-    return { logs, loading, detail, detailShow, page, total, groups, nearBottom, load, fmtTime, maskAccount, openDetail, closeDetail, sourceLabel, ruleFilter, clearRuleFilter };
+    return { logs, loading, detail, detailShow, page, total, groups, nearBottom, load, fmtTime, maskAccount, openDetail, closeDetail, sourceLabel, ruleFilter, clearRuleFilter, sourceFilter, matchSource };
   },
   template: `
     <div class="page">
@@ -1829,6 +1839,14 @@ const Records = {
         <div v-if="ruleFilter" class="rule-filter-bar">
           <span class="rf-t">只看规则「{{ ruleFilter.name }}」</span>
           <span class="rf-x" @click="clearRuleFilter">×</span>
+        </div>
+        <div class="seg-wrap">
+          <div class="seg-item" :class="{ on: sourceFilter === 'all' }" @click="sourceFilter = 'all'">全部</div>
+          <div class="seg-item" :class="{ on: sourceFilter === 'app' }" @click="sourceFilter = 'app'">App</div>
+          <div class="seg-item" :class="{ on: sourceFilter === 'rule' }" @click="sourceFilter = 'rule'">自动化</div>
+          <div class="seg-item" :class="{ on: sourceFilter === 'web' }" @click="sourceFilter = 'web'">网页</div>
+          <div class="seg-item" :class="{ on: sourceFilter === 'robot' }" @click="sourceFilter = 'robot'">机器人</div>
+          <div class="seg-item" :class="{ on: sourceFilter === 'shortcut' }" @click="sourceFilter = 'shortcut'">快捷</div>
         </div>
         <div class="rec-groups">
           <template v-for="gr in groups" :key="gr.key">
