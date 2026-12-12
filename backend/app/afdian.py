@@ -136,6 +136,22 @@ def _order_amount(item: dict) -> float:
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
 
+SUPPORT_EMAIL_DEFAULT = "2864945262@qq.com"
+
+
+def support_email(db=None) -> str:
+    """客服联系邮箱：后台 AppConfig.support_email 优先，其次环境变量，最后默认。"""
+    try:
+        if db is not None:
+            from app.database import AppConfig
+            row = db.get(AppConfig, "support_email")
+            if row is not None and (row.value or "").strip():
+                return row.value.strip()
+    except Exception:
+        pass
+    return (os.getenv("SUPPORT_EMAIL", "") or "").strip() or SUPPORT_EMAIL_DEFAULT
+
+
 def _mask_email(mail: str) -> str:
     if "@" not in mail:
         return mail
@@ -305,10 +321,29 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
     # 也不直接记给提交者（可能是买家自己填错了）。这同样只看这一笔单，不留任何绑定。
     foreign = foreign_account_in_remark(remark, order.user_id)
     if foreign:
-        logger.info("订单 %s 留言指向另一个账户（%s），暂缓自动核销", order_no, _mask_email(foreign))
-        return False, (f"留言里写的是另一个 Demu 账户（{_mask_email(foreign)}），"
-                       "系统不会把积分记给那个账户。如果这确实是你付的款、只是联系方式填错了，"
-                       "请联系管理员核对（不涉及账号绑定，只核这一笔单）"), 0
+        # 规则：留言写的是哪个真实存在的账户，积分就记给哪个账户（付款人自己填的留言为准）。
+        # 提交订单号的人如果不是该账户主人，会收到脱敏提示 + 客服邮箱，避免钱悄悄进了别人的号。
+        target_id = user_id_by_email(foreign)
+        if target_id is None:
+            return False, f"留言里的账户暂时查不到，请联系客服 {support_email(db)}", 0
+        amount_f = _order_amount(item)
+        pts_f = points_for_order(db, target_id, amount_f)
+        if pts_f <= 0:
+            return False, "订单金额为 0，无法折算积分", 0
+        credit(db, target_id, pts_f, ORDER_REASON,
+               f"爱发电订单 {order.order_no} 按留言归属")
+        order.user_id = target_id
+        order.amount_cny = amount_f
+        order.points = pts_f
+        order.status = "verified"
+        order.verified_at = datetime.utcnow()
+        order.verified_by = 0
+        order.remark = f"爱发电按留言归属（{_mask_email(foreign)}），金额 {amount_f} 元"
+        db.flush()
+        logger.info("订单 %s 按留言归属到账户 %s，%d 积分", order_no, target_id, pts_f)
+        return True, (f"这笔订单的留言写的是 {_mask_email(foreign)}，"
+                      f"积分已记入该账户（{pts_f} 分）。"
+                      f"如果这不是你要的结果，请联系客服 {support_email(db)} 核对。"), pts_f
 
     # 没有身份凭证也放行：订单号本身就是凭据（27 位、不可猜），一笔订单只能被登记/核销一次，
     # 谁先提交就归谁。留言里写邮箱/账号/绑定码只是「更快对上」的加分项，没写或写错都不再拦。

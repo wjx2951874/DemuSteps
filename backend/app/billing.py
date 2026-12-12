@@ -417,7 +417,18 @@ def create_order(db: Session, user_id: int, order_no: str, platform: str,
         return False, "订单号不能为空", None
     exist = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no.strip()).first()
     if exist is not None:
-        return False, "该订单号已登记", exist
+        if int(exist.user_id or 0) == int(user_id):
+            return False, "该订单号已登记，正在处理", exist
+        # 订单已归属别人：只给脱敏账户 + 客服邮箱，绝不回显完整邮箱
+        from app import afdian
+        addr = ""
+        try:
+            addr = afdian.account_email(int(exist.user_id), db)
+        except Exception:
+            addr = ""
+        who = f"（{afdian._mask_email(addr)}）" if addr else ""
+        return False, (f"这个订单已经归属另一个账户{who}，积分不会重复发放。"
+                       f"如果这笔钱确实是你付的，请联系客服 {afdian.support_email(db)} 核对。"), exist
     order = RechargeOrder(
         order_no=order_no.strip(),
         user_id=user_id,
