@@ -1126,12 +1126,32 @@ const Home = {
 
     /* ---------- 账户资料 / 外观 / 密码 / 邮箱 ---------- */
     const profileDlg = ref(false), themeDlg = ref(false), pwdDlg = ref(false), emailDlg = ref(false), guideDlg = ref(false);
+    const groupDlg = ref(false);
+    const groupInfo = ref({ group_no: "", join_code: "" });
 
     // 首页教程引导条：看过教程 / 手动关闭后不再显示
     const guideRead = ref(localStorage.getItem("guide_read") === "1");
     const guideBannerDismissed = ref(localStorage.getItem("guide_banner_dismissed") === "1");
     const showGuideBanner = computed(() => !guideRead.value && !guideBannerDismissed.value);
     function openGuide() { guideDlg.value = true; guideRead.value = true; localStorage.setItem("guide_read", "1"); }
+    async function openGroup() {
+      groupDlg.value = true;
+      if (me.value) {
+        try { groupInfo.value = await bizReq("get", "/api/group/join"); } catch (e) { toast(e.message); }
+      }
+    }
+    function copyText(t) {
+      if (!t) return;
+      const done = () => toast("已复制");
+      const fallback = () => {
+        const ta = document.createElement("textarea");
+        ta.value = t; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) { toast("复制失败"); }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(fallback);
+      else fallback();
+    }
     function dismissGuideBanner() { guideBannerDismissed.value = true; localStorage.setItem("guide_banner_dismissed", "1"); }
     const nickInput = ref(""), saving = ref(false);
     const oldPwd = ref(""), newPwd = ref("");
@@ -1217,7 +1237,8 @@ const Home = {
       addAccount, logout, isAdmin, maskAccount,
       profileDlg, themeDlg, pwdDlg, emailDlg, guideDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail,
-      showGuideBanner, dismissGuideBanner, openGuide };
+      showGuideBanner, dismissGuideBanner, openGuide,
+      groupDlg, groupInfo, openGroup, copyText };
   },
   template: `
     <div class="page">
@@ -1349,6 +1370,7 @@ const Home = {
           <div class="menu-row" @click="themeDlg = true"><van-icon name="eye-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">外观</div></div><div class="menu-val">{{ themeLabel }}</div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="pwdDlg = true"><van-icon name="lock" class="menu-ico" /><div class="menu-main"><div class="menu-t">修改密码</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="emailDlg = true"><van-icon name="envelop-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">换绑邮箱</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="openGroup"><van-icon name="friends-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">官方交流群</div><div class="menu-s">QQ 群 370266741 · 入群需填专属口令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="openGuide"><van-icon name="info-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">使用教程</div><div class="menu-s">Zepp 绑定 · 刷步 · 定时 · 快捷指令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="go('#/privacy')"><van-icon name="shield-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">隐私政策</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="go('#/terms')"><van-icon name="bookmark-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">Demu 统一账户服务协议</div></div><van-icon name="arrow" class="menu-arrow" /></div>
@@ -1467,6 +1489,29 @@ const Home = {
             <div class="guide-p"><b>长期不同步：</b>可在 Zepp Life 内注销后重新注册，重新完成第三方绑定，再回 Demu 绑定。</div>
             <div class="guide-note">服务规则按当前方案执行，平台保留调整权；具体积分与扣费以「积分中心」展示为准。</div>
           </div>
+        </van-popup>
+
+        <van-popup teleport="body" v-model:show="groupDlg" round position="center" style="width:88%;max-width:420px;border-radius:20px">
+          <div class="dlg-head"><span class="dlg-title">官方交流群</span><van-icon name="cross" class="dlg-close" @click="groupDlg = false" /></div>
+          <div class="dlg-body">
+            <div class="form-sec">
+              <div class="menu-s" style="margin-bottom:6px">QQ 群号</div>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="flex:1;font-size:20px;font-weight:600;letter-spacing:1px">{{ groupInfo.group_no || '370266741' }}</div>
+                <van-button size="small" plain type="primary" @click="copyText(groupInfo.group_no || '370266741')">复制</van-button>
+              </div>
+            </div>
+            <div class="form-sec">
+              <div class="menu-s" style="margin-bottom:6px">专属入群口令</div>
+              <div v-if="me" style="display:flex;align-items:center;gap:10px">
+                <div style="flex:1;font-size:16px;font-weight:600;letter-spacing:1px;color:var(--brand)">{{ groupInfo.join_code || '—' }}</div>
+                <van-button size="small" plain type="primary" :disabled="!groupInfo.join_code" @click="copyText(groupInfo.join_code)">复制</van-button>
+              </div>
+              <div v-else class="menu-s">登录后自动生成专属口令</div>
+            </div>
+            <div class="menu-s" style="line-height:1.6;margin-top:6px">加群时在验证问题里填写你的专属口令，核对通过后邀请入群。</div>
+          </div>
+          <div class="dlg-foot"><van-button block round plain @click="groupDlg = false">关闭</van-button></div>
         </van-popup>
       </div>
 

@@ -43,6 +43,7 @@ import com.demu.account.ui.DemuAccountPage
 import com.demu.account.ui.DemuProfile
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
+import com.demu.steps.api.GroupJoinOut
 import com.demu.steps.api.MeOut
 import com.demu.steps.api.PointsOut
 import com.demu.steps.api.StepsAccountApi
@@ -148,6 +149,10 @@ fun SettingsTab(
     var crashText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crashText = PlatformHooks.readCrash() }
 
+    // 官方交流群：群号 + 专属入群口令（登录后惰性生成）
+    var groupDlg by remember { mutableStateOf(false) }
+    var groupInfo by remember { mutableStateOf<GroupJoinOut?>(null) }
+
     // 检测更新：拉取服务端最新版本，有新版弹更新弹窗
     var updateChecking by remember { mutableStateOf(false) }
     var updateLatest by remember { mutableStateOf<JsonObject?>(null) }
@@ -187,6 +192,19 @@ fun SettingsTab(
             pointsUsedToday = p.usedToday
             Store.pointsCache = kotlinx.serialization.json.Json { encodeDefaults = true }
                 .encodeToString(PointsOut.serializer(), p)
+        }
+    }
+
+    /** 打开官方交流群弹窗；登录后拉取自己的专属入群口令 */
+    fun openGroup() {
+        groupDlg = true
+        val t = token
+        if (t != null && groupInfo == null) {
+            scope.launch {
+                try { groupInfo = Api.groupJoin(t) }
+                catch (e: ApiException) { if (e.unauthorized) onSessionExpired() else onError("加载失败", e.message ?: "请稍后重试") }
+                catch (e: Exception) { onError("网络错误", "无法连接服务器，请检查网络后重试") }
+            }
         }
     }
 
@@ -303,6 +321,51 @@ fun SettingsTab(
         TextButton(
             text = "取消",
             onClick = { showAvatarMenu = false },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    // ---------- 官方交流群（群号 + 专属入群口令） ----------
+    HyperDialog(
+        show = groupDlg,
+        title = "官方交流群",
+        summary = "加群申请时填写专属口令，方便管理员核对身份、快速通过",
+        onDismiss = { groupDlg = false },
+    ) {
+        val groupNo = groupInfo?.groupNo?.ifBlank { "370266741" } ?: "370266741"
+        GroupInfoRow(
+            label = "QQ 群号",
+            value = groupNo,
+            onCopy = { PlatformHooks.copyText(groupNo) },
+        )
+        Spacer(Modifier.height(12.dp))
+        if (token == null) {
+            Text(
+                "登录后自动生成你的专属入群口令",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+            )
+        } else {
+            val code = groupInfo?.joinCode?.ifBlank { null }
+            GroupInfoRow(
+                label = "专属入群口令",
+                value = code ?: "生成中…",
+                copyable = code != null,
+                onCopy = { code?.let { PlatformHooks.copyText(it) } },
+            )
+        }
+        groupInfo?.notice?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                it,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        TextButton(
+            text = "关闭",
+            onClick = { groupDlg = false },
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -587,6 +650,11 @@ fun SettingsTab(
                 onClick = { checkUpdate() },
             )
             ArrowPreference(
+                title = "官方交流群",
+                summary = if (token != null) "QQ 群 370266741 · 专属加群口令见详情" else "QQ 群 370266741",
+                onClick = { openGroup() },
+            )
+            ArrowPreference(
                 title = "使用教程",
                 summary = "Zepp 绑定 · 刷步 · 定时 · 快捷指令",
                 onClick = { onOpenGuide() },
@@ -664,6 +732,38 @@ private fun InfoRow(title: String, value: String) {
             text = value,
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+/** 交流群弹窗里的一行：标签 + 值 + 复制按钮 */
+@Composable
+private fun GroupInfoRow(
+    label: String,
+    value: String,
+    copyable: Boolean = true,
+    onCopy: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+                label,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+            )
+            Text(
+                value,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onBackground,
+            )
+        }
+        TextButton(
+            text = "复制",
+            enabled = copyable,
+            onClick = onCopy,
         )
     }
 }

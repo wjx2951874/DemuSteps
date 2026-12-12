@@ -341,6 +341,20 @@ class RechargeOrder(Base):
     verified_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class GroupInvite(Base):
+    """官方交流群入群口令：每个用户一个专属口令，机器人审批时按口令核对身份。
+
+    join_code 全局唯一；首次进入加群入口时惰性生成，落库后不变。
+    """
+    __tablename__ = "group_invites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True, nullable=False)
+    join_code: Mapped[str] = mapped_column(String(24), unique=True, index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class AppConfig(Base):
     """可随时修改的配置（积分规则文案等）：管理后台改完立即生效，不用重新发版"""
     __tablename__ = "app_config"

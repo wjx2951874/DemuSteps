@@ -247,6 +247,9 @@ object Api {
         }, token = token, base = AUTH_BASE_URL))
 
     // ---------- 平台管理（管理员） ----------
+    suspend fun groupJoin(token: String): GroupJoinOut =
+        decode(request("GET", "/api/group/join", token = token))
+
     suspend fun adminStats(token: String): AdminStats =
         decode(request("GET", "/api/admin/stats", token = token))
 

@@ -14,7 +14,7 @@ from demu_auth.database import init_db
 
 from app.config import WEB_DIR
 from app.database import ensure_schema
-from app.routers import accounts, admin, admin_ops, automation, demupay, legal, legacy, points, remote, shortcut, steps
+from app.routers import accounts, admin, admin_ops, automation, demupay, group, legal, legacy, points, remote, shortcut, steps
 from app.scheduler import start_scheduler, stop_scheduler
 from app import remote_config
 
@@ -57,6 +57,7 @@ app.include_router(admin.router)
 app.include_router(admin_ops.router)
 app.include_router(remote.router)
 app.include_router(legal.router)
+app.include_router(group.router)
 
 
 @app.middleware("http")
