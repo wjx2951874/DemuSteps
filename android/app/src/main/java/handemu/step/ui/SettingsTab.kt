@@ -35,6 +35,7 @@ import com.demu.account.ui.DemuAccountPage
 import com.demu.account.ui.DemuProfile
 import com.handemu.step.api.Api
 import com.handemu.step.api.ApiException
+import com.handemu.step.api.GroupBindingItem
 import com.handemu.step.api.GroupJoinOut
 import com.handemu.step.api.MeOut
 import com.handemu.step.api.PointsOut
@@ -391,6 +392,7 @@ fun SettingsTab(
                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                 )
                 groupBinding != null -> {
+                    val binding = groupBinding
                     Column(Modifier.fillMaxWidth()) {
                         Text(
                             "已绑定 QQ",
@@ -398,7 +400,7 @@ fun SettingsTab(
                             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         )
                         Text(
-                            groupBinding!!.maskedQq,
+                            binding?.maskedQq ?: "",
                             style = MiuixTheme.textStyles.body1,
                             color = MiuixTheme.colorScheme.onBackground,
                         )
