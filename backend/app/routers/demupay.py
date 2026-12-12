@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.billing import ORDER_REASON, balance, charge, credit, get_point_account
 from app.database import PointLog, RechargeOrder
-from app.deps import CurrentUser, get_current_user, get_db
+from app.deps import CurrentUser, get_current_user, get_db, get_optional_user
 
 router = APIRouter(tags=["points"])
 
@@ -160,14 +160,26 @@ def upgrade_eligible(user: CurrentUser = Depends(get_current_user), db: Session 
 
 
 @router.get("/api/points/demupay/skus")
-def list_skus():
-    """积分套餐列表（公开，未登录也能看价）。"""
+def list_skus(
+    user: CurrentUser | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    """积分套餐列表（公开，未登录也能看价）。
+
+    补差升级包按服务端登录态裁剪：没登录、没买过 3 元档、或者已经用过升级包，
+    这一档都不会下发 —— 前端隐藏只是体验，这里才是真正的裁剪点，
+    老版本客户端也不会看到一个自己买不了的档位。
+    """
     if not _enabled():
         return {"enabled": False, "items": []}
     try:
-        return {"enabled": True, "items": _fetch_skus()}
+        items = _fetch_skus()
     except HTTPException:
         return {"enabled": True, "items": []}
+    allow_upgrade = bool(user) and upgrade_status(db, user.id)[0]
+    if not allow_upgrade:
+        items = [i for i in items if not i.get("upgrade_only")]
+    return {"enabled": True, "items": items}
 
 
 def _attach_dict(raw) -> dict:
