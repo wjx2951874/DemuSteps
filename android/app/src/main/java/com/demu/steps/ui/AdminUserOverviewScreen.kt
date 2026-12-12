@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.demu.steps.data.AdminCache
 import com.demu.steps.api.Api
 import com.demu.steps.api.ApiException
+import com.demu.steps.api.unauthorized
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -66,13 +67,15 @@ fun AdminUserOverviewScreen(
     var busy by remember(userId) { mutableStateOf(false) }
 
     fun reload() {
-        doc = runCatching { Api.adminUserOverview(token, userId) }
-            .onSuccess { AdminCache.overviews[userId] = it }
-            .getOrElse { e ->
-                if (doc == null) onError("加载失败", e.message ?: "请稍后重试")
-                doc
-            }
-        loading = false
+        scope.launch {
+            doc = runCatching { Api.adminUserOverview(token, userId) }
+                .onSuccess { AdminCache.overviews[userId] = it }
+                .getOrElse { e ->
+                    if (doc == null) onError("加载失败", e.message ?: "请稍后重试")
+                    doc
+                }
+            loading = false
+        }
     }
 
     LaunchedEffect(userId) { reload() }
