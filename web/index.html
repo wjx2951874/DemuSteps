@@ -1450,7 +1450,7 @@ const Home = {
           <div class="menu-row" @click="themeDlg = true"><van-icon name="eye-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">外观</div></div><div class="menu-val">{{ themeLabel }}</div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="pwdDlg = true"><van-icon name="lock" class="menu-ico" /><div class="menu-main"><div class="menu-t">修改密码</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="emailDlg = true"><van-icon name="envelop-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">换绑邮箱</div></div><van-icon name="arrow" class="menu-arrow" /></div>
-          <div class="menu-row" @click="openGroup"><van-icon name="friends-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">官方交流群</div><div class="menu-s">QQ 群 370266741 · 入群需填专属口令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
+          <div class="menu-row" @click="openGroup"><van-icon name="friends-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">QQ机器人与交流群</div><div class="menu-s">QQ 群 370266741 · 入群需填专属口令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="openGuide"><van-icon name="info-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">使用教程</div><div class="menu-s">Zepp 绑定 · 刷步 · 定时 · 快捷指令</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="go('#/privacy')"><van-icon name="shield-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">隐私政策</div></div><van-icon name="arrow" class="menu-arrow" /></div>
           <div class="menu-row" @click="go('#/terms')"><van-icon name="bookmark-o" class="menu-ico" /><div class="menu-main"><div class="menu-t">Demu 统一账户服务协议</div></div><van-icon name="arrow" class="menu-arrow" /></div>
@@ -1572,7 +1572,7 @@ const Home = {
         </van-popup>
 
         <van-popup teleport="body" v-model:show="groupDlg" round position="center" style="width:88%;max-width:420px;border-radius:20px">
-          <div class="dlg-head"><span class="dlg-title">官方交流群</span><van-icon name="cross" class="dlg-close" @click="groupDlg = false" /></div>
+          <div class="dlg-head"><span class="dlg-title">QQ机器人与交流群</span><van-icon name="cross" class="dlg-close" @click="groupDlg = false" /></div>
           <div class="dlg-body">
             <div class="form-sec">
               <div class="menu-s" style="margin-bottom:6px">QQ 群号</div>
@@ -1597,7 +1597,7 @@ const Home = {
               <template v-else-if="groupBinding">
                 <div class="menu-s" style="margin-bottom:6px">已绑定 QQ</div>
                 <div style="font-size:16px;font-weight:600;letter-spacing:1px">{{ groupBinding.masked_qq }}</div>
-                <div class="menu-s" style="line-height:1.6;margin-top:8px">解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。</div>
+                <div class="menu-s" style="line-height:1.6;margin-top:8px">解绑后机器人将立即把该 QQ 移出本群；移出后可重新申请加群，并凭专属口令核验重新绑定。请确认该 QQ 已不属于你后再解绑。</div>
                 <van-button block round plain type="danger" style="margin-top:10px" :disabled="groupUnbinding" @click="showUnbindConfirm = true">{{ groupUnbinding ? '解绑中…' : '解除 QQ 绑定' }}</van-button>
               </template>
               <div v-else class="menu-s">未绑定机器人 QQ；在群内通过口令核验后自动绑定。</div>
@@ -1608,7 +1608,7 @@ const Home = {
         <van-popup teleport="body" v-model:show="showUnbindConfirm" round position="center" style="width:88%;max-width:400px;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">解除 QQ 绑定</span></div>
           <div class="dlg-body">
-            <div class="menu-s" style="line-height:1.6">解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。</div>
+            <div class="menu-s" style="line-height:1.6">解绑后机器人将立即把该 QQ 移出本群；移出后可重新申请加群，并凭专属口令核验重新绑定。请确认该 QQ 已不属于你后再解绑。</div>
           </div>
           <div class="dlg-foot" style="display:flex;gap:10px">
             <van-button block round plain @click="showUnbindConfirm = false">取消</van-button>
@@ -3091,7 +3091,7 @@ const Admin = {
           </div>
 
           <div class="admin-card" v-if="detail.group">
-            <h3>官方交流群</h3>
+            <h3>QQ机器人与交流群</h3>
             <div class="adm-line">
               <span class="adm-tag" :class="groupTagClass(detail.group.group_status)">{{ groupStatusText(detail.group.group_status) }}</span>
               <span class="adm-tip">QQ 群 {{ detail.group.group_no }}</span>

@@ -135,7 +135,7 @@ fun SettingsTab(
     var nicknameInput by remember { mutableStateOf("") }
     var savingNickname by remember { mutableStateOf(false) }
 
-    // 官方交流群：群号 + 专属入群口令（登录后惰性生成）
+    // QQ机器人与交流群：群号 + 专属入群口令（登录后惰性生成）
     var groupDlg by remember { mutableStateOf(false) }
     var groupInfo by remember { mutableStateOf<GroupJoinOut?>(null) }
     // 口令默认脱敏；每次打开弹窗重置为隐藏，点「显示」展开后才允许复制
@@ -188,7 +188,7 @@ fun SettingsTab(
         }
     }
 
-    /** 打开官方交流群弹窗；登录后拉取自己的专属入群口令 */
+    /** 打开QQ机器人与交流群弹窗；登录后拉取自己的专属入群口令 */
     fun openGroup() {
         groupDlg = true
         val t = token ?: return
@@ -341,10 +341,10 @@ fun SettingsTab(
         )
     }
 
-    // ---------- 官方交流群（群号 + 专属入群口令） ----------
+    // ---------- QQ机器人与交流群（群号 + 专属入群口令） ----------
     HyperDialog(
         show = groupDlg,
-        title = "官方交流群",
+        title = "QQ机器人与交流群",
         summary = "加群申请时填写专属口令，方便管理员核对身份、快速通过",
         onDismiss = { groupDlg = false },
     ) {
@@ -407,7 +407,7 @@ fun SettingsTab(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。",
+                        "解绑后机器人将立即把该 QQ 移出本群；移出后可重新申请加群，并凭专属口令核验重新绑定。请确认该 QQ 已不属于你后再解绑。",
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     )
@@ -453,7 +453,7 @@ fun SettingsTab(
         onDismiss = { showUnbindConfirm = false },
     ) {
         Text(
-            "解绑后机器人将不再识别你的账户，也不再对你执行群内管理操作（如移出群聊）；解除后可凭专属口令重新加群并绑定。",
+            "解绑后机器人将立即把该 QQ 移出本群；移出后可重新申请加群，并凭专属口令核验重新绑定。请确认该 QQ 已不属于你后再解绑。",
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.7f),
         )
@@ -696,7 +696,7 @@ fun SettingsTab(
                 onClick = { checkUpdate() },
             )
             ArrowPreference(
-                title = "官方交流群",
+                title = "QQ机器人与交流群",
                 summary = if (token != null) "QQ 群 370266741 · 专属加群口令见详情" else "QQ 群 370266741",
                 onClick = { openGroup() },
             )

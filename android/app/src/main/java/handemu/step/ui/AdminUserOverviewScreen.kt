@@ -421,11 +421,11 @@ fun AdminUserOverviewScreen(
                 }
             }
 
-            // ---------- 官方交流群 ----------
+            // ---------- QQ机器人与交流群 ----------
             val grp = ovObj(doc, "group")
             if (grp != null) {
                 val grpStatus = ovP(grp, "group_status")
-                OvSection("官方交流群") {
+                OvSection("QQ机器人与交流群") {
                     OvKeyRow("QQ 群号", ovP(grp, "group_no").ifBlank { "-" })
                     OvKeyRow("专属口令", ovP(grp, "join_code").ifBlank { "-" })
                     OvKeyRow("入群状态", when (grpStatus) {
