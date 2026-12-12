@@ -17,3 +17,7 @@ ZEPP_ENC_KEY = os.getenv("DEMU_ZEPP_ENC_KEY", "demu-zepp-key-16")
 WEB_DIR = BASE_DIR.parent / "web"
 MIN_STEPS = 1000
 MAX_STEPS = 98800
+
+# 官方交流群（QQ）；机器人审批口令用的共享令牌，空串表示未配置
+GROUP_CHAT_NO = os.getenv("DEMU_GROUP_CHAT_NO", "370266741")
+GROUP_BOT_TOKEN = os.getenv("DEMU_GROUP_BOT_TOKEN", "")

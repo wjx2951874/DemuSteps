@@ -58,8 +58,8 @@ android {
         // 47 = 0.6.43-beta：订单超时单标「已超时」不可操作；未超时支付宝单可重新付款；管理后台二级页系统返回先回列表不退出
         // 48 = 0.6.44-beta：未登录隐藏右上角记录入口，登录后才显示；账户标题去掉账号数量括号
         // 49 = 0.6.45-beta：管理后台按钮分层（危险操作红色）、原生 Checkbox、入口卡与角色标签统一、清理死代码
-        versionCode = 49
-        versionName = "0.6.45-beta"
+        versionCode = 50
+        versionName = "0.6.46-beta"
     }
 
     signingConfigs {

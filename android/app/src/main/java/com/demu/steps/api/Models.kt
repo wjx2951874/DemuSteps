@@ -99,6 +99,13 @@ data class MeOut(
     @SerialName("avatar_previous") val avatarPrevious: String? = null,
 )
 
+@Serializable
+data class GroupJoinOut(
+    @SerialName("group_no") val groupNo: String = "",
+    @SerialName("join_code") val joinCode: String = "",
+    val notice: String = "",
+)
+
 // ---------- 平台管理（管理员） ----------
 
 @Serializable
