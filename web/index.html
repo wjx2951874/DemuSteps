@@ -319,6 +319,30 @@
     color: var(--muted);
     opacity: 1;
   }
+  /* 群弹窗次要按钮：不透明次背景 + 清晰描边，避免 plain 透明悬浮、文字发虚看不清 */
+  .group-dlg .van-button--plain.van-button--primary {
+    background-color: var(--bg);
+    border-color: rgba(27,126,247,.38);
+    color: var(--brand);
+  }
+  .group-dlg .van-button--plain.van-button--danger {
+    background-color: var(--bg);
+    border-color: rgba(238,10,36,.32);
+    color: var(--err);
+  }
+  .group-dlg .van-button--plain.van-button--default {
+    background-color: var(--bg);
+    border-color: rgba(128,132,140,.28);
+    color: var(--text);
+  }
+  .group-dlg .van-button--plain.van-button--disabled,
+  .group-dlg .van-button--plain.van-button--primary.van-button--disabled,
+  .group-dlg .van-button--plain.van-button--danger.van-button--disabled {
+    background-color: var(--bg);
+    border-color: rgba(128,132,140,.18);
+    color: var(--muted);
+    opacity: 1;
+  }
   .adm-filter { display: flex; gap: 8px; margin-bottom: 10px; }
   .adm-filter .van-field { flex: 1; }
   .adm-actions { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -1571,7 +1595,7 @@ const Home = {
           </div>
         </van-popup>
 
-        <van-popup teleport="body" v-model:show="groupDlg" round position="center" style="width:88%;max-width:420px;border-radius:20px">
+        <van-popup teleport="body" v-model:show="groupDlg" round position="center" class="group-dlg" style="width:88%;max-width:420px;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">QQ机器人与交流群</span><van-icon name="cross" class="dlg-close" @click="groupDlg = false" /></div>
           <div class="dlg-body">
             <div class="form-sec">
