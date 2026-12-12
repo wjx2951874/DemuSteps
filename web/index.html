@@ -869,6 +869,7 @@ const Home = {
     // 批量
     const batchDlg = ref(false);
     const batchSteps = ref(15000);
+    const batchMode = ref("fixed");
     // 账号编辑
     const acctEditDlg = ref(false);
     const acctEditId = ref(null);
@@ -941,14 +942,18 @@ const Home = {
         stepsDlg.value = false; loadAll();
       } catch (e) { toast(e.message); } finally { ld.close(); }
     }
-    function openBatch() { batchSteps.value = 15000; batchDlg.value = true; }
+    function openBatch() { batchSteps.value = 15000; batchMode.value = "fixed"; batchDlg.value = true; }
     async function runBatch() {
-      const steps = Number(batchSteps.value);
-      if (!steps || steps < 1000 || steps > 98800) return toast("步数需在 1000 ~ 98800 之间");
+      const body = { mode: batchMode.value };
+      if (batchMode.value === "fixed") {
+        const steps = Number(batchSteps.value);
+        if (!steps || steps < 1000 || steps > 98800) return toast("步数需在 1000 ~ 98800 之间");
+        body.steps = steps;
+      }
       batchDlg.value = false;
       const ld = vant.showLoadingToast({ message: "批量同步中…", forbidClick: true, duration: 0 });
       try {
-        const d = await bizReq("post", "/api/steps/batch", { steps: steps });
+        const d = await bizReq("post", "/api/steps/batch", body);
         toast(d.message || "已提交"); loadAll();
       } catch (e) { toast(e.message); } finally { ld.close(); }
     }
@@ -1257,7 +1262,7 @@ const Home = {
     watch(profileDlg, (v) => { if (v) nickInput.value = (me.value && me.value.nickname) || ""; });
     const isAdmin = computed(() => !!(me.value && me.value.is_admin));
     return { accounts, rules, me, points, active, loading, loaded, announcement, todayCount, todayPoints, usageOf,
-      stepsDlg, stepTarget, stepInput, runMode, batchDlg, batchSteps,
+      stepsDlg, stepTarget, stepInput, runMode, batchDlg, batchSteps, batchMode,
       acctMenu, acctMenuTarget, acctMenuActions, openAcctMenu, deleteAccount,
       acctEditDlg, acctEditId, eNote, eLo, eHi, ePass, openAcctEdit, saveAcct,
       ruleDlg, ruleEditingId, ruleName, ruleEnabled, ruleHour, ruleMinute, ruleMode, ruleSteps, ruleLo, ruleHi, ruleFreq, ruleWeekdays, ruleDates,
@@ -1566,8 +1571,15 @@ const Home = {
       <van-popup teleport="body" v-model:show="batchDlg" round position="bottom">
         <div class="dlg-head"><span class="dlg-title">全部账号刷步</span><van-icon name="cross" class="dlg-close" @click="batchDlg = false" /></div>
         <div class="dlg-body">
-          <div class="form-sec"><van-field v-model="batchSteps" type="number" label="步数" placeholder="1000 ~ 98800" /></div>
-          <div class="hint-row">所有账号统一用这个步数，各自计次、各自扣费</div>
+          <div class="mode-row">
+            <span :class="['mode-chip', batchMode === 'fixed' ? 'on' : '']" @click="batchMode = 'fixed'">固定步数</span>
+            <span :class="['mode-chip', batchMode === 'random' ? 'on' : '']" @click="batchMode = 'random'">随机步数</span>
+          </div>
+          <div class="form-sec">
+            <van-field v-if="batchMode === 'fixed'" v-model="batchSteps" type="number" label="步数" placeholder="1000 ~ 98800" />
+            <div v-else class="hint-row">每个账号在自身设定的步数范围内随机取一个</div>
+          </div>
+          <div class="hint-row">各自计次、各自扣费</div>
         </div>
         <div class="dlg-foot"><van-button type="primary" block round @click="runBatch">开始同步</van-button></div>
       </van-popup>

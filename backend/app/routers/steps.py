@@ -32,7 +32,8 @@ class SingleStepsIn(BaseModel):
 
 
 class BatchStepsIn(BaseModel):
-    steps: int = Field(ge=MIN_STEPS, le=MAX_STEPS)
+    mode: str = Field(default="fixed", pattern="^(fixed|random)$")
+    steps: int | None = Field(default=None, ge=MIN_STEPS, le=MAX_STEPS)
 
 
 def _client_source(request: Request) -> str:
@@ -125,6 +126,13 @@ async def run_batch(
         zepp_user = decrypt_zepp_secret(account.zepp_user)
         zepp_password = decrypt_zepp_secret(account.zepp_password)
         label = mask_account(zepp_user)
+        # 本次步数：随机模式按账号自身上下限各取一个；固定模式用下发的步数
+        if data.mode == "random":
+            this_steps = random.randint(account.random_min, account.random_max)
+        else:
+            if data.steps is None:
+                raise HTTPException(status_code=422, detail="固定步数模式下请提供步数")
+            this_steps = data.steps
         # 积分计费：余额不足该账号拒绝本次（不阻塞其它账号）
         ok_bill, bill_msg, due = reserve_request(db, user.id, account.id)
         if not ok_bill:
@@ -133,7 +141,7 @@ async def run_batch(
                 account_id=account.id,
                 account_label=label,
                 account_name=(account.note or None),
-                steps=data.steps,
+                steps=this_steps,
                 success=False,
                 source="web" if _client_source(request) == "web" else "batch",
                 message=bill_msg[:500],
@@ -142,7 +150,7 @@ async def run_batch(
                 "account_id": account.id,
                 "account": label,
                 "ok": False,
-                "steps": data.steps,
+                "steps": this_steps,
                 "message": bill_msg,
             })
             db.commit()  # 失败日志立即落盘，同时释放写锁
@@ -151,7 +159,7 @@ async def run_batch(
         db.commit()
         async with _step_lock:
             try:
-                msg, ok = await asyncio.to_thread(submit_steps, zepp_user, zepp_password, data.steps)
+                msg, ok = await asyncio.to_thread(submit_steps, zepp_user, zepp_password, this_steps)
             except Exception as exc:
                 msg, ok = f"刷步调用异常：{type(exc).__name__}", False
         if ok:
@@ -163,7 +171,7 @@ async def run_batch(
             account_id=account.id,
             account_label=label,
             account_name=(account.note or None),
-            steps=data.steps,
+            steps=this_steps,
             success=ok,
             source="web" if _client_source(request) == "web" else "batch",
             message=msg[:500],
@@ -172,7 +180,7 @@ async def run_batch(
             "account_id": account.id,
             "account": label,
             "ok": ok,
-            "steps": data.steps,
+            "steps": this_steps,
             "message": msg,
         })
         db.commit()  # 每个账号一轮就落盘，避免长事务

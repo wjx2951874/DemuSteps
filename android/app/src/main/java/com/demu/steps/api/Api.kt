@@ -593,9 +593,10 @@ object Api {
             if (steps != null) put("steps", steps)
         }, token))
 
-    suspend fun runBatch(token: String, steps: Int): BatchOut =
+    suspend fun runBatch(token: String, mode: String, steps: Int?): BatchOut =
         decode(request("POST", "/api/steps/batch", buildJsonObject {
-            put("steps", steps)
+            put("mode", mode)
+            if (steps != null) put("steps", steps)
         }, token))
 
     suspend fun history(
