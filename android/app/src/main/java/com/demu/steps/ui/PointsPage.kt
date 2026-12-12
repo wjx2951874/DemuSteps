@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -105,6 +106,7 @@ fun PointsPage(
     var showRules by remember { mutableStateOf(false) }
     // 规则文案不写死在客户端：进页面时从后端取（后台随时能改），取不到才回本地兜底
     var rulesText by remember { mutableStateOf(DEFAULT_POINTS_RULES) }
+    var rulesCustom by remember { mutableStateOf(false) }
     // 爱发电主页（后端下发，后台可改；空串则按钮不显示）
     var afdianUrl by remember { mutableStateOf("") }
 
@@ -151,7 +153,7 @@ fun PointsPage(
                     }
                 }
                 runCatching { Api.pointsRules() }.getOrNull()?.let { r ->
-                    r.rules.takeIf { it.isNotBlank() }?.let { rulesText = it }
+                    r.rules.takeIf { it.isNotBlank() }?.let { rulesText = it; rulesCustom = true }
                     afdianUrl = r.afdianUrl
                 }
             } catch (e: ApiException) {
@@ -823,14 +825,56 @@ fun PointsPage(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(14.dp))
+
+            RuleCard(title = "获取积分") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RuleMini(Modifier.weight(1f), "支付宝直购", "自动到账")
+                    RuleMini(Modifier.weight(1f), "爱发电下单", "微信 / 支付宝")
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "除固定特惠档外，其余金额按 1 元 = 3 积分零买；爱发电需注册账号，留言写绑定邮箱或用户名。",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.65f),
+                )
+            }
+
+            RuleCard(title = "账号与计费") {
+                RuleRow("绑定账号", "一次性，每账号仅一次", "5 积分")
+                RuleRow("强制换绑", "账号被他人绑走时使用", "10 积分")
+                RuleRow("当日首刷", "当天第一次刷步，含 25 次额度，不刷不扣", "1 积分")
+                RuleRow("免日费门槛", "首刷 + 超额累计满 10 积分后永久免收", "满 10 积分", neutral = true)
+            }
+
+            RuleCard(title = "超额阶梯（跨档才扣，不重复累积）") {
+                TierRow("26 – 100 次", "+2")
+                TierRow("101 – 200 次", "+3")
+                TierRow("201 – 500 次", "+5")
+                TierRow("501 起（每满 500 次）", "+5")
+            }
+
             Text(
-                text = rulesText,
-                fontSize = 13.sp,
-                lineHeight = 20.sp,
-                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.78f),
-                modifier = Modifier.fillMaxWidth(),
+                "· 「次」= 每小时增量写入请求，渐进式一天最多 24 次\n" +
+                    "· 积分归属 Demu 账户总池，按 Zepp Life 账号独立计次\n" +
+                    "· 平台保留调整权，规则变更会在应用内公布",
+                fontSize = 11.5.sp,
+                lineHeight = 17.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             )
-            Spacer(Modifier.height(20.dp))
+
+            if (rulesCustom) {
+                RuleCard(title = "完整规则") {
+                    Text(
+                        rulesText,
+                        fontSize = 12.5.sp,
+                        lineHeight = 19.sp,
+                        color = MiuixTheme.colorScheme.onBackground,
+                    )
+                }
+            }
+
             Button(
                 onClick = { keyboard?.hide(); showRules = false },
                 colors = ButtonDefaults.buttonColorsPrimary(),
@@ -861,6 +905,58 @@ private fun StatCol(label: String, value: String, color: Color, modifier: Modifi
         Text(text = label, fontSize = 11.sp, color = color.copy(alpha = 0.6f))
         Spacer(Modifier.height(3.dp))
         Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color)
+    }
+}
+
+@Composable
+private fun RuleCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun RuleMini(modifier: Modifier, t: String, n: String) {
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.05f)).padding(12.dp),
+    ) {
+        Text(t, fontSize = 12.sp, color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+        Text(n, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onBackground)
+    }
+}
+
+@Composable
+private fun RuleRow(k: String, sub: String, v: String, neutral: Boolean = false) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(k, fontSize = 13.sp, color = MiuixTheme.colorScheme.onBackground)
+            Text(sub, fontSize = 11.5.sp, color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f))
+        }
+        Text(
+            v, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            color = if (neutral) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun TierRow(range: String, v: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(range, fontSize = 13.sp, color = MiuixTheme.colorScheme.onBackground)
+        Text(v, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.primary)
     }
 }
 
@@ -909,9 +1005,8 @@ private fun formatLegacyTime(raw: String?): String =
 
 /** 后端还没下发（或网络失败）时的兜底规则文案，和后端 DEFAULT_POINT_RULES 保持一致 */
 private val DEFAULT_POINTS_RULES = """
-· 价目：6 元 = 30 积分（最划算，够两个号长期）；3 元 = 12 积分（一个号 7 天）；
-  买过 3 元档的，首次补 4 元升级包到 30 积分（合计 7 元，每账户仅一次，之后 4 元按 12 积分）；2.5 元 = 10 积分；
-  其它金额零买按 1 元 = 3 积分（上面三档是固定特惠价）
+· 获取积分：支付宝直购支付后自动到账；爱发电支持微信、支付宝下单（需注册爱发电账号），
+  订单留言写 Demu 账户绑定的邮箱或用户名；除固定特惠档外，其余金额按 1 元 = 3 积分零买
 · 积分归属 Demu 账户（总池），按 Zepp Life 账号独立计次
 · 绑定账号：一次性 5 积分；一个 Zepp Life 账号只能绑在一个 Demu 账户下，
   已被别人绑走时，登录原账户可继续刷步，或花 10 积分强制换绑
