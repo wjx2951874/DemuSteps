@@ -99,18 +99,29 @@ def query_orders(page: int = 1) -> tuple[list[dict], int]:
 
 
 def fetch_order(order_no: str, max_pages: int = 10) -> dict | None:
-    """按订单号在爱发电后台查找真实订单（最多扫 10 页）。"""
+    """按订单号在爱发电后台查找真实订单。
+
+    先扫第 1 页就返回：新订单一定在第 1 页（按时间倒序），
+    原先无脑拉满 10 页会让实时回调和用户提交单号都白等好几秒。
+    """
     order_no = order_no.strip()
     if not order_no:
         return None
-    pages = query_orders(1)
-    total = pages[1]
-    candidates = list(pages[0])
+
+    def _hit(items):
+        for it in items:
+            if str(it.get("out_trade_no") or "").strip() == order_no:
+                return it
+        return None
+
+    first, total = query_orders(1)
+    hit = _hit(first)
+    if hit is not None:
+        return hit
     for p in range(2, min(total, max_pages) + 1):
-        candidates.extend(query_orders(p)[0])
-    for item in candidates:
-        if str(item.get("out_trade_no") or "").strip() == order_no:
-            return item
+        hit = _hit(query_orders(p)[0])
+        if hit is not None:
+            return hit
     return None
 
 
@@ -322,6 +333,122 @@ def auto_verify(db: Session, order_no: str) -> tuple[bool, str, int]:
                 order_no, amount, pts)
     label = "已核销" if strong else "已按订单号核销"
     return True, f"{label}，到账 {pts} 积分", pts
+
+
+WEBHOOK_SECRET = os.getenv("AFDIAN_WEBHOOK_SECRET", "").strip()
+
+WEBHOOK_SECRET_KEY = "afdian_webhook_secret"
+
+
+def webhook_secret(db: Session) -> str:
+    """回调地址里的密钥：优先环境变量，其次数据库里存的，都没有就生成一个。
+
+    存库而不是只放环境变量，是因为容器 restart 不会重新注入 env_file，
+    改 .env 后必须整容器重建才生效 —— 密钥这件事不该逼着重建线上容器。
+    """
+    import secrets as _secrets
+
+    from app.database import AppConfig
+
+    if WEBHOOK_SECRET:
+        return WEBHOOK_SECRET
+    row = db.get(AppConfig, WEBHOOK_SECRET_KEY)
+    if row is not None and (row.value or "").strip():
+        return row.value.strip()
+    val = _secrets.token_hex(24)
+    if row is None:
+        db.add(AppConfig(key=WEBHOOK_SECRET_KEY, value=val))
+    else:
+        row.value = val
+    db.commit()
+    return val
+
+# 账户邮箱 -> user_id 的短缓存：每条 webhook 都去 D1 拉全表太浪费
+_EMAIL_CACHE: dict = {"at": 0.0, "map": {}}
+_EMAIL_TTL = 300
+
+
+def _email_index() -> dict:
+    now = time.time()
+    if now - _EMAIL_CACHE["at"] < _EMAIL_TTL and _EMAIL_CACHE["map"]:
+        return _EMAIL_CACHE["map"]
+    try:
+        from app import d1
+        rows = d1.query("SELECT id, email FROM users")
+        mapping = {_norm(str(r.get("email") or "")): int(r.get("id"))
+                   for r in rows if r.get("email")}
+    except Exception as exc:
+        logger.warning("读取账户邮箱失败：%s", exc)
+        return _EMAIL_CACHE["map"] or {}
+    _EMAIL_CACHE.update({"at": now, "map": mapping})
+    return mapping
+
+
+def handle_paid_order(db: Session, order_no: str) -> tuple[bool, str, int]:
+    """实时处理一笔爱发电订单（webhook 入口）。
+
+    关键：**不采信 webhook 报文里的金额和留言**，一律用订单号回查爱发电接口，
+    以官方返回为准。这样即使回调地址被别人知道、报文被伪造，也只会触发一次
+    真实订单的核对，不可能凭空加积分。
+
+    分支：
+      · 已经核销过 → 直接返回，不重复入账；
+      · 用户已登记单号（pending）→ 走 auto_verify 的完整归属校验；
+      · 没登记过 → 留言里能对上某个账户的注册邮箱，就即时到账；
+        对不上的不入库，等用户自己填单号或管理员处理（不占订单号，避免挡住认领）。
+    """
+    from app.billing import ORDER_REASON, credit
+    from app.database import RechargeOrder
+
+    order_no = (order_no or "").strip()
+    if not order_no:
+        return False, "缺少订单号", 0
+
+    row = db.query(RechargeOrder).filter(RechargeOrder.order_no == order_no).first()
+    if row is not None:
+        if row.status == "verified":
+            return False, "该订单已到账", 0
+        if row.status == "void":
+            return False, "该订单已撤回", 0
+        return auto_verify(db, order_no)
+
+    item = fetch_order(order_no)
+    if item is None:
+        logger.info("webhook: 爱发电查无此单 %s", order_no)
+        return False, "爱发电查无此单", 0
+    if not _order_paid(item):
+        return False, "订单未支付成功", 0
+
+    remark = order_remark(item)
+    n_remark = _norm(remark)
+    buyer_id = None
+    for mail_norm, uid in _email_index().items():
+        if mail_norm and mail_norm in n_remark:
+            buyer_id = uid
+            break
+    amount = _order_amount(item)
+    pts = points_for_order(db, buyer_id, amount) if buyer_id else 0
+
+    if buyer_id is None or pts <= 0:
+        logger.info("webhook: 订单 %s 金额 %.2f 留言无法归属账户，留待用户填单号",
+                    order_no, amount)
+        return False, "留言未匹配到账户，等待用户认领", 0
+
+    db.add(RechargeOrder(
+        order_no=order_no,
+        user_id=buyer_id,
+        platform="afdian",
+        amount_cny=amount,
+        points=pts,
+        status="verified",
+        remark=f"爱发电实时到账（留言邮箱匹配，{amount} 元）",
+        verified_at=datetime.utcnow(),
+        verified_by=0,
+    ))
+    credit(db, buyer_id, pts, ORDER_REASON, f"爱发电订单 {order_no} 实时到账")
+    db.commit()
+    logger.info("webhook: 订单 %s -> 用户 %s，%d 积分", order_no, buyer_id, pts)
+    return True, f"到账 {pts} 积分", pts
 
 
 def sync_pending(db: Session, limit: int = 50) -> tuple[int, int]:
