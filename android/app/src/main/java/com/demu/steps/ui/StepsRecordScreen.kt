@@ -144,6 +144,7 @@ fun StepsRecordScreen(
                 "rule" -> log.source == "cron"
                 "web" -> log.source == "web"
                 "shortcut" -> log.source == "shortcut"
+                "robot" -> log.source == "robot"
                 else -> true
             }
             val okAccount = accountFilter == 0 || log.accountId == accountFilter
