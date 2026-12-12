@@ -49,3 +49,8 @@ webapp/composeApp/build/
 webapp/build/
 webapp/.gradle/
 webapp/kotlin-js-store/
+
+# ---------- DemuPay 网关（数据库 / 备份 / 支付密钥不入库） ----------
+demupay/data/
+demupay/backups/
+demupay/keys/

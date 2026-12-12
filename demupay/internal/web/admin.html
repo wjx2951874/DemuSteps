@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>后台 · DemuPay</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="admin">
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">D</div>
+    <h1>DemuPay 后台</h1>
+  </div>
+  <p class="sub">商品 / 卡密 / 订单</p>
+
+  <!-- 登录：用 Demu 统一账户，不再有共享密码 -->
+  <div class="card" id="login-card" hidden>
+    <h2>登录后台</h2>
+    <p class="muted" style="margin:0 0 12px">用你的 Demu 账户登录（与刷步 App 同一套账号），权限按账户分配。</p>
+    <form id="login-form" class="row" style="gap:12px;align-items:flex-end">
+      <div style="flex:1 1 200px"><label>账户 / 邮箱</label><input name="identifier" autocomplete="username" required style="width:100%"></div>
+      <div style="flex:1 1 200px"><label>密码</label><input name="password" type="password" autocomplete="current-password" required style="width:100%"></div>
+      <button class="btn" type="submit">登录</button>
+    </form>
+    <p class="muted" id="login-tip" style="margin:10px 0 0"></p>
+  </div>
+
+  <div id="admin-body" hidden>
+
+  <div class="row between" style="margin:4px 0 10px">
+    <span class="muted" id="me-name"></span>
+    <button class="btn ghost sm" id="logout-btn" type="button">退出登录</button>
+  </div>
+
+  <div class="card"><div id="stats" class="muted">加载中…</div></div>
+
+  <div class="card">
+    <h2>新增商品</h2>
+    <form id="create-product" class="row" style="gap:12px;align-items:flex-end">
+      <div style="flex:1 1 180px"><label>名称</label><input name="name" required style="width:100%"></div>
+      <div style="flex:2 1 220px"><label>描述</label><input name="description" style="width:100%"></div>
+      <div style="width:120px"><label>价格（元）</label><input name="price" type="number" step="0.01" min="0.01" required style="width:100%"></div>
+      <div style="width:110px"><label>单笔限</label><input name="max" type="number" value="10" min="1" style="width:100%"></div>
+      <div style="width:110px"><label>类型</label><select name="kind" style="width:100%">
+        <option value="card">卡密</option>
+        <option value="points">积分</option>
+      </select></div>
+      <div style="width:110px"><label>积分/件</label><input name="points" type="number" min="0" value="0" style="width:100%"></div>
+      <button class="btn" type="submit">添加</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>商品</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>ID</th><th>名称</th><th>价格</th><th>类型</th><th>库存</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="admin-products"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>订单（最近 50 条）</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>入账</th><th>邮箱</th><th>时间</th><th>操作</th></tr></thead>
+        <tbody id="admin-orders"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="staff-card" hidden>
+    <h2>后台成员</h2>
+    <p class="muted" style="margin:0 0 12px">权限按 Demu 账户分配：填对方在 Demu 的账户 ID，勾选他能做的事，他用同一个账户登录就是这个身份。</p>
+    <form id="staff-form" class="row" style="gap:12px;align-items:flex-end">
+      <div style="width:130px"><label>账户 ID</label><input name="uid" type="number" min="1" required style="width:100%"></div>
+      <div style="flex:1 1 160px"><label>显示名（可留空）</label><input name="name" style="width:100%" placeholder="留空就用对方 Demu 昵称"> </div>
+      <button class="btn" type="submit">添加 / 更新</button>
+    </form>
+    <div id="staff-perms" class="row" style="gap:14px;flex-wrap:wrap;margin:12px 0"></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>账户 ID</th><th>名称</th><th>权限</th><th>操作</th></tr></thead>
+        <tbody id="staff-list"></tbody>
+      </table>
+    </div>
+  </div>
+  </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>支付 · DemuPay</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="pay">
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">D</div>
+    <h1>确认支付</h1>
+  </div>
+  <p class="sub" id="pname">加载中…</p>
+
+  <div class="card center">
+    <div class="muted">应付金额</div>
+    <div class="price" id="amount" style="font-size:32px;margin:6px 0 4px">¥0.00</div>
+    <div id="pay-state" style="margin-bottom:18px"></div>
+
+    <div class="qrbox hide" id="qr"></div>
+
+    <div style="margin-top:16px">
+      <button class="btn hide" id="open-alipay">打开支付宝付款</button>
+    </div>
+
+    <p class="muted" id="tip" style="margin-top:16px">请使用支付宝扫码，付款完成后本页会自动跳转。</p>
+  </div>
+
+  <div class="card">
+    <div class="muted">
+      订单号：<code id="order-no"></code><br>
+      提示：二维码有效期 15 分钟，超时会自动关单并释放库存。
+    </div>
+  </div>
+
+  <p class="center"><a href="/">返回首页</a></p>
+</div>
+<script>
+  // 把订单号回填到页面，纯展示用。
+  const no = new URLSearchParams(location.search).get('no');
+  if (no) document.getElementById('order-no').textContent = no;
+</script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+name: demupay
+
+services:
+  demupay:
+    build: .
+    container_name: demupay-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    expose:
+      - "8080"            # 只在内部网络暴露，公网由 caddy 接管
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: demupay-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data       # 证书缓存，别删，删了会重新签发
+      - caddy_config:/config
+    depends_on:
+      demupay:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
