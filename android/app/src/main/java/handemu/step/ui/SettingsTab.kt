@@ -137,6 +137,9 @@ fun SettingsTab(
     // 官方交流群：群号 + 专属入群口令（登录后惰性生成）
     var groupDlg by remember { mutableStateOf(false) }
     var groupInfo by remember { mutableStateOf<GroupJoinOut?>(null) }
+    // 口令默认脱敏；每次打开弹窗重置为隐藏，点「显示」展开后才允许复制
+    var codeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(groupDlg) { if (groupDlg) codeVisible = false }
 
     // 检测更新：拉取服务端最新版本，有新版弹更新弹窗
     var updateChecking by remember { mutableStateOf(false) }
@@ -340,6 +343,14 @@ fun SettingsTab(
                 value = code ?: "生成中…",
                 copyable = code != null,
                 onCopy = { code?.let { PlatformHooks.copyText(it) } },
+                revealed = codeVisible,
+                onReveal = { codeVisible = true },
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "专属口令等同你的账户所有权凭证，请勿泄露给他人；一旦被他人获知，可能被冒用身份入群或进行操作。",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.error,
             )
         }
         groupInfo?.notice?.takeIf { it.isNotBlank() }?.let {
@@ -657,7 +668,10 @@ private fun InfoRow(title: String, value: String) {
     }
 }
 
-/** 交流群弹窗里的一行：标签 + 值 + 复制按钮（可选“打开”按钮一键跳转 QQ） */
+/**
+ * 交流群弹窗里的一行：标签 + 值 + 操作按钮（可选“打开”跳转 QQ）。
+ * 敏感口令传 [onReveal]：默认 [revealed]=false 显示掩码，点「显示」展开后才出现「复制」。
+ */
 @Composable
 private fun GroupInfoRow(
     label: String,
@@ -665,6 +679,8 @@ private fun GroupInfoRow(
     copyable: Boolean = true,
     onCopy: () -> Unit,
     onOpen: (() -> Unit)? = null,
+    revealed: Boolean = true,
+    onReveal: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -677,7 +693,7 @@ private fun GroupInfoRow(
                 color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
             )
             Text(
-                value,
+                if (revealed) value else "••••••",
                 style = MiuixTheme.textStyles.body1,
                 color = MiuixTheme.colorScheme.onBackground,
             )
@@ -689,18 +705,41 @@ private fun GroupInfoRow(
                 colors = ButtonDefaults.textButtonColorsPrimary(),
             )
         }
-        TextButton(
-            text = "复制",
-            enabled = copyable,
-            colors = ButtonDefaults.textButtonColors(
-                color = MiuixTheme.colorScheme.background,
-                textColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            ),
-            onClick = {
-                onCopy()
-                PlatformHooks.toast("已复制")
-            },
-        )
+        if (onReveal != null) {
+            if (revealed) {
+                TextButton(
+                    text = "复制",
+                    enabled = copyable,
+                    colors = ButtonDefaults.textButtonColors(
+                        color = MiuixTheme.colorScheme.background,
+                        textColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    ),
+                    onClick = {
+                        onCopy()
+                        PlatformHooks.toast("已复制")
+                    },
+                )
+            } else {
+                TextButton(
+                    text = "显示",
+                    onClick = onReveal,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+        } else {
+            TextButton(
+                text = "复制",
+                enabled = copyable,
+                colors = ButtonDefaults.textButtonColors(
+                    color = MiuixTheme.colorScheme.background,
+                    textColor = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                ),
+                onClick = {
+                    onCopy()
+                    PlatformHooks.toast("已复制")
+                },
+            )
+        }
     }
 }
 
