@@ -83,6 +83,46 @@ def _sign_call(method: str, path: str, body: dict | None = None, timeout: int = 
         raise HTTPException(status_code=502, detail=f"支付网关连接失败：{e}")
 
 
+# 补差升级包：买过 3 元档（12 积分）的账户，可再补 4 元把当日档位补到 30 积分，
+# 每账户仅一次；之后 4 元按普通 12 积分计。商品用名称识别，后台建商品时务必带「补差」二字。
+UPGRADE_SKU_MARK = "补差"
+SMALL_TIER_CNY = 3.0
+SMALL_TIER_POINTS = 12
+UPGRADE_TARGET_POINTS = 30
+
+
+def is_upgrade_sku(name: str) -> bool:
+    return UPGRADE_SKU_MARK in (name or "")
+
+
+def upgrade_status(db: Session, user_id: int) -> tuple[bool, str]:
+    """返回 (是否可买升级包, 不能买的原因)。原因只给日志/接口用，前端按布尔隐藏即可。"""
+    bought_small = (
+        db.query(RechargeOrder)
+        .filter(
+            RechargeOrder.user_id == user_id,
+            RechargeOrder.status == "verified",
+            RechargeOrder.amount_cny >= SMALL_TIER_CNY - 0.01,
+            RechargeOrder.amount_cny < SMALL_TIER_CNY + 0.01,
+        )
+        .count()
+    )
+    if bought_small <= 0:
+        return False, "only_for_3yuan"
+    used = (
+        db.query(RechargeOrder)
+        .filter(
+            RechargeOrder.user_id == user_id,
+            RechargeOrder.status == "verified",
+            RechargeOrder.remark.like(f"%{UPGRADE_SKU_MARK}%"),
+        )
+        .count()
+    )
+    if used > 0:
+        return False, "already_used"
+    return True, ""
+
+
 def _fetch_skus() -> list[dict]:
     """从 DemuPay 拉「积分类」商品，短缓存，避免每次进积分页都打网关。"""
     now = time.time()
@@ -97,16 +137,26 @@ def _fetch_skus() -> list[dict]:
         # 描述用本地中性文案，避免网关商品名里残留旧措辞；保留网关原文做兜底替换
         raw_desc = (p.get("description") or "").replace("赞助", "充值")
         description = f"付款后 {points} 积分自动到账" if points > 0 else raw_desc
+        name = p["name"]
         items.append({
             "id": p["id"],
-            "name": p["name"],
+            "name": name,
             "description": description,
             "price_cents": p["price_cents"],
             "points": points,
             "max_per_order": p.get("max_per_order") or 1,
+            # 补差升级包：只有「买过 3 元档且没用过」的账户能买，前端据此隐藏
+            "upgrade_only": is_upgrade_sku(name),
         })
     _sku_cache.update({"at": now, "items": items})
     return items
+
+
+@router.get("/api/points/demupay/upgrade-eligible")
+def upgrade_eligible(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    """补 4 元升级到 30 积分：只有买过 3 元档且没用过升级包的账户可以买。"""
+    ok, why = upgrade_status(db, user.id)
+    return {"eligible": ok, "reason": why}
 
 
 @router.get("/api/points/demupay/skus")
@@ -158,6 +208,15 @@ def create_demupay_order(
         raise HTTPException(status_code=400, detail="套餐不存在或已下架")
     if data.qty > sku["max_per_order"]:
         raise HTTPException(status_code=400, detail=f"单笔最多 {sku['max_per_order']} 份")
+    # 补差升级包：买过 3 元档才可买，且每账户一次；前端隐藏只是体验，这里才是真正的门禁
+    if is_upgrade_sku(sku.get("name") or ""):
+        if data.qty != 1:
+            raise HTTPException(status_code=400, detail="升级包每账户只能买 1 份")
+        ok, why = upgrade_status(db, user.id)
+        if not ok:
+            detail = ("这个升级包只对买过 3 元档的账户开放" if why == "only_for_3yuan"
+                      else "升级包每账户只能用一次，你的账户已经用过了")
+            raise HTTPException(status_code=400, detail=detail)
 
     points = sku["points"] * data.qty
     order = _sign_call("POST", "/api/server/orders", {

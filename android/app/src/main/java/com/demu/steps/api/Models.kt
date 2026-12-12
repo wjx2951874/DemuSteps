@@ -420,6 +420,14 @@ data class DemuPaySku(
     @SerialName("price_cents") val priceCents: Int = 0,
     val points: Int = 0,
     @SerialName("max_per_order") val maxPerOrder: Int = 1,
+    /** 补差升级包：只对买过 3 元档且没用过的账户可见 */
+    @SerialName("upgrade_only") val upgradeOnly: Boolean = false,
+)
+
+@Serializable
+data class UpgradeEligibleOut(
+    val eligible: Boolean = false,
+    val reason: String = "",
 )
 
 @Serializable
