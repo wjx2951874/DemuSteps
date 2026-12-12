@@ -40,9 +40,7 @@
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; }
   #app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--bg);
-    padding-bottom: env(safe-area-inset-bottom);
-    animation: appIn .28s ease-out both; }
-  @keyframes appIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    padding-bottom: env(safe-area-inset-bottom); }
   @media (min-width: 820px) {
     #app { max-width: 720px; box-shadow: 0 0 0 1px rgba(20,40,80,.06), 0 18px 48px rgba(20,40,80,.08); }
     body { background: #eceff4; }
@@ -490,10 +488,17 @@ const LEGAL_SLUGS = { terms: "account", privacy: "privacy", steps: "steps" };
 
 const { Login, Register, Forgot, LegalPage, Home, Points, Records, RuleEdit, Admin } = (function () {
 
+// 登录/注册/找回密码的表单状态在组件外共享：协议页跳转、登录注册互跳后，已填内容不丢失
+const AuthForms = {
+  login: reactive({ identifier: "", password: "" }),
+  register: reactive({ email: "", code: "", username: "", nickname: "", password: "", confirm: "" }),
+  forgot: reactive({ identifier: "", code: "", password: "", confirm: "" }),
+};
+
 // ================= 登录 =================
 const Login = {
   setup() {
-    const form = reactive({ identifier: "", password: "" });
+    const form = AuthForms.login;
     const agreed = ref(false);
     const loading = ref(false);
     async function submit() {
@@ -538,7 +543,7 @@ const Login = {
 // ================= 注册 =================
 const Register = {
   setup() {
-    const form = reactive({ email: "", code: "", username: "", nickname: "", password: "", confirm: "" });
+    const form = AuthForms.register;
     const agreed = ref(false);
     const loading = ref(false); const sending = ref(false); const countdown = ref(0);
     let timer = null;
@@ -609,7 +614,7 @@ function checkPwRule(pw) {
 }
 const Forgot = {
   setup() {
-    const form = reactive({ identifier: "", code: "", password: "", confirm: "" });
+    const form = AuthForms.forgot;
     const loading = ref(false); const sending = ref(false); const countdown = ref(0);
     let timer = null;
     async function sendCode() {
@@ -2785,6 +2790,8 @@ const LegalPage = {
   setup(props) {
     const data = reactive({ title: "加载中…", body: "", version: "", effective_date: "" });
     const error = ref("");
+    // 已登录从设置进协议时返回首页；未登录则回登录页
+    const backRoute = computed(() => localStorage.getItem("demu_token") ? "#/home" : "#/login");
     async function load() {
       const slug = LEGAL_SLUGS[props.doc] || props.doc;
       error.value = "";
@@ -2803,12 +2810,12 @@ const LegalPage = {
       }
     }
     watch(() => props.doc, load, { immediate: true });
-    return { data, error };
+    return { data, error, backRoute };
   },
   template: `
     <div class="legal-wrap">
       <div class="legal-head">
-        <a href="#/login" class="legal-back">‹ 返回登录</a>
+        <a :href="backRoute" class="legal-back">‹ {{ backRoute === '#/home' ? '返回首页' : '返回登录' }}</a>
         <h1>{{ data.title }}</h1>
         <p>Demu 刷步服务 · 版本 {{ data.version }} · 生效日期 {{ data.effective_date }}</p>
       </div>
@@ -2835,6 +2842,11 @@ const App = {
     const mainRoutes = ["#/home", "#/points", "#/records", "#/admin"];
     const inMain = computed(() => mainRoutes.includes(route.value));
     function goTab(n) { HomeTab.active = n; location.hash = "#/home"; }
+    // 已登录用户不应停在登录/找回页：手动或从协议页返回时自动回主页
+    const authed = () => !!localStorage.getItem("demu_token");
+    function guard() { if (authed() && (route.value === "#/login" || route.value === "#/forgot")) location.hash = "#/home"; }
+    onMounted(guard);
+    watch(route, guard);
     return { route, inMain, goTab, homeTab: HomeTab };
   },
   template: `
@@ -2849,7 +2861,7 @@ const App = {
       <Records v-else-if="route === '#/records'" />
       <Admin v-else-if="route === '#/admin'" />
       <Home v-else />
-      <van-tabbar v-if="inMain" :active="homeTab.active" fixed placeholder safe-area-inset-bottom>
+      <van-tabbar v-if="inMain" v-model="homeTab.active" fixed safe-area-inset-bottom>
         <van-tabbar-item @click="goTab(0)">
           <template #icon>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/></svg>
