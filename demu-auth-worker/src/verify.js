@@ -85,6 +85,18 @@ export async function verifyCode(env, email, code, purpose = "register") {
   return { ok: true, message: null };
 }
 
+// 只读预检：只比对验证码是否正确，不删除记录、不计错误次数，供第一步提交前校验。
+// 真正的有效性以注册/重置接口里的 verifyCode 为准；预检通过不消费验证码。
+export async function checkCode(env, email, code, purpose = "register") {
+  const now = Math.floor(Date.now() / 1000);
+  const row = await getRow(env, email);
+  if (!row) return { ok: false, message: "请先获取验证码" };
+  if (now > row.expires_at) return { ok: false, message: "验证码已过期，请重新获取" };
+  if (row.purpose !== purpose) return { ok: false, message: "验证码错误" };
+  if (String(code || "").trim() !== row.code) return { ok: false, message: "验证码错误" };
+  return { ok: true, message: null };
+}
+
 
 // ---------- IP 维度滚动限流（D1 共享，防「换邮箱批量注册」） ----------
 // 说明：邮箱维度只能拦住「同一个邮箱反复发码」，拦不住「换邮箱批量注册」；

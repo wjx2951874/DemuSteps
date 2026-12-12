@@ -151,6 +151,14 @@ object Api {
             put("code", code)
         }, base = AUTH_BASE_URL))
 
+    /** 第一步预检：只读校验验证码是否正确，不消费验证码；失败抛带可读文案的 ApiException */
+    suspend fun checkCode(email: String, code: String) {
+        request("POST", "/api/auth/check-code", buildJsonObject {
+            put("email", email)
+            put("code", code)
+        }, base = AUTH_BASE_URL)
+    }
+
     suspend fun me(token: String): MeOut =
         decode(request("GET", "/api/auth/me", token = token, base = AUTH_BASE_URL))
 

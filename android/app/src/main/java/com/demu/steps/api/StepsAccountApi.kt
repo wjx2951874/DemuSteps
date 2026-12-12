@@ -58,6 +58,10 @@ class StepsAccountApi(
     override suspend fun checkUsername(username: String): Boolean =
         Api.checkUsername(username)
 
+    override suspend fun checkCode(email: String, code: String) {
+        Api.checkCode(email, code)
+    }
+
     // ---------- 资料 / 头像 ----------
 
     override suspend fun me(): DemuProfile {
