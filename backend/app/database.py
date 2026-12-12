@@ -178,6 +178,11 @@ def ensure_schema() -> None:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN rule_id INTEGER"))
         if "rule_name" not in columns:
             conn.execute(text("ALTER TABLE step_logs ADD COLUMN rule_name VARCHAR(64)"))
+    if "point_logs" in inspector.get_table_names():
+        pcolumns = {c["name"] for c in inspector.get_columns("point_logs")}
+        with engine.begin() as conn:
+            if "account_id" not in pcolumns:
+                conn.execute(text("ALTER TABLE point_logs ADD COLUMN account_id INTEGER"))
     if "zepp_accounts" in inspector.get_table_names():
         zcolumns = {c["name"] for c in inspector.get_columns("zepp_accounts")}
         with engine.begin() as conn:
@@ -191,8 +196,9 @@ def ensure_schema() -> None:
                     for row in ids:
                         aid = int(row[0])
                         cnt = conn.execute(
-                            text("SELECT COUNT(*) FROM point_logs WHERE reason='daily' AND ref LIKE :p"),
-                            {"p": f"账号 {aid} 当日第%"},
+                            text("SELECT COUNT(*) FROM point_logs WHERE reason='daily' AND "
+                                 "(account_id=:i OR (account_id IS NULL AND ref LIKE :p))"),
+                            {"i": aid, "p": f"账号 {aid} 当日第%"},
                         ).scalar() or 0
                         conn.execute(
                             text("UPDATE zepp_accounts SET paid_days = :n WHERE id = :i"),
@@ -262,6 +268,8 @@ class PointLog(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    # 关联刷步账号（日费/阶梯费流水）；入账类流水为空。累计扣费按它精确汇总，不再靠 ref 字符串匹配。
+    account_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
     delta: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str] = mapped_column(String(16), default="")  # trial/bind/daily/overuse/redeem/order/refund/admin
     ref: Mapped[str] = mapped_column(Text, default="")
