@@ -1,0 +1,29 @@
+# ===== 追加到 /root/demusteps/Caddyfile 末尾（由 demu-steps-caddy 容器统一签发证书）=====
+# 修改后执行：docker exec demu-steps-caddy caddy reload --config /etc/caddy/Caddyfile
+# 若 reload 报错，回滚：cp /root/demusteps/Caddyfile.bak.<时间戳> /root/demusteps/Caddyfile
+
+pay.handemu.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# 订单轮询、后台 API、支付宝回调一律不许缓存
+	@dynamic path /api/* /admin/* /admin /pay.html /delivery.html
+	header @dynamic Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+
+	# 请求体上限：回调/导入卡密都不该很大，挡住无效大包
+	request_body {
+		max_size 8MB
+	}
+
+	# 直接敲 /admin 更顺手
+	redir /admin /admin.html 302
+
+	reverse_proxy demupay-app:8080
+}

@@ -1,0 +1,35 @@
+# DemuPay · 香港阿里云现网形态
+#
+# 这台机器上 80/443 已经被 demu-steps-caddy 占用（同一台机还跑着 qqbot 等业务），
+# 所以 DemuPay 不再自带 Caddy，只把后端绑到 127.0.0.1:8080，
+# 由宿主上已有的 Caddy 追加一个 pay.handemu.com 站点反代进来。
+#
+# 起停：docker compose -f docker-compose.hk.yml up -d --build
+# 说明见 docs/DEPLOY.md「复用已有 Caddy」。
+#
+# 网络：直接加入现有 demu-steps 的 demusteps_default，
+# 让 demu-steps-caddy 用容器名 demupay-app:8080 反代，
+# 宿主一个端口都不用映射（避免和机器上的 8080 冲突，也不暴露到公网）。
+
+name: demupay
+
+services:
+  demupay:
+    build: .
+    container_name: demupay-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data      # SQLite 与备份落地，务必纳入日常备份
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  default:
+    name: demusteps_default   # 已存在的网络，由 demu-steps 那套 compose 创建
+    external: true
