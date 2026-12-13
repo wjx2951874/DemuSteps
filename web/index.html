@@ -345,6 +345,19 @@
     color: var(--muted);
     opacity: 1;
   }
+  /* 群弹窗卡片：宽度铺满并按边框盒计算，背景不透明，避免部分手机 WebView 下半透明背景只盖住内容、右侧露出弹窗白底形成空白块 */
+  .group-dlg .form-sec {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(127,127,127,.08);
+  }
+  .group-dlg .form-sec > * { background: transparent; }
+  /* 弹窗内禁用长按文本选择，避免系统选择菜单遮挡标题与内容 */
+  .group-dlg, .group-dlg * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   .adm-filter { display: flex; gap: 8px; margin-bottom: 10px; }
   .adm-filter .van-field { flex: 1; }
   .adm-actions { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -627,7 +640,9 @@ const bizReq = (m, p, b) => req(m, BIZ, p, b);
 
 function maskAccount(u) { if (!u) return ""; if (u.length <= 3) return "***"; return u.slice(0, 3) + "***" + u.slice(-2); }
 function fmtTime(s) { if (!s) return "-"; const d = new Date(s); if (isNaN(d.getTime())) return s.replace("T", " ").slice(0, 19); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
-function toast(t) { vant.showToast(t); }
+let _toastIns = null;
+function toast(t) { _toastIns = vant.showToast(t); }
+function dismissToast() { if (_toastIns) { try { _toastIns.close(); } catch (e) { /* noop */ } } }
 function confirmDlg(title, msg) { return vant.showConfirmDialog({ title, message: msg }); }
 
 const LEGAL_SLUGS = { terms: "account", privacy: "privacy", steps: "steps" };
@@ -1220,6 +1235,7 @@ const Home = {
     const showGuideBanner = computed(() => !guideRead.value && !guideBannerDismissed.value);
     function openGuide() { guideDlg.value = true; guideRead.value = true; localStorage.setItem("guide_read", "1"); }
     async function openGroup() {
+      dismissToast();
       groupDlg.value = true;
       codeVisible.value = false;
       if (me.value) {
@@ -1631,7 +1647,7 @@ const Home = {
           </div>
           <div class="dlg-foot"><van-button block round plain @click="groupDlg = false">关闭</van-button></div>
         </van-popup>
-        <van-popup teleport="body" v-model:show="showUnbindConfirm" round position="center" style="width:88%;max-width:400px;border-radius:20px">
+        <van-popup v-if="showUnbindConfirm" teleport="body" v-model:show="showUnbindConfirm" round position="center" style="width:88%;max-width:400px;border-radius:20px">
           <div class="dlg-head"><span class="dlg-title">解除 QQ 绑定</span></div>
           <div class="dlg-body">
             <div class="menu-s" style="line-height:1.6">解绑后机器人将立即把该 QQ 移出本群；移出后可重新申请加群，并凭专属口令核验重新绑定。请确认该 QQ 已不属于你后再解绑。</div>
