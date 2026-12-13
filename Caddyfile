@@ -28,6 +28,14 @@ step.handemu.com {
     header @entry Cache-Control "no-store"
     # 入口 HTML 直接 no-store：保证每次都拿最新单页，避免再出现「界面还是老版」
 
+    # APK 安装包由 Caddy 直接静态托管，不经后端 worker；版本固定长缓存，原生支持断点续传
+    @apk path /apk/*
+    handle @apk {
+        root * /srv
+        file_server
+        header Cache-Control "public, max-age=86400"
+    }
+
     reverse_proxy demu-steps:3210
 }
 # ===== 追加到 /root/demusteps/Caddyfile 末尾（由 demu-steps-caddy 容器统一签发证书）=====
