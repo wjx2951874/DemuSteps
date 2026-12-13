@@ -78,13 +78,22 @@ jobs:
         if: ${{ inputs.create_release }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.6.47-beta.${{ github.run_number }}
-          name: DemuSteps 0.6.47-beta (build ${{ github.run_number }})
+          tag_name: v1.0.0
+          name: DemuSteps 1.0.0
           body: |
-            自动构建：GitHub Actions
-            - versionCode 51 / versionName 0.6.47-beta
-            - 官方交流群入口与专属入群口令；后台可查看口令与标记入群状态
+            DemuSteps 1.0.0 正式版（versionCode 100 / versionName 1.0.0）
+
+            主要功能：
+            - 多 Zepp 账号绑定，支持单账号 / 全部账号统一刷步
+            - 自动化规则引擎：每天 / 工作日 / 周末 / 自定义星期 / 指定日期，分账号步数策略
+            - 积分计费与充值中心，订单超时可重新付款
+            - 应用内下载更新：通知栏进度，完成自动安装
+            - QQ 机器人与交流群：专属入群口令、绑定状态查看与解绑
+            - 使用教程、执行记录、机器人代刷记录来源筛选
+            - DemuAccount 统一账户体系，管理后台可查激活码 / 订单 / 群口令
+
+            说明：娱乐用途，Zepp 通道受平台风控，不保证始终可用。
           files: android/app/build/outputs/apk/release/app-release.apk
-          prerelease: true
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
