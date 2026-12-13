@@ -558,6 +558,9 @@
   .van-popup--bottom { border-radius: 22px 22px 0 0 !important; }
   /* 真机兼容加固：面板背景不透明、层级高于遮罩、禁用进出场动画，避免部分安卓 WebView 停在初始透明/位移态导致面板看不见 */
   .van-popup { background: var(--card) !important; z-index: 2002 !important; transition: none !important; animation: none !important; }
+  /* toast 是轻提示浮层，不套用面板白底：恢复半透明深色底 + 白字，避免白字白底融成空白块 */
+  .van-toast { background: rgba(0, 0, 0, .72) !important; color: #fff !important; z-index: 2003 !important; }
+  .van-toast .van-toast__text { color: #fff !important; }
   .van-overlay { z-index: 2001 !important; transition: none !important; animation: none !important; }
   .van-action-sheet__gap { height: 6px; }
   .rule-body { max-height: calc(92vh - 150px); overflow-y: auto; padding-bottom: 10px; }
