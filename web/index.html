@@ -320,6 +320,8 @@
     opacity: 1;
   }
   /* 群弹窗次要按钮：不透明次背景 + 清晰描边，避免 plain 透明悬浮、文字发虚看不清 */
+  .group-dlg .group-action-btn { flex-shrink: 0; white-space: nowrap; }
+  .group-dlg .van-button__text { white-space: nowrap; }
   .group-dlg .van-button--plain.van-button--primary {
     background-color: var(--bg);
     border-color: rgba(27,126,247,.38);
@@ -1341,7 +1343,7 @@ const Home = {
       profileDlg, themeDlg, pwdDlg, emailDlg, guideDlg, nickInput, saving, oldPwd, newPwd, oldCode, newCode, newEmail, cd1, cd2,
       theme, themeLabel, setTheme, saveProfile, pickAvatar, changePwd, sendEmailCode, changeEmail,
       showGuideBanner, dismissGuideBanner, openGuide,
-      groupDlg, groupInfo, openGroup, openQqGroup, copyText,
+      groupDlg, groupInfo, codeVisible, openGroup, openQqGroup, copyText,
       groupBinding, groupBindingLoading, groupUnbinding, showUnbindConfirm, unbindQq };
   },
   template: `
@@ -1601,17 +1603,17 @@ const Home = {
             <div class="form-sec">
               <div class="menu-s" style="margin-bottom:6px">QQ 群号</div>
               <div style="display:flex;align-items:center;gap:10px">
-                <div style="flex:1;font-size:20px;font-weight:600;letter-spacing:1px">{{ groupInfo.group_no || '370266741' }}</div>
-                <van-button size="small" type="primary" @click="openQqGroup">打开</van-button>
-                <van-button size="small" plain type="primary" @click="copyText(groupInfo.group_no || '370266741')">复制</van-button>
+                <div style="flex:1;min-width:0;font-size:20px;font-weight:600;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ groupInfo.group_no || '370266741' }}</div>
+                <van-button size="small" type="primary" class="group-action-btn" @click="openQqGroup">打开</van-button>
+                <van-button size="small" plain type="primary" class="group-action-btn" @click="copyText(groupInfo.group_no || '370266741')">复制</van-button>
               </div>
             </div>
             <div class="form-sec">
               <div class="menu-s" style="margin-bottom:6px">专属入群口令</div>
               <div v-if="me" style="display:flex;align-items:center;gap:10px">
-                <div style="flex:1;font-size:16px;font-weight:600;letter-spacing:1px;color:var(--brand)">{{ codeVisible ? (groupInfo.join_code || '—') : '••••••' }}</div>
-                <van-button v-if="codeVisible" size="small" plain type="primary" :disabled="!groupInfo.join_code" @click="copyText(groupInfo.join_code)">复制</van-button>
-                <van-button v-else size="small" type="primary" @click="codeVisible = true">显示</van-button>
+                <div style="flex:1;min-width:0;font-size:16px;font-weight:600;letter-spacing:1px;color:var(--brand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ codeVisible ? (groupInfo.join_code || '—') : '••••••' }}</div>
+                <van-button v-if="codeVisible" size="small" plain type="primary" class="group-action-btn" :disabled="!groupInfo.join_code" @click="copyText(groupInfo.join_code)">复制</van-button>
+                <van-button v-else size="small" type="primary" class="group-action-btn" @click="codeVisible = true">显示</van-button>
               </div>
               <div v-else class="menu-s">登录后自动生成专属口令</div>
               <div v-if="me" class="menu-s" style="line-height:1.6;margin-top:8px;color:#ee0a24">专属口令等同你的账户所有权凭证，请勿泄露给他人；一旦被他人获知，可能被冒用身份入群或进行操作。</div>
@@ -1620,7 +1622,7 @@ const Home = {
               <div v-if="groupBindingLoading" class="menu-s">正在加载绑定状态…</div>
               <template v-else-if="groupBinding">
                 <div class="menu-s" style="margin-bottom:6px">已绑定 QQ</div>
-                <div style="font-size:16px;font-weight:600;letter-spacing:1px">{{ groupBinding.masked_qq }}</div>
+                <div style="display:block;font-size:16px;font-weight:600;letter-spacing:1px;white-space:nowrap">{{ groupBinding.masked_qq }}</div>
                 <div class="menu-s" style="line-height:1.6;margin-top:8px">解绑后机器人将立即把该 QQ 移出本群；移出后可重新申请加群，并凭专属口令核验重新绑定。请确认该 QQ 已不属于你后再解绑。</div>
                 <van-button block round plain type="danger" style="margin-top:10px" :disabled="groupUnbinding" @click="showUnbindConfirm = true">{{ groupUnbinding ? '解绑中…' : '解除 QQ 绑定' }}</van-button>
               </template>
