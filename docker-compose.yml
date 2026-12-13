@@ -53,6 +53,8 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # APK 由 Caddy 直托管，绕过后端 worker，下载流量不占用 API 进程
+      - ./web/apk:/srv/apk:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
