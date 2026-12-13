@@ -17,8 +17,8 @@ router = APIRouter(tags=["config"])
 
 # 当前服务端记录的最新安卓版本；后台可通过 texts.latest_app（JSON）覆盖，无需改代码发版
 _DEFAULT_LATEST = {
-    "version_code": 48,
-    "version_name": "0.6.44-beta",
+    "version_code": 100,
+    "version_name": "1.0.0",
     "download_url": "",
     "release_note": "",
     "force": False,

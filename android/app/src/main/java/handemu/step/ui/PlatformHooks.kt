@@ -65,7 +65,7 @@ object PlatformHooks {
     var deviceId: String = ""
 
     /** 显示版本号（APK 取 BuildConfig，网页取构建常量） */
-    var versionName: String = "0.6.8-beta"
+    var versionName: String = "1.0.0"
 
     /** 版本号（整数，用于更新检测比对；APK 取 BuildConfig.VERSION_CODE） */
     var versionCode: Int = 0

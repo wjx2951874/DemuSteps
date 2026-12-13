@@ -67,8 +67,9 @@ android {
         // 58 = 0.6.54-beta：机器人代刷记录标 robot；记录来源筛选补机器人
         // 59 = 0.6.55-beta：包名统一 com.handemu.step；记录来源胶囊补齐机器人（快捷前）
         // 60 = 0.6.56-beta：应用内下载更新：安装/通知权限校验，通知栏进度，完成自动拉起安装、可点通知安装
-        versionCode = 60
-        versionName = "0.6.56-beta"
+        // 100 = 1.0.0：首个正式版，结束 beta 阶段
+        versionCode = 100
+        versionName = "1.0.0"
     }
 
     signingConfigs {
