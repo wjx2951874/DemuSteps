@@ -3,6 +3,12 @@ name: Build Release APK
 on:
   push:
     branches: [main]
+    # 只改文档 / CI 配置时不必重新出包，避免无意义构建和 Release 覆盖
+    paths-ignore:
+      - '.github/**'
+      - 'docs/**'
+      - '*.md'
+      - 'web/index.html.bak*'
   workflow_dispatch:
     inputs:
       create_release:

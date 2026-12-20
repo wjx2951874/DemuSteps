@@ -26,9 +26,18 @@ jobs:
           PAT: ${{ secrets.BACKUP_PAT }}
         run: |
           set -euo pipefail
-          NAME=$(curl -s -H "Authorization: Bearer $PAT" \
-            "https://api.github.com/repos/${{ github.repository_owner }}/demu-steps-backup/contents/?per_page=100" \
-            | jq -r '[.[] | select(.name|startswith("demu-backup-")) | select(.name|endswith(".tar.gz.enc")) | select(.name|contains("daily")|not)] | sort_by(.name) | last | .name')
+          LIST_URL="https://api.github.com/repos/${{ github.repository_owner }}/demu-steps-backup/contents/?per_page=100"
+          code=$(curl -s -o list.json -w '%{http_code}' -H "Authorization: Bearer $PAT" "$LIST_URL")
+          if [ "$code" != "200" ]; then
+            echo "::error::访问备份仓库失败 HTTP $code（BACKUP_PAT 失效或权限被收回）"
+            cat list.json
+            exit 1
+          fi
+          NAME=$(jq -r '[.[] | select(type=="object") | select(.name|startswith("demu-backup-")) | select(.name|endswith(".tar.gz.enc")) | select(.name|contains("daily")|not)] | sort_by(.name) | last | .name' list.json)
+          if [ -z "$NAME" ] || [ "$NAME" = "null" ]; then
+            echo "::error::备份仓库里找不到 demu-backup-*.tar.gz.enc"
+            exit 1
+          fi
           echo "最新备份：$NAME"
           echo "NAME=$NAME" >> "$GITHUB_ENV"
           curl -sL -H "Authorization: Bearer $PAT" -o bk.json \
