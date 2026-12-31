@@ -18,3 +18,16 @@ def bj_iso(dt) -> str | None:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(BJ_TZ).isoformat()
+
+
+def bj_hm(dt) -> str:
+    """naive UTC datetime -> '12-31 15:06'（北京时间，分钟精度）。
+
+    给「直接展示字符串、不做二次换算」的客户端用（管理后台 App 面板、
+    快捷指令文本回复）：库里存的是 UTC，不转就会整整差 8 小时。
+    """
+    if dt is None:
+        return ""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(BJ_TZ).strftime("%m-%d %H:%M")

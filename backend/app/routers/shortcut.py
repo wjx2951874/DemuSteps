@@ -42,7 +42,7 @@ from app.deps import CurrentUser, get_current_user, get_db
 from app.security import decrypt_zepp_secret, encrypt_zepp_secret, zepp_fingerprint
 from app.zepp_client import submit_steps as _submit, verify_zepp
 from demu_auth.security import decode_token, mask_account
-from app.timeutil import bj_iso
+from app.timeutil import bj_hm, bj_iso
 
 router = APIRouter(prefix="/api/shortcut", tags=["shortcut"])
 
@@ -612,7 +612,7 @@ def logs(
         return _text("[成功]\n暂无刷步记录，运行快捷指令即可开始")
     lines = [f"[成功]\n最近 {len(rows)} 条记录"]
     for r in rows:
-        ts = (r.created_at.strftime("%m-%d %H:%M") if r.created_at else "?")
+        ts = bj_hm(r.created_at) or "?"
         if r.success:
             lines.append(f"- {ts} {r.account_label or '账号'} {r.steps:,} 步")
         else:

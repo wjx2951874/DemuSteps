@@ -39,7 +39,7 @@ from app.database import (
 )
 from app.deps import CurrentUser, get_current_user, get_db
 from demu_auth.models import User
-from app.timeutil import bj_iso
+from app.timeutil import bj_hm, bj_iso
 
 router = APIRouter(tags=["admin"])
 
@@ -686,7 +686,7 @@ def admin_user_points(user_id: int, request: Request, db: Session = Depends(get_
                 "delta": l.delta,
                 "reason": l.reason,
                 "ref": l.ref,
-                "created_at": l.created_at.strftime("%m-%d %H:%M") if l.created_at else "",
+                "created_at": bj_hm(l.created_at),
             }
             for l in logs
         ],
@@ -695,7 +695,7 @@ def admin_user_points(user_id: int, request: Request, db: Session = Depends(get_
                 "code": c.code,
                 "points": c.points,
                 "note": c.note,
-                "used_at": c.used_at.strftime("%m-%d %H:%M") if c.used_at else "",
+                "used_at": bj_hm(c.used_at),
             }
             for c in codes
         ],
@@ -705,7 +705,7 @@ def admin_user_points(user_id: int, request: Request, db: Session = Depends(get_
                 "points": o.points,
                 "status": o.status,
                 "amount_cny": o.amount_cny,
-                "created_at": o.created_at.strftime("%m-%d %H:%M") if o.created_at else "",
+                "created_at": bj_hm(o.created_at),
             }
             for o in orders
         ],
