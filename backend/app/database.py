@@ -388,3 +388,28 @@ class AccountDailyUsage(Base):
     daily_charged: Mapped[bool] = mapped_column(Boolean, default=False)  # 当日日费是否已收
     last_tier: Mapped[int] = mapped_column(Integer, default=0)     # 已收超额档位（0=未超）
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LegacyClaimAttempt(Base):
+    """老用户补发领取尝试日志（排查「领取失败」反馈用）。
+
+    单号一律只存打码片段（前 6 位 + 后 4 位），同时记录原始长度与归一化后长度：
+    这两个数字一对比就能判断用户是「位数没填全」还是「夹了换行/零宽等杂质」，
+    或者名单里确实没有这笔；不用再去翻容易滚掉的容器日志。
+    """
+    __tablename__ = "legacy_claim_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True, default=0)
+    raw_masked: Mapped[str] = mapped_column(String(64), default="")    # 用户原始输入（打码）
+    raw_len: Mapped[int] = mapped_column(Integer, default=0)
+    norm_masked: Mapped[str] = mapped_column(String(64), default="")   # 归一化后（打码）
+    norm_len: Mapped[int] = mapped_column(Integer, default=0)
+    has_weird: Mapped[bool] = mapped_column(Boolean, default=False)    # 原始输入含非字母数字
+    result: Mapped[str] = mapped_column(String(24), default="", index=True)
+    # ok / not_found / already_claimed / ambiguous / bad_input / throttled
+    matched_masked: Mapped[str] = mapped_column(String(64), default="")  # 命中的库内单号（打码）
+    prefix_matched: Mapped[bool] = mapped_column(Boolean, default=False)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

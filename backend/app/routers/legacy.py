@@ -14,6 +14,7 @@
 支持 {orders:[{order_no, amount_cny}]} 或 {text:"单号,金额\n..."} 两种格式，
 重复导入幂等（已存在单号跳过）。
 """
+import logging
 import random
 import re
 import time
@@ -96,7 +97,7 @@ def _new_code() -> str:
 
 # ---------- 用户侧 ----------
 
-def claim_legacy(user, db: Session, no: str) -> dict:
+def claim_legacy(user, db: Session, no: str, ip: str = "") -> dict:
     """凭原付款订单号（微信交易单号 / 支付宝订单号）直接领取积分，一单一次。
 
     2026-11-14 起改为「直接入账」：不再发兑换码，校验通过就把 6 元档（30 积分）
@@ -105,15 +106,24 @@ def claim_legacy(user, db: Session, no: str) -> dict:
     并发安全：先用一条带 `claimed_by IS NULL` 条件的 UPDATE 原子占位，
     只有 rowcount==1 的那个请求才有资格入账；另一个请求直接吃 409，
     避免同一单号被两个账户同时兑走（此前实测过双花）。
+
+    每次尝试都会落一条打码日志（legacy_claim_attempts），
+    这样用户反馈「领取失败」时能直接看出是位数不全、夹了杂质还是名单里没有。
     """
     from fastapi import HTTPException
     from app.billing import balance as _balance
 
+    raw = no or ""
     no = _norm(no)
     if not no:
+        _log_attempt(user.id, raw, no, "bad_input", ip=ip)
         raise HTTPException(status_code=400, detail="请填写订单号")
 
-    _throttle(user.id)
+    try:
+        _throttle(user.id)
+    except HTTPException:
+        _log_attempt(user.id, raw, no, "throttled", ip=ip)
+        raise
 
     rec = db.query(LegacyOrder).filter(LegacyOrder.order_no == no).first()
     prefix_matched = False
@@ -131,12 +141,14 @@ def claim_legacy(user, db: Session, no: str) -> dict:
             prefix_matched = True
             no = rec.order_no
         elif len(cands) > 1:
+            _log_attempt(user.id, raw, no, "ambiguous", ip=ip)
             raise HTTPException(
                 status_code=400,
                 detail=f"你填的单号只有前 {len(no)} 位，能对上多张订单，没法确定是哪一笔。"
                        "微信账单里的「交易单号」是 32 位纯数字、会折成两行显示，请把两行一起复制后重填。",
             )
     if rec is None:
+        _log_attempt(user.id, raw, no, "not_found", ip=ip)
         raise HTTPException(
             status_code=404,
             detail="没有找到这个订单号。微信请填账单里的「交易单号」（32 位纯数字，"
@@ -156,6 +168,7 @@ def claim_legacy(user, db: Session, no: str) -> dict:
     )
     if won != 1:
         db.rollback()
+        _log_attempt(user.id, raw, no, "already_claimed", matched=rec.order_no, ip=ip)
         raise HTTPException(
             status_code=409,
             detail="这个订单号已经兑换过了，一个订单只能兑换一次",
@@ -163,6 +176,8 @@ def claim_legacy(user, db: Session, no: str) -> dict:
 
     credit(db, user.id, pts, LEGACY_REASON, ref=no)
     db.commit()
+    _log_attempt(user.id, raw, no, "ok", matched=rec.order_no,
+                 prefix=prefix_matched, points=pts, ip=ip)
 
     bal = _balance(db, user.id)
     tail = "（你填的是部分单号，系统已自动补全匹配）" if prefix_matched else ""
@@ -183,10 +198,14 @@ def claim_legacy(user, db: Session, no: str) -> dict:
 @router.post("/api/points/legacy/claim")
 def claim(
     data: ClaimIn,
+    request: Request,
     user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return claim_legacy(user, db, data.order_no)
+    return claim_legacy(
+        user, db, data.order_no,
+        ip=request.client.host if request.client else "",
+    )
 
 
 @router.get("/api/points/legacy/mine")
@@ -249,6 +268,40 @@ def _mask(no: str) -> str:
     if len(no) <= 8:
         return no[:2] + "***"
     return no[:10] + "****" + no[-4:]
+
+
+def _log_attempt(user_id: int, raw: str, norm: str, result: str,
+                 matched: str = "", prefix: bool = False, points: int = 0,
+                 ip: str = "") -> None:
+    """落一条领取尝试日志（单号打码）。
+
+    用独立 session 写：主流程抛 HTTPException 时业务事务会回滚，
+    日志不能跟着一起丢；写失败也绝不影响领取本身。
+    """
+    from app.database import LegacyClaimAttempt, SessionLocal
+
+    s = None
+    try:
+        s = SessionLocal()
+        s.add(LegacyClaimAttempt(
+            user_id=user_id,
+            raw_masked=_mask(raw or ""),
+            raw_len=len(raw or ""),
+            norm_masked=_mask(norm or ""),
+            norm_len=len(norm or ""),
+            has_weird=bool(re.sub(r"[0-9A-Za-z\s\"']", "", raw or "")),
+            result=result,
+            matched_masked=_mask(matched) if matched else "",
+            prefix_matched=prefix,
+            points=points,
+            ip=ip or "",
+        ))
+        s.commit()
+    except Exception:
+        logging.getLogger("demu.legacy").warning("写补发尝试日志失败", exc_info=True)
+    finally:
+        if s is not None:
+            s.close()
 
 
 @router.get("/api/admin/legacy/preview")
