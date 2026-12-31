@@ -22,6 +22,7 @@ from demu_auth.security import hash_password
 from app import d1
 from app.config import MAX_STEPS, MIN_STEPS
 from app.database import AutomationRule, ZeppAccount
+from app.timeutil import bj_from_str
 from app.deps import get_db
 from app.security import encrypt_zepp_secret, zepp_fingerprint
 from app.zepp_client import verify_zepp
@@ -78,7 +79,9 @@ def admin_create_user(body: NewUserIn, request: Request, db: Session = Depends(g
         raise HTTPException(status_code=502, detail=f"创建失败：{e}")
     if not ins:
         raise HTTPException(status_code=502, detail="创建失败：账号服务没有返回新用户")
-    return {"ok": True, "user": ins[0]}
+    new_user = dict(ins[0])
+    new_user["created_at"] = bj_from_str(new_user.get("created_at"))
+    return {"ok": True, "user": new_user}
 
 
 # ---------------- 代绑 / 代删 Zepp 账号 ----------------

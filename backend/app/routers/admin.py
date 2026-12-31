@@ -12,7 +12,7 @@
 """
 from datetime import datetime, timezone
 
-from app.tzutil import day_start_utc
+from app.tzutil import day_start_utc, today_cst_str
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -39,7 +39,7 @@ from app.database import (
 )
 from app.deps import CurrentUser, get_current_user, get_db
 from demu_auth.models import User
-from app.timeutil import bj_hm, bj_iso
+from app.timeutil import bj_from_str, bj_hm, bj_iso
 
 router = APIRouter(tags=["admin"])
 
@@ -121,7 +121,7 @@ def _dict_from_row(row: dict, points: int = 0, exec_count: int = 0) -> dict:
         "role": row.get("role") or ("admin" if row.get("is_admin") else "user"),
         "status": row.get("status") or "active",
         "email_verified": bool(row.get("email_verified")),
-        "created_at": row.get("created_at"),
+        "created_at": bj_from_str(row.get("created_at")),
         "points": points,
         "exec_count": exec_count,
     }
@@ -399,7 +399,7 @@ def admin_user_overview(user_id: int, request: Request, db: Session = Depends(ge
         }
 
     # 4) 绑定的 Zepp 账号 + 当日用量 + 累计
-    today = datetime.now().astimezone().strftime("%Y-%m-%d")  # 容器 TZ=Asia/Shanghai
+    today = today_cst_str()  # 显式按北京时间取「今天」，不依赖容器 TZ
     accounts = []
     for a in (db.query(ZeppAccount).filter(ZeppAccount.user_id == user_id)
               .order_by(ZeppAccount.id.asc()).all()):
@@ -489,7 +489,7 @@ def admin_user_overview(user_id: int, request: Request, db: Session = Depends(ge
             "is_admin": bool(user_row.get("is_admin")),
             "status": user_row.get("status") or "active",
             "email_verified": bool(user_row.get("email_verified")),
-            "created_at": user_row.get("created_at"),
+            "created_at": bj_from_str(user_row.get("created_at")),
         },
         "points": points,
         "trial": trial,

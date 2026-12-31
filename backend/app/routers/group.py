@@ -13,6 +13,8 @@ from app import config
 from app.database import GroupInvite
 from app.deps import CurrentUser, get_current_user, get_db
 from app.routers.user_meta import load_user_meta
+from app.timeutil import bj_from_str, bj_iso
+from app.tzutil import today_cst_str
 
 router = APIRouter(prefix="/api/group", tags=["group"])
 
@@ -76,7 +78,7 @@ def group_binding(user: CurrentUser = Depends(get_current_user)):
             "id": binding.get("id"),
             "masked_qq": f"****{last4}" if last4 else "****",
             "last4": last4,
-            "bound_at": binding.get("boundAt"),
+            "bound_at": bj_from_str(binding.get("boundAt")),
             "group_id": binding.get("groupId"),
         }
     }
@@ -118,7 +120,7 @@ def resolve_invite(
         "username": meta.get("username") or "",
         "nickname": meta.get("nickname") or "",
         "join_code": invite.join_code,
-        "used_at": invite.used_at.isoformat() if invite.used_at else None,
+        "used_at": bj_iso(invite.used_at),
     }
 def _cn_time(dt):
     """UTC naive datetime -> 北京时间 'YYYY-MM-DD HH:MM'"""
@@ -165,7 +167,7 @@ def group_profile(user_id: int, request: Request, db: Session = Depends(get_db))
     pa = db.query(PointAccount).filter(PointAccount.user_id == user_id).first()
     trial = db.query(TrialGrant).filter(TrialGrant.user_id == user_id).first()
 
-    today = date.today().isoformat()
+    today = today_cst_str()
     today_count = 0
     today_charged = 0
     if acc_ids:
@@ -220,7 +222,7 @@ def group_profile(user_id: int, request: Request, db: Session = Depends(get_db))
                 "id": a.id,
                 "note": a.note or "",
                 "paid_days": int(a.paid_days or 0),
-                "bound_at": a.created_at.isoformat() if a.created_at else None,
+                "bound_at": bj_iso(a.created_at),
             }
             for a in zepps
         ],
@@ -232,7 +234,7 @@ def group_profile(user_id: int, request: Request, db: Session = Depends(get_db))
         "trial": (
             {
                 "tier": trial.tier,
-                "granted_at": trial.created_at.isoformat() if trial.created_at else None,
+                "granted_at": bj_iso(trial.created_at),
             }
             if trial
             else None
