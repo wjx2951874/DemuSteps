@@ -21,6 +21,7 @@ import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.demu.account.ui.DemuHooks
+import com.handemu.step.api.Api
 import com.handemu.step.api.Http
 import com.handemu.step.api.OkHttpEngine
 import com.handemu.step.data.CrashLog
@@ -198,6 +199,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // 远程配置：冷启动 TTL 到期才拉（6 小时一次），失败静默用缓存，不阻塞 UI
         lifecycleScope.launch { RemoteConfig.refresh(Store.token) }
+        // 启动静默拉一次账户：/me 回发新令牌就就地替换，滑动续期，正常使用不被有效期踢下线；401 留给页面层处理
+        lifecycleScope.launch {
+            val t = Store.token
+            if (!t.isNullOrBlank()) {
+                runCatching { Api.me(t) }.onSuccess { me ->
+                    me.token?.takeIf { it.isNotBlank() }?.let { Store.token = it }
+                }
+            }
+        }
         setContent {
             DemuApp()
         }

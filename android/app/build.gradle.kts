@@ -68,8 +68,9 @@ android {
         // 59 = 0.6.55-beta：包名统一 com.handemu.step；记录来源胶囊补齐机器人（快捷前）
         // 60 = 0.6.56-beta：应用内下载更新：安装/通知权限校验，通知栏进度，完成自动拉起安装、可点通知安装
         // 100 = 1.0.0：首个正式版，结束 beta 阶段
-        versionCode = 100
-        versionName = "1.0.0"
+        // 101 = 1.0.1：令牌滑动续期（/me 回发新令牌就地落地），401 沿用本地退登
+        versionCode = 101
+        versionName = "1.0.1"
     }
 
     signingConfigs {

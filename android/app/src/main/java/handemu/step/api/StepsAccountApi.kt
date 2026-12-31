@@ -66,6 +66,7 @@ class StepsAccountApi(
 
     override suspend fun me(): DemuProfile {
         val fresh = Api.me(requireToken())
+        fresh.token?.takeIf { it.isNotBlank() }?.let(onTokenUpdated)
         onMeChanged(fresh)
         return fresh.toProfile()
     }

@@ -97,6 +97,8 @@ data class MeOut(
     val avatar: String? = null,
     /** 上一次使用的头像（恢复上次头像用）；无历史为 null */
     @SerialName("avatar_previous") val avatarPrevious: String? = null,
+    /** /me 校验通过后回发的新令牌（滑动续期），落地后替换本地旧 token；没有则保持原样 */
+    val token: String? = null,
 )
 
 @Serializable

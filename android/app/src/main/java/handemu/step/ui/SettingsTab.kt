@@ -167,6 +167,11 @@ fun SettingsTab(
     /** 用最新账户资料刷新本地状态与缓存，头像以账户为准 */
     fun applyMe(fresh: MeOut) {
         me = fresh
+        // /me 回发了新令牌就就地替换，实现滑动续期，正常使用不被 7 天有效期踢下线。
+        fresh.token?.takeIf { it.isNotBlank() }?.let {
+            Store.token = it
+            onTokenUpdate(it)
+        }
         Store.meCache = runCatching {
             Json { ignoreUnknownKeys = true }.encodeToString(MeOut.serializer(), fresh)
         }.getOrNull()
