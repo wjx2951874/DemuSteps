@@ -15,7 +15,9 @@
 重复导入幂等（已存在单号跳过）。
 """
 import random
+import re
 import time
+import unicodedata
 from collections import defaultdict
 
 from fastapi import Request
@@ -77,7 +79,15 @@ class ExportIn(BaseModel):
 
 
 def _norm(order_no: str) -> str:
-    return order_no.strip().strip('"').strip("'").replace(" ", "")
+    """单号归一化：全角转半角，只保留字母和数字。
+
+    微信账单里的交易单号是 32 位、且会折成两行显示，用户复制过来时经常带着
+    换行、零宽空格、全角数字或连字符；这些字符用 strip/空格替换清不掉，
+    会让看起来一模一样的单号比对失败（已出现过领取失败反馈）。
+    微信/支付宝/爱发电的单号本身只含数字，所以只保留 [0-9A-Za-z] 是安全的。
+    """
+    s = unicodedata.normalize("NFKC", order_no or "")
+    return re.sub(r"[^0-9A-Za-z]", "", s)
 
 
 def _new_code() -> str:
