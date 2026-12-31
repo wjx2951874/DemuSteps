@@ -106,11 +106,32 @@ def claim_legacy(user, db: Session, no: str) -> dict:
     _throttle(user.id)
 
     rec = db.query(LegacyOrder).filter(LegacyOrder.order_no == no).first()
+    prefix_matched = False
+    if rec is None and len(no) >= 16:
+        # 兜底：微信账单里的「交易单号」是 32 位、且会折行显示，用户复制时很容易
+        # 只拿到前面一段（实测有用户只填了前 28 位）。这里按前缀唯一匹配补全，
+        # 必须「唯一命中」才放行，避免一个短前缀套出多张订单。
+        cands = (
+            db.query(LegacyOrder)
+            .filter(LegacyOrder.order_no.startswith(no, autoescape=True))
+            .all()
+        )
+        if len(cands) == 1:
+            rec = cands[0]
+            prefix_matched = True
+            no = rec.order_no
+        elif len(cands) > 1:
+            raise HTTPException(
+                status_code=400,
+                detail=f"你填的单号只有前 {len(no)} 位，能对上多张订单，没法确定是哪一笔。"
+                       "微信账单里的「交易单号」是 32 位纯数字、会折成两行显示，请把两行一起复制后重填。",
+            )
     if rec is None:
         raise HTTPException(
             status_code=404,
-            detail="没有找到这个订单号：微信请填「交易单号」（28 位左右纯数字），"
-                   "支付宝请填「订单号」；确认当年付过款但提示找不到，请把付款截图发给管理员人工核销",
+            detail="没有找到这个订单号。微信请填账单里的「交易单号」（32 位纯数字，"
+                   "以 1000 开头，可能折成两行显示，要把两行都复制上）；支付宝请填「订单号」。"
+                   "确认当年付过款但提示找不到，请把付款截图发给管理员人工核销",
         )
 
     pts = rec.points or LEGACY_DEFAULT_POINTS
@@ -134,14 +155,16 @@ def claim_legacy(user, db: Session, no: str) -> dict:
     db.commit()
 
     bal = _balance(db, user.id)
+    tail = "（你填的是部分单号，系统已自动补全匹配）" if prefix_matched else ""
     return {
         "ok": True,
         "platform": "legacy",
         "points": pts,
         "balance": bal,
+        "auto_completed": prefix_matched,
         "message": (
             f"感谢你之前对「运动刷步助手」快捷指令的支持！\n"
-            f"{pts} 积分已到账（按 6 元档补发），当前余额 {bal} 积分。\n"
+            f"{pts} 积分已到账（按 6 元档补发），当前余额 {bal} 积分。{tail}\n"
             f"该订单号已锁定，不能再用于兑换。"
         ),
     }
