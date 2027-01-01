@@ -48,7 +48,7 @@ jobs:
           test -n "$SDKMGR" || { echo "找不到 sdkmanager"; exit 1; }
           "$SDKMGR" --version
           yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-          sudo "$SDKMGR" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          sudo "$SDKMGR" "platform-tools" "platforms;android-37.2" "build-tools;36.0.0"
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - name: Decode release keystore

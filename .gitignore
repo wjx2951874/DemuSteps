@@ -49,3 +49,4 @@ android/.kotlin/
 demupay/data/
 demupay/backups/
 demupay/keys/
+.kotlin/
