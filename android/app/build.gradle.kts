@@ -137,6 +137,8 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc02")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc02")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc02")
 
     // ===== 弹窗兜底返回分发器（HyperFlow beta31 同款，消除"点弹窗就崩"）=====
     // Miuix 弹窗/菜单被提升到根 Scaffold 的独立 composition 后读不到
