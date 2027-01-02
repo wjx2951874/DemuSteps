@@ -57,7 +57,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -964,7 +964,7 @@ fun AdminEntryCard(title: String, subtitle: String = "", onClick: () -> Unit) {
                 }
             }
             Icon(
-                imageVector = MiuixIcons.More,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.More),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
                 modifier = Modifier.size(18.dp),

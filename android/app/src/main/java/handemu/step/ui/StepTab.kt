@@ -72,20 +72,20 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.Show
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Timer
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Community
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Community
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -758,7 +758,7 @@ fun StepTab(
                             ),
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.More,
+                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.More),
                                 contentDescription = "更多",
                                 tint = MiuixTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(24.dp),
@@ -797,7 +797,7 @@ fun StepTab(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Contacts,
+                            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Contacts),
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(28.dp),
@@ -841,7 +841,7 @@ fun StepTab(
                         trailingIcon = {
                             IconButton(onClick = { editPagePassVisible = !editPagePassVisible }) {
                                 Icon(
-                                    imageVector = if (editPagePassVisible) MiuixIcons.Hide else MiuixIcons.Show,
+                                    imageVector = if (editPagePassVisible) rememberMiuixIcon(MiuixIcons.Symbol.Hide) else rememberMiuixIcon(MiuixIcons.Symbol.Show),
                                     contentDescription = if (editPagePassVisible) "隐藏密码" else "显示密码",
                                     tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 )
@@ -928,7 +928,7 @@ fun StepTab(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.Info,
+                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Info),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp),
@@ -948,7 +948,7 @@ fun StepTab(
                                 )
                             }
                             Icon(
-                                imageVector = MiuixIcons.Close,
+                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Close),
                                 contentDescription = "关闭引导",
                                 tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                                 modifier = Modifier
@@ -1148,7 +1148,7 @@ fun StepTab(
             // 右下角加号：抬到悬浮底栏之上，不贴边（未登录时先弹登录，登录后自动继续添加）
             DemuFab(
                 barStyle = barStyle,
-                imageVector = MiuixIcons.Add,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Add),
                 contentDescription = "添加账号",
                 onClick = {
                     if (token == null) onNeedLogin { openAdd() } else openAdd()
@@ -1472,7 +1472,7 @@ fun StepTab(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Ok,
+                            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Ok),
                             contentDescription = null,
                             tint = if (item.ok) MiuixTheme.colorScheme.primary
                             else MiuixTheme.colorScheme.error,

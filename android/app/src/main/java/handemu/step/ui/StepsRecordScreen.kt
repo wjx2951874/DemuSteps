@@ -49,9 +49,9 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalDate
@@ -206,7 +206,7 @@ fun StepsRecordScreen(
                 actions = {
                     IconButton(onClick = { showHelp = true }) {
                         Icon(
-                            imageVector = MiuixIcons.Info,
+                            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Info),
                             contentDescription = "记录说明",
                             tint = MiuixTheme.colorScheme.onSurface,
                         )
@@ -543,7 +543,7 @@ private fun EmptyRecords() {
     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 80.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                imageVector = MiuixIcons.Info,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Info),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f),
                 modifier = Modifier.size(48.dp),

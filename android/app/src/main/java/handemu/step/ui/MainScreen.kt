@@ -32,9 +32,9 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Settings
-import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.handemu.step.data.Store
 import com.handemu.step.ui.hyperbar.LiquidNavBar
@@ -105,8 +105,8 @@ fun MainScreen(
         listOf(
             // 跑步图标：Miuix icons 0.9.4 extended 无步数/跑步类图标，改用 material 扩展图标
             NavigationItem("刷步", DemuIcons.Run),
-            NavigationItem("自动化", MiuixIcons.Timer),
-            NavigationItem("设置", MiuixIcons.Settings),
+            NavigationItem("自动化", MiuixIcons.Symbol.Timer.toImageVector()),
+            NavigationItem("设置", MiuixIcons.Symbol.Settings.toImageVector()),
         )
     }
     val navItems: List<Pair<ImageVector, String>> = remember { items.map { it.icon to it.label } }
@@ -160,7 +160,7 @@ fun MainScreen(
                         if (token != null && selected == 0) {
                             IconButton(onClick = { recordInitialSource = "all"; recordAccountId = null; recordRuleId = null; recordRuleName = ""; recordOpen = true }) {
                                 Icon(
-                                    imageVector = MiuixIcons.Info,
+                                    imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Info),
                                     contentDescription = "刷步记录",
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
@@ -170,7 +170,7 @@ fun MainScreen(
                         if (token != null && selected == 1) {
                             IconButton(onClick = { recordInitialSource = "rule"; recordAccountId = null; recordRuleId = null; recordRuleName = ""; recordOpen = true }) {
                                 Icon(
-                                    imageVector = MiuixIcons.Info,
+                                    imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Info),
                                     contentDescription = "执行记录",
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )

@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
 
 /**
  * 统一头像控件：有自定义头像就画图，没有就用默认人形图标。
@@ -76,7 +76,7 @@ fun DemuAvatar(
             )
         } else {
             Icon(
-                imageVector = MiuixIcons.Contacts,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Contacts),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(size * 0.55f),

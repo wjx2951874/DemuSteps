@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -25,7 +25,7 @@ fun MiuixBackButton(
         modifier = modifier,
     ) {
         Icon(
-            imageVector = MiuixIcons.Back,
+            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Back),
             contentDescription = contentDescription,
             tint = iconTint,
         )

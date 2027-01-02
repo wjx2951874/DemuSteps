@@ -91,13 +91,13 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Timer
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
@@ -657,7 +657,7 @@ fun AutomationTab(
                             // 新版小米对勾样式保存按钮（一点保存）
                             IconButton(onClick = { requestSave() }) {
                                 Icon(
-                                    imageVector = MiuixIcons.Ok,
+                                    imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Ok),
                                     contentDescription = "保存",
                                     tint = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.size(24.dp),
@@ -791,7 +791,7 @@ fun AutomationTab(
                                     ) {
                                         Text(text = d, fontSize = 14.sp, modifier = Modifier.weight(1f))
                                         IconButton(onClick = { dates.remove(d) }) {
-                                            Icon(imageVector = MiuixIcons.Close, contentDescription = "移除")
+                                            Icon(imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Close), contentDescription = "移除")
                                         }
                                     }
                                 }
@@ -881,7 +881,7 @@ fun AutomationTab(
                                     )
                                     if (slots.size > 1) {
                                         IconButton(onClick = { slots.removeAt(index) }) {
-                                            Icon(imageVector = MiuixIcons.Close, contentDescription = "移除时段")
+                                            Icon(imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Close), contentDescription = "移除时段")
                                         }
                                     } else {
                                         Spacer(Modifier.width(48.dp))
@@ -1257,7 +1257,7 @@ fun AutomationTab(
             // 右下角加号：抬到悬浮底栏之上，不贴边（未登录时先弹登录，登录后自动继续新建）
             DemuFab(
                 barStyle = barStyle,
-                imageVector = MiuixIcons.Add,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Add),
                 contentDescription = "新建规则",
                 onClick = {
                     if (token == null) onNeedLogin { openNew() } else openNew()

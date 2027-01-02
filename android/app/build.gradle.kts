@@ -73,8 +73,8 @@ android {
         // 60 = 0.6.56-beta：应用内下载更新：安装/通知权限校验，通知栏进度，完成自动拉起安装、可点通知安装
         // 100 = 1.0.0：首个正式版，结束 beta 阶段
         // 101 = 1.0.1：令牌滑动续期（/me 回发新令牌就地落地），401 沿用本地退登
-        versionCode = 102
-        versionName = "1.0.1"
+        versionCode = 103
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -133,12 +133,12 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     // Miuix - HyperOS 设计规范组件库（0.9.4 与 HyperFlow beta 对齐，含 LiquidNavBar 所需 blur 组件）
-    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc08")
 
     // ===== 弹窗兜底返回分发器（HyperFlow beta31 同款，消除"点弹窗就崩"）=====
     // Miuix 弹窗/菜单被提升到根 Scaffold 的独立 composition 后读不到

@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.symbol.Info
 import com.handemu.step.api.Api
 import com.handemu.step.api.ApiException
 import com.handemu.step.api.DemuPaySku
@@ -256,7 +256,7 @@ fun PointsPage(
                     // 右上角 i：积分规则全部收进这个弹窗（页面不再裸放规则长文本）
                     IconButton(onClick = { showRules = true }) {
                         Icon(
-                            imageVector = MiuixIcons.Info,
+                            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Info),
                             contentDescription = "积分规则",
                             tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                         )
