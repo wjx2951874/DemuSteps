@@ -1,4 +1,4 @@
-package handemu.step.ui
+package com.handemu.step.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember

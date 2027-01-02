@@ -31,6 +31,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Settings
@@ -115,10 +116,9 @@ fun MainScreen(
     // 液态玻璃 backdrop：捕获页面内容供悬浮胶囊折射。
     // 与 HyperFlow beta 一致【无条件创建】——条件内 remember 会在底栏形态切换时错乱 slot table，
     // 且必须先铺 surface 底色再录内容，否则页面内容下方空白区采样为透明 → 玻璃变黑。
-    val glassBackdrop = rememberLayerBackdrop {
-        drawRect(surface)
-        drawContent()
-    }
+    // rc08 起 rememberLayerBackdrop 移除了 onDraw 参数，底色改由 backgroundColor 铺；
+    // 页面内容由下方 Modifier.layerBackdrop(glassBackdrop) 自动捕获。
+    val glassBackdrop = rememberLayerBackdrop(backgroundColor = surface)
 
     // Miuix 大标题 TopAppBar（HyperFlow beta66 MainActivity v0.6.8 同款，学自 KSU/HyperModifier）：
     // largeTitle 随内容滚动折叠收起，收起后回到顶栏居中显示 title。
