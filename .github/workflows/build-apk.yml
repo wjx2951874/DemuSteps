@@ -1,6 +1,8 @@
 name: Build Release APK
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     # 只改文档 / CI 配置时不必重新出包，避免无意义构建和 Release 覆盖
